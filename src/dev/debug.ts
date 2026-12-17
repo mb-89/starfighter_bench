@@ -2,6 +2,8 @@
 // for poking at the game from the browser console. Nothing in the game reads it.
 import type { Store } from "../store.ts";
 import type { Presenter, ScriptOptions } from "../loop.ts";
+import type { GameEvent } from "../world.ts";
+import type { Engine } from "../render/scene.ts";
 
 type LoopModule = typeof import("../loop.ts");
 
@@ -10,6 +12,7 @@ export interface DebugHooks {
   presenter: Presenter;
   loop: () => LoopModule; // always the current (hot-swapped) loop module
   freeze: (on: boolean) => void; // stop / resume requestAnimationFrame
+  engine: () => Engine | null; // the current renderer
 }
 
 export function installDebug(h: DebugHooks) {
@@ -23,6 +26,12 @@ export function installDebug(h: DebugHooks) {
       h.store.overrideRev += 1;
     },
     startSortie(seed?: number) { h.loop().startSortie(seed); },
+    /** Sim entry points: __sf.dev.spawnEnemy(__sf.world, "striker", 0, 2, 80, __sf.tuning), spawnBoss, step, … */
+    get dev() { return h.loop().dev; },
+    /** The renderer: __sf.engine.debugCamera({x:14,y:6,z:-8}, {x:0,y:0,z:0}, 35) for a look-dev angle (null = chase cam). */
+    get engine() { return h.engine(); },
+    /** Hand one GameEvent straight to the perceptual layers (FX / HUD / audio work without staging a fight). */
+    emit(ev: GameEvent) { h.presenter.event(ev, h.store.world, h.loop().liveTuning()); },
     /** Fast-forward `seconds` of sim (autopilot flying); the last `warm` seconds feed the FX. */
     ff(seconds: number, warm = 2) {
       const w = Math.min(seconds, warm);

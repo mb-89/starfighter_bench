@@ -257,6 +257,7 @@ installDebug({
   presenter,
   loop: () => live.loop,
   freeze: (on: boolean) => { live.frozen = on; startLoop(); },
+  engine: () => live.engine,
 });
 
 // ── hot reload wiring ───────────────────────────────────────────────────────

@@ -31,7 +31,7 @@ export function neutralInput(): Input {
   };
 }
 
-export type Device = "keyboard" | "gamepad";
+export type Device = "keyboard" | "gamepad" | "touch";
 export type ActionId =
   | "up" | "down" | "left" | "right" | "boost" | "brake"
   | "gatling" | "artillery" | "rocket" | "rollL" | "rollR" | "pause";
@@ -94,6 +94,7 @@ const keys = new Set<string>();
 const latched = { artillery: false, rocket: false, rollL: false, rollR: false };
 const frameEdge = { any: false, pause: false, confirm: false };
 const padPrev: boolean[] = [];
+const touch = { x: 0, y: 0, gatling: false, boost: false, brake: false };
 let padIndex = -1;
 let device: Device = "keyboard";
 let idle = 0;
@@ -169,6 +170,7 @@ export function initInput(): void {
   });
   window.addEventListener("pointerdown", (e) => {
     idle = 0;
+    if (e.pointerType === "touch") device = "touch"; // the HUD brings up its on-screen controls
     // clicks on dev UI (tuning sliders, buttons) are not "press any button"
     const el = e.target as Element | null;
     if (el && typeof el.closest === "function" && el.closest("[data-ui]")) return;
@@ -176,7 +178,7 @@ export function initInput(): void {
   });
 
   // Alt-tabbing away with a key down would leave it "stuck": drop everything.
-  const dropAll = () => keys.clear();
+  const dropAll = () => { keys.clear(); touch.x = touch.y = 0; touch.gatling = touch.boost = touch.brake = false; };
   window.addEventListener("blur", () => { focused = false; dropAll(); });
   window.addEventListener("focus", () => { focused = true; });
   document.addEventListener("visibilitychange", () => {
@@ -244,18 +246,24 @@ export function pollInput(frameDt: number, deadzone = 0.12, curve = 1.35): { inp
   for (const a of ACTIONS) held[a] = keyHeld(a);
   if (keys.size > 0) idle = 0;
 
-  let moveX = kx, moveY = ky;
-  let boost = held.boost ? 1 : 0;
-  let brake = held.brake ? 1 : 0;
-  let gatling = held.gatling;
+  let moveX = kx + touch.x, moveY = ky + touch.y;
+  let boost = held.boost || touch.boost ? 1 : 0;
+  let brake = held.brake || touch.brake ? 1 : 0;
+  let gatling = held.gatling || touch.gatling;
+  if (device === "touch") {
+    if (touch.x !== 0 || touch.y !== 0 || touch.gatling || touch.boost || touch.brake) idle = 0;
+    held.boost = held.boost || touch.boost;
+    held.brake = held.brake || touch.brake;
+    held.gatling = held.gatling || touch.gatling;
+  }
 
   // ── gamepad ──
   const pad = readPads();
   meta.gamepadConnected = !!pad;
   meta.gamepadName = pad ? pad.id : "";
   meta.gamepadBlocked = gamepadBlocked;
-  meta.stickX = kx;
-  meta.stickY = ky;
+  meta.stickX = kx + touch.x;
+  meta.stickY = ky + touch.y;
   if (pad) {
     padIndex = pad.index;
     const b = (i: number) => pad.buttons[i]?.pressed ?? false;
@@ -341,6 +349,36 @@ export function pollInput(frameDt: number, deadzone = 0.12, curve = 1.35): { inp
  */
 export function latchPress(action: "artillery" | "rocket" | "rollL" | "rollR"): void {
   latched[action] = true;
+}
+
+// ── on-screen (touch) controls report through these three ───────────────────
+/** The virtual stick, −1..1 on each axis (0, 0 when the thumb lifts). */
+export function touchStick(x: number, y: number): void {
+  touch.x = Math.max(-1, Math.min(1, x));
+  touch.y = Math.max(-1, Math.min(1, y));
+  device = "touch";
+  idle = 0;
+}
+
+/** A held on-screen button went down or came up. */
+export function touchHold(action: "gatling" | "boost" | "brake", down: boolean): void {
+  touch[action] = down;
+  device = "touch";
+  idle = 0;
+  if (down) {
+    frameEdge.any = true;
+    if (action === "gatling") frameEdge.confirm = true;
+  }
+}
+
+/** A tap on an on-screen button. */
+export function touchTap(action: "artillery" | "rocket" | "rollL" | "rollR" | "pause" | "confirm"): void {
+  device = "touch";
+  idle = 0;
+  frameEdge.any = true;
+  if (action === "pause") frameEdge.pause = true;
+  else if (action === "confirm") frameEdge.confirm = true;
+  else latched[action] = true;
 }
 
 /** A sim step has consumed the latched edges: release them. */

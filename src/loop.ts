@@ -25,6 +25,13 @@ export { TUNING };
 /** Sim entry points for dev tools and the screenshot harness (window.__sf.loop().dev). */
 export const dev = { step, spawnEnemy, spawnBoss, beginSortie, botInput };
 
+// ── Simulation rate: the single source of truth. The sim always advances in
+// discrete SIM_HZ steps; the renderer interpolates between them. Bump to 240 here
+// if you ever want to test a higher-rate sim — nothing else needs to change.
+export const SIM_HZ = 120;
+export const FIXED = 1 / SIM_HZ;
+const MAX_FRAME = 0.05; // clamp huge frame gaps (tab refocus) so we never spiral
+
 // ── tuning.ts, as documentation ─────────────────────────────────────────────
 // The live tuning panel (T) is generated from the file itself: section headers
 // and the trailing comment of every number are read out of the source text, so
@@ -49,13 +56,6 @@ export function parseTuningDoc(src: string): TuningDocSection[] {
   return sections.filter((s) => s.entries.length > 0);
 }
 export const tuningDoc: TuningDocSection[] = parseTuningDoc(tuningSource);
-
-// ── Simulation rate: the single source of truth. The sim always advances in
-// discrete SIM_HZ steps; the renderer interpolates between them. Bump to 240 here
-// if you ever want to test a higher-rate sim — nothing else needs to change.
-export const SIM_HZ = 120;
-export const FIXED = 1 / SIM_HZ;
-const MAX_FRAME = 0.05; // clamp huge frame gaps (tab refocus) so we never spiral
 
 /** Time-scale ladder for [ and ]. */
 export const TIME_SCALES = [0.1, 0.25, 0.5, 1, 2, 4];
@@ -89,6 +89,8 @@ export interface FrameView {
   fileTuning: Tuning;
   /** false = advance your state but skip the GPU work (fast-forward warm-up). */
   draw: boolean;
+  /** The fixed simulation rate (steps per simulated second). */
+  simHz: number;
 }
 
 /** The perceptual side, as the loop sees it. main.ts fans this out to renderer, HUD, audio, rumble. */
@@ -119,7 +121,7 @@ const view: FrameView = {
   w: store.world, T: TUNING, alpha: 1, simTime: 0, fxDt: 0, frameDt: 0,
   time: store.time, clock: store.clock, settings: store.settings,
   input: neutralInput(), meta: null as unknown as InputMeta,
-  autopilot: false, epoch: 0, reloads: 0, tuningDoc, fileTuning: TUNING, draw: true,
+  autopilot: false, epoch: 0, reloads: 0, tuningDoc, fileTuning: TUNING, draw: true, simHz: SIM_HZ,
 };
 const applied: Input = neutralInput();
 

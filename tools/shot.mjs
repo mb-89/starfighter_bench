@@ -3,7 +3,7 @@
 //
 //   node tools/shot.mjs --t 12,35,60                 # one PNG per sortie time (seconds)
 //   node tools/shot.mjs --t 20 --seed 7 --size 1600x900 --out shots/look
-//   node tools/shot.mjs --t 5 --query nohud           # extra URL parameters
+//   node tools/shot.mjs --t 5 --query "nohud&hide=fx,dust"   # extra URL parameters (hide = renderer layers to switch off)
 //   node tools/shot.mjs --t 30 --script stage.js       # run a JS file in the page before the shot
 //                                                      #   e.g.  __sf.set({ fovBase: 80 });
 //                                                      #         __sf.run(0.4, () => ({ gatlingHeld: true, moveX: 1 }));
@@ -52,6 +52,8 @@ const server = await createServer({
   root,
   logLevel: "error",
   server: { port: 5300 + Math.floor(Math.random() * 400), strictPort: false, open: false, host: "127.0.0.1", hmr: false },
+  // no dependency pre-bundling: nothing to wait for, and parallel runs never fight over a cache
+  optimizeDeps: { noDiscovery: true, include: [] },
 });
 await server.listen();
 const base = server.resolvedUrls.local[0];
@@ -65,9 +67,31 @@ try {
     const problems = [];
     page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
     page.on("console", (m) => { if (m.type() === "error") problems.push(`console: ${m.text()}`); });
+    // a module that fails to compile never lets the game boot: say which one, and stop waiting
+    let broken = null;
+    const dead = new Promise((_, reject) => {
+      page.on("response", (r) => {
+        if (r.status() >= 500 && !broken) { broken = r.url().replace(base, ""); reject(new Error(`the dev server could not serve ${broken}`)); }
+      });
+    });
+    dead.catch(() => {});
     const url = `${base}?demo&fresh&mute&pause&seed=${seed}&ff=${t}${extra ? "&" + extra : ""}`;
-    await page.goto(url, { waitUntil: "load" });
-    await page.waitForFunction(() => window.__sf && window.__sf.ready, null, { timeout: 60000 });
+    try {
+      await Promise.race([
+        (async () => {
+          await page.goto(url, { waitUntil: "load" });
+          await page.waitForFunction(() => window.__sf && window.__sf.ready, null, { timeout: 150000 });
+        })(),
+        dead,
+      ]);
+    } catch (e) {
+      console.log(`!! the game did not boot: ${e.message.split("\n")[0]}`);
+      if (broken) console.log(`   (see the compile error above; if ${broken} is not your file, its owner is mid-edit: retry in a minute)`);
+      for (const p of problems) console.log(`  !! ${p}`);
+      failed = true;
+      await page.close();
+      continue;
+    }
     if (evalJs) await page.evaluate(evalJs);
     // paused: every rAF redraws the same sim state; give fonts and shaders a moment
     await page.waitForTimeout(settle);

@@ -171,7 +171,7 @@ export const TUNING = {
   // ── Look (renderer) ──
   bloomStrength: 0.85, // how hard the hot stuff glows
   bloomRadius: 0.6,
-  bloomThreshold: 0.82, // only colours brighter than this bloom
+  bloomThreshold: 1.0, // only light brighter than this blooms (lit hulls stay under it; glows sit far above)
   exposure: 1.0,
   showSpeedLines: true, // dust streaks that sell the speed
 

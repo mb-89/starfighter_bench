@@ -8,6 +8,7 @@ import { aimDir, findEnemy } from "../world.ts";
 import type { Input } from "../input.ts";
 import type { Tuning } from "../tuning.ts";
 import { randSigned } from "./rng.ts";
+import { HARDPOINTS } from "../hardpoints.ts";
 
 const DEG = Math.PI / 180;
 const _dir: Vec3 = { x: 0, y: 0, z: 1 };
@@ -64,7 +65,7 @@ function fireRound(w: World, T: Tuning, dt: number) {
   const ship = w.ship;
   const g = w.weapons;
   // chin-mounted rotary cannon
-  const ox = ship.pos.x, oy = ship.pos.y - 0.45, oz = 2.6;
+  const ox = ship.pos.x + HARDPOINTS.gatling.x, oy = ship.pos.y + HARDPOINTS.gatling.y, oz = HARDPOINTS.gatling.z;
   aimDir(ship.aim, _dir);
 
   // aim assist: bend the round toward a lead-corrected target close to the nose line
@@ -73,7 +74,7 @@ function fireRound(w: World, T: Tuning, dt: number) {
     let found = false;
     let bx = 0, by = 0, bz = 0;
     for (const e of w.enemies) {
-      if (!e.alive || e.pos.z < 6) continue;
+      if (!e.alive || e.armored || e.pos.z < 6) continue; // never bend a round into armour
       leadPoint(e, ox, oy, oz, T.gatlingTracerSpeed, dt, _lead);
       const dx = _lead.x - ox, dy = _lead.y - oy, dz = _lead.z - oz;
       const len = Math.hypot(dx, dy, dz) || 1;
@@ -136,7 +137,7 @@ function updateArtillery(w: World, input: Input, dt: number, T: Tuning) {
     a.artilleryEject -= dt;
     if (a.artilleryEject <= 0) {
       a.artilleryEject = 0;
-      w.events.push({ kind: "shellEject", x: w.ship.pos.x, y: w.ship.pos.y + 0.7, z: 0.4 });
+      w.events.push({ kind: "shellEject", x: w.ship.pos.x + HARDPOINTS.casing.x, y: w.ship.pos.y + HARDPOINTS.casing.y, z: HARDPOINTS.casing.z });
     }
   }
 
@@ -146,7 +147,7 @@ function updateArtillery(w: World, input: Input, dt: number, T: Tuning) {
     return;
   }
   // dorsal cannon, along the spine
-  const ox = w.ship.pos.x, oy = w.ship.pos.y + 0.55, oz = 3;
+  const ox = w.ship.pos.x + HARDPOINTS.artillery.x, oy = w.ship.pos.y + HARDPOINTS.artillery.y, oz = HARDPOINTS.artillery.z;
   aimDir(w.ship.aim, _dir);
   const v = T.artilleryShellSpeed;
   push(w, {
@@ -190,7 +191,7 @@ function updateRockets(w: World, input: Input, dt: number, T: Tuning) {
   // off alternating wing pods: a sideways shove, then the motor catches and it curves in
   const side = r.rocketSide;
   r.rocketSide = -side;
-  const ox = w.ship.pos.x + side * 2.3, oy = w.ship.pos.y - 0.35, oz = 1.2;
+  const ox = w.ship.pos.x + side * HARDPOINTS.rocketPod.x, oy = w.ship.pos.y + HARDPOINTS.rocketPod.y, oz = HARDPOINTS.rocketPod.z;
   aimDir(w.ship.aim, _dir);
   const v = T.rocketLaunchSpeed;
   push(w, {
