@@ -1,11 +1,38 @@
-// hud.ts — heads-up display: composition root (PLACEHOLDER flight readout; the
-// dev parts — tuning panel, telemetry — are mounted from ./dev).
+// ─────────────────────────────────────────────────────────────────────────────
+// hud.ts — the flight instruments: composition root.
+//
+// PERCEPTUAL layer, like the renderer and the audio: it reads the world and
+// reacts to GameEvents, and the sim never knows it exists. This file builds the
+// frame (layout.ts), mounts one small instrument per job into it, and fans
+// events and frames out to them — each one fenced, so a crash in the key strip
+// can never take the gunsight down with it.
+//
+// The rules every instrument follows:
+//   • read-only: nothing in here writes to the world
+//   • game-driven motion runs on SIM time (motion.ts), so it freezes on pause,
+//     crawls in slow motion and repeats exactly in the screenshot tool
+//   • the DOM is touched only when a value changed (dom.ts)
+//   • a rebuilt HUD (hot reload) picks everything up from the world alone
+// ─────────────────────────────────────────────────────────────────────────────
 import "./theme.ts";
 import type { GameEvent, World } from "../world.ts";
 import type { Tuning } from "../tuning.ts";
 import type { FrameView } from "../loop.ts";
-import type { Engine, ScreenPoint } from "../render/scene.ts";
+import type { Engine } from "../render/scene.ts";
 import type { HudPart } from "./part.ts";
+import { createLayout, type Instrument } from "./layout.ts";
+import { createReticle } from "./reticle.ts";
+import { createLockBox } from "./lockbox.ts";
+import { createStatus } from "./status.ts";
+import { createFlight } from "./flight.ts";
+import { createWeapons } from "./weapons.ts";
+import { createMission } from "./mission.ts";
+import { createHints } from "./hints.ts";
+import { createKeyStrip } from "./keystrip.ts";
+import { createTimeControl } from "./timecontrol.ts";
+import { createToasts } from "./toasts.ts";
+import { createCards } from "./cards.ts";
+import { createTouch } from "./touch.ts";
 import { createTuningPanel } from "./dev/tuning-panel.ts";
 import { createTelemetry } from "./dev/telemetry.ts";
 
@@ -19,43 +46,100 @@ export interface Hud {
 }
 
 export function createHud(parent: HTMLElement): Hud {
-  const el = document.createElement("pre");
-  el.style.cssText = "position:absolute;left:12px;top:10px;margin:0;font:12px var(--mono);white-space:pre";
-  const ret = document.createElement("div");
-  ret.style.cssText = "position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border:1.5px solid var(--primary);border-radius:50%";
-  const toastEl = document.createElement("pre");
-  toastEl.style.cssText = "position:absolute;right:12px;bottom:10px;margin:0;color:var(--warn);font:12px var(--mono);text-align:right";
-  parent.append(el, ret, toastEl);
-  const parts: HudPart[] = [createTuningPanel(parent), createTelemetry(parent)];
-  const pt: ScreenPoint = { x: 0, y: 0, visible: false };
-  let toastT = 0;
+  const layout = createLayout(parent);
+  const { slots, env } = layout;
+
+  // within a slot, instruments stack in the order they are created here
+  const toasts = createToasts(slots, env);
+  const instruments: Instrument[] = [
+    createReticle(slots, env),
+    createLockBox(slots, env),
+    createStatus(slots, env),
+    createFlight(slots, env),
+    createWeapons(slots, env),
+    createMission(slots, env),
+    createHints(slots, env),
+    createKeyStrip(slots, env),
+    createTimeControl(slots, env),
+    toasts,
+    createCards(slots, env),
+    createTouch(slots, env),
+  ];
+  // the dev lane's parts mount on the HUD root itself, above the instruments
+  const devParts: HudPart[] = [createTuningPanel(parent), createTelemetry(parent)];
+
+  const faults = new Map<string, number>();
+  const fault = (name: string, what: string, err: unknown) => {
+    const n = (faults.get(name) ?? 0) + 1;
+    faults.set(name, n);
+    if (n <= 2) console.error(`[hud:${name}] ${what} failed`, err);
+  };
+
+  let shown = true;
+  let epoch = -1;
+  let lastTime = 0;
+  let flushed = false;
+  const flush = () => {
+    for (const p of instruments) {
+      try { p.reset?.(); } catch (e) { fault(p.name, "reset", e); }
+    }
+  };
+
   return {
-    event(ev, w, T) { for (const p of parts) p.event?.(ev, w, T); },
-    frame(view, engine) {
-      const { w, T } = view;
-      parent.style.visibility = view.settings.hud ? "visible" : "hidden";
-      toastT -= view.frameDt;
-      if (toastT <= 0) toastEl.textContent = "";
-      if (engine) {
-        const d = T.reticleFarDist;
-        engine.project(w.ship.pos.x + Math.tan(w.ship.aim.x) * d, w.ship.pos.y + Math.tan(w.ship.aim.y) * d, d, pt);
-        ret.style.left = pt.x + "px"; ret.style.top = pt.y + "px";
+    event(ev, w, T) {
+      // the clock ran backwards: this is a new world (restart). Flush BEFORE its
+      // first events arrive, so the opening banner and hint are not wiped with the old state.
+      if (w.time < lastTime) { flush(); flushed = true; }
+      lastTime = w.time;
+      for (const p of instruments) {
+        if (!p.event) continue;
+        try { p.event(ev, w, T); } catch (e) { fault(p.name, `event ${ev.kind}`, e); }
       }
-      const g = w.weapons;
-      el.textContent =
-        `${w.mission.mode.toUpperCase()} ${w.mission.phase}  t=${w.mission.t.toFixed(1)}  score ${w.score}  x${w.combo.mult}\n` +
-        `SPD ${w.speed.toFixed(0)}  ENERGY ${(w.ship.energy * 100).toFixed(0)}%  SHIELD ${w.ship.shield.toFixed(0)}/${T.shieldMax}\n` +
-        `HEAT ${(g.heat * 100).toFixed(0)}%${g.overheated ? " OVERHEAT" : ""}  ARTY ${g.artilleryReload.toFixed(1)}s  ROCKETS ${g.rockets}  LOCK ${w.lock.locked ? "LOCKED" : (w.lock.progress * 100).toFixed(0) + "%"}\n` +
-        `${view.time.paused ? "PAUSED" : view.time.scale + "x"}  ${view.autopilot ? "AUTOPILOT" : view.meta.device}  fps ${view.clock.fps.toFixed(0)}  steps ${view.clock.stepsThisFrame}  enemies ${w.enemies.length}`;
-      for (const p of parts) p.frame(view, engine);
+      for (let i = 0; i < devParts.length; i++) {
+        const p = devParts[i];
+        if (!p.event) continue;
+        try { p.event(ev, w, T); } catch (e) { fault(`dev ${i}`, `event ${ev.kind}`, e); }
+      }
     },
-    toast(title, lines) {
-      toastEl.textContent = [title, ...(lines ?? [])].join("\n");
-      toastT = 4;
+
+    frame(view, engine) {
+      const on = view.settings.hud;
+      if (on !== shown) {
+        shown = on;
+        parent.style.visibility = on ? "" : "hidden";
+      }
+      if (view.epoch !== epoch) {
+        epoch = view.epoch;
+        if (!flushed) flush();
+      }
+      flushed = false;
+      lastTime = view.w.time;
+
+      if (on) {
+        const mode = view.w.mission.mode;
+        layout.update(mode === "sortie" || mode === "endless", view.meta.device, view.T.hudScale);
+        for (const p of instruments) {
+          try { p.frame(view, engine); } catch (e) { fault(p.name, "frame", e); }
+        }
+      }
+      for (let i = 0; i < devParts.length; i++) {
+        try { devParts[i].frame(view, engine); } catch (e) { fault(`dev ${i}`, "frame", e); }
+      }
     },
+
+    toast(title, lines, tone) {
+      toasts.push(title, lines, tone);
+    },
+
     dispose() {
-      for (const p of parts) p.dispose();
-      el.remove(); ret.remove(); toastEl.remove();
+      for (const p of instruments) {
+        try { p.dispose(); } catch (e) { fault(p.name, "dispose", e); }
+      }
+      for (let i = 0; i < devParts.length; i++) {
+        try { devParts[i].dispose(); } catch (e) { fault(`dev ${i}`, "dispose", e); }
+      }
+      layout.dispose();
+      parent.style.visibility = "";
     },
   };
 }

@@ -1,0 +1,94 @@
+/* touch.css — the on-screen controls: a stick bottom-left, buttons bottom-right.
+   Big, round, well apart; a ring around a button is its gauge (--v, 0..1). */
+
+.fi-pad { position: absolute; inset: 0; }
+.fi-pad [data-ui] { touch-action: none; }
+/* the buttons carry the weapon and thruster state, so the corner clusters make room */
+.fi[data-device="touch"].is-flying .fi-bl,
+.fi[data-device="touch"].is-flying .fi-br { display: none; }
+
+.fi-pad-stick {
+  position: absolute;
+  left: calc(var(--u) * 3.5);
+  bottom: calc(var(--u) * 3.5);
+  width: calc(var(--u) * 15);
+  height: calc(var(--u) * 15);
+  border: var(--hair) solid var(--strong);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(6, 12, 20, 0.15), rgba(6, 12, 20, 0.55));
+}
+.fi-pad-stick > i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 40%;
+  height: 40%;
+  margin: -20%;
+  border-radius: 50%;
+  background: rgba(143, 243, 255, 0.28);
+  border: var(--hair) solid var(--primary);
+  box-shadow: var(--glow);
+  will-change: transform;
+}
+
+.fi-pad-buttons {
+  position: absolute;
+  right: calc(var(--u) * 3);
+  bottom: calc(var(--u) * 3);
+  display: grid;
+  grid-template-columns: repeat(3, calc(var(--u) * 6.2));
+  grid-auto-rows: calc(var(--u) * 6.2);
+  grid-template-rows: calc(var(--u) * 2.6);
+  gap: calc(var(--u) * 1.1);
+}
+.fi-pad-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--u) * 0.3);
+  border: var(--hair) solid var(--strong);
+  border-radius: 50%;
+  background: var(--plate);
+  font: 700 calc(var(--u) * 0.88) / 1 var(--font);
+  letter-spacing: 0.1em;
+  text-shadow: none;
+  color: var(--primary);
+}
+.fi-pad-btn > span { color: var(--ink); }
+.fi-pad-btn > b { font: 700 calc(var(--u) * 0.9) / 1 var(--mono); }
+.fi-pad-btn:active, .fi-pad-btn.is-lit { background: rgba(143, 243, 255, 0.3); border-color: var(--ink); }
+/* the gauge ring */
+.fi-pad-btn::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--u) * -0.45);
+  border-radius: 50%;
+  background: conic-gradient(currentColor calc(var(--v, 0) * 360deg), transparent 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - var(--u) * 0.32), #000 calc(100% - var(--u) * 0.3));
+  mask: radial-gradient(farthest-side, transparent calc(100% - var(--u) * 0.32), #000 calc(100% - var(--u) * 0.3));
+}
+
+.fi-pad-btn--pause { grid-column: 3; grid-row: 1; border-radius: 999px; font-size: calc(var(--u) * 0.74); }
+.fi-pad-btn--pause::before { display: none; }
+.fi-pad-btn--rolll { grid-column: 1; grid-row: 2; }
+.fi-pad-btn--rollr { grid-column: 2; grid-row: 2; }
+.fi-pad-btn--boost { grid-column: 3; grid-row: 2; }
+.fi-pad-btn--arty { grid-column: 1; grid-row: 3; }
+.fi-pad-btn--rocket { grid-column: 2; grid-row: 3; }
+.fi-pad-btn--brake { grid-column: 3; grid-row: 3; }
+.fi-pad-btn--gun { grid-column: 2 / span 2; grid-row: 4; border-radius: 999px; font-size: calc(var(--u) * 1.1); }
+.fi-pad-btn--gun::before { border-radius: 999px; -webkit-mask: none; mask: none; inset: auto calc(var(--u) * 1.6) calc(var(--u) * 0.9); height: calc(var(--u) * 0.4); background: linear-gradient(90deg, currentColor calc(var(--v, 0) * 100%), var(--faint) 0); }
+
+@media (max-aspect-ratio: 3/4) {
+  .fi-pad-stick { left: calc(var(--u) * 1.2); bottom: calc(var(--u) * 2.5); width: calc(var(--u) * 12); height: calc(var(--u) * 12); }
+  .fi-pad-buttons {
+    right: calc(var(--u) * 1.2);
+    bottom: calc(var(--u) * 2.5);
+    grid-template-columns: repeat(3, calc(var(--u) * 4.9));
+    grid-auto-rows: calc(var(--u) * 4.9);
+    gap: calc(var(--u) * 0.8);
+  }
+  .fi-pad-btn { font-size: calc(var(--u) * 0.72); letter-spacing: 0.04em; }
+}

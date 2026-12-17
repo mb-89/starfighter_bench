@@ -14,7 +14,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Bump when the shape of World changes; a persisted world of another version is discarded. */
-export const WORLD_VERSION = 4;
+export const WORLD_VERSION = 6;
 
 export interface Vec2 { x: number; y: number; }
 export interface Vec3 { x: number; y: number; z: number; }
@@ -151,25 +151,49 @@ export interface Asteroid {
   hp: number;
   alive: boolean;
   seed: number; // 0..1 → shape variant + spin for the renderer
+  parentId: number | null; // a fragment riding inside a bigger rock until gunfire cracks that rock open (null = free)
 }
 
 // ── The frigate (sortie finale) ─────────────────────────────────────────────
 export type BossState = "arriving" | "turrets" | "core" | "dying" | "leaving";
 
+/** The beats of one core cycle (state "core"). The shutters only open because the lance is about to fire. */
+export type BossBeat = "sealed" | "charging" | "firing" | "venting" | "closing";
+
+// How the lance moves once it fires (systems/boss.ts):
+// rake   : horizontal cuts across the whole box, each at the altitude you held when its aim locked
+// pillar : vertical chops through the box, each down the column you held when its aim locked
+// hound  : strikes the spot you were on, then hunts you — slower than the ship flies
+export type BossSweep = "rake" | "pillar" | "hound";
+
 export interface Boss {
+  id: number; // the hull's own id: the parentId of every part that rides it
   pos: Vec3; // hull origin in rail space
   prev: Vec3;
   state: BossState;
   stateT: number; // seconds in the current state
+  fightT: number; // seconds of fight so far (the arrival does not count): T.bossTimeout runs on this
   shutter: number; // 0 = core sealed … 1 = core fully exposed
   prevShutter: number;
+  beat: BossBeat; // where the core cycle stands (state "core" only)
+  beatT: number; // seconds in the current beat
+  cycle: number; // attack-cycle counter
+  sweep: BossSweep; // the lance pattern of this cycle
+  stroke: number; // firing: which leg of the pattern (even = cutting, odd = parked outside the box, re-aiming)
   beamCharge: number; // 0..1 telegraph before the lance fires
   beamOn: boolean; // the lance is live
-  beamX: number; // lance lateral position in the movement box (sweeps)
+  beamLocked: boolean; // the aim has stopped following the ship: the next cut is committed
+  beamX: number; // where the lance meets the plane of the movement box (telegraph while charging)
   beamY: number;
   prevBeamX: number;
   prevBeamY: number;
-  cycle: number; // attack-cycle counter
+  beamFromX: number; // where the current leg of the sweep began
+  beamFromY: number;
+  beamToX: number; // where it is headed: the far end of this cut, the start of the next, or (hound) the spot it hunts
+  beamToY: number;
+  fireCd: number; // seconds until the hull's next shot (turret volley, orb fan; dying: next secondary explosion)
+  volley: number; // volleys and fans fired so far (picks the turret pair and the pattern)
+  burst: number; // shots left in the volley in progress
   coreId: number;
   turretIds: number[];
 }
@@ -198,11 +222,14 @@ export interface MissionStats {
 export interface Mission {
   mode: MissionMode;
   t: number; // seconds since the current mode began
+  clock: number; // script position in seconds AT CRUISE SPEED: the range is a place, so boost runs it faster and brake slower
+  seed: number; // fixed per sortie: every layout choice (formations, mine clusters, the debris lane) derives from it
+  hints: number; // bit set of the hints this sortie has already shown
   cursor: number; // next entry of the sortie script
   phase: string; // current phase label ("FIRST CONTACT", "DEBRIS FIELD", …)
-  loop: number; // endless: how many times the script has wrapped
-  fieldUntil: number; // mission time until which the debris field keeps spawning
-  fieldCarry: number; // distance accumulator for debris spawning
+  loop: number; // how many times the script has wrapped (endless, and the attract loop behind the title)
+  fieldUntil: number; // mission time until which the debris field keeps seeding (while t < fieldUntil, rocks are on their way)
+  fieldCarry: number; // how far down the range the debris field has been seeded (−1 while it is closed)
   complete: boolean;
   rank: string; // "", or "S" | "A" | "B" | "C" once debriefed
   stats: MissionStats;
@@ -381,6 +408,9 @@ export function createWorld(seed = 0x5f3759df): World {
     mission: {
       mode: "title",
       t: 0,
+      clock: 0,
+      seed: seed >>> 0 || 1,
+      hints: 0,
       cursor: 0,
       phase: "",
       loop: 0,

@@ -6,20 +6,25 @@
 // tuning edit: the scene is rebuilt, the world is untouched).
 //
 // Everything you see is a LAYER (layer.ts) in its own file. This file only:
-//   • creates the WebGL renderer, the scene, the camera and the lights
+//   • creates the WebGL renderer, the scene and the camera
 //   • works out the ship's interpolated pose once per frame
 //   • runs the layers — each one fenced, so a crash in one never blanks the rest
 //   • hands the HUD a way to project world points to screen pixels
+//
+// THE STAGE is the part of the picture that is always there, whatever is flying
+// through it: the camera (camera.ts), the light and haze (stage/lighting.ts), the
+// sky, the dust and the rocks, and the HDR chain every pixel leaves through
+// (post.ts). The models and the effects are mounted on top of it.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import * as THREE from "three";
 import type { GameEvent, World, Vec3 } from "../world.ts";
 import type { Tuning } from "../tuning.ts";
 import type { FrameView } from "../loop.ts";
-import { lerp, SUN_DIR, type Layer, type RenderCtx, type ShipPose } from "./layer.ts";
-import { PAL } from "../palette.ts";
+import { lerp, type Layer, type RenderCtx, type ShipPose } from "./layer.ts";
 import { createPost } from "./post.ts";
 import { createCameraRig } from "./camera.ts";
+import { createLighting } from "./stage/lighting.ts";
 import { createFx } from "./fx.ts";
 import { createSky } from "./sky.ts";
 import { createDust } from "./dust.ts";
@@ -64,7 +69,7 @@ export function createEngine(parent: HTMLElement): Engine {
   parent.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(68, 1, 0.5, 6000);
+  const camera = new THREE.PerspectiveCamera(68, 1, 0.5, 4000);
 
   // ── resources + cosmetic randomness ──
   const owned: { dispose(): void }[] = [];
@@ -96,17 +101,10 @@ export function createEngine(parent: HTMLElement): Engine {
     random,
   } as unknown as RenderCtx; // rig / post / fx are attached just below, before any other layer is built
 
-  // ── lights: a hard warm sun ahead-left, a cool key from over the camera's shoulder, sky fill ──
-  const sun = new THREE.DirectionalLight(PAL.sun, 2.4);
-  sun.position.set(SUN_DIR.x, SUN_DIR.y, SUN_DIR.z).multiplyScalar(100);
-  const key = new THREE.DirectionalLight(0xcfe6ff, 1.6);
-  key.position.set(40, 70, 90);
-  const fill = new THREE.HemisphereLight(0x6fb6d6, 0x2b1747, 0.6);
-  scene.add(sun, key, fill);
-
-  // ── layers, in draw-preparation order (the camera first: later layers billboard against it) ──
-  // Each layer gets its own group to build into, so `?hide=fx,dust` (comma-separated
+  // ── layers ──
+  // Each drawn layer gets its own group to build into, so `?hide=fx,dust` (comma-separated
   // layer names) can switch any of them off: look-dev, screenshots, hunting a frame-rate thief.
+  // A hidden layer is neither drawn nor run.
   const hidden = new Set((new URLSearchParams(location.search).get("hide") ?? "").split(",").filter(Boolean));
   const mount = <L extends Layer>(name: string, make: (c: RenderCtx) => L): L => {
     const group = new THREE.Group();
@@ -118,15 +116,17 @@ export function createEngine(parent: HTMLElement): Engine {
     return layer;
   };
 
+  // the three services every other layer may call are attached to the context first
   const post = createPost(ctx);
   ctx.post = post;
   const rig = createCameraRig(ctx);
   ctx.rig = rig;
   const fx = mount("fx", createFx);
   ctx.fx = fx;
-  const layers: Layer[] = [
-    rig,
-    createSky(ctx),
+
+  // in draw-preparation order: the camera first (later layers billboard against it), the HDR chain last
+  const drawn: Layer[] = [
+    mount("sky", createSky),
     mount("dust", createDust),
     mount("rocks", createRocks),
     mount("frigate", createFrigate),
@@ -135,8 +135,8 @@ export function createEngine(parent: HTMLElement): Engine {
     mount("projectiles", createProjectiles),
     fx,
     mount("events", createChoreography),
-    post,
-  ].filter((l) => !hidden.has(l.name));
+  ];
+  const layers: Layer[] = [rig, createLighting(scene), ...drawn.filter((l) => !hidden.has(l.name)), post];
 
   // ── fences ──
   const faults = new Map<string, number>();

@@ -40,6 +40,7 @@ export const PAL = {
   rocketFlame: 0xffa04a,
   rocketSmoke: 0xa7b0bb,
   shield: 0x7fe8ff,
+  hurt: 0xff3a2c, // the red that burns at the frame edge when you are hit
 
   // ── enemy ──
   enemyHull: 0x262932,

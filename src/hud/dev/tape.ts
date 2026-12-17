@@ -1,0 +1,165 @@
+// tape.ts — the paper in a strip-chart recorder.
+//
+// One value per pixel column of SIM time, per channel. Recording against sim
+// time (not against frames) is what keeps the strips honest: they stand still
+// while the game is paused, crawl in slow motion, and a response curve comes out
+// the same width on a 60 Hz display as on a 240 Hz one. Frames that land in the
+// same column overwrite each other (the newest wins); a frame that skips columns
+// rules a straight line across the gap; and a step BACK in time (the rewind key,
+// a lap of the replay loop) winds the paper back to that moment instead of
+// tearing it off, so a response curve can be scrubbed to and fro.
+//
+// Everything is allocated once, up front: writing a sample and tracing a channel
+// create no garbage, so the recorder can stay on while you chase a hitch.
+
+/** Columns kept per channel (a power of two). A strip is never wider than this many pixels. */
+const CAPACITY = 1024;
+const MASK = CAPACITY - 1;
+
+type Pen = CanvasRenderingContext2D;
+
+export interface Tape {
+  /** The sample being taken: fill it in, then write(). */
+  readonly now: Float32Array;
+  /** Start afresh: `columns` pixel columns spanning `seconds` of sim time. */
+  setup(columns: number, seconds: number): void;
+  clear(): void;
+  /**
+   * Record `now` at `simTime`. An earlier time than the last one winds the paper back to it;
+   * a time off either end of what is recorded starts a fresh sheet.
+   * False if the paper did not change (the same instant, the same values).
+   */
+  write(simTime: number): boolean;
+  /** Add channel `ch` to the current path as a line across a box: `lo`..`hi` runs bottom to top, the newest sample sits on the right edge. */
+  line(pen: Pen, ch: number, lo: number, hi: number, x: number, y: number, w: number, h: number): void;
+  /** The same line, closed down to the value `base`: a shape to fill. */
+  area(pen: Pen, ch: number, lo: number, hi: number, base: number, x: number, y: number, w: number, h: number): void;
+  /** Add a small square at the newest sample of channel `ch`: the pen that is drawing the line. */
+  tip(pen: Pen, ch: number, lo: number, hi: number, x: number, y: number, w: number, h: number): void;
+  /** Add a block `h` tall over every run of columns in which flag channel `ch` is set. */
+  flags(pen: Pen, ch: number, x: number, y: number, w: number, h: number): void;
+  /** Add a vertical rule at every whole second of sim time. */
+  seconds(pen: Pen, x: number, y: number, w: number, h: number): void;
+}
+
+export function createTape(channels: number): Tape {
+  const data: Float32Array[] = [];
+  for (let c = 0; c < channels; c++) data.push(new Float32Array(CAPACITY));
+  const now = new Float32Array(channels);
+  const last = new Float32Array(channels); // the sample before `now`: the other end of a ruled gap
+  let columns = 1;
+  let perSecond = 1;
+  let head = -1; // absolute index of the newest column; -1 = blank paper
+  let filled = 0;
+
+  function clear() {
+    head = -1;
+    filled = 0;
+  }
+
+  return {
+    now,
+    clear,
+
+    setup(cols, seconds) {
+      columns = Math.max(1, Math.min(CAPACITY, Math.floor(cols)));
+      perSecond = columns / Math.max(0.1, seconds);
+      clear();
+    },
+
+    write(simTime) {
+      const col = Math.floor(simTime * perSecond);
+      let changed = false;
+      if (head < 0 || col - head >= columns || col <= head - filled) {
+        // the first sample, or the clock jumped clean off the paper: a fresh sheet
+        head = col;
+        filled = 1;
+        for (let c = 0; c < channels; c++) data[c][col & MASK] = now[c];
+        changed = true;
+      } else if (col < head) {
+        // a step back along the same flight: everything up to that moment is still on the paper
+        filled -= head - col;
+        head = col;
+        for (let c = 0; c < channels; c++) data[c][col & MASK] = now[c];
+        changed = true;
+      } else if (col === head) {
+        const i = col & MASK;
+        for (let c = 0; c < channels; c++) {
+          if (data[c][i] !== now[c]) { data[c][i] = now[c]; changed = true; }
+        }
+      } else {
+        const span = col - head;
+        for (let k = 1; k <= span; k++) {
+          const f = k / span;
+          const i = (head + k) & MASK;
+          for (let c = 0; c < channels; c++) data[c][i] = last[c] + (now[c] - last[c]) * f;
+        }
+        filled = Math.min(columns, filled + span);
+        head = col;
+        changed = true;
+      }
+      last.set(now);
+      return changed;
+    },
+
+    line(pen, ch, lo, hi, x, y, w, h) {
+      const d = data[ch];
+      const n = Math.min(filled, w);
+      const k = h / (hi - lo);
+      for (let i = n - 1; i >= 0; i--) {
+        const v = d[(head - i) & MASK];
+        const py = y + h - ((v < lo ? lo : v > hi ? hi : v) - lo) * k;
+        if (i === n - 1) pen.moveTo(x + w - 0.5 - i, py);
+        else pen.lineTo(x + w - 0.5 - i, py);
+      }
+    },
+
+    area(pen, ch, lo, hi, base, x, y, w, h) {
+      const d = data[ch];
+      const n = Math.min(filled, w);
+      if (n < 1) return;
+      const k = h / (hi - lo);
+      const floor = y + h - (base - lo) * k;
+      pen.moveTo(x + w - n, floor);
+      for (let i = n - 1; i >= 0; i--) {
+        const v = d[(head - i) & MASK];
+        pen.lineTo(x + w - 0.5 - i, y + h - ((v < lo ? lo : v > hi ? hi : v) - lo) * k);
+      }
+      pen.lineTo(x + w, floor);
+      pen.closePath();
+    },
+
+    tip(pen, ch, lo, hi, x, y, w, h) {
+      if (head < 0) return;
+      const v = data[ch][head & MASK];
+      const py = y + h - (((v < lo ? lo : v > hi ? hi : v) - lo) * h) / (hi - lo);
+      pen.rect(x + w - 2, Math.round(py) - 1.5, 3, 3);
+    },
+
+    flags(pen, ch, x, y, w, h) {
+      const d = data[ch];
+      const n = Math.min(filled, w);
+      let run = 0; // columns in the run being gathered (it ends at column i + 1)
+      for (let i = n - 1; i >= -1; i--) {
+        const set = i >= 0 && d[(head - i) & MASK] >= 0.5;
+        if (set) run++;
+        else if (run > 0) {
+          pen.rect(x + w - 1 - (i + run), y, run, h);
+          run = 0;
+        }
+      }
+    },
+
+    seconds(pen, x, y, w, h) {
+      if (head < 0) return;
+      const right = (head + 1) / perSecond; // sim time at the right edge of the paper
+      const left = right - w / perSecond;
+      for (let s = Math.ceil(left); s <= right; s++) {
+        const px = Math.round(x + w - (right - s) * perSecond) - 0.5;
+        if (px < x) continue;
+        pen.moveTo(px, y);
+        pen.lineTo(px, y + h);
+      }
+    },
+  };
+}

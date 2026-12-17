@@ -68,10 +68,13 @@ export const TUNING = {
   camDistance: 15, // behind the ship
   camHeight: 4.2, // above the ship
   camLerp: 8.0, // follow snappiness
+  camLookAhead: 45, // the lens points at the nose line this far ahead (more = ship sits lower in the frame)
   fovBase: 68,
   fovBoostKick: 12, // added FOV at full boost (sells speed)
   fovBrakePinch: 5, // removed FOV at full brake
   fovResponse: 5.0,
+  camBoostDolly: 2.6, // the camera falls back this far at full boost
+  camBrakeDolly: 1.6, // and creeps in this far at full brake
   camLateralLead: 0.35, // camera drifts opposite to ship offset (parallax)
   camAimLook: 0.35, // how much the camera looks toward where the nose points
   camRollFollow: 0.12, // fraction of the ship's bank the horizon leans with
@@ -126,9 +129,9 @@ export const TUNING = {
   dartSpacing: 6.5, // gap between neighbours in a formation
   enemyDriftAmp: 8, // how much darts weave
   enemyDriftFreq: 1.3,
-  dartBreakZ: 44, // this close, a formation splits around you instead of ramming
+  dartBreakTime: 0.5, // seconds before it would reach you that a formation splits around you instead of ramming
   dartBreakAccel: 100, // how hard they peel off (u/s²)
-  dartDiveZ: 150, // late-sortie divers leave the formation here and come straight for you
+  dartDiveZ: 170, // late-sortie divers leave the formation here and come straight for you
   dartDiveTurn: 22, // sideways speed a diver can correct with (u/s): shoot it, or outrun it
   dartFireZ: 180, // late-sortie shooters loose their single bolt inside this range
   strikerHp: 4, // one rocket's worth
@@ -158,7 +161,7 @@ export const TUNING = {
   orbSpeed: 70,
   enemyFireRateScale: 1.0, // global multiplier on how often enemies shoot
   enemyFireMinZ: 45, // nobody fires from closer than this, or from behind you
-  enemyBoltCap: 14, // enemies hold fire while this many of their shots are in flight
+  enemyBoltCap: 14, // drones hold fire rather than put more shots than this in the air at once
 
   // ── Debris field ──
   asteroidEveryMeters: 6, // one rock per this much travel while the field is active
@@ -173,12 +176,32 @@ export const TUNING = {
 
   // ── The frigate (sortie finale) ──
   bossHoldZ: 150, // where it parks
+  bossJumpZ: 620, // where it drops out of its jump, far up the rail
+  bossArriveTime: 3.2, // seconds to brake from the jump point to the hold (armoured, guns cold)
+  bossSwayX: 6, // how far the hull drifts side to side while it fights…
+  bossSwayY: 2.5, // …and up and down
+  bossSwayPeriod: 9, // seconds per side-to-side drift
   bossTurretHp: 8,
-  bossCoreHp: 46,
+  bossVolleyEvery: 1.2, // quiet seconds between turret volleys (upper pair, lower pair, upper…)
+  bossVolleyBurst: 3, // bolts per turret in a volley
+  bossVolleyGap: 0.12, // seconds between one turret's bolts
+  bossCoreHp: 120, // about one full heat bar of gatling on target: a clean pilot cracks it in one cycle, most need two
+  bossShutterTime: 0.9, // seconds the shutters take to slide open or shut
+  bossShutterOpen: 0.5, // how far open (0..1) before shots reach the core
+  bossSealedTime: 2.2, // core cycle: seconds sealed between lance attacks (orb fans)
+  bossOrbEvery: 0.75, // seconds between orb fans while sealed (the last one always lands before the lance locks)
+  bossOrbCount: 5, // orbs per fan
+  bossOrbSpread: 8, // gap between neighbouring orbs when the fan reaches you
   bossBeamCharge: 1.6, // seconds of telegraph
+  bossBeamLock: 0.6, // share of the telegraph after which the aim stops following you
   bossBeamTime: 2.2, // seconds the lance sweeps
   bossBeamRadius: 3.2,
+  bossBeamChase: 20, // how fast the lance hunts you in the hound sweep (the ship tops out near 31)
+  bossVentTime: 2.6, // seconds the shutters stay open after the lance: the window to punish
   bossTimeout: 34, // seconds before it jumps out if you can't crack it
+  bossLeaveTime: 2.6, // seconds it takes to pull away once it gives up
+  bossDeathTime: 2.0, // sim-seconds of secondary explosions before the hull goes
+  bossTimeScore: 150, // kill bonus per second left on the timeout clock
 
   // ── Mission / scoring ──
   missionMode: "sortie" as "sortie" | "endless" | "sandbox", // "endless" = waves loop forever, no debrief; "sandbox" = an empty range
@@ -196,7 +219,7 @@ export const TUNING = {
   turretScore: 600,
   coreScore: 5000,
   rankParScore: 60000, // the score that earns full marks
-  rankParTime: 105, // the sortie time (s) that earns full marks; boosting gets you there
+  rankParTime: 100, // the sortie time (s) that earns full marks; boosting gets you there
   rankS: 88, // grade points (0–100) each rank asks for
   rankA: 70,
   rankB: 48,
@@ -212,10 +235,28 @@ export const TUNING = {
 
   // ── Look (renderer) ──
   bloomStrength: 0.85, // how hard the hot stuff glows
-  bloomRadius: 0.6,
+  bloomRadius: 0.6, // 0 = a tight halo around the light, 1 = a wide haze
   bloomThreshold: 1.0, // only light brighter than this blooms (lit hulls stay under it; glows sit far above)
   exposure: 1.0,
+  sunLight: 2.3, // the warm hard light from ahead-left: rims and glints
+  keyLight: 2.4, // the cool light from over the camera's shoulder: what the player sees of a hull
+  fillLight: 0.8, // sky above and nebula below: colour in the shadows (a white hull must stay under 1.0)
+  vignette: 0.3, // how far the corners of the frame fall off (0 = none)
+  filmGrain: 1.0, // fine animated grain (0 = clean; it also keeps the dark sky from banding)
+  lensFringe: 1.0, // colour split at the frame edge: faint at rest, rises with boost and on a hit (0 = off)
+  speedBlur: 1.0, // radial smear at the frame edge at full boost (0 = off)
+  hazeStart: 0.5, // distance haze begins at this fraction of enemySpawnZ and is total just past it
+  skyDrift: 1.0, // how far the sky wheels about the sun over a sortie (1 = about 13 degrees in 100 s, 0 = fixed)
+  dynamicResolution: true, // render fewer pixels when frames run long, give them back when there is headroom
   showSpeedLines: true, // dust streaks that sell the speed
+
+  // ── Effects (particles, trails, impact feedback) ──
+  fxDensity: 1.0, // particle count multiplier (0.4 = lean … 1 = full)
+  fxScreenFlash: 1.0, // strength of full-screen flashes (0 = none)
+  fxImpactShake: 1.0, // camera shake and recoil from weapons and impacts (on top of camShake / camRecoil)
+  tracerLength: 15, // gatling streak length (world units)
+  tracerWidth: 0.5, // gatling streak thickness
+  exhaustLength: 1.0, // engine trail length multiplier
 
   // ── HUD ──
   reticleNearDist: 45, // the two aiming rings sit this far down the nose line…
@@ -232,6 +273,20 @@ export const TUNING = {
   masterVolume: 0.8,
   sfxVolume: 1.0,
   musicVolume: 0.55,
+  weaponVolume: 1.0, // your guns: gatling, artillery launch, rockets
+  pingVolume: 1.0, // the artillery casing ping — the signature sound
+  blastVolume: 1.0, // explosions, kills, hits
+  threatVolume: 1.0, // enemy fire, near misses, the frigate
+  engineVolume: 1.0, // engine, boost roar, wind, retros, barrel roll
+  cockpitVolume: 1.0, // lock tones, alarms, chimes, interface
+  audioTapeDepth: 0.6, // how far pitch follows the time scale (1 = true tape speed, 0 = not at all)
+  audioPauseStop: 0.35, // seconds the tape takes to stop when you pause
+  audioDuck: 0.45, // how far the score dips under the big hits (0 = never)
+  audioStereoWidth: 1.0, // how wide off-axis sounds sit (0 = mono)
+  audioDistance: 1.0, // how fast far-off sounds fade and dull (0 = everything is close)
+  autopilotHush: 0.4, // sound-effect level while the autopilot flies (title card, tabbed away)
+  musicTempo: 112, // beats per minute of the score
+  musicReact: 1.0, // how hard the score follows the fight (0 = it stays calm)
 
   // ── Feel debug ──
   stickDeadzone: 0.12,
@@ -244,6 +299,9 @@ export const TUNING = {
   // minimum input-to-photon latency (can micro-stutter if refresh != 60/120).
   // Toggle it while flying and feel the difference — this is a taste call.
   interpolate: true,
+
+  // ── Telemetry (G: the feel graphs) ──
+  telemetrySeconds: 5, // sim-seconds across each strip chart (shorter = zoom in on a response)
 };
 
 export type Tuning = typeof TUNING;

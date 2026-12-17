@@ -1,0 +1,123 @@
+/* notices.css — the small things that speak up and step aside: control hints,
+   the time-control chips, the sim-stats line, toasts. */
+
+/* ── control hint ── */
+.fi-hint {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.9);
+  margin-bottom: calc(var(--u) * 1.6);
+  padding: calc(var(--u) * 0.7) calc(var(--u) * 1.4);
+  --k: calc(var(--u) * 2.5);
+  background: var(--plate);
+  border-top: var(--hair) solid var(--strong);
+  border-bottom: var(--hair) solid var(--strong);
+  will-change: transform, opacity;
+}
+.fi-hint-verb, .fi-hint-what {
+  font: 700 calc(var(--u) * 1.15) / 1 var(--font);
+  letter-spacing: 0.2em;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.fi-hint-verb { color: var(--primary); }
+.fi-hint-verb:empty, .fi-hint-note:empty { display: none; }
+.fi-hint-keys { display: flex; align-items: center; gap: calc(var(--u) * 0.45); }
+.fi-hint-note {
+  padding-left: calc(var(--u) * 0.9);
+  border-left: var(--hair) solid var(--line);
+  font: 400 calc(var(--u) * 0.9) / 1 var(--font);
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  color: var(--primary);
+}
+/* you did it */
+.fi-hint[data-state="done"] { border-color: var(--good); box-shadow: 0 0 calc(var(--u) * 1.2) rgba(125, 255, 184, 0.35); }
+.fi-hint[data-state="done"] .fi-hint-what { color: var(--good); }
+
+/* ── time control: chips under the clock ── */
+.fi-time { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: calc(var(--u) * 0.8); --k: calc(var(--u) * 1.5); }
+.fi-chip {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.6);
+  height: calc(var(--u) * 2.1);
+  padding: 0 calc(var(--u) * 0.9);
+  font: 700 calc(var(--u) * 0.8) / 1 var(--font);
+  letter-spacing: 0.16em;
+  white-space: nowrap;
+  background: var(--plate);
+  border-left: calc(var(--hair) * 2.5) solid currentColor;
+}
+.fi-chip > b { font-weight: 700; letter-spacing: 0.2em; }
+.fi-chip > span { color: var(--ink); opacity: 0.85; font-weight: 400; }
+.fi-chip-lap { width: calc(var(--u) * 5); height: calc(var(--u) * 0.4); }
+.fi-time:not(:has(> .fi-chip:not([hidden]))) { display: none; }
+
+/* ── sim statistics ── */
+.fi-stats {
+  font: 400 calc(var(--u) * 0.74) / 1 var(--mono);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  min-height: calc(var(--u) * 0.74);
+}
+
+/* ── toasts ── */
+.fi-toasts { display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--u) * 0.6); }
+.fi-toast {
+  position: relative;
+  overflow: hidden;
+  min-width: calc(var(--u) * 14);
+  max-width: calc(var(--u) * 30);
+  padding: calc(var(--u) * 0.75) calc(var(--u) * 1.1) calc(var(--u) * 0.85) calc(var(--u) * 1);
+  background: var(--plate);
+  border-left: calc(var(--hair) * 2.5) solid currentColor;
+  text-shadow: none;
+  animation: fi-toast-in 0.26s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  transition: opacity 0.28s ease, transform 0.28s ease;
+}
+.fi-toast.is-out { opacity: 0; transform: translateX(calc(var(--u) * -1.5)); }
+.fi-toast-title { font: 700 calc(var(--u) * 0.95) / 1.15 var(--font); letter-spacing: 0.12em; }
+.fi-toast-line { margin-top: calc(var(--u) * 0.45); font: 400 calc(var(--u) * 0.86) / 1.2 var(--mono); color: var(--ink); opacity: 0.9; }
+/* a tuning change: key, the old number struck out, the new one lit */
+.fi-toast-diff { display: flex; align-items: baseline; gap: calc(var(--u) * 0.7); opacity: 1; }
+.fi-toast-key { margin-right: auto; padding-right: calc(var(--u) * 1.2); color: var(--ink); }
+.fi-toast-diff > s { color: var(--dim); text-decoration-thickness: var(--hair); }
+.fi-toast-diff > i { font-style: normal; color: var(--dim); }
+.fi-toast-diff > b { font-weight: 700; color: var(--good); animation: fi-toast-new 0.5s ease-out 0.12s both; }
+/* time left */
+.fi-toast-life {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--hair);
+  background: currentColor;
+  opacity: 0.6;
+  transform-origin: 0 50%;
+  animation: fi-toast-life linear both;
+}
+/* a reload that landed: one bright pass across the plate */
+.fi-toast[data-tone="ready"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, rgba(125, 255, 184, 0) 35%, rgba(125, 255, 184, 0.3) 50%, rgba(125, 255, 184, 0) 65%);
+  transform: translateX(-100%);
+  animation: fi-toast-sweep 0.7s ease-out 0.08s both;
+}
+
+@keyframes fi-toast-in { from { opacity: 0; transform: translateX(calc(var(--u) * -2)); } }
+@keyframes fi-toast-life { to { transform: scaleX(0); } }
+@keyframes fi-toast-sweep { to { transform: translateX(100%); } }
+@keyframes fi-toast-new { from { color: #fff; text-shadow: 0 0 calc(var(--u) * 0.9) rgba(125, 255, 184, 0.95); } }
+
+@media (max-aspect-ratio: 3/4) {
+  .fi-stats { white-space: normal; text-align: center; line-height: 1.5; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fi-toast, .fi-toast-diff > b, .fi-toast[data-tone="ready"]::after { animation: none; }
+  .fi-toast[data-tone="ready"]::after { display: none; }
+  .fi-toast-life { display: none; }
+  .fi-toast { transition: none; }
+}
