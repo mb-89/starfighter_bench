@@ -90,17 +90,51 @@ const codeToAction = new Map<string, ActionId>();
 for (const a of ACTIONS) for (const c of KEY_BINDINGS[a]) codeToAction.set(c, a);
 
 // ── Module state ────────────────────────────────────────────────────────────
-const keys = new Set<string>();
-const latched = { artillery: false, rocket: false, rollL: false, rollR: false };
-const frameEdge = { any: false, pause: false, confirm: false };
-const padPrev: boolean[] = [];
-const touch = { x: 0, y: 0, gatling: false, boost: false, brake: false };
-let padIndex = -1;
-let device: Device = "keyboard";
-let idle = 0;
-let focused = true;
-let gamepadBlocked = false;
-let wired = false;
+// Parked on globalThis, like the store: a hot reload of THIS file (new bindings,
+// a new dead-zone curve) keeps the keys that are physically down, the latches
+// and the window listeners. Those are attached once per page and call through
+// `S.on`, which every evaluation of this module re-points at the newest code.
+interface Handlers {
+  keydown(e: KeyboardEvent): void;
+  keyup(e: KeyboardEvent): void;
+  pointerdown(e: PointerEvent): void;
+  blur(): void;
+  focus(): void;
+  visibility(): void;
+  beforeunload(e: BeforeUnloadEvent): void;
+}
+interface InputState {
+  keys: Set<string>;
+  latched: { artillery: boolean; rocket: boolean; rollL: boolean; rollR: boolean };
+  frameEdge: { any: boolean; pause: boolean; confirm: boolean };
+  padPrev: boolean[];
+  touch: { x: number; y: number; gatling: boolean; boost: boolean; brake: boolean };
+  layoutLabels: Map<string, string>;
+  padIndex: number;
+  device: Device;
+  idle: number;
+  focused: boolean;
+  gamepadBlocked: boolean;
+  wired: boolean;
+  on: Handlers | null;
+}
+const anchor = globalThis as unknown as { __starfighterInput?: InputState };
+const S: InputState = (anchor.__starfighterInput ??= {
+  keys: new Set<string>(),
+  latched: { artillery: false, rocket: false, rollL: false, rollR: false },
+  frameEdge: { any: false, pause: false, confirm: false },
+  padPrev: [],
+  touch: { x: 0, y: 0, gatling: false, boost: false, brake: false },
+  layoutLabels: new Map<string, string>(),
+  padIndex: -1,
+  device: "keyboard",
+  idle: 0,
+  focused: true,
+  gamepadBlocked: false,
+  wired: false,
+  on: null,
+});
+const { keys, latched, frameEdge, padPrev, touch, layoutLabels } = S;
 let tuneDeadzone = 0.12;
 let tuneCurve = 1.35;
 
@@ -134,13 +168,22 @@ function keyHeld(a: ActionId): boolean {
   return false;
 }
 
-/** Attach the window listeners. Call once per page (main.ts guards this across hot reloads). */
-export function initInput(): void {
-  if (wired) return;
-  wired = true;
+// Alt-tabbing away with a key down would leave it "stuck": drop everything.
+function dropAll(): void {
+  keys.clear();
+  touch.x = touch.y = 0;
+  touch.gatling = touch.boost = touch.brake = false;
+}
 
-  window.addEventListener("keydown", (e) => {
+const handlers: Handlers = {
+  keydown(e) {
     if (isTypingTarget(e.target)) return;
+    if (e.code === "Enter" && !e.repeat) {
+      frameEdge.confirm = true;
+      frameEdge.any = true;
+      S.idle = 0;
+      return;
+    }
     const action = codeToAction.get(e.code);
     if (!action) return;
     // Space scrolls, Ctrl+S saves, Ctrl+D bookmarks… none of that mid-dogfight.
@@ -148,8 +191,8 @@ export function initInput(): void {
     if (!e.metaKey) e.preventDefault();
     if (e.repeat) return;
     keys.add(e.code);
-    device = "keyboard";
-    idle = 0;
+    S.device = "keyboard";
+    S.idle = 0;
     frameEdge.any = true;
     if (action === "pause") frameEdge.pause = true;
     if (action === "gatling") frameEdge.confirm = true;
@@ -157,54 +200,57 @@ export function initInput(): void {
     if (action === "rocket") latched.rocket = true;
     if (action === "rollL") latched.rollL = true;
     if (action === "rollR") latched.rollR = true;
-  });
-  window.addEventListener("keydown", (e) => {
-    if (e.code === "Enter" && !isTypingTarget(e.target) && !e.repeat) {
-      frameEdge.confirm = true;
-      frameEdge.any = true;
-      idle = 0;
-    }
-  });
-  window.addEventListener("keyup", (e) => {
+  },
+  keyup(e) {
     keys.delete(e.code);
-  });
-  window.addEventListener("pointerdown", (e) => {
-    idle = 0;
-    if (e.pointerType === "touch") device = "touch"; // the HUD brings up its on-screen controls
+  },
+  pointerdown(e) {
+    S.idle = 0;
+    if (e.pointerType === "touch") S.device = "touch"; // the HUD brings up its on-screen controls
     // clicks on dev UI (tuning sliders, buttons) are not "press any button"
     const el = e.target as Element | null;
     if (el && typeof el.closest === "function" && el.closest("[data-ui]")) return;
     frameEdge.any = true;
-  });
-
-  // Alt-tabbing away with a key down would leave it "stuck": drop everything.
-  const dropAll = () => { keys.clear(); touch.x = touch.y = 0; touch.gatling = touch.boost = touch.brake = false; };
-  window.addEventListener("blur", () => { focused = false; dropAll(); });
-  window.addEventListener("focus", () => { focused = true; });
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) { focused = false; dropAll(); } else focused = document.hasFocus();
-  });
-  focused = typeof document.hasFocus === "function" ? document.hasFocus() : true;
-
+  },
+  blur() { S.focused = false; dropAll(); },
+  focus() { S.focused = true; },
+  visibility() {
+    if (document.hidden) { S.focused = false; dropAll(); } else S.focused = document.hasFocus();
+  },
   // Brake is Ctrl and "steer up" is W — and Ctrl+W closes the tab, which no page
   // can intercept. So while a Ctrl key is physically down we ask the browser to
   // confirm before leaving. (Fullscreen with F also captures the shortcut where
   // the Keyboard Lock API exists.)
-  window.addEventListener("beforeunload", (e) => {
+  beforeunload(e) {
     if (keys.has("ControlLeft") || keys.has("ControlRight")) {
       e.preventDefault();
       e.returnValue = "";
     }
-  });
+  },
+};
+S.on = handlers;
+
+/** Attach the window listeners — once per page, however often this file is hot-reloaded. */
+export function initInput(): void {
+  if (S.wired) return;
+  S.wired = true;
+  window.addEventListener("keydown", (e) => S.on?.keydown(e));
+  window.addEventListener("keyup", (e) => S.on?.keyup(e));
+  window.addEventListener("pointerdown", (e) => S.on?.pointerdown(e));
+  window.addEventListener("blur", () => S.on?.blur());
+  window.addEventListener("focus", () => S.on?.focus());
+  document.addEventListener("visibilitychange", () => S.on?.visibility());
+  window.addEventListener("beforeunload", (e) => S.on?.beforeunload(e));
+  S.focused = typeof document.hasFocus === "function" ? document.hasFocus() : true;
 }
 
 function readPads(): Gamepad | null {
-  if (gamepadBlocked || typeof navigator === "undefined" || !navigator.getGamepads) return null;
+  if (S.gamepadBlocked || typeof navigator === "undefined" || !navigator.getGamepads) return null;
   let pads: (Gamepad | null)[];
   try {
     pads = navigator.getGamepads();
   } catch {
-    gamepadBlocked = true; // SecurityError inside a frame without the gamepad permission
+    S.gamepadBlocked = true; // SecurityError inside a frame without the gamepad permission
     return null;
   }
   let fallback: Gamepad | null = null;
@@ -236,7 +282,7 @@ const _out: Input = neutralInput();
 export function pollInput(frameDt: number, deadzone = 0.12, curve = 1.35): { input: Input; meta: InputMeta } {
   tuneDeadzone = deadzone;
   tuneCurve = curve;
-  idle += frameDt;
+  S.idle += frameDt;
 
   // ── keyboard ──
   let kx = (keyHeld("right") ? 1 : 0) - (keyHeld("left") ? 1 : 0);
@@ -244,14 +290,14 @@ export function pollInput(frameDt: number, deadzone = 0.12, curve = 1.35): { inp
   if (kx !== 0 && ky !== 0) { kx *= Math.SQRT1_2; ky *= Math.SQRT1_2; } // diagonals aren't faster
   const held = meta.held;
   for (const a of ACTIONS) held[a] = keyHeld(a);
-  if (keys.size > 0) idle = 0;
+  if (keys.size > 0) S.idle = 0;
 
   let moveX = kx + touch.x, moveY = ky + touch.y;
   let boost = held.boost || touch.boost ? 1 : 0;
   let brake = held.brake || touch.brake ? 1 : 0;
   let gatling = held.gatling || touch.gatling;
-  if (device === "touch") {
-    if (touch.x !== 0 || touch.y !== 0 || touch.gatling || touch.boost || touch.brake) idle = 0;
+  if (S.device === "touch") {
+    if (touch.x !== 0 || touch.y !== 0 || touch.gatling || touch.boost || touch.brake) S.idle = 0;
     held.boost = held.boost || touch.boost;
     held.brake = held.brake || touch.brake;
     held.gatling = held.gatling || touch.gatling;
@@ -261,11 +307,11 @@ export function pollInput(frameDt: number, deadzone = 0.12, curve = 1.35): { inp
   const pad = readPads();
   meta.gamepadConnected = !!pad;
   meta.gamepadName = pad ? pad.id : "";
-  meta.gamepadBlocked = gamepadBlocked;
+  meta.gamepadBlocked = S.gamepadBlocked;
   meta.stickX = kx + touch.x;
   meta.stickY = ky + touch.y;
   if (pad) {
-    padIndex = pad.index;
+    S.padIndex = pad.index;
     const b = (i: number) => pad.buttons[i]?.pressed ?? false;
     const v = (i: number) => pad.buttons[i]?.value ?? 0;
     shapeStick(pad.axes[0] ?? 0, pad.axes[1] ?? 0, _stick);
@@ -291,7 +337,7 @@ export function pollInput(frameDt: number, deadzone = 0.12, curve = 1.35): { inp
       }
       padPrev[i] = down;
     }
-    if (active) { device = "gamepad"; idle = 0; }
+    if (active) { S.device = "gamepad"; S.idle = 0; }
 
     moveX += px;
     moveY += py;
@@ -299,7 +345,7 @@ export function pollInput(frameDt: number, deadzone = 0.12, curve = 1.35): { inp
     brake = Math.max(brake, v(PAD_BINDINGS.brake.button));
     gatling = gatling || b(PAD_BINDINGS.gatling.button);
 
-    if (device === "gamepad") {
+    if (S.device === "gamepad") {
       meta.stickX = px;
       meta.stickY = py;
       held.left = px < -0.3; held.right = px > 0.3; held.up = py < -0.3; held.down = py > 0.3;
@@ -313,9 +359,9 @@ export function pollInput(frameDt: number, deadzone = 0.12, curve = 1.35): { inp
     held.rollR = held.rollR || b(PAD_BINDINGS.rollR.button);
     held.pause = held.pause || b(PAD_BINDINGS.pause.button);
   } else {
-    padIndex = -1;
+    S.padIndex = -1;
     padPrev.length = 0;
-    if (device === "gamepad") device = "keyboard";
+    if (S.device === "gamepad") S.device = "keyboard";
   }
 
   // clamp the merged stick to the unit disc
@@ -332,12 +378,12 @@ export function pollInput(frameDt: number, deadzone = 0.12, curve = 1.35): { inp
   _out.rollLeft = latched.rollL;
   _out.rollRight = latched.rollR;
 
-  meta.device = device;
+  meta.device = S.device;
   meta.anyPressed = frameEdge.any;
   meta.pausePressed = frameEdge.pause;
   meta.confirmPressed = frameEdge.confirm;
-  meta.idle = idle;
-  meta.focused = focused;
+  meta.idle = S.idle;
+  meta.focused = S.focused;
   frameEdge.any = frameEdge.pause = frameEdge.confirm = false;
 
   return { input: _out, meta };
@@ -356,15 +402,15 @@ export function latchPress(action: "artillery" | "rocket" | "rollL" | "rollR"): 
 export function touchStick(x: number, y: number): void {
   touch.x = Math.max(-1, Math.min(1, x));
   touch.y = Math.max(-1, Math.min(1, y));
-  device = "touch";
-  idle = 0;
+  S.device = "touch";
+  S.idle = 0;
 }
 
 /** A held on-screen button went down or came up. */
 export function touchHold(action: "gatling" | "boost" | "brake", down: boolean): void {
   touch[action] = down;
-  device = "touch";
-  idle = 0;
+  S.device = "touch";
+  S.idle = 0;
   if (down) {
     frameEdge.any = true;
     if (action === "gatling") frameEdge.confirm = true;
@@ -373,8 +419,8 @@ export function touchHold(action: "gatling" | "boost" | "brake", down: boolean):
 
 /** A tap on an on-screen button. */
 export function touchTap(action: "artillery" | "rocket" | "rollL" | "rollR" | "pause" | "confirm"): void {
-  device = "touch";
-  idle = 0;
+  S.device = "touch";
+  S.idle = 0;
   frameEdge.any = true;
   if (action === "pause") frameEdge.pause = true;
   else if (action === "confirm") frameEdge.confirm = true;
@@ -388,9 +434,9 @@ export function consumeEdges(): void {
 
 /** Gamepad vibration. Perceptual only — the sim never calls this. */
 export function rumble(strong: number, weak: number, ms: number): void {
-  if (padIndex < 0 || gamepadBlocked) return;
+  if (S.padIndex < 0 || S.gamepadBlocked) return;
   try {
-    const pad = navigator.getGamepads()[padIndex];
+    const pad = navigator.getGamepads()[S.padIndex];
     const act = pad?.vibrationActuator as (GamepadHapticActuator & {
       playEffect?: (type: string, params: Record<string, number>) => Promise<unknown>;
     }) | undefined;
@@ -412,7 +458,6 @@ const DEFAULT_LABEL: Record<string, string> = {
   Escape: "Esc", Enter: "Enter", Backspace: "Bksp", Period: ".", BracketLeft: "[", BracketRight: "]",
   ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→", Digit1: "1",
 };
-const layoutLabels = new Map<string, string>();
 
 /** What is printed on that key for THIS user's keyboard layout (falls back to US). */
 export function keyLabel(code: string): string {

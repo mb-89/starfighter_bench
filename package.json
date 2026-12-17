@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "sim": "vite-node tools/headless.ts",
-    "shot": "node tools/shot.mjs"
+    "shot": "node tools/shot.mjs",
+    "hmr-check": "node tools/hmr-check.mjs",
+    "capture": "node tools/capture.mjs"
   },
   "dependencies": {
     "@fontsource/b612": "^5.2.5",

@@ -46,8 +46,7 @@ interface Live {
 }
 
 interface HotData { live?: Live; }
-const hot = import.meta.hot;
-const carried: HotData = (hot?.data as HotData) ?? {};
+const carried: HotData = (import.meta.hot?.data as HotData) ?? {};
 const firstBoot = !carried.live;
 
 const app = document.getElementById("app")!;
@@ -79,6 +78,13 @@ const live: Live = carried.live ?? {
   audioUnlocked: false,
   tuning: { ...loopMod.TUNING },
 };
+if (!firstBoot) {
+  // This file — or something below it that nobody else accepts (world.ts, input.ts) —
+  // was just reloaded, and the loop module came along: take the fresh one.
+  live.loop = loopMod;
+  live.tick = loopMod.makeTick();
+  live.tuning = { ...loopMod.TUNING };
+}
 
 // The perceptual side as the loop sees it: renderer, HUD, audio, rumble.
 const presenter: Presenter = {
@@ -249,7 +255,10 @@ if (firstBoot) {
   }
   if (import.meta.env.DEV) window.addEventListener("pagehide", saveSession);
 } else {
-  startLoop(); // hot reload of main.ts: same engine, same world, fresh wiring
+  // hot reload of main.ts (or of a file only it accepts): same engine, same world, fresh wiring
+  store.reloads += 1;
+  toast("re-wired", ["same world, same canvas"], "good");
+  startLoop();
 }
 
 installDebug({
@@ -269,9 +278,12 @@ function diffTuning(before: Record<string, unknown>, after: Record<string, unkno
   return lines;
 }
 
-if (hot) {
+// NOTE: Vite finds accepted modules by scanning the source for the literal text
+// `import.meta.hot.accept(` — an alias (`const hot = import.meta.hot; hot.accept(…)`)
+// is invisible to it and every save would fall back to a full page reload.
+if (import.meta.hot) {
   // tuning.ts or any system changed: grab the new tick. The world is untouched.
-  hot.accept("./loop.ts", (mod) => {
+  import.meta.hot.accept("./loop.ts", (mod) => {
     if (!mod) return;
     const m = mod as unknown as LoopModule;
     const changed = diffTuning(live.tuning, m.TUNING as unknown as Record<string, unknown>);
@@ -283,7 +295,7 @@ if (hot) {
     else toast("systems reloaded", ["new logic, same world"], "good");
   });
   // the renderer changed: rebuild the scene graph (heavier — visual reset only).
-  hot.accept("./render/scene.ts", (mod) => {
+  import.meta.hot.accept("./render/scene.ts", (mod) => {
     if (!mod) return;
     try { live.engine?.dispose(); } catch (e) { fault("renderer", e); }
     faults.renderer = 0;
@@ -291,7 +303,7 @@ if (hot) {
     store.reloads += 1;
     toast("renderer rebuilt", ["new look, same world"], "good");
   });
-  hot.accept("./hud/hud.ts", (mod) => {
+  import.meta.hot.accept("./hud/hud.ts", (mod) => {
     if (!mod) return;
     try { live.hud?.dispose(); } catch (e) { fault("hud", e); }
     faults.hud = 0;
@@ -299,7 +311,7 @@ if (hot) {
     store.reloads += 1;
     toast("HUD rebuilt", undefined, "good");
   });
-  hot.accept("./audio.ts", (mod) => {
+  import.meta.hot.accept("./audio.ts", (mod) => {
     if (!mod) return;
     try { live.audio?.dispose(); } catch (e) { fault("audio", e); }
     faults.audio = 0;
@@ -308,14 +320,14 @@ if (hot) {
     store.reloads += 1;
     toast("audio rebuilt", undefined, "good");
   });
-  hot.accept("./haptics.ts", (mod) => {
+  import.meta.hot.accept("./haptics.ts", (mod) => {
     if (!mod) return;
     live.haptics = build("rumble", () => (mod as unknown as typeof hapticsMod).createHaptics());
     store.reloads += 1;
   });
   // main.ts itself (and anything only it imports): re-run with the same live objects.
-  hot.accept();
-  hot.dispose((d: HotData) => {
+  import.meta.hot.accept();
+  import.meta.hot.dispose((d: HotData) => {
     cancelAnimationFrame(live.raf);
     window.removeEventListener("keydown", onDevKey);
     window.removeEventListener("keydown", unlockAudio);
