@@ -3,3 +3,4 @@ dist
 .runtime
 shots
 *.log
+public/third-party-licenses.txt
