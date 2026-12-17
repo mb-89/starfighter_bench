@@ -220,10 +220,10 @@ function boot(restored: unknown) {
   live.audio = build("audio", () => audioMod.createAudio());
   live.haptics = build("rumble", () => hapticsMod.createHaptics());
 
-  // harness / deep-link parameters: ?demo&seed=7&ff=35&pause&capture
+  // harness / deep-link parameters: ?demo&seed=7&ff=35&pause&capture (&title = stay on the title card)
   if (q.has("demo") || q.has("ff") || q.has("capture")) {
     const seed = q.has("seed") ? Number(q.get("seed")) >>> 0 : undefined;
-    live.loop.startSortie(seed);
+    if (!q.has("title")) live.loop.startSortie(seed);
     store.settings.autopilot = true;
     const ff = Number(q.get("ff") ?? 0);
     if (ff > 0) {

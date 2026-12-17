@@ -5,6 +5,7 @@
 //   node tools/capture.mjs --t 0 --dur 30 --fps 30 --size 1280x720 --out shots/trailer --gif
 //   node tools/capture.mjs --t 60 --dur 8 --script stage.js   # run a JS file in the page first
 //   node tools/capture.mjs --cuts "4:6,41:7,128:9"            # several takes (start:seconds) cut together
+//   node tools/capture.mjs --query title --dur 8              # the title card and its attract mode
 //
 // The page runs in capture mode (?capture): requestAnimationFrame is off and this
 // tool advances the sim by exactly 1/fps per frame, so the clip plays at the right
@@ -36,7 +37,9 @@ const out = resolve(root, arg("out", "shots/clip"));
 const extra = arg("query", "");
 const scriptFile = arg("script", "");
 const stage = scriptFile ? readFileSync(resolve(process.cwd(), scriptFile), "utf8") : "";
-const pilot = arg("pilot", "bot"); // bot | idle
+// "live" plays every frame through the game's own loop (autopilot at the stick,
+// kill-cam slow motion and all); "bot" / "idle" step the sim with a scripted pilot.
+const pilot = arg("pilot", "live");
 const crf = arg("crf", "19");
 // takes: "start:seconds,start:seconds" — or one take from --t / --dur
 const cuts = String(arg("cuts", `${arg("t", "0")}:${arg("dur", "10")}`)).split(",").map((c) => {
@@ -108,7 +111,8 @@ try {
         for (const a of document.getAnimations()) {
           try { if (a.playState === "running") a.pause(); a.currentTime = Number(a.currentTime ?? 0) + dt * 1000; } catch { /* finished */ }
         }
-        window.__sf.frame(dt, who);
+        if (who === "live") window.__sf.live(dt, 1 / dt);
+        else window.__sf.frame(dt, who);
         return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null))));
       }, [1 / fps, pilot]);
       await feed(await page.screenshot({ type: "jpeg", quality: 95 }));
