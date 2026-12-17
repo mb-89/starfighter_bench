@@ -90,12 +90,13 @@ let failed = false;
 try {
   await page.goto(`${base}?capture&fresh&mute&seed=7`, { waitUntil: "load" });
   await page.waitForFunction(() => window.__sf && window.__sf.ready, null, { timeout: 150000 });
-  // an empty range: nothing shoots back while we test the hands
+  // an empty range (missionMode "sandbox"): nothing shoots back while we test the hands,
+  // and the autopilot never takes the stick away
   await page.evaluate(() => {
     const sf = window.__sf;
+    sf.set({ missionMode: "sandbox", autopilotIdleSeconds: 0, autopilotOnBlur: false });
+    sf.startSortie(7);
     sf.store.settings.autopilot = false;
-    sf.set({ missionMode: "sandbox" });
-    sf.world.enemies.length = 0; sf.world.bolts.length = 0; sf.world.asteroids.length = 0;
   });
   await fly(0.5);
   let a = await read();
@@ -110,18 +111,20 @@ try {
   await fly(0.5);
   b = await read();
   check("stick right → the ship moves right, and the pad is the live device", b.x > a.x + 2 && b.vx > 0 && b.device === "gamepad", `x ${a.x.toFixed(1)} → ${b.x.toFixed(1)}, device ${b.device}`);
-  await stick(0.5, 0);
-  await fly(1.2);
-  const half = (await read()).vx;
-  await stick(-1, 0);
-  await fly(0.2);
-  await stick(0, 0);
+  // analog: from a standstill at the centre of the box, half stick must build less speed than full stick
+  const centre = () => page.evaluate(() => { const sh = window.__sf.world.ship; sh.pos.x = 0; sh.vel.x = 0; });
   await settle();
-  a = await read();
+  await centre();
+  await stick(0.5, 0);
+  await fly(0.3);
+  const half = (await read()).vx;
+  await settle();
+  await centre();
   await stick(1, 0);
-  await fly(0.35);
+  await fly(0.3);
   const full = (await read()).vx;
   check("the stick is analog: half deflection is slower than full", half > 0.5 && half < full * 0.8, `half ${half.toFixed(1)} vs full ${full.toFixed(1)} u/s`);
+  await settle();
   await stick(0, -1); // stick forward
   await fly(0.5);
   b = await read();
@@ -176,12 +179,18 @@ try {
   check("B without a lock → no rocket leaves the rail", b.rockets === a.rockets, `rockets ${b.rockets}`);
   await page.evaluate(() => {
     const sf = window.__sf;
-    const e = sf.dev.spawnEnemy(sf.world, "dart", sf.world.ship.pos.x, sf.world.ship.pos.y, 70, sf.tuning);
-    e.brain = "static";
+    const e = sf.dev.spawnEnemy(sf.world, "striker", sf.world.ship.pos.x, sf.world.ship.pos.y, 70, sf.tuning);
+    e.brain = "static"; // a practice target: it holds still
+    window.__targetId = e.id;
   });
   let locked = false;
   for (let i = 0; i < 40 && !locked; i++) { await fly(0.1); locked = (await read()).locked; }
-  check("a target dead ahead is locked", locked);
+  const why = await page.evaluate(() => {
+    const w = window.__sf.world;
+    const e = w.enemies.find((x) => x.id === window.__targetId);
+    return JSON.stringify({ lock: w.lock, target: e ? { alive: e.alive, lockable: e.lockable, pos: e.pos, brain: e.brain } : null, ship: w.ship.pos, aim: w.ship.aim });
+  });
+  check("a target dead ahead is locked", locked, locked ? "" : why);
   a = await read();
   await tap(1);
   b = await read();
