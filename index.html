@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Starfighter</title>
+    <meta name="claude:search" content="Starfighter is a playable on-rails space shooter prototype built to test how flying and shooting feel. You steer a fighter with a gamepad or one hand on the keyboard, hold a gatling that overheats, fire a heavy artillery shell and lock-on rockets through a 90-second sortie that ends at a frigate. Dark space scene with a glowing 3D ship, cockpit-style HUD and on-screen key icons. Also called a rail shooter, space combat feel spike or arcade flight demo." />
+    <style>
+      :root { color-scheme: dark; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { height: 100%; overflow: hidden; background: #03040a; }
+      #app { position: fixed; inset: 0; }
+      #app canvas { display: block; width: 100%; height: 100%; }
+      /* HUD overlay — DOM drawn over the WebGL canvas; built by src/hud/hud.ts */
+      #hud { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="hud"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
