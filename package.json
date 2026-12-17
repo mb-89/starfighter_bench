@@ -12,7 +12,9 @@
     "sim": "vite-node tools/headless.ts",
     "shot": "node tools/shot.mjs",
     "hmr-check": "node tools/hmr-check.mjs",
-    "capture": "node tools/capture.mjs"
+    "capture": "node tools/capture.mjs",
+    "pad-check": "node tools/pad-check.mjs",
+    "dist-check": "node tools/dist-check.mjs"
   },
   "dependencies": {
     "@fontsource/b612": "^5.2.5",
