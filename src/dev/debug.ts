@@ -13,6 +13,7 @@ export interface DebugHooks {
   loop: () => LoopModule; // always the current (hot-swapped) loop module
   freeze: (on: boolean) => void; // stop / resume requestAnimationFrame
   engine: () => Engine | null; // the current renderer
+  tick: (frameDt: number) => void; // one frame through the normal path: poll input → sim → present
 }
 
 export function installDebug(h: DebugHooks) {
@@ -50,6 +51,15 @@ export function installDebug(h: DebugHooks) {
     run(seconds: number, pilot: ScriptOptions["pilot"] = "bot") {
       h.loop().runScripted(h.presenter, seconds, { draw: "none", pilot });
       h.loop().runScripted(h.presenter, 1 / 120, { fps: 120, draw: "all", pilot: "idle" });
+    },
+    /**
+     * With the page frozen (?capture or __sf.freeze(true)): play `seconds` through the
+     * NORMAL frame path — real keyboard / gamepad / touch input, not a scripted pilot.
+     * This is how the input checks fly the ship without depending on the frame rate.
+     */
+    live(seconds: number, fps = 60) {
+      const n = Math.max(1, Math.round(seconds * fps));
+      for (let i = 0; i < n; i++) h.tick(1 / fps);
     },
     freeze: h.freeze,
     ready: true,

@@ -267,6 +267,7 @@ installDebug({
   loop: () => live.loop,
   freeze: (on: boolean) => { live.frozen = on; startLoop(); },
   engine: () => live.engine,
+  tick: (frameDt: number) => { try { live.tick(presenter, frameDt); } catch (e) { fault("sim", e); } },
 });
 
 // ── hot reload wiring ───────────────────────────────────────────────────────
