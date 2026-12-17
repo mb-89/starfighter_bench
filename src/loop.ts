@@ -246,8 +246,8 @@ export interface ScriptOptions {
   fps?: number;
   /** "none" = advance perceptual state but skip GPU work; "all" = draw every virtual frame. */
   draw?: "none" | "all";
-  /** Who flies: the autopilot (default) or a neutral stick. */
-  pilot?: "bot" | "idle";
+  /** Who flies: the autopilot (default), a neutral stick, or your own function of the world. */
+  pilot?: "bot" | "idle" | ((w: World, T: Tuning) => Partial<Input>);
 }
 
 const idleInput = neutralInput();
@@ -272,12 +272,14 @@ export function runScripted(p: Presenter | null, seconds: number, opts: ScriptOp
   const fps = opts.fps ?? 60;
   const stepsPerFrame = Math.max(1, Math.round(SIM_HZ / fps));
   const total = Math.round(seconds * SIM_HZ);
-  const bot = (opts.pilot ?? "bot") === "bot";
+  const pilot = opts.pilot ?? "bot";
+  const bot = pilot === "bot";
   let done = 0;
   while (done < total) {
     const n = Math.min(stepsPerFrame, total - done);
     for (let i = 0; i < n; i++) {
-      copyInput(applied, bot ? botInput(w, T, store.botMem) : idleInput);
+      if (typeof pilot === "function") copyInput(applied, { ...idleInput, ...pilot(w, T) });
+      else copyInput(applied, bot ? botInput(w, T, store.botMem) : idleInput);
       step(w, applied, FIXED, T);
     }
     done += n;

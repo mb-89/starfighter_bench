@@ -25,8 +25,13 @@ export function botInput(w: World, T: Tuning, _mem: BotMemory): Input {
     out.moveX = Math.max(-1, Math.min(1, dx / 6));
     out.moveY = Math.max(-1, Math.min(1, -dy / 6));
     out.gatlingHeld = Math.hypot(dx, dy) < 10 && !w.weapons.overheated && w.weapons.heat < 0.85;
-    out.rocketPressed = w.lock.locked && w.weapons.rockets > 0 && best.hp > 2;
+    out.rocketPressed = w.lock.locked && w.weapons.rockets > 0 && w.tick % 240 === 0;
+    out.artilleryPressed = w.weapons.artilleryReload <= 0 && best.pos.z > 60 && Math.hypot(dx, dy) < 12;
   }
+  // the stub rolls now and then so every move shows up in demo captures
+  out.rollLeft = w.tick % 1100 === 500;
+  out.rollRight = w.tick % 1100 === 1050;
+  out.boost = w.tick % 1500 > 1300 ? 1 : 0;
   void T;
   return out;
 }

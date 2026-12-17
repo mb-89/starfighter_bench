@@ -4,7 +4,9 @@
 //   node tools/shot.mjs --t 12,35,60                 # one PNG per sortie time (seconds)
 //   node tools/shot.mjs --t 20 --seed 7 --size 1600x900 --out shots/look
 //   node tools/shot.mjs --t 5 --query nohud           # extra URL parameters
-//   node tools/shot.mjs --t 30 --eval "__sf.set({fovBase: 80})"   # run JS before the shot
+//   node tools/shot.mjs --t 30 --script stage.js       # run a JS file in the page before the shot
+//                                                      #   e.g.  __sf.set({ fovBase: 80 });
+//                                                      #         __sf.run(0.4, () => ({ gatlingHeld: true, moveX: 1 }));
 //   node tools/shot.mjs --t 41 --burst 5 --dt 0.05     # +5 frames, 50 ms of sim apart (watch an explosion evolve)
 //
 // It boots Vite on a free port, opens the game in headless Chromium with
@@ -14,7 +16,7 @@
 //
 // Needs Playwright with a Chromium build (not a dependency of the game itself).
 import { createRequire } from "node:module";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
@@ -31,7 +33,8 @@ const seed = arg("seed", "7");
 const [width, height] = String(arg("size", "1280x720")).split("x").map(Number);
 const out = arg("out", "shots/shot");
 const extra = arg("query", "");
-const evalJs = arg("eval", "");
+const scriptFile = arg("script", "");
+const evalJs = scriptFile ? readFileSync(resolve(process.cwd(), scriptFile), "utf8") : "";
 const scale = Number(arg("dpr", "1"));
 const settle = Number(arg("settle", "350"));
 const burst = Number(arg("burst", "0")); // extra frames after each --t …
