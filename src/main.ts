@@ -138,11 +138,11 @@ function toggleFullscreen() {
 
 function quickSave() {
   store.saveSlot = JSON.stringify(store.world);
-  toast("state saved", [`sortie t=${store.world.mission.t.toFixed(1)}s · L restores it`], "good");
+  toast("state saved", [`sortie t=${store.world.mission.t.toFixed(1)}s · 0 restores it`], "good");
 }
 
 function quickLoad() {
-  if (!store.saveSlot) { toast("no saved state", ["K saves one"], "warn"); return; }
+  if (!store.saveSlot) { toast("no saved state", ["9 saves one"], "warn"); return; }
   const world = JSON.parse(store.saveSlot) as World;
   const ok = applySnapshot({ v: WORLD_VERSION, world, time: store.time, overrides: store.overrides, settings: store.settings }, { worldOnly: true });
   toast(ok ? "state restored" : "saved state is from an older build", undefined, ok ? "good" : "warn");
@@ -151,11 +151,16 @@ function quickLoad() {
 function onDevKey(e: KeyboardEvent) {
   const el = e.target as HTMLElement | null;
   if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT")) return;
-  if (e.repeat || e.metaKey || e.altKey) return;
+  if (e.metaKey || e.altKey) return; // (Ctrl is the brake: stepping with a held brake must work)
+  // holding , or . scrubs through time (key repeat ≈ 30 Hz × 4 ticks ≈ real time); everything else is one press
+  const scrub = e.code === "Period" || e.code === "Comma";
+  if (e.repeat && !scrub) return;
   const t = store.time;
   const s = store.settings;
   switch (e.code) {
-    case "Period": t.paused = true; t.pendingSteps += 1; break; // frame-step (auto-pauses)
+    case "Period": t.paused = true; t.pendingSteps += e.repeat ? 4 : 1; break; // step forward (auto-pauses)
+    case "Comma": live.loop.rewind(e.repeat ? 4 : 1); break; // step BACK: the flight tape re-flies the past exactly
+    case "Slash": toast(live.loop.toggleReplay()); break; // instant-replay loop of your last seconds of stick
     case "BracketRight": cycleScale(+1); break; // faster
     case "BracketLeft": cycleScale(-1); break; // slower
     case "Digit1": t.scale = 1; t.paused = false; break; // back to realtime
@@ -167,8 +172,8 @@ function onDevKey(e: KeyboardEvent) {
     case "KeyO": s.autopilot = !s.autopilot; toast(s.autopilot ? "autopilot engaged" : "autopilot off — you have the stick"); break;
     case "KeyU": s.hud = !s.hud; break; // clean screen
     case "KeyF": toggleFullscreen(); break;
-    case "KeyK": quickSave(); break;
-    case "KeyL": quickLoad(); break;
+    case "Digit9": quickSave(); break;
+    case "Digit0": quickLoad(); break;
     case "Backspace": if (store.world.mission.mode !== "title") { live.loop.startSortie(); toast("sortie restarted"); } break;
     default: return;
   }

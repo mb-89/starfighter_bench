@@ -16,6 +16,7 @@
 
 import type { World } from "./world.ts";
 import { createWorld, WORLD_VERSION } from "./world.ts";
+import type { Tape } from "./tape.ts";
 
 // Time control — persists across hot reloads like the world, so a slow-mo or
 // paused session isn't lost when you tweak tuning. `scale` multiplies realtime;
@@ -62,8 +63,10 @@ export interface Store {
   epoch: number;
   /** Scratch memory for the autopilot (kept out of the world: it isn't game state). */
   botMem: Record<string, number>;
-  /** Quick-save slot (K to save, L to load): a JSON snapshot of the world. */
+  /** Quick-save slot (9 to save, 0 to load): a JSON snapshot of the world. */
   saveSlot: string | null;
+  /** The flight recorder behind rewind and the replay loop (created by loop.ts on first use). */
+  tape: Tape | null;
   reloads: number; // hot reloads survived this session (shown in the HUD)
 }
 
@@ -78,6 +81,7 @@ function createStore(): Store {
     epoch: 0,
     botMem: {},
     saveSlot: null,
+    tape: null,
     reloads: 0,
   };
 }

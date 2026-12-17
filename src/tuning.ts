@@ -123,29 +123,53 @@ export const TUNING = {
   enemySpawnZ: 300, // how far ahead formations appear
   dartHp: 2,
   dartSpeed: 34, // closing speed on top of the world scroll
+  dartSpacing: 6.5, // gap between neighbours in a formation
   enemyDriftAmp: 8, // how much darts weave
   enemyDriftFreq: 1.3,
-  strikerHp: 5,
+  dartBreakZ: 44, // this close, a formation splits around you instead of ramming
+  dartBreakAccel: 100, // how hard they peel off (u/s²)
+  dartDiveZ: 150, // late-sortie divers leave the formation here and come straight for you
+  dartDiveTurn: 22, // sideways speed a diver can correct with (u/s): shoot it, or outrun it
+  dartFireZ: 180, // late-sortie shooters loose their single bolt inside this range
+  strikerHp: 4, // one rocket's worth
   strikerHoldZ: 105, // where strikers park off your nose
+  strikerStrafe: 9, // half-width of the side-to-side strafe
+  strikerStrafeFreq: 1.5, // strafe tempo (rad/s)
   strikerBurst: 3, // bolts per burst
+  strikerBurstGap: 0.13, // seconds between the bolts of one burst
   strikerFireEvery: 2.3, // seconds between bursts
+  strikerLead: 0.85, // 0 = aims at where you are … 1 = at where you will be
+  strikerShiftEvery: 5.5, // seconds on one station before it repositions
+  strikerStay: 16, // seconds before an ignored striker peels away
   mineHp: 2,
+  mineSpacing: 9, // gap between the mines of a cluster (inside mineBlastRadius: one sets off the next)
   mineTriggerRadius: 13, // proximity fuse
+  mineFuseTime: 0.5, // seconds from arming to detonation (brake, and it goes off ahead of you)
   mineBlastRadius: 17,
   mineBlastDamage: 4, // to other enemies (chain reactions)
   mineBlastPlayerDamage: 24,
   gunshipHp: 16,
+  gunshipHoldZ: 150, // where a gunship parks
   gunshipFireEvery: 2.6,
+  gunshipFan: 5, // orbs per fan
+  gunshipFanSpread: 8, // gap between neighbouring orbs when the fan reaches you
+  gunshipStay: 24, // seconds before an ignored gunship withdraws
   boltSpeed: 120, // enemy fire closing speed
   orbSpeed: 70,
   enemyFireRateScale: 1.0, // global multiplier on how often enemies shoot
-  spawnEveryMeters: 34, // endless/attract trickle cadence (distance-based)
+  enemyFireMinZ: 45, // nobody fires from closer than this, or from behind you
+  enemyBoltCap: 14, // enemies hold fire while this many of their shots are in flight
 
   // ── Debris field ──
-  asteroidEveryMeters: 16, // one rock per this much travel while the field is active
+  asteroidEveryMeters: 6, // one rock per this much travel while the field is active
   asteroidMinRadius: 2.2,
   asteroidMaxRadius: 9,
   asteroidHpPerRadius: 1.6, // hp = radius × this; shells and rockets shatter any rock
+  asteroidDrift: 1.2, // slow sideways drift (u/s); rocks beside the safe lane hold still
+  asteroidSplitRadius: 5.5, // rocks at least this big crack into fragments under gunfire
+  asteroidSplitSpeed: 7, // how fast the fragments fly apart (u/s)
+  fieldSpread: 2.2, // the field is this many movement boxes wide and tall (most rocks are scenery)
+  fieldLaneRadius: 6, // half-width of the corridor the field always leaves open
 
   // ── The frigate (sortie finale) ──
   bossHoldZ: 150, // where it parks
@@ -157,7 +181,25 @@ export const TUNING = {
   bossTimeout: 34, // seconds before it jumps out if you can't crack it
 
   // ── Mission / scoring ──
-  missionMode: "sortie" as "sortie" | "endless", // "endless" = waves loop forever, no debrief
+  missionMode: "sortie" as "sortie" | "endless" | "sandbox", // "endless" = waves loop forever, no debrief; "sandbox" = an empty range
+  sortiePace: 1.0, // script speed (it also runs with your throttle: boost through a lull, brake to buy time)
+  waveSize: 1.0, // multiplier on the drones in every formation
+  lateShooters: 2, // darts per late-sortie formation that loose a bolt
+  lateDivers: 1, // darts per late-sortie formation that dive at you
+  bossAddsEvery: 11, // seconds between light dart adds while the frigate is in play (0 = none)
+  debriefDelay: 2.5, // seconds from the frigate leaving to the debrief card
+  endlessRamp: 0.15, // endless: pressure added by every loop (bigger formations, faster fire)
+  dartScore: 100,
+  strikerScore: 400,
+  mineScore: 150, // shot down — a mine you trip yourself pays nothing
+  gunshipScore: 1500,
+  turretScore: 600,
+  coreScore: 5000,
+  rankParScore: 60000, // the score that earns full marks
+  rankParTime: 105, // the sortie time (s) that earns full marks; boosting gets you there
+  rankS: 88, // grade points (0–100) each rank asks for
+  rankA: 70,
+  rankB: 48,
   comboWindow: 2.6, // seconds between kills to keep a chain alive
   comboStep: 3, // kills per multiplier step
   comboMaxMult: 8,
@@ -178,6 +220,13 @@ export const TUNING = {
   // ── HUD ──
   reticleNearDist: 45, // the two aiming rings sit this far down the nose line…
   reticleFarDist: 130, // …line them up on a target and the shot is true
+  hudScale: 1.0, // size of the flight instruments (1 = as designed)
+  hudHeatCaution: 0.7, // gatling heat at which its gauge turns amber
+  hudBannerTime: 3.2, // seconds a phase banner stays on screen
+  hudHintTime: 6.0, // seconds a control hint waits for you to try it
+  hudToastTime: 4.5, // seconds a notice stays up (each extra line adds a little)
+  hudKeyStrip: true, // the row of key icons along the bottom edge
+  hudSimStats: true, // the fps / frame time / sim rate line
 
   // ── Audio ──
   masterVolume: 0.8,
@@ -188,6 +237,7 @@ export const TUNING = {
   stickDeadzone: 0.12,
   stickCurve: 1.35, // >1 = finer control near the centre of the stick
   rumble: 1.0, // gamepad vibration strength (0 = off)
+  replaySeconds: 5, // length of the instant-replay loop (the / key)
 
   // Render interpolation between 120 Hz sim steps. ON = smoothest motion on any
   // display refresh (144/165 Hz especially). OFF = render the latest state for

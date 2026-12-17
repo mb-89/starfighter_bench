@@ -18,6 +18,7 @@ import { botInput } from "./systems/bot.ts";
 import { beginSortie } from "./systems/mission.ts";
 import { spawnEnemy } from "./systems/enemies.ts";
 import { spawnBoss } from "./systems/boss.ts";
+import { createTape, tapeClear, tapeCut, tapeKeyFor, tapeRead, tapeRecord, type Tape } from "./tape.ts";
 import tuningSource from "./tuning.ts?raw";
 
 export { TUNING };
@@ -31,6 +32,7 @@ export const dev = { step, spawnEnemy, spawnBoss, beginSortie, botInput };
 export const SIM_HZ = 120;
 export const FIXED = 1 / SIM_HZ;
 const MAX_FRAME = 0.05; // clamp huge frame gaps (tab refocus) so we never spiral
+const REPLAY_HOLD = 0.35; // seconds the replay loop freezes on its last frame before starting over
 
 // ── tuning.ts, as documentation ─────────────────────────────────────────────
 // The live tuning panel (T) is generated from the file itself: section headers
@@ -91,6 +93,19 @@ export interface FrameView {
   draw: boolean;
   /** The fixed simulation rate (steps per simulated second). */
   simHz: number;
+  /** The flight recorder: where "now" sits on the tape, and whether the past is being re-flown. */
+  tape: TapeView;
+}
+
+/** The flight tape as the HUD sees it. All positions are sim ticks. */
+export interface TapeView {
+  tick: number; // where the world is
+  begin: number; // the oldest tick , can return to
+  end: number; // the newest recorded tick (the live edge)
+  inPast: boolean; // tick < end: there is a recorded future ahead of us
+  loop: boolean; // the instant-replay loop is running
+  loopStart: number;
+  loopEnd: number;
 }
 
 /** The perceptual side, as the loop sees it. main.ts fans this out to renderer, HUD, audio, rumble. */
@@ -122,6 +137,7 @@ const view: FrameView = {
   time: store.time, clock: store.clock, settings: store.settings,
   input: neutralInput(), meta: null as unknown as InputMeta,
   autopilot: false, epoch: 0, reloads: 0, tuningDoc, fileTuning: TUNING, draw: true, simHz: SIM_HZ,
+  tape: { tick: 0, begin: 0, end: 0, inPast: false, loop: false, loopStart: 0, loopEnd: 0 },
 };
 const applied: Input = neutralInput();
 
@@ -148,7 +164,75 @@ function present(p: Presenter | null, w: World, T: Tuning, alpha: number, frameD
   view.time = store.time; view.clock = clock; view.settings = store.settings;
   view.input = applied; view.meta = meta; view.autopilot = auto;
   view.epoch = store.epoch; view.reloads = store.reloads; view.draw = draw;
+  const tape = theTape();
+  const tv = view.tape;
+  tv.tick = w.tick; tv.begin = tape.begin; tv.end = tape.end; tv.inPast = w.tick < tape.end;
+  tv.loop = tape.loop; tv.loopStart = tape.loopStart; tv.loopEnd = tape.loopEnd;
   if (p) p.frame(view);
+}
+
+// ── The flight tape: rewind and instant replay (see tape.ts) ────────────────
+/** The store was created before this code existed after a hot reload: make the tape on first use. */
+function theTape(): Tape {
+  return (store.tape ??= createTape(SIM_HZ));
+}
+
+/**
+ * Put the world back at `tick`: restore the keyframe before it and re-fly the
+ * recorded inputs. Exact, because the sim is deterministic. Returns false when
+ * the tape does not reach that far.
+ */
+export function seek(tick: number): boolean {
+  const tape = theTape();
+  const T = liveTuning();
+  const target = Math.max(tape.begin, Math.min(tape.end, Math.round(tick)));
+  const key = tapeKeyFor(tape, target);
+  if (!key || tape.end === tape.begin) return false;
+  const w = JSON.parse(key.json) as World;
+  w.events.length = 0;
+  for (let t = key.tick; t < target; t++) {
+    tapeRead(tape, t, applied);
+    step(w, applied, FIXED, T);
+  }
+  w.events.length = 0; // what happened on the way here was already seen once
+  store.world = w;
+  store.clock.acc = 0;
+  store.clock.lastSimTime = w.time;
+  store.epoch += 1; // trails and particles belong to the timeline we just left: flush them
+  tape.epoch = store.epoch;
+  return true;
+}
+
+/** The , key: step back `ticks` sim steps (auto-pauses, like the . key going forward). */
+export function rewind(ticks = 1) {
+  theTape().back += Math.max(1, Math.round(ticks));
+  store.time.paused = true;
+}
+
+/**
+ * The / key: re-fly the last T.replaySeconds of recorded stick on a loop — and
+ * keep re-flying it while you edit tuning.ts. Press again to take the stick from
+ * wherever the replay is. Returns a line for the HUD toast.
+ */
+export function toggleReplay(): string {
+  const tape = theTape();
+  const w = store.world;
+  if (tape.loop) {
+    tape.loop = false;
+    tape.hold = 0;
+    return "replay off — you have the stick";
+  }
+  if (w.mission.mode === "title") return "nothing to replay on the title card";
+  const end = tape.end;
+  const start = Math.max(tape.begin, end - Math.round(liveTuning().replaySeconds * SIM_HZ));
+  if (tape.epoch !== store.epoch || end - start < SIM_HZ * 0.5) return "nothing recorded yet — fly a little first";
+  if (!seek(start)) return "nothing recorded yet — fly a little first";
+  tape.loop = true;
+  tape.loopStart = start;
+  tape.loopEnd = end;
+  tape.hold = 0;
+  store.time.paused = false;
+  return `replaying your last ${((end - start) / SIM_HZ).toFixed(1)} s on a loop — edit tuning.ts and watch`;
 }
 
 /** Start (or restart) the sortie. Bumps the epoch so the perceptual layers flush. */
@@ -182,6 +266,15 @@ export function makeTick() {
     }
     w = store.world;
 
+    // ── the flight tape: a new world starts a new tape; , steps backward ──
+    const tape = theTape();
+    if (tape.epoch !== store.epoch) tapeClear(tape, w.tick, store.epoch);
+    if (tape.back > 0) {
+      const n = tape.back;
+      tape.back = 0;
+      if (w.mission.mode !== "title" && seek(w.tick - n)) w = store.world;
+    }
+
     // ── who is flying? ──
     // The autopilot takes the stick on the title card, when asked (O), and when
     // you look away — tab to your editor and it keeps the ship alive while you
@@ -193,16 +286,29 @@ export function makeTick() {
     if (forced) consumeEdges(); // presses made while the autopilot is locked in don't queue up
 
     let steps = 0;
+    let human = false; // did a live human input drive a step this frame?
     const runStep = () => {
-      if (auto) {
-        copyInput(applied, botInput(w, T, store.botMem));
+      // In the past, the tape flies: stepping forward while paused shows what
+      // happened, and the replay loop re-flies it. Unpaused and not looping, the
+      // pilot takes over from here and the old future is cut off.
+      const replay = w.tick < tape.end && (tape.loop || tc.paused);
+      if (replay) {
+        tapeRead(tape, w.tick, applied);
       } else {
-        copyInput(applied, input);
-        if (steps > 0) applied.artilleryPressed = applied.rocketPressed = applied.rollLeft = applied.rollRight = false;
+        if (auto) {
+          copyInput(applied, botInput(w, T, store.botMem));
+        } else {
+          copyInput(applied, input);
+          if (human) applied.artilleryPressed = applied.rocketPressed = applied.rollLeft = applied.rollRight = false;
+        }
+        if (w.mission.mode !== "title") {
+          if (w.tick < tape.end) tapeCut(tape, w.tick);
+          tapeRecord(tape, w, applied, store.epoch);
+        }
       }
       step(w, applied, FIXED, T);
       // a latched press is consumed by exactly one sim step, however many steps this frame holds
-      if (!auto && steps === 0) consumeEdges();
+      if (!replay && !auto && !human) { consumeEdges(); human = true; }
       steps++;
     };
 
@@ -212,12 +318,18 @@ export function makeTick() {
       let n = tc.pendingSteps;
       tc.pendingSteps = 0;
       while (n-- > 0) runStep();
+    } else if (tape.loop && tape.hold > 0) {
+      // the freeze-frame at the end of a replay lap, then back to its start
+      clock.acc = 0;
+      tape.hold -= frameDt;
+      if (tape.hold <= 0 && seek(tape.loopStart)) w = store.world;
     } else {
       // realtime, scaled: 0.5x slow-mo, 2x fast, etc. (plus the kill-cam's own dip)
       const cinematic = w.slowmo > 0 ? T.killcamScale : 1;
       clock.acc += Math.min(frameDt, MAX_FRAME) * tc.scale * cinematic;
       let guard = 0;
       while (clock.acc >= FIXED && guard++ < 96) {
+        if (tape.loop && w.tick >= tape.loopEnd) { tape.hold = REPLAY_HOLD; clock.acc = 0; break; }
         runStep();
         clock.acc -= FIXED;
       }
