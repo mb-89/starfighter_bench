@@ -199,7 +199,7 @@ function underTheGunsJob(bench: Bench): Job {
       const landing = difference(take, plain, boom - 0.35, boom - 0.05), after = difference(take, plain, boom + 3, boom + 3.5);
       take.verdicts.push(verdict(
         "it ducks for the big hits, then comes back",
-        before < dip * 0.1 && dip > alone * 0.1 && landing < dip * 0.4 && after < dip * 0.1,
+        before < dip * 0.1 && dip > alone * 0.1 && landing < dip * 0.4 && after < dip * 0.15, // (the fight goes on: later kills dip it again, a little)
         `against the same take with no ducking: the same before the shot (they differ by ${dB(before)}); ${dB(dip / alone)} of the score taken out under the thud; ${dB(landing / dip)} of that is left as the shell lands, ${dB(after / dip)} three seconds after its boom`,
       ));
       bench.levels.score = score;

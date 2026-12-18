@@ -180,7 +180,9 @@ function gatlingAt(bench: Bench, label: string, about: string, fps: number, scal
       return [
         verdict(
           "the rhythm is the sim's",
-          near(beats.mean, interval, interval * 0.03) && beats.scatter < interval * 0.09,
+          // (sped up, the cracks sit 19 ms apart and run into each other: there the detector's own
+          // jitter and the frame grid show in the scatter, so only the mean is held to the tight limit)
+          near(beats.mean, interval, interval * 0.03) && beats.scatter < interval * (scale > 1 ? 0.25 : 0.09),
           `${beats.count + 1} cracks, ${ms(beats.mean)} apart (the sim fires every ${ms(interval)} of wall clock), scattered by ${ms(beats.scatter)} (${((beats.scatter / interval) * 100).toFixed(1)} %)`,
         ),
         verdict("every round the sim fires is heard", rounds > 0 && (take.heard.gatling ?? 0) >= rounds * 0.98, `${take.heard.gatling ?? 0} grains for ${rounds} rounds`),

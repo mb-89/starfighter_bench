@@ -30,6 +30,7 @@
 //   tick, time          the step this memory last flew (a gap = someone else had the stick: start over)
 //   sx, sy              the stick as it last left the hand (x right, y up)
 //   target, held        the enemy being worked, and for how long
+//   lockId, lockT       what the lock box is solid on, and for how long
 //   dodge, dx, dy       1 while an evasive stick is committed, and that stick
 //   lance               seconds the lance's committed line has been in view
 //   trigger, triggerT   the gatling trigger, and how long it has been where it is
@@ -59,6 +60,8 @@ const HAND_TIME = 0.055; // time constant of the thumb (s): most of a stick chan
 const HAND_SLEW = 9; // …and its top speed, stick units per second (centre to the gate in about a ninth of a second)
 const NOSE_LAG = 0.11; // the nose trails the hand: aim this far into the target's future
 const COMMIT = 12; // how much better a rival must score before the target in hand is dropped
+const EYES_TIME = 0.2; // seconds the eyes take to find a new target that is not already near the nose…
+const EYES_FREE = 0.07; // …"near" being this many radians: a neighbour in the same formation needs no search
 const TRIGGER_MIN = 0.1; // seconds the trigger stays where it is (a finger does not flutter)
 const OPEN_FIRE = 240; // gatling range for small targets; big ones are worth the long shot
 const OPEN_FIRE_BIG = 290;
@@ -96,6 +99,7 @@ const LANCE_ROOM = 2.6;
 const SHELL_WORTH = 2.6; // what a burst must be worth before the shell goes (a dart is 1)
 const SHELL_MIN_Z = 34; // never burst one closer than this
 const PRESS_AGAIN = 0.5; // seconds between two presses of the same button
+const ROCKET_CONFIRM = 0.4; // seconds the box has to be solid red before the thumb goes to the rocket (there are only two)
 
 // ── throttle ──
 const BOOST_FROM = 0.55; // thruster gauge needed to open the throttle…
@@ -132,6 +136,9 @@ export function botInput(w: World, T: Tuning, mem: BotMemory): Input {
   mem.rocketWait = Math.max(0, mem.rocketWait - dt);
   mem.triggerT += dt;
   mem.throttleT += dt;
+  const boxed = w.lock.locked && w.lock.targetId !== null ? w.lock.targetId : -1;
+  mem.lockT = boxed >= 0 && boxed === mem.lockId ? mem.lockT + dt : 0;
+  mem.lockId = boxed;
 
   if (!ship.alive) {
     // hands off while the wreck burns
@@ -147,6 +154,8 @@ export function botInput(w: World, T: Tuning, mem: BotMemory): Input {
   if (target) {
     aimAt(w, T, target, target.kind === "mine" ? T.artilleryShellSpeed : T.gatlingTracerSpeed, NOSE_LAG);
     ux = aim.ux; uy = aim.uy;
+    // a new target well off the nose has to be found first: the thumb stays where it is for a moment
+    if (mem.held < EYES_TIME && aim.err > EYES_FREE) { ux = mem.sx; uy = mem.sy; }
   } else {
     patrol(w, T);
     ux = aim.ux; uy = aim.uy;
@@ -185,6 +194,7 @@ function wake(w: World, T: Tuning, mem: BotMemory) {
   if (m > 1) { sx /= m; sy /= m; }
   mem.sx = sx; mem.sy = sy;
   mem.target = -1; mem.held = 0;
+  mem.lockId = -1; mem.lockT = 0;
   mem.dodge = 0; mem.dx = 0; mem.dy = 0;
   mem.lance = 0;
   mem.trigger = 0; mem.triggerT = 1; mem.rest = 0;
@@ -246,7 +256,7 @@ function appeal(w: World, T: Tuning, e: Enemy, mem: BotMemory): number {
       else base = 58 + (e.burst > 0 || (e.state === STRIKER.holding && e.fireCd < 0.6) ? 22 : 0);
       break;
     case "gunship":
-      base = e.state === GUNSHIP.leaving ? 16 : 56;
+      base = e.state === GUNSHIP.leaving ? 16 : e.state === GUNSHIP.arriving ? 34 : 56; // guns cold on the way in
       break;
     case "turret":
       base = e.armored ? 6 : 52;
@@ -852,7 +862,7 @@ function shell(w: World, T: Tuning, mem: BotMemory, wanted: number) {
 
 /** A rocket goes the moment the lock box is solid on something worth one. */
 function rocket(w: World, T: Tuning, mem: BotMemory) {
-  if (!w.lock.locked || w.weapons.rockets <= 0 || mem.rocketWait > 0) return;
+  if (!w.lock.locked || w.weapons.rockets <= 0 || mem.rocketWait > 0 || mem.lockT < ROCKET_CONFIRM) return;
   const e = findEnemy(w, w.lock.targetId);
   if (!e || e.armored || e.pos.z < 40) return;
   const left = e.hp - inbound(w, T, e);

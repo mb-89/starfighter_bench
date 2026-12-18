@@ -75,6 +75,8 @@ const REEL: { [K in GameEventKind]?: Extract<GameEvent, { kind: K }> } = {
 
 /** Events the cue sheet answers with nothing, on purpose: a loop or the score tells them, or an earlier cue already did. */
 const UNSAID: GameEventKind[] = ["enemySpawn", "rollEnd", "brakeEnd", "bossEscape"];
+/** Answered a beat later: a phase sting waits to hear whether a fanfare (launch, klaxon, debrief) owns the moment. */
+const LATE: { [K in GameEventKind]?: string } = { phase: "phaseSting" };
 
 function reel(bench: Bench, lines: string[]): Scene {
   const { w, T } = bench.range({ engineVolume: 0 });
@@ -85,6 +87,14 @@ function reel(bench: Bench, lines: string[]): Scene {
   const tally: Record<string, number> = {};
   const silent: GameEventKind[] = [], loud: GameEventKind[] = [];
   let next = 0;
+  let owed: { kind: GameEventKind; sound: string; had: number } | null = null;
+  const settleOwed = (played: Record<string, number>) => {
+    if (!owed) return;
+    const heard = (played[owed.sound] ?? 0) > owed.had;
+    lines.push(`  ${owed.kind.padEnd(15)} → ${heard ? `${owed.sound} (a beat later)` : "—"}`);
+    if (!heard) silent.push(owed.kind);
+    owed = null;
+  };
   return {
     name: "reel", group: "reel",
     about: `all ${kinds.length} kinds of event the sim can raise, one every ${SLOT} s, through the cue sheet`,
@@ -92,6 +102,7 @@ function reel(bench: Bench, lines: string[]): Scene {
     direct(t, stage) {
       for (const name in stage.played) tally[name] = stage.played[name];
       if (next < kinds.length && t >= 0.1 + next * SLOT) {
+        settleOwed(stage.played);
         const ev = REEL[kinds[next]];
         if (ev) stage.events.push(ev);
         stage.mark(kinds[next]);
@@ -101,6 +112,8 @@ function reel(bench: Bench, lines: string[]): Scene {
     settle(_t, stage) {
       if (!stage.events.length) return;
       const kind = stage.events[0].kind;
+      const late = LATE[kind];
+      if (late) { owed = { kind, sound: late, had: stage.played[late] ?? 0 }; return; }
       const started = Object.keys(stage.played).filter((name) => stage.played[name] > (tally[name] ?? 0));
       lines.push(`  ${kind.padEnd(15)} → ${started.join(" + ") || "—"}`);
       const expected = !UNSAID.includes(kind);
@@ -108,6 +121,7 @@ function reel(bench: Bench, lines: string[]): Scene {
       if (!expected && started.length) loud.push(kind);
     },
     judge(): Verdict[] {
+      settleOwed(tally);
       return [
         verdict("everything that happens makes a sound", silent.length === 0, silent.length ? `silent: ${silent.join(", ")}` : `${kinds.length - UNSAID.length} events, each answered`),
         verdict("…and what is left to the loops and the score stays unsaid", loud.length === 0, loud.length ? `unexpected: ${loud.join(", ")}` : UNSAID.join(", ")),
