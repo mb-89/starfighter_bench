@@ -44,7 +44,7 @@ import type { Tuning } from "../tuning.ts";
 import { HARDPOINTS } from "../hardpoints.ts";
 import { clamp } from "./rng.ts";
 import { laneAt } from "./hazards.ts";
-import { lanceCut, type LanceCut } from "./boss.ts";
+import { lanceCut, lanceEta, type LanceCut } from "./boss.ts";
 import { DART, STRIKER, GUNSHIP, ROLE } from "./enemies.ts";
 
 /** Scratch memory for the autopilot. Plain numbers, owned by the caller (store / test). */
@@ -82,9 +82,10 @@ const LOOK_AHEAD = 1.7; // seconds of flight the pilot thinks about
 const WORRY = 0.75; // peril (shield points) that makes it leave the stick it wanted
 const STRAY = 1.2; // what straying from that stick costs, per stick unit squared
 const KEEP = 1.5; // what the evasive stick already held is worth (no dithering between two ways round)
-const ROLL_LEAD = 0.17; // seconds before a bolt connects that the roll goes in
+const ROLL_LEAD = 0.085; // seconds before a bolt connects that the roll goes in (late enough to bat it, not just miss it)
 const ROLL_AGAIN = 0.12; // seconds after one roll before the next is thought about
-const BOLT_SHRUG = 0.12; // share of a bolt's peril that still counts while a roll is in hand
+const ROLL_REACH = 2.4; // a bolt due to pass this close (beyond touching) is one the roll is planned for
+const BOLT_SHRUG = 0.04; // share of a bolt's peril that still counts while a roll is planned for it
 const ROCK_ROOM = 2.2; // comfort margins, world units beyond touching
 const BODY_ROOM = 2.5;
 const MINE_ROOM = 2.5;
@@ -157,7 +158,6 @@ export function botInput(w: World, T: Tuning, mem: BotMemory): Input {
 
   // 3 — is that stick survivable? if not, the nearest one that is
   survey(w, T, mem, dt);
-  setShip(w, T, mem, 0);
   const wanted = peril(ux, uy, BOLT_SHRUG);
   let risk = wanted;
   if (wanted > (mem.dodge ? WORRY * 0.5 : WORRY)) {
@@ -242,6 +242,7 @@ function appeal(w: World, T: Tuning, e: Enemy, mem: BotMemory): number {
       break;
     case "striker":
       if (e.state === STRIKER.leaving) base = 18;
+      else if (e.state === STRIKER.arriving) base = 30; // still streaking in: finish what is in hand first
       else base = 58 + (e.burst > 0 || (e.state === STRIKER.holding && e.fireCd < 0.6) ? 22 : 0);
       break;
     case "gunship":
@@ -437,7 +438,7 @@ function addPassage(t0: number, t1: number, x: number, y: number, vx: number, vy
   }
 }
 
-/** Write down everything that is on its way to the ship. */
+/** Write down everything that is on its way to the ship (and set the flight model up for this step). */
 function survey(w: World, T: Tuning, mem: BotMemory, dt: number) {
   const ship = w.ship;
   sN = 0;
@@ -446,12 +447,33 @@ function survey(w: World, T: Tuning, mem: BotMemory, dt: number) {
   fD = Math.max(0.5, T.lateralDamping);
   fHw = T.boxHalfWidth;
   fHh = T.boxHalfHeight;
+  setShip(w, T, mem, 0);
   const mercy = ship.invuln - 0.05; // nothing lands before this: no need to dodge it
   const reachX = fHw + 2, reachY = fHh + 2;
 
   // ── enemy fire ──
+  // Bolts are for the barrel roll: one spin, timed on the first bolt that is going
+  // to connect, bats back everything that arrives while it lasts. Whatever comes
+  // before a roll can start, or after that one is over, has to be flown around —
+  // and so do orbs, which are slow enough to step past.
   const spinning = ship.rolling ? (1 - ship.rollT) * T.rollDuration : 0;
   const nextRoll = ship.rolling ? spinning + T.rollCooldown : Math.max(ship.rollCd, mem.rollWait);
+  let rollFrom = Infinity; // when the roll that is planned would start…
+  let rollUntil = -1; // …and when it would be over
+  if (T.rollDeflects) {
+    let first = Infinity;
+    for (const b of w.bolts) {
+      if (b.deflected || b.life <= 0 || b.kind === "orb" || b.vel.z >= -1 || b.pos.z < 0) continue;
+      const t = b.pos.z / -b.vel.z;
+      if (t > 1.2 || t < mercy || t < nextRoll + 0.03 || t >= first) continue;
+      shipAt(t, Math.exp(-fD * (t < fLag ? t : t - fLag)), mem.sx, mem.sy);
+      if (Math.hypot(b.pos.x + b.vel.x * t - pX, b.pos.y + b.vel.y * t - pY) < T.shipRadius + b.radius + ROLL_REACH) first = t;
+    }
+    if (first < Infinity) {
+      rollFrom = Math.max(nextRoll, first - ROLL_LEAD);
+      rollUntil = rollFrom + T.rollDuration - 0.03;
+    }
+  }
   for (const b of w.bolts) {
     if (b.deflected || b.life <= 0 || b.vel.z >= -1 || b.pos.z < 0) continue;
     const t = b.pos.z / -b.vel.z;
@@ -462,7 +484,7 @@ function survey(w: World, T: Tuning, mem: BotMemory, dt: number) {
     let flag = 0;
     if (T.rollDeflects) {
       if (ship.rolling && spinning >= t) flag = 2;
-      else if (!orb && nextRoll <= t - 0.03) flag = 1;
+      else if (!orb && t >= rollFrom && t <= rollUntil) flag = 1;
     }
     add(groups++, t, x, y, T.shipRadius + b.radius, SHOT_ROOM, b.damage, flag);
   }
@@ -497,15 +519,17 @@ function survey(w: World, T: Tuning, mem: BotMemory, dt: number) {
   }
 
   // ── the lance ──
+  // The first lock of a sweep takes a moment to register. The cuts that follow
+  // are expected — the pilot has watched the lance park and re-aim — so those
+  // are stepped off the moment the aim stops.
   lanceKind = 0;
   const boss = w.boss;
   const committed = !!boss && lanceCut(boss, _cut) && (boss.beamLocked || (boss.sweep === "hound" && boss.beamOn));
   mem.lance = committed ? mem.lance + dt : 0;
-  if (boss && committed && mem.lance >= REACTION) {
-    const charging = boss.beat === "charging";
+  if (boss && committed && (boss.beamOn || mem.lance >= REACTION)) {
     lanceKind = boss.sweep === "hound" ? 2 : 1;
-    lanceFrom = charging ? Math.max(0, T.bossBeamCharge - boss.beatT) : 0;
-    lanceUntil = lanceFrom + T.bossBeamTime - (charging ? 0 : boss.beatT);
+    lanceFrom = lanceEta(boss, T);
+    lanceUntil = lanceKind === 2 ? lanceFrom + T.bossBeamTime - (boss.beamOn ? boss.beatT : 0) : LANCE_STEPS * LANCE_DT;
     lanceReach = T.bossBeamRadius + T.shipRadius;
     lanceDamage = T.beamDamage;
     lanceChase = T.bossBeamChase;
@@ -655,32 +679,42 @@ function evade(mem: BotMemory, ux: number, uy: number, wanted: number): number {
  */
 function roll(w: World, T: Tuning, mem: BotMemory, ux: number, uy: number) {
   const ship = w.ship;
-  if (ship.rolling || ship.rollCd > 0 || mem.rollWait > 0) return;
+  if (!T.rollDeflects || ship.rolling || ship.rollCd > 0 || mem.rollWait > 0) return;
   let bolt = false, lastResort = false;
   for (let i = 0; i < sN; i++) {
-    if (sT[i] > ROLL_LEAD) continue;
-    const shot = sR[i] <= T.shipRadius + 1.6 && sM[i] === SHOT_ROOM; // a bolt or an orb
-    if (!shot) continue;
+    if (sT[i] > ROLL_LEAD || sM[i] !== SHOT_ROOM) continue; // shots only, and only the ones about to arrive
     shipAt(sT[i], sE[i], ux, uy);
-    if (Math.hypot(pX - sX[i], pY - sY[i]) < sR[i] + 0.45) {
-      if (sB[i] === 1) bolt = true; else if (sT[i] < 0.1) lastResort = true; // an orb: the roll deflects it too, but sidestepping is the plan
-    }
+    if (Math.hypot(pX - sX[i], pY - sY[i]) >= sR[i] + 0.6) continue;
+    if (sB[i] === 1) bolt = true;
+    else if (sT[i] < 0.06) lastResort = true; // an orb, or a bolt no roll was planned for: better batted than taken
   }
   if (!bolt && !lastResort) return;
-  if (!T.rollDeflects) return;
 
-  // which way? the side that ends better; if it is all the same, with the turn
+  // which way? not into something worse; then INTO the burst — the side on which
+  // more of it gets batted back; then away from the wall; then with the turn
   setShip(w, T, mem, -T.rollDashSpeed);
-  const left = peril(ux, uy, 0);
+  const left = peril(ux, uy, 0), leftBats = batted(T, ux, uy);
   setShip(w, T, mem, T.rollDashSpeed);
-  const right = peril(ux, uy, 0);
+  const right = peril(ux, uy, 0), rightBats = batted(T, ux, uy);
   setShip(w, T, mem, 0);
   let dir: number;
   if (Math.abs(left - right) > 0.5) dir = left < right ? -1 : 1;
-  else if (Math.abs(ship.pos.x) > T.boxHalfWidth * 0.55) dir = ship.pos.x > 0 ? -1 : 1; // not into the wall
+  else if (leftBats !== rightBats) dir = leftBats > rightBats ? -1 : 1;
+  else if (Math.abs(ship.pos.x) > T.boxHalfWidth * 0.55) dir = ship.pos.x > 0 ? -1 : 1;
   else dir = ship.vel.x + mem.sx * 8 >= 0 ? 1 : -1;
   if (dir < 0) out.rollLeft = true; else out.rollRight = true;
   mem.rollWait = T.rollDuration + ROLL_AGAIN;
+}
+
+/** How many shots a spin started now would bat back (the flight model is set to the dash being tried). */
+function batted(T: Tuning, ux: number, uy: number): number {
+  let n = 0;
+  for (let i = 0; i < sN; i++) {
+    if (sM[i] !== SHOT_ROOM || sT[i] > T.rollDuration) continue;
+    shipAt(sT[i], sE[i], ux, uy);
+    if (Math.hypot(pX - sX[i], pY - sY[i]) < sR[i]) n++;
+  }
+  return n;
 }
 
 // ── 4 · weapons ─────────────────────────────────────────────────────────────
@@ -823,7 +857,7 @@ function rocket(w: World, T: Tuning, mem: BotMemory) {
   if (!e || e.armored || e.pos.z < 40) return;
   const left = e.hp - inbound(w, T, e);
   if (left <= 0) return; // already dealt with
-  if (e.kind === "striker" && e.state === STRIKER.leaving) return;
+  if (e.kind === "striker" && (e.state === STRIKER.arriving || e.state === STRIKER.leaving)) return; // a rocket is for one that has parked
   if (e.kind === "turret" && left < T.rocketAoeDamage * 0.5) return;
   out.rocketPressed = true;
   mem.rocketWait = PRESS_AGAIN;

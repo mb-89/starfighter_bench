@@ -28,6 +28,8 @@ const WARN_EVERY = 2.2; // sim-seconds between shield reminders…
 const WARN_TIMES = 3; // …and how many you get before the alarm trusts you to have noticed
 const ESCAPE_WINDUP = 1.15; // seconds of drive wind-up in the escape sound before its crack
 const RANKS = "SABC";
+const STING_WAIT = 0.1; // sim seconds a phase sting waits to hear whether a fanfare owns the moment
+const FANFARE_ROOM = 0.4; // …and how long a fanfare (launch, klaxon, debrief) keeps the sting off the air
 
 const KILL: Record<EnemyKind, SoundName | null> = {
   dart: "killSmall", striker: "killMedium", mine: "killMine", gunship: "killLarge", turret: "killMedium", core: "killLarge", hull: null,
@@ -78,6 +80,8 @@ export function createCues(mixer: Mixer, voices: Voices, gatling: Gatling): Cues
   let lastKill = -1; // audio time of the newest kill
   let killsThisFrame = 0;
   let warnsLeft = 0, warnAt = 0;
+  let stingAt = -1; // sim time a waiting phase sting may sound (-1: none waiting)
+  let fanfareAt = -1e9; // sim time of the newest fanfare
   let wasPaused = false;
   let shutter = 0; // the frigate's shutters, as last seen
   let escaping = false; // the escape wind-up has been started
@@ -105,6 +109,12 @@ export function createCues(mixer: Mixer, voices: Voices, gatling: Gatling): Cues
       if (live) voices.play("shieldWarn", inside());
       warnsLeft--;
       warnAt = view.simTime + WARN_EVERY;
+    }
+
+    // a phase sting that waited: it sounds only when no fanfare took the moment
+    if (stingAt >= 0 && (view.simTime >= stingAt || view.simTime < stingAt - STING_WAIT)) {
+      if (live && Math.abs(view.simTime - fanfareAt) > FANFARE_ROOM) voices.play("phaseSting", inside());
+      stingAt = -1;
     }
 
     // pause and resume, on the interface bus: the one sound the stopped tape does not swallow
@@ -221,8 +231,12 @@ export function createCues(mixer: Mixer, voices: Voices, gatling: Gatling): Cues
         case "energyEmpty": voices.play("energyEmpty", inside()); break;
 
         // ── the sortie ──
-        case "sortieStart": voices.play("sortieStart", inside()); break;
-        case "phase": voices.play("phaseSting", inside()); break;
+        case "sortieStart":
+          voices.play("sortieStart", inside());
+          fanfareAt = view.simTime;
+          break;
+        // a new phase gets its sting unless the launch, the klaxon or the debrief is already saying so
+        case "phase": stingAt = view.simTime + STING_WAIT; break;
         case "hint": voices.play("hint", inside()); break;
         case "combo": {
           const s = inside();
@@ -235,12 +249,14 @@ export function createCues(mixer: Mixer, voices: Voices, gatling: Gatling): Cues
           const s = inside();
           s.variant = Math.max(0, RANKS.indexOf(ev.rank));
           voices.play("debrief", s);
+          fanfareAt = view.simTime;
           break;
         }
 
         // ── the frigate ──
         case "bossWarning":
           voices.play("klaxon", inside());
+          fanfareAt = view.simTime;
           warned = true;
           break;
         case "bossArrive": voices.play("frigateArrive", inside()); break;

@@ -599,6 +599,24 @@ export function lanceCut(boss: Boss, out: LanceCut): boolean {
   return true;
 }
 
+/**
+ * How long until the line lanceCut reports starts to burn: the rest of the
+ * telegraph while the lance charges, the rest of the park between two cuts,
+ * 0 while it is cutting or hunting — and Infinity while it is cold. (For pilots.)
+ */
+export function lanceEta(boss: Boss, T: Tuning): number {
+  if (boss.state !== "core") return Infinity;
+  if (boss.beat === "charging") return Math.max(0, Math.max(0.1, T.bossBeamCharge) - boss.beatT);
+  if (boss.beat !== "firing") return Infinity;
+  if (boss.sweep === "hound") return 0;
+  const shape = CUTS[boss.sweep];
+  const period = shape.cut + shape.slide + shape.hold;
+  const p = boss.beatT / Math.max(0.1, T.bossBeamTime);
+  const k = Math.min(shape.cuts - 1, Math.floor(p / period));
+  const cutting = k === shape.cuts - 1 || p - k * period < shape.cut;
+  return cutting ? 0 : ((k + 1) * period - p) * Math.max(0.1, T.bossBeamTime);
+}
+
 // ── endings ─────────────────────────────────────────────────────────────────
 
 function startDying(w: World, boss: Boss, T: Tuning) {
