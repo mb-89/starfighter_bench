@@ -30,6 +30,7 @@ import { PAL } from "../palette.ts";
 import { buildFrigate, PART, LIGHT, LIGHT_COUNT, SECTIONS } from "./models/frigate.ts";
 import { createRig } from "./models/rig.ts";
 import { createLights, liveGlow, liveHull, setLight } from "./models/live.ts";
+import { clamp01, flicker, smooth } from "./models/motion.ts";
 
 const TURRETS = F.turrets.length;
 
@@ -55,20 +56,6 @@ const BREAK: readonly { drift: readonly number[]; tumble: readonly number[] }[] 
   { drift: [5.5, 1.4, -1.8], tumble: [0.05, -0.16, -0.24] }, // right wing shears off
   { drift: [-5, -2.2, -2.6], tumble: [0.13, 0.12, 0.3] }, // left wing
 ];
-
-function clamp01(v: number): number {
-  return v < 0 ? 0 : v > 1 ? 1 : v;
-}
-
-function smooth(edge0: number, edge1: number, x: number): number {
-  const t = clamp01((x - edge0) / (edge1 - edge0));
-  return t * t * (3 - 2 * t);
-}
-
-/** Cheap smooth noise in 0..1 from sim time: failing lights stutter the same way in every screenshot. */
-function flicker(t: number, rate: number, seed: number): number {
-  return 0.5 + 0.25 * Math.sin(t * rate + seed) + 0.15 * Math.sin(t * rate * 2.31 + seed * 1.7) + 0.1 * Math.sin(t * rate * 4.77 + seed * 2.9);
-}
 
 export function createFrigate(ctx: RenderCtx): Layer {
   const model = buildFrigate();
@@ -205,7 +192,7 @@ export function createFrigate(ctx: RenderCtx): Layer {
       light[LIGHT.engine].setHex(PAL.enemyGlow2).lerp(tmp.setHex(0xffe6ff), 0.3 + hot * 0.5).multiplyScalar(Math.min(1, burn * 3) * (3 + 3.5 * burn));
       setLight(emit[LIGHT.engine], PAL.enemyGlow2, 0.5 * burn);
       light[LIGHT.plume].setHex(PAL.enemyGlow2).lerp(tmp.setHex(PAL.enemyGlow), 0.35).multiplyScalar(1.5 * burn);
-      light[LIGHT.halo].setHex(PAL.enemyGlow2).lerp(tmp.setHex(PAL.enemyGlow), 0.4 + 0.3 * hot).multiplyScalar(0.5 * burn);
+      light[LIGHT.halo].setHex(PAL.enemyGlow2).lerp(tmp.setHex(PAL.enemyGlow), 0.4 + 0.3 * hot).multiplyScalar(0.5 * burn * T.frigateGlare);
 
       // ── the parts that ride the hull ──
       let core: Enemy | null = null;

@@ -50,6 +50,8 @@ export interface BurstPlus extends Burst {
   opacity?: number;
   /** Smoke: fraction of its life a puff spends fading in (default 0.12). */
   fadeIn?: number;
+  /** Sparks: 0..1, how much of the distance haze they ignore (default 0). */
+  pierce?: number;
 }
 
 /** The toolbox as our own layers see it: the Fx contract plus a few sharper tools. */
@@ -61,18 +63,22 @@ export interface FxToolbox extends Layer, Fx {
   /** One hand-built sprite straight into a pool, never thinned: trails, and glints that must land on a beat. */
   emit(smoky: boolean, sprite: Sprite): void;
   /**
-   * flash() in any frame of reference, riding a velocity (in that frame), `delay` seconds from now.
-   * `star` makes it a four-point glint; `pierce` (0..1) lets it show through the distance haze.
+   * flash() in any frame of reference, `delay` seconds from now. `vel` is the velocity of whatever
+   * it sits on, as the sim has it (like Burst.inherit). `star` makes it a four-point glint;
+   * `pierce` (0..1) lets it show through the distance haze.
    */
   glint(x: number, y: number, z: number, size: number, color: number, life: number, glow: number, anchor: number, star: boolean, vel?: Vec3, delay?: number, pierce?: number): void;
-  /** ring() in any frame of reference, with the same `delay` and `pierce`. */
-  wave(x: number, y: number, z: number, radius: number, color: number, life: number, glow: number, anchor: number, delay?: number, pierce?: number): void;
+  /** ring() in any frame of reference, with the same `vel`, `delay` and `pierce`. */
+  wave(x: number, y: number, z: number, radius: number, color: number, life: number, glow: number, anchor: number, vel?: Vec3, delay?: number, pierce?: number): void;
   /**
    * explosion() with momentum. `inherit` is the wreck's velocity as the sim has it; `hold`
    * keeps the fire where it is on the rail (on the hull of something that keeps station ahead)
-   * instead of letting the world sweep it astern.
+   * instead of letting the world sweep it astern. `reach` is how far the shock front runs when
+   * that is not `power`: the ring always shows the true radius of the damage.
    */
-  explosion(x: number, y: number, z: number, power: number, tint?: number, inherit?: Vec3, hold?: boolean): void;
+  explosion(x: number, y: number, z: number, power: number, tint?: number, inherit?: Vec3, hold?: boolean, reach?: number): void;
+  /** One lobe of the same fire, never thinned: for whatever burns on after the blast. `vel` as for glint(). */
+  flame(x: number, y: number, z: number, size: number, tint: number, life: number, anchor: number, vel?: Vec3): void;
 }
 
 const TAU = Math.PI * 2;
@@ -96,6 +102,7 @@ export function createFx(ctx: RenderCtx): FxToolbox {
   const s = blankSprite();
   const c0 = new THREE.Color(), c1 = new THREE.Color();
   const shardColor = new THREE.Color();
+  const riding: Vec3 = { x: 0, y: 0, z: 0 };
 
   let density = 1;
   let load = 0;
@@ -151,7 +158,7 @@ export function createFx(ctx: RenderCtx): FxToolbox {
     s.stretch = sooty ? 0 : b.stretch ?? 0.04;
     s.aux = sooty ? b.fadeIn ?? 0.12 : 0;
     s.anchor = b.anchor ?? (b.world === false ? SHIP : WORLD);
-    s.pierce = 0;
+    s.pierce = sooty ? 0 : b.pierce ?? 0;
     // `inherit` is the source's velocity as the sim has it; the scenery itself is moving under that
     const carry = b.inherit && s.anchor === WORLD ? speed : 0;
 
@@ -201,17 +208,25 @@ export function createFx(ctx: RenderCtx): FxToolbox {
     s.b0 = s.b1 = c0.b * glowAt;
   };
 
-  const glint: FxToolbox["glint"] = (x, y, z, size, color, life, glowAt, anchor, star, vel = NO_DRIFT, delay = 0, pierce = 0) => {
-    tinted(color, glowAt);
-    // `size` is the radius it swells to; it is born at a little under half of that
-    single(star ? STAR : GLOW, x, y, z, size * 0.9, 2.2, life, anchor, 0, vel, delay, pierce);
+  /** A source's velocity as the sim has it → the same motion in its anchor's own frame (the scenery is moving under the rail). */
+  const inFrame = (vel: Vec3 | undefined, anchor: number): Vec3 => {
+    if (!vel) return NO_DRIFT;
+    if (anchor !== WORLD) return vel;
+    riding.x = vel.x; riding.y = vel.y; riding.z = vel.z + speed;
+    return riding;
   };
 
-  const wave: FxToolbox["wave"] = (x, y, z, radius, color, life, glowAt, anchor, delay = 0, pierce = 0) => {
+  const glint: FxToolbox["glint"] = (x, y, z, size, color, life, glowAt, anchor, star, vel, delay = 0, pierce = 0) => {
+    tinted(color, glowAt);
+    // `size` is the radius it swells to; it is born at a little under half of that
+    single(star ? STAR : GLOW, x, y, z, size * 0.9, 2.2, life, anchor, 0, inFrame(vel, anchor), delay, pierce);
+  };
+
+  const wave: FxToolbox["wave"] = (x, y, z, radius, color, life, glowAt, anchor, vel, delay = 0, pierce = 0) => {
     tinted(color, glowAt);
     // the front keeps a width of a few tenths of a unit however far it travels
     const front = (0.22 + radius * 0.03) / Math.max(radius, 0.01);
-    single(RING, x, y, z, radius * 0.16, 12.5, life, anchor, front, NO_DRIFT, delay, pierce);
+    single(RING, x, y, z, radius * 0.16, 12.5, life, anchor, front, inFrame(vel, anchor), delay, pierce);
   };
 
   const light: Fx["light"] = (x, y, z, color, intensity, range, life, world = true) => {
@@ -249,8 +264,9 @@ export function createFx(ctx: RenderCtx): FxToolbox {
   const flame = new THREE.Color(), deep = new THREE.Color(), pale = new THREE.Color();
   const carried: Vec3 = { x: 0, y: 0, z: 0 };
 
-  const explosion: FxToolbox["explosion"] = (x, y, z, power, tint = PAL.fire, inherit, hold = false) => {
+  const explosion: FxToolbox["explosion"] = (x, y, z, power, tint = PAL.fire, inherit, hold = false, reach = power) => {
     const p = Math.max(0.5, power);
+    const front = Math.max(0.5, reach);
     const anchor = hold ? RAIL : WORLD;
     // what every part of the blast shares, in its anchor's own frame
     carried.x = inherit ? inherit.x : 0;
@@ -302,9 +318,9 @@ export function createFx(ctx: RenderCtx): FxToolbox {
       tinted(PAL.fireCore, 4);
       single(STAR, x, y, z, 1.4 * p, 2.0, 0.08, anchor, 0, carried);
     }
-    // the shock front runs out to exactly `power`: the ring IS the blast radius
+    // the shock front runs out to exactly `reach`: the ring IS the blast radius
     s.r0 = s.r1 = pale.r * 3.2; s.g0 = s.g1 = pale.g * 3.2; s.b0 = s.b1 = pale.b * 3.2;
-    single(RING, x, y, z, p * 0.16, 12.5, 0.24 + p * 0.011, anchor, (0.16 + p * 0.022) / p, carried);
+    single(RING, x, y, z, front * 0.16, 12.5, 0.24 + front * 0.011, anchor, (0.16 + front * 0.022) / front, carried);
 
     // wreckage is always the world's: off a hull that keeps station it drifts away at the hull's own pace
     const pace = hold ? speed : 0;
@@ -343,6 +359,14 @@ export function createFx(ctx: RenderCtx): FxToolbox {
     }
   };
 
+  const flameLobe: FxToolbox["flame"] = (x, y, z, size, tint, life, anchor, vel) => {
+    c0.setHex(tint);
+    const warm = 1.7 + 0.8 * rnd();
+    s.r0 = c0.r * warm; s.g0 = c0.g * warm; s.b0 = c0.b * warm;
+    s.r1 = c0.r * 0.72; s.g1 = c0.g * 0.26; s.b1 = c0.b * 0.3;
+    single(FIRE, x, y, z, size, 1.9, life, anchor, 0, inFrame(vel, anchor));
+  };
+
   const sync = (view: FrameView) => {
     density = view.T.fxDensity;
     advance(view.simTime, view.w.speed, ctx.pose.x, ctx.pose.y);
@@ -358,6 +382,7 @@ export function createFx(ctx: RenderCtx): FxToolbox {
     light,
     debris,
     explosion,
+    flame: flameLobe,
     glint,
     wave,
     emit(smoky, sprite) { (smoky ? smoke : glow).emit(sprite); },

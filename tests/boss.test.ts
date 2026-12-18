@@ -16,6 +16,7 @@ import { hurtEnemy } from "../src/systems/damage.ts";
 import { beginSortie } from "../src/systems/mission.ts";
 import { findEnemy, type World, type Enemy, type GameEvent, type BossBeat, type BossSweep } from "../src/world.ts";
 import { FRIGATE } from "../src/frigate-layout.ts";
+import { HARDPOINTS } from "../src/hardpoints.ts";
 import type { Tuning } from "../src/tuning.ts";
 import type { Input } from "../src/input.ts";
 
@@ -142,8 +143,9 @@ describe("the frigate arrives", () => {
     expect(w.events).toEqual([{ kind: "bossArrive" }]); // its parts are not contacts of their own
     expect(boss.state).toBe("arriving");
 
+    const laid = [...FRIGATE.plates, ...FRIGATE.shutterPlates]; // the fixed plating, then the plates that ride the lids
     const mounted = parts(w);
-    expect(mounted.length).toBe(1 + FRIGATE.turrets.length + FRIGATE.plates.length);
+    expect(mounted.length).toBe(1 + FRIGATE.turrets.length + laid.length);
     for (const e of mounted) {
       expect(e.brain).toBe("mount");
       expect(e.armored).toBe(true);
@@ -160,9 +162,10 @@ describe("the frigate arrives", () => {
       expect(t.anchor).toEqual(FRIGATE.turrets[i]);
     });
     const plating = parts(w, "hull");
+    expect(plating.length).toBe(laid.length);
     plating.forEach((p, i) => {
-      expect(p.radius).toBe(FRIGATE.plates[i].r);
-      expect(p.anchor).toEqual({ x: FRIGATE.plates[i].x, y: FRIGATE.plates[i].y, z: FRIGATE.plates[i].z });
+      expect(p.radius).toBe(laid[i].r);
+      expect(p.anchor).toEqual({ x: laid[i].x, y: laid[i].y, z: laid[i].z });
       expect(p.score).toBe(0);
     });
 
@@ -299,7 +302,7 @@ describe("the turrets", () => {
       flyFor(w, T, idle, 0.25, log);
       expect(hurtEnemy(w, t, T.bossTurretHp, "gatling", T)).toBe(true);
       log.push(...w.events.splice(0));
-      expect(w.boss!.state).toBe(i < turrets.length - 1 ? "turrets" : "turrets"); // the hull notices on its next tick
+      expect(w.boss!.state).toBe("turrets"); // even after the last one: the hull notices on its next tick
     });
     tick(w, T, idle, log);
     expect(w.boss!.state).toBe("core");
@@ -494,7 +497,7 @@ function flySweep(base: World, x: number, y: number, pilot: Pilot): { touches: n
   let closest = Infinity, side = 0;
   while (boss.beat !== "venting") {
     tick(w, PATIENT, pilot, log);
-    if (boss.beat === "charging" && side === 0) side = Math.sign(boss.sweep === "pillar" ? boss.beamY : boss.beamX);
+    if (boss.beat === "charging" && side === 0) side = Math.sign(boss.sweep === "pillar" ? boss.beamToY : boss.beamToX); // the edge it will ignite on
     if (boss.beamOn) closest = Math.min(closest, lanceGap(w));
   }
   return { touches: beamHits(log), closest, sweep: boss.sweep, side };
@@ -524,6 +527,63 @@ describe("every sweep can be read and dodged", () => {
     });
   }
 
+  it("the telegraph rides the ship while the aim hunts; locked, it draws back along the cut to come, to where the lance ignites", () => {
+    const reach = reachOf(PATIENT);
+    for (const sweep of ["rake", "pillar"] as const) {
+      const w = beforeTheCharge(3, sweep);
+      const boss = w.boss!;
+      place(w, -10, 5);
+      // flat out across the box while the aim hunts, hands off the stick the moment it locks
+      const pilot: Pilot = (w2) => (w2.boss!.beamLocked ? input() : input({ moveX: 1, moveY: 0.5 }));
+      const log = flyUntil(w, PATIENT, pilot, () => boss.beat === "charging");
+      const across = () => (sweep === "rake" ? boss.beamY : boss.beamX); // where the telegraph is across the cut …
+      const along = () => (sweep === "rake" ? boss.beamX : boss.beamY); // … and along it
+
+      // hunting: the ring is on the ship, wherever it flies
+      let hunted = 0;
+      while (!boss.beamLocked) {
+        expect(lanceGap(w)).toBeLessThan(reach);
+        hunted += DT;
+        tick(w, PATIENT, pilot, log);
+      }
+      expect(hunted).toBeGreaterThan(0.5);
+
+      // locked: it leaves the ship along the line the cut will take, and only ever moves away
+      expect(lanceGap(w)).toBeLessThan(reach);
+      lanceCut(boss, line);
+      const committed = sweep === "rake" ? line.y0 : line.x0;
+      const mark = along();
+      let drawn = 0, before = mark;
+      for (;;) {
+        before = along();
+        tick(w, PATIENT, pilot, log);
+        if (boss.beat !== "charging") break;
+        expect(across()).toBe(committed);
+        expect(Math.abs(along() - mark)).toBeGreaterThanOrEqual(drawn);
+        drawn = Math.abs(along() - mark);
+      }
+
+      // the lance ignites where the telegraph had drawn back to: beyond the edge of the box, out of everybody's reach
+      expect(boss.beamOn).toBe(true);
+      expect(across()).toBe(committed);
+      expect(Math.abs(along() - before)).toBeLessThan(0.1);
+      const edge = (sweep === "rake" ? PATIENT.boxHalfWidth : PATIENT.boxHalfHeight) * (1 + PATIENT.edgeSoftness * 0.5);
+      expect(Math.abs(along()) - edge).toBeGreaterThan(reach);
+      expect(beamHits(log)).toBe(0); // the telegraph itself costs nothing, ring on the ship or not
+
+      // … and its first cut comes straight back along that line, through the mark
+      const from = Math.sign(along() - mark);
+      let through = false;
+      for (;;) {
+        tick(w, PATIENT, pilot, log);
+        if (!boss.beamOn || boss.stroke !== 0) break;
+        expect(across()).toBe(committed);
+        if (Math.sign(along() - mark) === -from) through = true;
+      }
+      expect(through).toBe(true);
+    }
+  });
+
   it("a cut is committed to where the ship was when the aim locked, a readable beat before it arrives", () => {
     for (const sweep of ["rake", "pillar"] as const) {
       const w = beforeTheCharge(3, sweep);
@@ -533,7 +593,7 @@ describe("every sweep can be read and dodged", () => {
       const hardX = T2.boxHalfWidth * (1 + T2.edgeSoftness * 0.5), hardY = T2.boxHalfHeight * (1 + T2.edgeSoftness * 0.5);
       const reach = reachOf(T2);
       // can the lance touch anything inside the box right now?
-      const inPlay = () => (sweep === "rake" ? Math.abs(boss.beamX) < hardX + reach : Math.abs(boss.beamY) < hardY + reach);
+      const inPlay = () => boss.beamOn && (sweep === "rake" ? Math.abs(boss.beamX) < hardX + reach : Math.abs(boss.beamY) < hardY + reach);
       let lockedAt = -1, cuts = 0, wasInPlay = false;
       const aim = { x: 0, y: 0 };
       const pilot = dodger();
@@ -796,6 +856,16 @@ describe("the whole fight", () => {
 
 /** Guns with no help and no scatter: a round goes exactly where the nose points. */
 const STRAIGHT = tuning({ aimAssistStrength: 0, gatlingSpread: 0, enemyFireRateScale: 0, beamDamage: 0, bossTimeout: 1e9 });
+/** … at a frigate that does not sway: a round can be put on a chosen spot of the bow. */
+const STILL = tuning({ aimAssistStrength: 0, gatlingSpread: 0, enemyFireRateScale: 0, beamDamage: 0, bossTimeout: 1e9, bossSwayX: 0, bossSwayY: 0 });
+
+/** Park the ship where its gatling points straight at the spot (x, y) of the bow, and hold the trigger. */
+function gunAt(x: number, y: number): Pilot {
+  return (w) => {
+    place(w, w.boss!.pos.x + x - HARDPOINTS.gatling.x, w.boss!.pos.y + y - HARDPOINTS.gatling.y);
+    return input({ gatlingHeld: true });
+  };
+}
 
 describe("straight shots land on what they were aimed at", () => {
   it("gatling: each turret, from dead ahead of it", () => {
@@ -808,7 +878,12 @@ describe("straight shots land on what they were aimed at", () => {
       const killedAt = landed.findIndex((e) => e.kind === "kill");
       expect(killedAt, `turret ${i}`).toBe(STRAIGHT.bossTurretHp - 1); // every round up to the kill went into the turret …
       for (const e of landed.slice(0, killedAt + 1)) expect(e.enemy).toBe("turret");
-      expect(landed.slice(killedAt + 1).every((e) => e.kind === "hit" && e.enemy === "hull" && e.armored)).toBe(true); // … and the rest sparked off the plate behind it
+      const after = landed.slice(killedAt + 1); // … and the rest sparked off the stump it left, right where the head had been
+      expect(after.length, `turret ${i}`).toBeGreaterThan(5);
+      for (const e of after) {
+        expect(e.kind === "hit" && e.enemy === "hull" && e.armored).toBe(true);
+        expect(Math.abs(e.z - t.pos.z), `turret ${i}`).toBeLessThan(FRIGATE.turretRadius);
+      }
     }
   });
 
@@ -865,20 +940,150 @@ describe("straight shots land on what they were aimed at", () => {
     expect(core(w).hp).toBeLessThan(STRAIGHT.bossCoreHp);
   });
 
-  it("rounds and shells that miss the parts burst on the bow instead of sailing through the hull", () => {
-    const w = atTurrets(16, STRAIGHT);
+  it("the lids of the eye are plating too: sealed they stop a round, open they have slid out of its way", () => {
+    const w = atCore(13, STILL);
     const boss = w.boss!;
-    const plate = FRIGATE.plates[1];
-    place(w, plate.x + boss.pos.x, plate.y + boss.pos.y);
-    const log = flyFor(w, STRAIGHT, (w2) => input({ gatlingHeld: true, artilleryPressed: w2.weapons.artilleryReload <= 0 }), 1.5);
-    const sparks = log.filter((e) => e.kind === "hit" && e.by === "gatling");
-    expect(sparks.length).toBeGreaterThan(20);
-    for (const e of sparks) {
-      expect(e.kind === "hit" && e.enemy === "hull" && e.armored).toBe(true);
-      if (e.kind === "hit") expect(e.z - boss.pos.z).toBeLessThan(12); // on the bow plating, not deep inside
+    // inside the aperture but beside the reactor's own sphere: only a lid can be in the way here
+    const x = 5, y = 4.5;
+    expect(Math.hypot(x, y)).toBeGreaterThan(FRIGATE.coreRadius + 1);
+    const lids = parts(w, "hull").slice(FRIGATE.plates.length);
+    expect(lids.length).toBe(FRIGATE.shutterPlates.length);
+
+    const sealed = flyFor(w, STILL, gunAt(x, y), 1.5).filter((e) => e.kind === "hit");
+    expect(sealed.length).toBeGreaterThan(20);
+    for (const e of sealed) {
+      expect(e.enemy === "hull" && e.armored).toBe(true);
+      expect(Math.abs(e.z - boss.pos.z)).toBeLessThan(2); // on the lids, which close just behind the face of the keep
     }
-    const burst = log.find((e) => e.kind === "artyImpact");
-    expect(burst && burst.kind === "artyImpact" && burst.z < boss.pos.z + 12).toBe(true);
-    expect(w.mission.stats.shotsHit).toBe(0); // sparks off armour are not hits on the scoreboard
+
+    // they slide apart with the shutters, the upper lid's up and the lower lid's down …
+    flyUntil(w, STILL, idle, () => boss.beat === "charging" && boss.shutter > 0.5 && w.projectiles.length === 0);
+    lids.forEach((p, i) => {
+      const at = FRIGATE.shutterPlates[i];
+      expect(p.pos.y - boss.pos.y).toBeCloseTo(at.y + Math.sign(at.y) * boss.shutter * FRIGATE.shutterTravel, 9);
+      expect([p.armored, p.lockable]).toEqual([true, false]);
+    });
+
+    // … and with the eye open the same rounds fly in past the reactor and strike the floor of its socket
+    flyUntil(w, STILL, idle, () => boss.beat === "venting" && w.weapons.heat === 0);
+    const open = flyFor(w, STILL, gunAt(x, y), 1.5).filter((e) => e.kind === "hit");
+    expect(open.length).toBeGreaterThan(20);
+    for (const e of open) {
+      expect(e.enemy === "hull" && e.armored).toBe(true);
+      expect(e.z - boss.pos.z).toBeGreaterThan(FRIGATE.core.z + 4);
+    }
+    expect(core(w).hp).toBe(STILL.bossCoreHp);
+
+    // closed again, they are back where they started
+    flyUntil(w, STILL, idle, () => boss.beat === "sealed");
+    lids.forEach((p, i) => expect(p.pos.y - boss.pos.y).toBe(FRIGATE.shutterPlates[i].y));
   });
+
+  it("rounds and shells that miss the parts burst on the plating you can see, not deep inside the hull", () => {
+    // spots on the bow (frigate-layout x, y) and how deep the model's plating is there
+    const spots: [string, number, number, number][] = [
+      ["the brow of the keep", 0, 11, -2.2],
+      ["its chin", -8, -11, -2.2],
+      ["the cheek beside the eye", 10, 0, -2.2],
+      ["a shoulder", 20, 0, 1.8],
+      ["the horn under a turret", -18, -6, -1.7],
+    ];
+    for (const [name, x, y, depth] of spots) {
+      const w = atTurrets(16, STILL);
+      const boss = w.boss!;
+      const gun = gunAt(x, y);
+      const log = flyFor(w, STILL, (w2, T2) => ({ ...gun(w2, T2), artilleryPressed: w2.weapons.artilleryReload <= 0 }), 1.5);
+      const sparks = log.filter((e) => e.kind === "hit" && e.by === "gatling");
+      expect(sparks.length, name).toBeGreaterThan(20);
+      for (const e of sparks) {
+        expect(e.enemy === "hull" && e.armored, name).toBe(true);
+        expect(Math.abs(e.z - boss.pos.z - depth), name).toBeLessThan(2);
+      }
+      const burst = log.find((e) => e.kind === "artyImpact");
+      expect(burst, name).toBeDefined();
+      expect(burst!.z - boss.pos.z, name).toBeLessThan(depth + 1); // the shell goes off in front of the plating …
+      expect(burst!.z - boss.pos.z, name).toBeGreaterThan(depth - 2 * STILL.artilleryFuseRadius); // … close in front of it
+      expect(w.mission.stats.shotsHit, name).toBe(0); // sparks off armour are not hits on the scoreboard
+    }
+  });
+});
+
+// ── the plating is where the model is ────────────────────────────────────────
+// frigate-layout.ts promises that what you see is what your shots collide with.
+// The plates are spheres and the bow is not, so the promise is held to a
+// tolerance — against the triangles of the model itself, looked at the way a
+// round meets them: straight down the rail.
+
+const TRACER = 0.7; // collision.ts: how fat a gatling round is
+const GRID = { x0: -52, y0: -24, cols: 105, rows: 49 }; // one sample per world unit across the bow
+
+/** Depth of the first hull surface under each grid point (Infinity: nothing there). Turret heads off, lids where `shutter` puts them. */
+async function bowOfTheModel(shutter: number): Promise<Float32Array> {
+  const { buildFrigate, PART } = await import("../src/render/models/frigate.ts");
+  const hull = buildFrigate().hull;
+  const at = hull.getAttribute("position").array as ArrayLike<number>; // triangle soup, model space: (x, y, −z of the layout)
+  const part = hull.getAttribute("skinIndex").array as ArrayLike<number>;
+  const lift = shutter * FRIGATE.shutterTravel;
+  const depth = new Float32Array(GRID.cols * GRID.rows).fill(Infinity);
+  for (let t = 0; t < at.length / 9; t++) {
+    const p = part[t * 12];
+    if (p >= PART.turret) continue;
+    const up = p === PART.lidUp ? lift : p === PART.lidDown ? -lift : 0;
+    const [ax, ay, az, bx, by, bz, cx, cy, cz] = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((k) => (k % 3 === 1 ? at[t * 9 + k] + up : k % 3 === 2 ? -at[t * 9 + k] : at[t * 9 + k]));
+    if (Math.min(az, bz, cz) > 60) continue; // the neck and the stern, far behind the bow
+    const det = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+    if (Math.abs(det) < 1e-9) continue; // edge-on
+    for (let j = Math.max(0, Math.ceil(Math.min(ay, by, cy) - GRID.y0)); j <= Math.min(GRID.rows - 1, Math.floor(Math.max(ay, by, cy) - GRID.y0)); j++) {
+      for (let i = Math.max(0, Math.ceil(Math.min(ax, bx, cx) - GRID.x0)); i <= Math.min(GRID.cols - 1, Math.floor(Math.max(ax, bx, cx) - GRID.x0)); i++) {
+        const x = GRID.x0 + i, y = GRID.y0 + j;
+        const u = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / det;
+        const v = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / det;
+        if (u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6) continue;
+        const d = u * az + v * bz + (1 - u - v) * cz;
+        if (d < depth[j * GRID.cols + i]) depth[j * GRID.cols + i] = d;
+      }
+    }
+  }
+  return depth;
+}
+
+/** Where a straight gatling round at (x, y) meets a sphere of the layout, or Infinity. */
+function frontOf(p: { x: number; y: number; z: number }, r: number, x: number, y: number): number {
+  const d2 = (x - p.x) ** 2 + (y - p.y) ** 2, reach = r + TRACER;
+  return d2 < reach * reach ? p.z - Math.sqrt(reach * reach - d2) : Infinity;
+}
+
+describe("the plating is where the model is", () => {
+  for (const [state, shutter] of [["sealed", 0], ["bared", 1]] as const) {
+    it(`eye ${state}: a round sparks on the hull it appears to strike, and never on plating in front of a part`, async () => {
+      const depth = await bowOfTheModel(shutter);
+      const lift = shutter * FRIGATE.shutterTravel;
+      const plates = [...FRIGATE.plates, ...FRIGATE.shutterPlates.map((p) => ({ ...p, y: p.y + Math.sign(p.y) * lift }))];
+      const targets = [...FRIGATE.turrets.map((t) => ({ at: t, r: FRIGATE.turretRadius })), ...(shutter ? [{ at: FRIGATE.core, r: FRIGATE.coreRadius }] : [])];
+      let plated = 0, onIt = 0, stolen = 0, inClearAir = 0;
+      for (let j = 3; j < GRID.rows - 3; j++) for (let i = 3; i < GRID.cols - 3; i++) {
+        const x = GRID.x0 + i, y = GRID.y0 + j;
+        const hullWithin = (n: number) => {
+          let cells = 0;
+          for (let dj = -n; dj <= n; dj++) for (let di = -n; di <= n; di++) if (depth[(j + dj) * GRID.cols + i + di] !== Infinity) cells++;
+          return cells;
+        };
+        let spark = Infinity, target = Infinity;
+        for (const p of plates) spark = Math.min(spark, frontOf(p, p.r, x, y));
+        // a part owns the rounds aimed at its middle (one that grazes a turret's rim really does meet its pedestal first)
+        for (const p of targets) if (Math.hypot(x - p.at.x, y - p.at.y) <= p.r * 0.85) target = Math.min(target, frontOf(p.at, p.r, x, y));
+        if (target !== Infinity) { if (spark < target) stolen++; continue; }
+        if (spark !== Infinity && hullWithin(3) === 0) inClearAir++; // an invisible wall
+        const socket = Math.abs(x) <= 7.7 && Math.abs(y) <= 7.4 && depth[j * GRID.cols + i] > 0.3; // looking into the eye
+        if (socket || hullWithin(1) < 9) continue; // … or at a mast, a blade, an edge: too thin to judge
+        plated++;
+        if (Math.abs(spark - depth[j * GRID.cols + i]) <= 3) onIt++;
+      }
+      const refit = "the plates in src/frigate-layout.ts no longer follow the bow of render/models/frigate.ts";
+      expect(plated, refit).toBeGreaterThan(1000);
+      expect(onIt / plated, refit).toBeGreaterThan(0.88);
+      expect(inClearAir, refit).toBe(0);
+      expect(stolen, "a plate stands in front of a turret or the open core").toBe(0);
+    });
+  }
 });

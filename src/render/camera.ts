@@ -14,10 +14,12 @@
 //            that bounces home) and FOV punch. Fired through CameraRig by the
 //            choreography (events.ts) — the camera never reacts to a combat event
 //            on its own, so nothing is shaken twice.
-//   STAGING  a short fly-in when a sortie starts, a hold on the wreck, a wider and
-//            lower frame while the frigate is out, a push-in through the kill-cam.
-//            All read from the world (the sortie clock, ship.alive, world.boss,
-//            world.slowmo), so a rebuilt renderer lands on the same frame.
+//   STAGING  a short fly-in when a sortie starts, a hold on the wreck, a long lens
+//            from well back while the frigate is out (so it looms over the ship
+//            instead of matching it), a push-in through the kill-cam. All read
+//            from the world (the sortie clock, ship.alive, world.boss,
+//            world.slowmo), so a rebuilt renderer — or a step along the flight
+//            tape — lands on the frame a camera that never blinked would show.
 //
 // What is smoothed is the ship's motion, not the camera's numbers: every tuning
 // value is applied on the way out, so a slider moves the picture at once, even
@@ -27,31 +29,33 @@
 import * as THREE from "three";
 import type { CameraRig, Layer, RenderCtx } from "./layer.ts";
 import { lerp } from "./layer.ts";
-import { chase, ease, impulse, rebound, smoothNoise, sprung } from "./stage/motion.ts";
+import { arrived, chase, ease, impulse, rebound, smoothNoise, sprung } from "./stage/motion.ts";
 
 /** The box is wider than it is tall, and so is the screen: the camera gives up less height than width. */
 const VERTICAL_LEAD = 0.55;
 const LEAN_RATE = 12; // how quickly the horizon follows a change of bank (1/s)
 const FOV_SURGE = 0.035; // the lens leads the throttle a touch: the shove you feel as boost bites
 
-// shake at full trauma
+// shake at full trauma (a hit worth 0.5 moves the picture a quarter of this)
 const SHAKE_RATE = 17; // noise beats per second
-const SHAKE_TURN = 0.024; // yaw / pitch, radians
-const SHAKE_ROLL = 0.045;
-const SHAKE_SLIDE = 0.22; // world units: a little, so near things judder against far ones
+const SHAKE_TURN = 0.036; // yaw / pitch, radians: about 3 % of the frame
+const SHAKE_ROLL = 0.06;
+const SHAKE_SLIDE = 0.32; // world units: a little, so near things judder against far ones
 const TRAUMA_FADE = 1.25; // trauma lost per second
 
 // recoil and punch
 const RECOIL_RATE = 26; // spring frequency, rad/s: peaks about 45 ms after the shot
 const RECOIL_DAMPING = 0.42; // one visible rebound
-const RECOIL_PITCH = 0.012; // the muzzle climbs as the camera is thrown up (rad per world unit)
+const RECOIL_PITCH = 0.04; // the muzzle climbs as the camera is thrown up (rad per world unit): the sky jolts too
 const PUNCH_RATE = 13; // FOV pop: peaks in ~75 ms, gone in half a second
 
-// staging: each is the change at full weight
+// staging: `rate` / `release` are how fast a move is taken up and let go (1/s), the rest is the change at full weight
 const INTRO = { time: 2.3, orbit: -1.1, distance: 0.5, height: 0.24, fov: -18, roll: 0.14 };
-const WRECK = { slow: 0.7, orbit: 0.3, push: 3.2, hold: 0.7, fov: -6, roll: 0.06 };
-const FRIGATE = { back: 5, tilt: 0.045, fov: -4 };
-const KILLCAM = { push: 2.4, orbit: -0.08, fov: -5, roll: 0.07 };
+const WRECK = { rate: 4, release: 1.8, slow: 0.7, orbit: 0.3, push: 3.2, hold: 0.7, fov: -6, roll: 0.06 };
+// The frigate is 92 across but parks 150 away, where a wide lens makes it no bigger than the fighter.
+// So: a long lens from well back and a little higher — the ship keeps its size, what is behind it grows.
+const FRIGATE = { rate: 1.5, back: 16, rise: 2, tilt: 0.045, fov: -24 };
+const KILLCAM = { rate: 8, release: 2.5, push: 2.4, orbit: -0.08, fov: -5, roll: 0.07 };
 
 export function createCameraRig(ctx: RenderCtx): Layer & CameraRig {
   const cam = ctx.camera;
@@ -100,16 +104,29 @@ export function createCameraRig(ctx: RenderCtx): Layer & CameraRig {
       const slow = w.slowmo > 0;
 
       if (snap) {
+        // No memory of the frames before this one (a new renderer, a new sortie, a step along the
+        // flight tape): take up what a camera that had been following all along would be doing, as
+        // far as the world tells — how far into each staging move, how far behind a moving ship.
         snap = false;
-        followX.x = p.x; followY.x = p.y;
-        aimYaw.x = p.yaw; aimPitch.x = p.pitch;
-        lean.x = ship.bank;
-        throttle.x = dolly.x = p.thrust;
-        wreck.x = ship.alive ? 0 : 1;
-        frigate.x = w.boss ? 1 : 0;
-        killcam.x = slow ? 1 : 0;
-        followX.v = followY.v = aimYaw.v = aimPitch.v = lean.v = throttle.v = dolly.v = 0;
+        wreck.x = ship.alive ? 0 : arrived(T.respawnTime - ship.respawnT, WRECK.rate);
+        frigate.x = !w.boss ? 0 : w.boss.state === "arriving" ? arrived(w.boss.stateT, FRIGATE.rate) : 1;
+        killcam.x = slow ? arrived(T.killcamTime - w.slowmo, KILLCAM.rate) : 0;
         wreck.v = frigate.v = killcam.v = 0;
+
+        const lag = 1 / Math.max(0.5, T.camLerp * (1 - WRECK.slow * wreck.x)); // a chase() spring trails by 2 / omega
+        const yawRate = (ship.aim.x - ship.prevAim.x) * view.simHz, pitchRate = (ship.aim.y - ship.prevAim.y) * view.simHz;
+        followX.x = p.x - p.vx * lag; followX.v = p.vx;
+        followY.x = p.y - p.vy * lag; followY.v = p.vy;
+        aimYaw.x = p.yaw - yawRate * lag; aimYaw.v = yawRate;
+        aimPitch.x = p.pitch - pitchRate * lag; aimPitch.v = pitchRate;
+        lean.x = ship.bank; lean.v = 0;
+        // the throttle as the lens has felt it so far is, near enough, how far the speed has got
+        const pace = p.speed >= T.cruiseSpeed
+          ? (p.speed - T.cruiseSpeed) / Math.max(1, T.boostSpeed - T.cruiseSpeed)
+          : (p.speed - T.cruiseSpeed) / Math.max(1, T.cruiseSpeed - T.brakeSpeed);
+        throttle.x = dolly.x = Math.min(1, Math.max(-1, pace));
+        throttle.v = dolly.v = 0;
+
         kickBack.x = kickBack.v = kickUp.x = kickUp.v = kickRoll.x = kickRoll.v = fovPop.x = fovPop.v = 0;
         trauma = 0;
       }
@@ -123,9 +140,9 @@ export function createCameraRig(ctx: RenderCtx): Layer & CameraRig {
       chase(lean, ship.bank, LEAN_RATE, dt); // the bank, not the roll: a barrel roll must not spin the horizon
       chase(throttle, p.thrust, 2 * T.fovResponse, dt);
       chase(dolly, p.thrust, T.fovResponse, dt);
-      chase(wreck, ship.alive ? 0 : 1, ship.alive ? 1.8 : 4, dt);
-      chase(frigate, w.boss ? 1 : 0, 1.5, dt);
-      chase(killcam, slow ? 1 : 0, slow ? 8 : 2.5, dt);
+      chase(wreck, ship.alive ? 0 : 1, ship.alive ? WRECK.release : WRECK.rate, dt);
+      chase(frigate, w.boss ? 1 : 0, FRIGATE.rate, dt);
+      chase(killcam, slow ? 1 : 0, slow ? KILLCAM.rate : KILLCAM.release, dt);
       rebound(kickBack, RECOIL_RATE, RECOIL_DAMPING, dt);
       rebound(kickUp, RECOIL_RATE, RECOIL_DAMPING, dt);
       rebound(kickRoll, RECOIL_RATE, RECOIL_DAMPING, dt);
@@ -145,7 +162,7 @@ export function createCameraRig(ctx: RenderCtx): Layer & CameraRig {
         lerp(T.camDistance, T.camDistance * INTRO.distance, intro) +
         T.camBoostDolly * Math.max(0, dolly.x) - T.camBrakeDolly * Math.max(0, -dolly.x) +
         FRIGATE.back * frigate.x - KILLCAM.push * killcam.x - WRECK.push * wreck.x;
-      const height = lerp(T.camHeight, T.camHeight * INTRO.height, intro);
+      const height = lerp(T.camHeight, T.camHeight * INTRO.height, intro) + FRIGATE.rise * frigate.x;
       const orbit = INTRO.orbit * intro + WRECK.orbit * wreck.x + KILLCAM.orbit * killcam.x;
       cam.position.set(
         pivotX + Math.sin(orbit) * distance + SHAKE_SLIDE * rattle * smoothNoise(shakeClock, 3),

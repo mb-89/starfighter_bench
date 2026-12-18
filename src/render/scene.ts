@@ -21,7 +21,7 @@ import * as THREE from "three";
 import type { GameEvent, World, Vec3 } from "../world.ts";
 import type { Tuning } from "../tuning.ts";
 import type { FrameView } from "../loop.ts";
-import { lerp, type Layer, type RenderCtx, type ShipPose } from "./layer.ts";
+import { lerp, type CameraRig, type Layer, type PostFx, type RenderCtx, type ShipPose } from "./layer.ts";
 import { createPost } from "./post.ts";
 import { createCameraRig } from "./camera.ts";
 import { createLighting } from "./stage/lighting.ts";
@@ -57,6 +57,13 @@ export interface Engine {
    * target (fov in degrees), overriding the chase camera. Pass null to hand it back.
    */
   debugCamera(pos: Vec3 | null, target?: Vec3, fov?: number): void;
+  /**
+   * Look-dev: the camera feedback and the screen feedback, to fire by hand —
+   * __sf.engine.rig.shake(0.6), __sf.engine.post.shock(0.5, 0.5, 1). (In the game
+   * only the choreography, events.ts, calls them.)
+   */
+  rig: CameraRig;
+  post: PostFx;
   dispose(): void;
 }
 
@@ -238,6 +245,9 @@ export function createEngine(parent: HTMLElement): Engine {
       debugCam = pos ? { px: pos.x, py: pos.y, pz: pos.z, tx: target.x, ty: target.y, tz: target.z, fov } : null;
     },
 
+    rig,
+    post,
+
     dispose() {
       observer?.disconnect();
       window.removeEventListener("resize", resize);
@@ -249,6 +259,9 @@ export function createEngine(parent: HTMLElement): Engine {
       }
       owned.length = 0;
       renderer.dispose();
+      // give the GPU its memory back now, not when the collector gets round to the canvas: every hot
+      // reload builds a new renderer, and a browser only lets a page hold so many live contexts
+      renderer.forceContextLoss();
       renderer.domElement.remove();
     },
   };

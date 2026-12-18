@@ -3,7 +3,7 @@
 //
 // Every free rock in world.asteroids is one instance of one of a few shapes, so
 // a whole field costs three draw calls. Which shape, which way up, how fast it
-// tumbles and how dark it is all come from the rock's own seed and the sim clock:
+// tumbles and what colour it is all come from the rock's own seed and the sim clock:
 // nothing is remembered here, so a rebuilt renderer (or a rewound tape) shows the
 // same field.
 //
@@ -25,8 +25,10 @@ import { PAL } from "../palette.ts";
 
 const SHAPES = 3;
 const MAX_PER_SHAPE = 160;
-/** Rim light per unit of T.sunLight (kept low: a rock must never out-shine a hull). */
-const RIM = 0.3;
+/** The sunward edge at its brightest, per unit of T.sunLight (under a lit hull, and under the bloom line). */
+const RIM = 0.7;
+/** The same light, spread thin over every facet that faces the sun: the rock has a warm side. */
+const RIM_WASH = 0.14;
 /** How bright the cracks of a rock about to break burn (well into bloom). */
 const CRACK_GLOW = 7;
 
@@ -85,10 +87,13 @@ export function createRocks(ctx: RenderCtx): Layer {
       .replace("#include <common>", /* glsl */ `#include <common>
         attribute vec2 aRock; // damage 0..1, seed
         varying vec2 vRock;
-        varying vec3 vGrain;`)
+        varying vec3 vGrain;
+        varying vec3 vBall;`)
       .replace("#include <begin_vertex>", /* glsl */ `#include <begin_vertex>
         vRock = aRock;
-        vGrain = position;`);
+        vGrain = position;
+        // the way out from the rock's centre, as the lens sees it: the round thing under the facets
+        vBall = normalMatrix * (mat3(instanceMatrix) * position);`);
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", /* glsl */ `#include <common>
         uniform vec3 uSun;
@@ -96,6 +101,7 @@ export function createRocks(ctx: RenderCtx): Layer {
         uniform vec3 uCrack;
         varying vec2 vRock;
         varying vec3 vGrain;
+        varying vec3 vBall;
         // interfering sheets of sine: where the sum crosses zero is a web of curved lines, fixed to the rock
         float veins(vec3 p) {
           return sin(p.x * 2.3 + 1.6 * sin(p.y * 1.7 + p.z * 1.3)) + sin(p.y * 2.9 + 1.4 * sin(p.z * 2.1 + p.x * 0.9)) + sin(p.z * 2.6 + 1.5 * sin(p.x * 1.9 + p.y * 2.3));
@@ -108,11 +114,16 @@ export function createRocks(ctx: RenderCtx): Layer {
         #endif`)
       .replace("#include <emissivemap_fragment>", /* glsl */ `#include <emissivemap_fragment>
         {
-          // the sun is ahead of you, so it is behind most rocks: an edge that faces it lights up warm
+          // The sun is ahead of you, so it is behind most rocks: the limb that faces it lights up warm.
+          // Where the limb is comes from the round shape (a facet is either grazing or it is not, and
+          // a rim made of whole facets flickers as the rock turns); how much each facet catches is its own.
           vec3 toEye = normalize(vViewPosition);
-          float edge = pow(1.0 - clamp(dot(normal, toEye), 0.0, 1.0), 1.5);
-          float sunSide = smoothstep(-0.1, 0.5, dot(normal, normalize(mat3(viewMatrix) * uSun)));
-          totalEmissiveRadiance += uSunRim * edge * sunSide;
+          vec3 sun = normalize(mat3(viewMatrix) * uSun);
+          vec3 ball = normalize(vBall);
+          float limb = 1.0 - clamp(dot(ball, toEye), 0.0, 1.0);
+          float sunward = smoothstep(-0.6, 0.3, dot(ball, sun)); // a rock right in front of the sun is ringed all the way round
+          float facing = smoothstep(-0.1, 0.5, dot(normal, sun));
+          totalEmissiveRadiance += uSunRim * (limb * limb * sunward * (0.45 + 0.55 * facing) + ${RIM_WASH.toFixed(3)} * facing);
           if (vRock.x > 0.004) {
             float width = 0.05 + 0.3 * vRock.x;
             float crack = 1.0 - smoothstep(0.0, width, abs(veins(vGrain * 2.1 + vRock.y * 37.0)));
@@ -138,7 +149,9 @@ export function createRocks(ctx: RenderCtx): Layer {
 
   const pale = new THREE.Color(PAL.rock);
   const dark = new THREE.Color(PAL.rockDark);
-  const warm = new THREE.Color(PAL.sun);
+  const ruddy = new THREE.Color(PAL.planetBand); // some of the field is the giant's own rubble
+  // sunlight that has come through the ember nebula it sits in: what reaches a rock's edge is gold, not cream
+  const rimLight = new THREE.Color(PAL.sun).lerp(new THREE.Color(PAL.nebulaEmber), 0.35);
   const tint = new THREE.Color();
   const position = new THREE.Vector3();
   const scale = new THREE.Vector3();
@@ -152,7 +165,7 @@ export function createRocks(ctx: RenderCtx): Layer {
     name: "rocks",
     frame(view) {
       const T = view.T;
-      sunRim.copy(warm).multiplyScalar(RIM * T.sunLight);
+      sunRim.copy(rimLight).multiplyScalar(RIM * T.sunLight);
       for (const s of shapes) s.used = 0;
 
       for (const rock of view.w.asteroids) {
@@ -173,7 +186,9 @@ export function createRocks(ctx: RenderCtx): Layer {
         matrix.compose(position, turn.premultiply(spin), scale.setScalar(rock.radius));
         shape.mesh.setMatrixAt(i, matrix);
 
-        tint.copy(pale).lerp(dark, 0.25 + 0.75 * fraction(seed * 17.9)).lerp(warm, 0.05 * fraction(seed * 71.3));
+        // most of the field is blue-grey, from pale to nearly black; one rock in five is plainly ruddy
+        const ruddiness = fraction(seed * 71.3);
+        tint.copy(pale).lerp(dark, 0.25 + 0.75 * fraction(seed * 17.9)).lerp(ruddy, 0.5 * ruddiness * ruddiness * ruddiness);
         shape.mesh.setColorAt(i, tint);
 
         const whole = Math.max(1e-3, rock.radius * T.asteroidHpPerRadius);

@@ -437,6 +437,8 @@ function neck(hull: Sculpt, glow: Sculpt) {
 
 /** x, y, radius of each engine bell. */
 const ENGINES: readonly P3[] = [[0, 0, 9.5], [-17, 0, 6.6], [17, 0, 6.6]];
+/** The engines' glare, seen from the bow as a glow around the hull: how far out it reaches and how fast it dies. */
+const GLARE = { radius: 125, rings: 10, falloff: 3 };
 
 function stern(hull: Sculpt, glow: Sculpt, flare: Sculpt) {
   const at = (z: number, w: number, h: number): P3[] => ring(z, slab(w, h, Math.min(w, h) * 0.38));
@@ -472,7 +474,14 @@ function stern(hull: Sculpt, glow: Sculpt, flare: Sculpt) {
     flare.part(PART.stern).channel(LIGHT.plume).paint(0xffffff);
     flare.lathe([x, y, F.length + 1], [x, y, F.length + 1 + r * 5.5], [[0, r * 0.8], [0.14, r * 0.92], [1, r * 0.08]], 10, { caps: "none", fade: [0.8, 1, 0] });
   }
-  // the glare: a shallow cone of light with its point toward the bow
+  // the glare: a shallow cone of light with its point toward the bow, dying away
+  // toward its rim along a curve steep enough that the eye finds no edge to it
   flare.channel(LIGHT.halo);
-  flare.lathe([0, 0, F.length - 12], [0, 0, F.length - 2], [[0, 0.05], [0.3, 30], [0.65, 64], [1, 98]], 24, { caps: "none", fade: [1, 0.5, 0.14, 0] });
+  const glare: P2[] = [], dying: number[] = [];
+  for (let i = 0; i <= GLARE.rings; i++) {
+    const u = i / GLARE.rings;
+    glare.push([u, Math.max(0.05, u * GLARE.radius)]);
+    dying.push(Math.pow(1 - u, GLARE.falloff));
+  }
+  flare.lathe([0, 0, F.length - 12], [0, 0, F.length - 2], glare, 24, { caps: "none", fade: dying });
 }

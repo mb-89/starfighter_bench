@@ -4,24 +4,33 @@
    in here glows, moves or shouts. The one loud colour is amber, and it means
    exactly one thing — "this number is no longer what tuning.ts says". */
 
+/* The dev tools keep their own scale: the flight HUD's size knob does not blow them up.
+   It grows with the window in WHOLE pixels, so the type stays crisp and the telemetry
+   canvas is never resampled. (Kept on the HUD root, so the root can also say how wide
+   the panel is.) */
+#hud {
+  --dev-u: 10px;
+  --dev-panel: min(calc(var(--dev-u) * 29), 92%);
+}
+@media (min-height: 880px) { #hud { --dev-u: 11px; } }
+@media (min-height: 960px) { #hud { --dev-u: 12px; } }
+@media (min-height: 1040px) { #hud { --dev-u: 13px; } }
+@media (min-height: 1120px) { #hud { --dev-u: 14px; } }
+/* While the panel is open the root carries the width it takes off the right edge.
+   Anything that would sit under it can step aside by adding this to its own inset:
+   right: calc(<its inset> + var(--dev-dock, 0px)) */
+#hud:has(> .tune:not([hidden])) { --dev-dock: var(--dev-panel); }
+
 .tune, .telem {
-  /* The dev tools keep their own scale: the flight HUD's size knob does not blow them up.
-     It grows with the window in WHOLE pixels (below), so the type stays crisp and the
-     telemetry canvas is never resampled. */
-  --d: 10px;
   --rule: rgba(143, 243, 255, 0.12);
   --wash: rgba(143, 243, 255, 0.06);
   position: absolute;
   box-sizing: border-box;
-  font: 400 var(--d) / 1.25 var(--font);
+  font: 400 var(--dev-u) / 1.25 var(--font);
   color: var(--primary);
   background: rgba(5, 10, 17, 0.9);
 }
 .tune[hidden], .tune [hidden], .telem[hidden] { display: none !important; }
-@media (min-height: 880px) { .tune, .telem { --d: 11px; } }
-@media (min-height: 960px) { .tune, .telem { --d: 12px; } }
-@media (min-height: 1040px) { .tune, .telem { --d: 13px; } }
-@media (min-height: 1120px) { .tune, .telem { --d: 14px; } }
 
 /* ═══ tuning panel ═══ docked on the right edge; the fight keeps the rest */
 .tune {
@@ -29,8 +38,7 @@
   top: 0;
   right: 0;
   bottom: 0;
-  width: 29em;
-  max-width: 92%;
+  width: var(--dev-panel);
   display: flex;
   flex-direction: column;
   border-left: 1px solid var(--line);

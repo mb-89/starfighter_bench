@@ -135,7 +135,7 @@ export function createReticle(slots: Slots, env: HudEnv): Instrument {
   const fadeNote = opacityWriter(note);
 
   const pt: ScreenPoint = { x: 0, y: 0, visible: false };
-  let shotAt = NEVER, shellAt = NEVER, readyAt = NEVER, overheatAt = NEVER;
+  let shotAt = NEVER, shellAt = NEVER, readyAt = NEVER, overheatAt = NEVER, cooledAt = NEVER;
   let hitAt = NEVER, killAt = NEVER;
   let deniedAt = NEVER, deniedWhy: keyof typeof REFUSED = "reload";
 
@@ -148,6 +148,7 @@ export function createReticle(slots: Slots, env: HudEnv): Instrument {
         case "artyLaunch": shellAt = w.time; break;
         case "artyReady": readyAt = w.time; break;
         case "overheat": overheatAt = w.time; break;
+        case "gatlingReady": cooledAt = w.time; break;
         case "hit": if (!ev.armored) hitAt = w.time; break;
         case "kill": killAt = w.time; break;
         case "artyDenied": deniedAt = w.time; deniedWhy = "reload"; break;
@@ -157,7 +158,7 @@ export function createReticle(slots: Slots, env: HudEnv): Instrument {
     },
 
     reset() {
-      shotAt = shellAt = readyAt = overheatAt = hitAt = killAt = deniedAt = NEVER;
+      shotAt = shellAt = readyAt = overheatAt = cooledAt = hitAt = killAt = deniedAt = NEVER;
     },
 
     frame(view: FrameView, engine: Engine | null) {
@@ -214,9 +215,17 @@ export function createReticle(slots: Slots, env: HudEnv): Instrument {
         const at = 195 + 150 * markAt;
         heatMark.setAttribute("d", `M ${onClock(COLLAR + 2.5, at)} L ${onClock(COLLAR + 5.5, at)}`);
       }
-      sweepHeat(g.heat);
-      setHeatTone(g.overheated ? "danger" : g.heat >= T.hudHeatCaution ? "caution" : "nominal");
-      fadeHeat(g.overheated ? (blink(now, 5) ? 1 : 0.55) : 0.35 + 0.65 * Math.min(1, g.heat * 8));
+      const back = phase(now, cooledAt, 0.35);
+      if (back < 1) {
+        // fully cool, the lock-out lifts: the whole arc answers once in mint
+        sweepHeat(1);
+        setHeatTone("ready");
+        fadeHeat(1 - back * back);
+      } else {
+        sweepHeat(g.heat);
+        setHeatTone(g.overheated ? "danger" : g.heat >= T.hudHeatCaution ? "caution" : "nominal");
+        fadeHeat(g.overheated ? (blink(now, 5) ? 1 : 0.55) : 0.35 + 0.65 * Math.min(1, g.heat * 8));
+      }
       shakeHeat(still ? 0 : jolt(now, overheatAt, 0.4, 4) * 3, 1);
 
       // ── artillery reload ──

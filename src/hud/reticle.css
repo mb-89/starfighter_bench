@@ -99,24 +99,36 @@
   box-shadow: 0 0 calc(var(--u) * 1.6) rgba(255, 120, 120, 0.9);
 }
 
-.fi-lock-tag {
+/* the head sits on the top edge, centred on its tag: what it caught · LOCK · how far */
+.fi-lock-head {
   position: absolute;
-  transform: translate(-50%, -100%);
-  padding: calc(var(--u) * 0.22) calc(var(--u) * 0.5) calc(var(--u) * 0.16) calc(var(--u) * 0.72);
-  font: 700 calc(var(--u) * 0.92) / 1 var(--font);
-  letter-spacing: 0.22em;
+  bottom: 0;
+  left: calc(var(--u) * -13);
+  width: calc(var(--u) * 26);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: calc(var(--u) * 0.7);
   white-space: nowrap;
+}
+.fi-lock-kind {
+  justify-self: end;
+  font: 700 calc(var(--u) * 0.76) / 1 var(--font);
+  letter-spacing: 0.18em;
+  color: var(--enemy);
+}
+.fi-lock-tag {
+  padding: calc(var(--u) * 0.24) calc(var(--u) * 0.55) calc(var(--u) * 0.18) calc(var(--u) * 0.8);
+  font: 700 calc(var(--u) * 1) / 1 var(--font);
+  letter-spacing: 0.25em;
   text-shadow: none;
   color: #fff;
   background: var(--lock);
+  box-shadow: 0 0 calc(var(--u) * 0.9) rgba(255, 48, 48, 0.6);
 }
 .fi-lock-range {
-  position: absolute;
-  transform: translate(-50%, 0);
-  font: 700 calc(var(--u) * 0.9) / 1 var(--mono);
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-  color: var(--lock);
+  justify-self: start;
+  font: 700 calc(var(--u) * 0.95) / 1 var(--mono);
+  letter-spacing: 0.02em;
+  color: var(--ink);
 }
-.fi-lock-range > b { font: 700 calc(var(--u) * 0.74) / 1 var(--font); letter-spacing: 0.16em; color: var(--enemy); margin-right: calc(var(--u) * 0.6); }
-.fi-lock[data-state="seek"] .fi-lock-range { color: var(--warn); }

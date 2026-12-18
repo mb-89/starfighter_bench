@@ -19,6 +19,7 @@ export const ORB = 2; // a ball of plasma with a halo (no tail)
 export const SOFT = 3; // a plain soft glow (no tail)
 export const FLAME = 4; // a motor's exhaust: bright at the nozzle, ragged, flickering
 export const COLLAR = 5; // a thin circle (no tail): where the lance will cross the ship's plane
+export const SHEATH = 6; // a long even glow with no head: what fuses a row of rounds into one stream
 
 export interface Streaks {
   /** Start this frame's batch. */
@@ -101,7 +102,7 @@ void main() {
   float m = 0.0;
   float heart = 0.0; // how much of this pixel burns white
 
-  if (shape < 0.5 || (shape > 3.5 && shape < 4.5) || (shape > 0.5 && shape < 1.5)) {
+  if (shape < 0.5 || (shape > 3.5 && shape < 4.5) || (shape > 0.5 && shape < 1.5) || shape > 5.5) {
     // the long shapes: x runs 0 (tail) … 1 (head), with a round nose of length cap
     float x = vUv.x * 0.5 + 0.5;
     float nose = 1.0 - 0.5 * cap;
@@ -115,6 +116,10 @@ void main() {
       float f = max(0.0, 1.0 - (x > nose ? d : across / wide));
       m = f * f * (0.12 + 0.88 * t * t);
       heart = smoothstep(0.55, 1.0, f) * smoothstep(0.35, 1.0, t);
+    } else if (shape > 5.5) {
+      // SHEATH: no head at all — it swells from nothing and melts back to nothing, so a row of them is seamless
+      float f = max(0.0, 1.0 - across);
+      m = f * f * smoothstep(0.0, 0.45, x) * (1.0 - smoothstep(0.55, 1.0, x));
     } else if (shape < 1.5) {
       // DART: widest behind the nose, a hard spine, a short tail
       float wide = mix(0.2, 1.0, smoothstep(0.0, 0.7, t));

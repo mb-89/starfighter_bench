@@ -21,11 +21,15 @@
 // are (brain "mount"): every tick this module puts them at boss.pos + their
 // frigate-layout offset and decides which of them can be hurt. Shots, locks,
 // score and kills then run through the same code as for any other enemy.
+// The plates that cover the two shutters slide apart with them, so a sealed eye
+// sparks where its lids are and an open one has to be shot through.
 //
 // FAIRNESS — the promises tests/boss.test.ts holds this file to:
-//   • a cut is aimed at where the ship WAS when the aim locked (boss.beamLocked),
-//     and the lock always comes a readable beat before the cut: step off the line
-//     and it misses; stand still and it does not
+//   • the telegraph rides the ship while the aim hunts, stops dead when it locks
+//     (boss.beamLocked), then draws back along the cut it is about to make
+//   • a cut is aimed at where the ship WAS when the aim locked, and the lock
+//     always comes a readable beat before the cut: step off the line and it
+//     misses; stand still and it does not
 //   • between cuts the lance parks outside the movement box, where it can reach nobody
 //   • the hound hunts slower than the ship flies
 //   • orb fans are timed to land before the lance locks, never together with a cut
@@ -115,6 +119,7 @@ export function spawnBoss(w: World, T: Tuning) {
   boss.coreId = mount(w, boss, "core", F.core, F.coreRadius, T).id;
   for (const t of F.turrets) boss.turretIds.push(mount(w, boss, "turret", t, F.turretRadius, T).id);
   for (const p of F.plates) mount(w, boss, "hull", p, p.r, T);
+  for (const p of F.shutterPlates) mount(w, boss, "hull", p, p.r, T, p.y >= 0 ? 1 : -1);
   w.events.length = quiet; // the parts are not contacts of their own: the frigate announces itself, once
   w.events.push({ kind: "bossArrive" });
 }
@@ -123,11 +128,13 @@ export function spawnBoss(w: World, T: Tuning) {
  * One part of the frigate: an enemy that rides the hull at a fixed offset and never
  * acts on its own. What the kind is worth and how much it takes is the roster's
  * business (enemies.ts); where it sits and how big it is comes from the layout.
+ * `lid`: +1 / −1 for a plate that rides the upper / lower shutter (kept in slot.y).
  */
-function mount(w: World, boss: Boss, kind: EnemyKind, at: Vec3, radius: number, T: Tuning): Enemy {
+function mount(w: World, boss: Boss, kind: EnemyKind, at: Vec3, radius: number, T: Tuning, lid = 0): Enemy {
   const e = spawnEnemy(w, kind, boss.pos.x + at.x, boss.pos.y + at.y, boss.pos.z + at.z, T);
   e.brain = "mount";
   e.anchor.x = at.x; e.anchor.y = at.y; e.anchor.z = at.z;
+  e.slot.x = 0; e.slot.y = lid;
   e.radius = radius;
   e.parentId = boss.id;
   e.armored = true; // nothing can be hurt until the arrival is over
@@ -240,13 +247,17 @@ function pullAway(boss: Boss, dt: number, T: Tuning) {
   boss.pos.y += v * dt * LEAVE_CLIMB;
 }
 
-/** Put every living part at its offset on the hull, moving with it. Returns how many turrets still stand. */
+/**
+ * Put every living part at its offset on the hull, moving with it; a shutter's
+ * plates slide with their lid. Returns how many turrets still stand.
+ */
 function rideHull(w: World, boss: Boss, vx: number, vy: number, vz: number): number {
+  const lift = boss.shutter * FRIGATE.shutterTravel;
   let turrets = 0;
   for (const e of w.enemies) {
     if (e.parentId !== boss.id || !e.alive) continue;
     e.pos.x = boss.pos.x + e.anchor.x;
-    e.pos.y = boss.pos.y + e.anchor.y;
+    e.pos.y = boss.pos.y + e.anchor.y + e.slot.y * lift;
     e.pos.z = boss.pos.z + e.anchor.z;
     e.vel.x = vx; e.vel.y = vy; e.vel.z = vz;
     if (e.kind === "turret") turrets += 1;
@@ -330,14 +341,17 @@ function coreCycle(w: World, boss: Boss, dt: number, T: Tuning) {
       break;
     case "charging": {
       const charge = Math.max(0.1, T.bossBeamCharge);
+      const lockAt = charge * clamp(T.bossBeamLock, 0.05, 0.95);
       slideShutter(boss, true, dt, T);
       boss.beamCharge = Math.min(1, boss.beatT / charge);
       if (!boss.beamLocked) {
-        if (boss.beatT >= charge * clamp(T.bossBeamLock, 0.05, 0.95)) boss.beamLocked = true;
-        else follow(w, boss, dt);
+        if (boss.beatT >= lockAt) boss.beamLocked = true;
+        else mark(w, boss, dt);
       }
-      boss.beamX = boss.beamToX;
-      boss.beamY = boss.beamToY;
+      // the telegraph sits on the mark while the aim hunts; locked, it draws back to where the lance will ignite
+      const drawn = boss.beamLocked ? smooth((boss.beatT - lockAt) / (charge - lockAt)) : 0;
+      boss.beamX = mix(boss.beamFromX, boss.beamToX, drawn);
+      boss.beamY = mix(boss.beamFromY, boss.beamToY, drawn);
       if (boss.beatT >= charge) openFire(w, boss);
       break;
     }
@@ -397,14 +411,17 @@ function orbFans(w: World, boss: Boss, dt: number, T: Tuning) {
 
 // ── the lance ───────────────────────────────────────────────────────────────
 // boss.beamX / beamY is where the lance meets the plane of the movement box:
-// the telegraph while it charges, the burning spot once it fires. A cutting
-// sweep (rake, pillar) ignites OUTSIDE the box on one edge and scythes straight
-// across to the other; the line it takes runs through where the ship was when
-// the aim locked. Then it parks out there, re-aims — you can watch it slide to
-// your new position and stop — and cuts back. The hound ignites on the spot it
-// locked and comes after you.
+// the telegraph while it charges, the burning spot once it fires.
+//
+// The telegraph is a wind-up. While the aim hunts it rides the ship (the mark);
+// when the aim locks it stops dead on the spot the ship was on. For a cutting
+// sweep (rake, pillar) it then draws back along the cut to come — sideways for
+// a rake, up or down for a pillar — out to the edge of the box, where the lance
+// ignites and scythes straight back across, through the mark, to the far edge.
+// There it parks, re-aims — it slides to your new position and stops — and cuts
+// back. The hound has no wind-up: it ignites on the mark and comes after you.
 
-/** SEALED → CHARGING: pick this cycle's sweep and put the telegraph where the lance will strike first. */
+/** SEALED → CHARGING: pick this cycle's sweep and put the mark on the ship. */
 function takeAim(w: World, boss: Boss, T: Tuning) {
   boss.beat = "charging";
   boss.beatT = 0;
@@ -414,14 +431,25 @@ function takeAim(w: World, boss: Boss, T: Tuning) {
   boss.beamLocked = false;
   const side = rand(w) < 0.5 ? -1 : 1; // which edge of the box the first cut comes from
   const s = w.ship.pos;
+  // from = the mark, to = where the lance will ignite (for the hound they are one point)
+  boss.beamX = boss.beamFromX = s.x;
+  boss.beamY = boss.beamFromY = s.y;
   boss.beamToX = boss.sweep === "rake" ? side * parkX(T) : s.x;
   boss.beamToY = boss.sweep === "pillar" ? side * parkY(T) : s.y;
-  boss.beamX = boss.beamFromX = boss.beamToX;
-  boss.beamY = boss.beamFromY = boss.beamToY;
   w.events.push({ kind: "bossCharge" });
 }
 
-/** The aim follows the ship along whatever the sweep leaves free: a rake its altitude, a pillar its column, the hound both. */
+/** Charging, not yet locked: the mark rides the ship (a little behind a fast one), and the cut to come moves with it. */
+function mark(w: World, boss: Boss, dt: number) {
+  const k = 1 - Math.exp(-TRACK_RATE * dt);
+  const s = w.ship.pos;
+  boss.beamFromX += (s.x - boss.beamFromX) * k;
+  boss.beamFromY += (s.y - boss.beamFromY) * k;
+  if (boss.sweep !== "rake") boss.beamToX = boss.beamFromX;
+  if (boss.sweep !== "pillar") boss.beamToY = boss.beamFromY;
+}
+
+/** Parked between cuts, the aim follows the ship along whatever the sweep leaves free: a rake its altitude, a pillar its column. */
 function follow(w: World, boss: Boss, dt: number) {
   const k = 1 - Math.exp(-TRACK_RATE * dt);
   const s = w.ship.pos;

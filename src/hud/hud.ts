@@ -106,7 +106,10 @@ export function createHud(parent: HTMLElement): Hud {
       const on = view.settings.hud;
       if (on !== shown) {
         shown = on;
+        // the whole overlay goes dark, dev parts included — and the instruments leave
+        // the layout altogether, so no rule of theirs can make a piece visible again
         parent.style.visibility = on ? "" : "hidden";
+        layout.root.style.display = on ? "" : "none";
       }
       if (view.epoch !== epoch) {
         epoch = view.epoch;

@@ -60,5 +60,5 @@
 .fi-clock { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 0.55); }
 .fi-clock-row { display: flex; align-items: baseline; gap: calc(var(--u) * 0.8); }
 /* proportional face, tabular digits: in the mono face ":" and "." take a whole cell each */
-.fi-clock .fi-read { font: 700 calc(var(--u) * 1.4) / 1 var(--font); letter-spacing: 0.04em; min-width: 5.2ch; }
+.fi-clock .fi-read { font: 700 calc(var(--u) * 1.4) / 1 var(--font); font-variant-numeric: tabular-nums; letter-spacing: 0.04em; min-width: 5.2ch; }
 .fi-clock-phase { min-height: calc(var(--u) * 0.8); color: var(--primary); opacity: 0.8; }

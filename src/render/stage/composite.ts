@@ -131,10 +131,13 @@ const FRAGMENT = /* glsl */ `
     c = grade(tone_map(max(c, 0.0)));
     c *= 1.0 - uVignette * smoothstep(0.25, 1.1, edge);
 
-    // damage: the whole frame flushes for an instant and the edges burn
-    float rim = smoothstep(0.1, 0.95, edge);
+    // damage: the whole frame flushes for an instant and its border burns — all four sides alike,
+    // reaching further in the harder the hit, never as far as the middle where the fight is
+    vec2 inset = min(vUv, 1.0 - vUv) * vec2(aspect, 1.0); // distance to each pair of sides, in screen heights
+    float reach = mix(0.035, 0.11, uHurt);
+    float burn = min(1.25, exp(-inset.x / reach) + exp(-inset.y / reach));
     c = mix(c, c * vec3(1.0, 0.4, 0.36), uHurt * 0.55);
-    c += uHurtColor * (uHurt * rim * rim * 0.6);
+    c += uHurtColor * (uHurt * burn * 0.6);
 
     // grain, in display space: it doubles as the dither that keeps dark gradients from banding
     uvec2 pixel = uvec2(gl_FragCoord.xy);

@@ -8,9 +8,12 @@
 //         player actually looks at, so a hull reads as form, not as a cut-out.
 //   FILL  sky above, violet nebula below — colour in the shadows instead of black.
 //
-// CALIBRATION: with these strengths a white hullMat facet peaks just under 1.0,
-// which is where the bloom threshold sits. They are tuning numbers (sunLight,
-// keyLight, fillLight) so the look can be pushed live — check with ?zebra after.
+// CALIBRATION: with these strengths a white hullMat facet peaks just under 1.0
+// (0.96 where it squarely faces the key), which is where the bloom threshold
+// sits. The sun is the one to watch: from behind, its glint off a level wing top
+// climbs faster than anything the key does (0.83 with the ship at the left edge
+// of its box). They are tuning numbers (sunLight, keyLight, fillLight) so the
+// look can be pushed live — check with ?zebra after.
 //
 // HAZE: fog from a fraction of T.enemySpawnZ out to just past it, so whatever
 // arrives at the spawn line fades in instead of popping.

@@ -2,7 +2,7 @@
    Big, round, well apart; a ring around a button is its gauge (--v, 0..1). */
 
 .fi-pad { position: absolute; inset: 0; }
-.fi-pad [data-ui] { touch-action: none; }
+.fi-pad [data-ui] { touch-action: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 /* the buttons carry the weapon and thruster state, so the corner clusters make room */
 .fi[data-device="touch"].is-flying .fi-bl,
 .fi[data-device="touch"].is-flying .fi-br { display: none; }

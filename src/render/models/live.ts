@@ -18,12 +18,14 @@ import { hullMat, glowMat, type HullOptions, type GlowOptions } from "../materia
 
 type Shader = Parameters<THREE.Material["onBeforeCompile"]>[0];
 
-function patch(m: THREE.Material, key: string, edit: (shader: Shader) => void) {
+/** Add shader lines to a stock material. `key` names the variant, so three compiles it once. */
+export function patch(m: THREE.Material, key: string, edit: (shader: Shader) => void) {
   m.onBeforeCompile = edit;
   m.customProgramCacheKey = () => key;
 }
 
-function after(source: string, chunk: string, code: string): string {
+/** `source` with `code` inserted right after one of three's shader chunks. */
+export function after(source: string, chunk: string, code: string): string {
   return source.replace(`#include <${chunk}>`, `#include <${chunk}>\n${code}`);
 }
 

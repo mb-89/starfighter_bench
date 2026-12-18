@@ -29,6 +29,10 @@
 //   gunship  anchor  the station it holds       phase  drift phase
 //            fireCd  seconds to the next fan    burst  fans fired so far (picks the pattern)
 //            state   GUNSHIP.arriving | holding | leaving
+//            (fireCd restarts at T.gunshipFireEvery as each fan leaves: running out, it is the
+//            charge worth a tell; with burst > 0, what is gone of it is the time since the flash)
+//
+// A striker or gunship that is leaving has its guns cold: burst 0, fireCd held full.
 //
 // Brains "mount" (frigate parts) and "static" (practice targets) are never moved
 // or fired from here: only age, hit flash and fuse tick.
@@ -457,8 +461,9 @@ function striker(w: World, e: Enemy, dt: number, T: Tuning) {
       }
       break;
     case STRIKER.leaving:
-      // bank out, climb, and fall back up the range until it is a speck
+      // guns cold: bank out, climb, and fall back up the range until it is a speck
       e.burst = 0;
+      e.fireCd = T.strikerFireEvery;
       tx += (e.anchor.x >= 0 ? 1 : -1) * 120;
       ty += 50;
       tz += 500;
@@ -505,7 +510,9 @@ function gunship(w: World, e: Enemy, dt: number, T: Tuning) {
       if (e.age > T.gunshipStay) enter(e, GUNSHIP.leaving);
       break;
     case GUNSHIP.leaving:
-      // it climbs away the way it came
+      // guns cold: it climbs away the way it came
+      e.burst = 0;
+      e.fireCd = T.gunshipFireEvery;
       ty += 90;
       tz += 320;
       if (e.pos.z > T.enemySpawnZ + 120 || e.stateT > 7) e.alive = false;

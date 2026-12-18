@@ -95,6 +95,16 @@
 .fi-boss.is-flash { filter: brightness(1.8); }
 .fi-boss-head { display: flex; align-items: baseline; }
 .fi-boss-head .fi-label { color: var(--enemy); }
+/* the escape clock: dim while there is time, amber then red as it runs out */
+.fi-boss-jump {
+  margin-left: calc(var(--u) * 1.5);
+  font: 700 calc(var(--u) * 0.72) / 1 var(--font);
+  letter-spacing: 0.16em;
+  white-space: nowrap;
+}
+.fi-boss-jump > b { margin-left: calc(var(--u) * 0.5); font: 700 calc(var(--u) * 0.86) / 1 var(--mono); letter-spacing: 0; }
+.fi-boss-jump[data-tone="off"] > b { color: var(--ink); }
+.fi-boss-jump.is-dim { opacity: 0.45; }
 .fi-boss-state {
   margin-left: auto;
   font: 700 calc(var(--u) * 0.86) / 1 var(--font);
@@ -126,7 +136,9 @@
 .fi-boss-core[data-state="open"] { box-shadow: 0 0 calc(var(--u) * 0.9) rgba(255, 46, 126, 0.75); }
 /* the call: one instruction, the most urgent one — it keeps its row even when silent */
 .fi-boss-call {
-  visibility: hidden;
+  opacity: 0;
+  display: flex;
+  align-items: center;
   width: max-content;
   margin: calc(var(--u) * 0.6) auto 0;
   padding: calc(var(--u) * 0.42) calc(var(--u) * 1.1) calc(var(--u) * 0.36);
@@ -137,6 +149,12 @@
   border-left: calc(var(--hair) * 2.5) solid currentColor;
   border-right: calc(var(--hair) * 2.5) solid currentColor;
 }
-.fi-boss-call.is-on { visibility: visible; }
+.fi-boss-call.is-on { opacity: 1; }
 .fi-boss-call.is-dim > span:first-child { opacity: 0.55; }
-.fi-boss-break { margin-left: calc(var(--u) * 1.2); color: var(--ink); }
+/* what to do about it: a word, and an arrow drawn pointing the way out */
+.fi-boss-go { display: flex; align-items: center; gap: calc(var(--u) * 0.55); margin-left: calc(var(--u) * 1.2); }
+.fi-boss-go > i { display: none; width: calc(var(--u) * 0.95); height: calc(var(--u) * 0.95); background: currentColor; }
+.fi-boss-go[data-dir="up"] > i { display: block; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.fi-boss-go[data-dir="down"] > i { display: block; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.fi-boss-go[data-dir="left"] > i { display: block; clip-path: polygon(0 50%, 100% 0, 100% 100%); }
+.fi-boss-go[data-dir="right"] > i { display: block; order: 1; clip-path: polygon(0 0, 100% 50%, 0 100%); }

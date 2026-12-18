@@ -124,11 +124,11 @@ export const TUNING = {
 
   // ── Enemies ──
   enemySpawnZ: 300, // how far ahead formations appear
-  dartHp: 2,
+  dartHp: 2, // fodder: a couple of gatling rounds
   dartSpeed: 34, // closing speed on top of the world scroll
   dartSpacing: 6.5, // gap between neighbours in a formation
   enemyDriftAmp: 8, // how much darts weave
-  enemyDriftFreq: 1.3,
+  enemyDriftFreq: 1.3, // weave tempo (rad/s)
   dartBreakTime: 0.5, // seconds before it would reach you that a formation splits around you instead of ramming
   dartBreakAccel: 100, // how hard they peel off (u/s²)
   dartDiveZ: 170, // late-sortie divers leave the formation here and come straight for you
@@ -144,29 +144,29 @@ export const TUNING = {
   strikerLead: 0.85, // 0 = aims at where you are … 1 = at where you will be
   strikerShiftEvery: 5.5, // seconds on one station before it repositions
   strikerStay: 16, // seconds before an ignored striker peels away
-  mineHp: 2,
+  mineHp: 2, // shoot one from range and the whole cluster goes up, paid in full
   mineSpacing: 9, // gap between the mines of a cluster (inside mineBlastRadius: one sets off the next)
   mineTriggerRadius: 13, // proximity fuse
   mineFuseTime: 0.5, // seconds from arming to detonation (brake, and it goes off ahead of you)
-  mineBlastRadius: 17,
+  mineBlastRadius: 17, // reach of the blast: other mines, rocks — and you
   mineBlastDamage: 4, // to other enemies (chain reactions)
-  mineBlastPlayerDamage: 24,
-  gunshipHp: 16,
+  mineBlastPlayerDamage: 24, // to your shields, if you are inside it
+  gunshipHp: 16, // the heavy: most of a second of gatling on target
   gunshipHoldZ: 150, // where a gunship parks
-  gunshipFireEvery: 2.6,
+  gunshipFireEvery: 2.6, // seconds between fans
   gunshipFan: 5, // orbs per fan
   gunshipFanSpread: 8, // gap between neighbouring orbs when the fan reaches you
   gunshipStay: 24, // seconds before an ignored gunship withdraws
   boltSpeed: 120, // enemy fire closing speed
-  orbSpeed: 70,
+  orbSpeed: 70, // orbs are slow: you fly around them
   enemyFireRateScale: 1.0, // global multiplier on how often enemies shoot
   enemyFireMinZ: 45, // nobody fires from closer than this, or from behind you
   enemyBoltCap: 14, // drones hold fire rather than put more shots than this in the air at once
 
   // ── Debris field ──
   asteroidEveryMeters: 6, // one rock per this much travel while the field is active
-  asteroidMinRadius: 2.2,
-  asteroidMaxRadius: 9,
+  asteroidMinRadius: 2.2, // gravel…
+  asteroidMaxRadius: 9, // …to boulders (most rocks are small)
   asteroidHpPerRadius: 1.6, // hp = radius × this; shells and rockets shatter any rock
   asteroidDrift: 1.2, // slow sideways drift (u/s); rocks beside the safe lane hold still
   asteroidSplitRadius: 5.5, // rocks at least this big crack into fragments under gunfire
@@ -211,6 +211,7 @@ export const TUNING = {
   lateDivers: 1, // darts per late-sortie formation that dive at you
   bossAddsEvery: 11, // seconds between light dart adds while the frigate is in play (0 = none)
   debriefDelay: 2.5, // seconds from the frigate leaving to the debrief card
+  hintSpacing: 4, // seconds a control hint has to itself before the rocket or roll hint may replace it
   endlessRamp: 0.15, // endless: pressure added by every loop (bigger formations, faster fire)
   dartScore: 100,
   strikerScore: 400,
@@ -238,8 +239,8 @@ export const TUNING = {
   bloomRadius: 0.6, // 0 = a tight halo around the light, 1 = a wide haze
   bloomThreshold: 1.0, // only light brighter than this blooms (lit hulls stay under it; glows sit far above)
   exposure: 1.0,
-  sunLight: 2.3, // the warm hard light from ahead-left: rims and glints
-  keyLight: 2.4, // the cool light from over the camera's shoulder: what the player sees of a hull
+  sunLight: 1.0, // the warm hard light from ahead-left: rims and glints (much over 1 and a banked white wing glints past the bloom line)
+  keyLight: 2.5, // the cool light from over the camera's shoulder: what the player sees of a hull
   fillLight: 0.8, // sky above and nebula below: colour in the shadows (a white hull must stay under 1.0)
   vignette: 0.3, // how far the corners of the frame fall off (0 = none)
   filmGrain: 1.0, // fine animated grain (0 = clean; it also keeps the dark sky from banding)
@@ -257,6 +258,15 @@ export const TUNING = {
   tracerLength: 15, // gatling streak length (world units)
   tracerWidth: 0.5, // gatling streak thickness
   exhaustLength: 1.0, // engine trail length multiplier
+
+  // ── Models (how the fighter, the drones and the frigate move and light up) ──
+  surfaceThrow: 1.0, // how far the fighter's elevons, flaps and rudders swing with the stick (0 = rigid)
+  flameLength: 1.0, // length of the fighter's engine flames (boost still stretches them about fourfold)
+  shieldFlash: 1.0, // brightness of the shell that lights around the hull when you are hit (0 = none)
+  mercyBlink: 11, // blinks per second while the ship cannot be hurt: after a hit, after a respawn (0 = steady)
+  droneGlow: 1.0, // brightness of the drones' eyes, cannons and hearts
+  droneTell: 0.9, // seconds before it fires that a striker's or a gunship's cannons start to glow
+  frigateGlare: 1.0, // strength of the engine glare the frigate's bow is silhouetted against
 
   // ── HUD ──
   reticleNearDist: 45, // the two aiming rings sit this far down the nose line…

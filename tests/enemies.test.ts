@@ -385,7 +385,14 @@ describe("strikers", () => {
     run(w, CALM, 6);
     recallHeavies(w);
     for (const e of w.enemies) expect(e.state).toBe(e.kind === "striker" ? STRIKER.leaving : GUNSHIP.leaving);
-    const ev = run(w, CALM, 8);
+    const ev = run(w, CALM, 0.5);
+    // cold where a pilot can see it: no burst in progress, and no charge building toward one
+    expect(w.enemies.length).toBe(3);
+    for (const e of w.enemies) {
+      expect(e.burst).toBe(0);
+      expect(e.fireCd).toBe(e.kind === "striker" ? T.strikerFireEvery : T.gunshipFireEvery);
+    }
+    ev.push(...run(w, CALM, 7.5));
     expect(count(ev, "enemyFire")).toBe(0);
     expect(count(ev, "kill")).toBe(0);
     expect(w.enemies.length).toBe(0);
@@ -510,13 +517,23 @@ describe("gunship", () => {
     expect(Math.abs(g.pos.z - T.gunshipHoldZ)).toBeLessThan(15);
 
     const fans: { t: number; lands: Vec2[] }[] = [];
-    let seen = w.nextId - 1, lo = Infinity, hi = -Infinity;
+    let seen = w.nextId - 1, lo = Infinity, hi = -Infinity, charge = g.fireCd;
+    const before = g.burst;
     watch(w, TT, 11, () => {
       const fresh = w.bolts.filter((b) => b.id > seen);
       seen = w.nextId - 1;
       lo = Math.min(lo, g.pos.x);
       hi = Math.max(hi, g.pos.x);
-      if (fresh.length === 0) return;
+      // what its lights are drawn from: fireCd runs out ahead of every fan and starts over as it leaves; burst counts the fans
+      const was = charge;
+      charge = g.fireCd;
+      expect(g.burst).toBe(before + fans.length + (fresh.length > 0 ? 1 : 0));
+      if (fresh.length === 0) {
+        expect(charge).toBeLessThan(was);
+        return;
+      }
+      expect(was).toBeLessThan(0.05);
+      expect(charge).toBe(T.gunshipFireEvery);
       for (const b of fresh) {
         expect(b.kind).toBe("orb");
         expect(Math.hypot(b.vel.x, b.vel.y, b.vel.z)).toBeCloseTo(T.orbSpeed, 6);

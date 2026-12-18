@@ -14,10 +14,13 @@
 // session and __sf.set() from the console all show up here the same way.
 //
 // It never takes the keyboard from the game: sliders, switches and buttons
-// cannot hold focus at all, and a text field gives it back on Enter or Escape.
+// cannot hold focus at all, a text field only takes it on a click and gives it
+// back on Enter or Escape, and Tab (it sits right beside the barrel roll) walks
+// the panel's fields only once you are already typing in one.
 // ─────────────────────────────────────────────────────────────────────────────
 import "./dev.css";
 import { store, type TuningOverrides } from "../../store.ts";
+import { keyLabel } from "../../input.ts";
 import type { FrameView, TuningDocEntry, TuningDocSection } from "../../loop.ts";
 import type { HudPart } from "../part.ts";
 import {
@@ -47,6 +50,7 @@ const memory: PanelMemory = anchored[ANCHOR] ?? (anchored[ANCHOR] = { open: {}, 
 
 interface Ui {
   panel: HTMLElement;
+  key: HTMLElement;
   filter: HTMLInputElement;
   clear: HTMLElement;
   fold: HTMLElement;
@@ -368,10 +372,12 @@ export function createTuningPanel(root: HTMLElement): HudPart {
     panel.setAttribute("aria-label", "tuning");
 
     const title = el("div", "tune-title");
-    title.append(el("b", "", "TUNING"), el("span", "", "tuning.ts · live"), button("tune-key", "close", "T", "close the panel (T)"));
+    const key = button("tune-key", "close");
+    title.append(el("b", "", "TUNING"), el("span", "", "tuning.ts · live"), key);
 
     const filter = el("input", "tune-filter");
     filter.type = "text";
+    filter.tabIndex = -1;
     filter.placeholder = "filter";
     filter.spellcheck = false;
     filter.autocomplete = "off";
@@ -397,6 +403,7 @@ export function createTuningPanel(root: HTMLElement): HudPart {
     const head = el("header", "tune-head");
     head.append(title, el("div", "tune-rule"), find, changes);
     const body = el("div", "tune-body");
+    body.tabIndex = -1; // (a scrolling list is a tab stop of its own unless told otherwise)
     const none = el("p", "tune-none");
     const drawer = createCopyDrawer();
     panel.append(head, body, drawer.el);
@@ -404,7 +411,7 @@ export function createTuningPanel(root: HTMLElement): HudPart {
     const listeners = new AbortController();
     const on = <K extends keyof HTMLElementEventMap>(type: K, fn: (e: HTMLElementEventMap[K]) => void) =>
       panel.addEventListener(type, fn, { signal: listeners.signal });
-    const u: Ui = { panel, filter, clear, fold, changes, idle, only, body, none, drawer, listeners };
+    const u: Ui = { panel, key, filter, clear, fold, changes, idle, only, body, none, drawer, listeners };
     const fieldOf = (t: EventTarget | null) => (t instanceof HTMLInputElement && t.classList.contains("tune-num") ? t : null);
 
     // A control never takes the keyboard: stop the click from focusing it, and
@@ -442,10 +449,14 @@ export function createTuningPanel(root: HTMLElement): HudPart {
     // text fields: select on entry, commit on exit, Enter / Escape hand the keys back
     let entered: HTMLInputElement | null = null;
     on("focusin", (e) => {
-      const field = fieldOf(e.target);
-      if (!field) return;
-      field.select();
-      entered = field;
+      const t = e.target;
+      const field = fieldOf(t);
+      if (field) {
+        field.select();
+        entered = field;
+      } else if (t !== filter && t !== drawer.lines && t instanceof HTMLElement) {
+        t.blur(); // only a text field holds the keyboard in here (a click on the list would give it to the list)
+      }
     });
     on("mouseup", (e) => {
       // the click that focused a field would otherwise drop a caret into the selection just made
@@ -456,8 +467,24 @@ export function createTuningPanel(root: HTMLElement): HudPart {
       const field = fieldOf(e.target);
       if (field) commit(field);
     });
+    // Tab walks the fields on show — the filter, then every number listed — and
+    // off either end it hands the keyboard back to the game, never on to the page.
+    const walk = (from: HTMLElement, by: number) => {
+      const stops: HTMLElement[] = [filter];
+      for (const field of body.querySelectorAll<HTMLElement>("input.tune-num")) if (field.offsetParent) stops.push(field);
+      const at = stops.indexOf(from);
+      const next = at < 0 ? undefined : stops[at + by];
+      if (next) next.focus();
+      else from.blur();
+      entered = null; // (no mouse button is down: there is no mouseup for the guard above to wait for)
+    };
     on("keydown", (e) => {
       const t = e.target;
+      if (e.key === "Tab") {
+        e.preventDefault();
+        if (t instanceof HTMLElement) walk(t, e.shiftKey ? -1 : 1);
+        return;
+      }
       const leave = e.key === "Enter" || e.key === "Escape";
       if (t === filter) {
         if (e.key === "Escape") act(u, clear);
@@ -508,6 +535,12 @@ export function createTuningPanel(root: HTMLElement): HudPart {
         u.panel.hidden = false;
         u.body.scrollTop = memory.scroll;
         stale = true;
+        // the key that opened it, as THIS keyboard prints it (the layout arrives a moment after boot)
+        const label = keyLabel("KeyT");
+        if (u.key.textContent !== label) {
+          u.key.textContent = label;
+          u.key.title = `close the panel (${label})`;
+        }
       }
 
       const nextFile = view.fileTuning as unknown as TuningTable;

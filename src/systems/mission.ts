@@ -9,9 +9,10 @@
 // THE RANGE IS A PLACE. The script's clock (mission.clock) counts seconds AT
 // CRUISE SPEED and advances with distance flown: boost through a lull and the
 // next wave comes sooner, brake and you buy time. The debrief grades the real
-// time, so speed is worth points. The clock stands still while the frigate is in
-// play (boss.ts owns that fight) and the script is over debriefDelay after its
-// last beat.
+// time, so speed is worth points. The finale is a show, and a show is timed: from
+// the frigate's alarm on the clock counts plain seconds whatever the throttle. It
+// stands still while the frigate is in play (boss.ts owns that fight) and the
+// script is over debriefDelay after its last beat.
 //
 // THE DICE. Formation choice and placement come from dice(mission.seed, beat),
 // not from rand(w): a seed always lays out the same range, however it is flown.
@@ -26,7 +27,7 @@
 import type { World, GameEvent, Vec2 } from "../world.ts";
 import { createWorld } from "../world.ts";
 import type { Tuning } from "../tuning.ts";
-import { clamp } from "./rng.ts";
+import { rand, clamp } from "./rng.ts";
 import {
   spawnFormation, spawnMineCluster, spawnStrikers, spawnGunship, recallHeavies, pressure,
   STRIKER, type Formation,
@@ -126,8 +127,12 @@ const PACE_SHARE = 0.35;
 
 const _lane: Vec2 = { x: 0, y: 0 };
 
-/** Wipe the world in place (the store keeps the same object) and start a sortie. */
-export function beginSortie(w: World, T: Tuning, seed = (w.rng ^ 0x9e3779b9) >>> 0) {
+/**
+ * Wipe the world in place (the store keeps the same object) and start a sortie.
+ * With no seed given the next range is drawn from the dice of the world being
+ * wiped: restart as often as you like, the layouts keep changing.
+ */
+export function beginSortie(w: World, T: Tuning, seed = Math.floor(rand(w) * 0x100000000)) {
   Object.assign(w, createWorld(seed));
   w.speed = T.cruiseSpeed;
   w.ship.shield = T.shieldMax;
@@ -143,17 +148,19 @@ export function updateMission(w: World, dt: number, T: Tuning) {
   if (m.mode !== "title" && T.missionMode === "sandbox") { m.fieldUntil = 0; return; } // an empty range: no script, no rocks
 
   const script = m.mode === "title" ? ATTRACT : SORTIE;
+  if (m.cursor > script.length) m.cursor = script.length; // the table shrank under a hot reload
   const frigate = w.boss !== null;
 
-  // The script clock: distance flown, in seconds at cruise speed. It stands still while the frigate is in play.
-  const rate = frigate ? 0 : (w.speed / Math.max(1, T.cruiseSpeed)) * Math.max(0, T.sortiePace) * (1 + PACE_SHARE * (pressure(w, T) - 1));
+  // The script clock: distance flown, in seconds at cruise speed. It stands still while the frigate is in play,
+  // and from the alarm on it counts plain seconds: the klaxon, the jump and the debrief are timed, not placed.
+  const alarmed = m.cursor > 0 && "frigate" in script[m.cursor - 1];
+  const rate = frigate ? 0 : alarmed ? 1 : (w.speed / Math.max(1, T.cruiseSpeed)) * Math.max(0, T.sortiePace) * (1 + PACE_SHARE * (pressure(w, T) - 1));
   m.clock += dt * rate;
   // (fieldUntil − t) is the script time left on the debris field, so it burns down at the script's pace
   if (m.t < m.fieldUntil) m.fieldUntil += dt * (1 - rate);
 
   if (frigate) frigateAdds(w, T);
 
-  if (m.cursor > script.length) m.cursor = script.length; // the table shrank under a hot reload
   while (m.cursor < script.length && script[m.cursor].at <= m.clock) {
     play(w, T, script[m.cursor], m.cursor);
     m.cursor += 1;
@@ -165,7 +172,7 @@ export function updateMission(w: World, dt: number, T: Tuning) {
     else { m.cursor = 0; m.clock = 0; m.loop += 1; } // endless and attract: around again
   }
 
-  if (m.mode !== "title") watchHints(w);
+  if (m.mode !== "title") watchHints(w, T);
 }
 
 /** The debrief grade, 0–100, from the six things a test pilot is judged on. */
@@ -194,7 +201,9 @@ function play(w: World, T: Tuning, beat: Beat, index: number) {
   const push = pressure(w, T);
 
   if ("phase" in beat) {
-    banner(w, beat.phase, beat.sub);
+    // an endless run launches once: from its second lap on, the opening banner counts the loops instead (the HUD's word for them)
+    if (m.loop > 0 && beat.at <= 0) banner(w, `LOOP ${m.loop + 1}`, "Range reset. Pressure up.");
+    else banner(w, beat.phase, beat.sub);
   } else if ("hint" in beat) {
     hint(w, beat.hint);
   } else if ("darts" in beat) {
@@ -203,7 +212,7 @@ function play(w: World, T: Tuning, beat: Beat, index: number) {
     let x = (beat.x ?? (dice(m.seed, key, 1) * 2 - 1) * PLACE_X) * T.boxHalfWidth;
     const y = (beat.y ?? (dice(m.seed, key, 2) * 2 - 1) * PLACE_Y) * T.boxHalfHeight;
     if (shape === "pincer") x *= 0.3; // a pincer closes on the middle of the box
-    const late = beat.late || m.loop > 0 ? 1 : 0; // after the first lap of an endless run, every formation bites
+    const late = beat.late || (m.mode === "endless" && m.loop > 0) ? 1 : 0; // after the first lap of an endless run, every formation bites (the attract loop stays gentle)
     spawnFormation(
       w, shape, count, x, y, T.enemySpawnZ, T, dice(m.seed, key, 3),
       late * Math.round(T.lateShooters * push), late * Math.round(T.lateDivers * push),
@@ -246,18 +255,26 @@ function banner(w: World, name: string, sub: string) {
 }
 
 function hint(w: World, id: HintId) {
+  const m = w.mission;
   const bit = 1 << HINTS.indexOf(id);
-  if (w.mission.hints & bit) return;
-  w.mission.hints |= bit;
+  if (m.hints & bit) return;
+  m.hints |= bit;
+  m.hintT = m.t;
   w.events.push({ kind: "hint", id });
 }
 
-/** The two hints that wait for the moment itself: a striker parked off the nose, the first bolts in the air. */
-function watchHints(w: World) {
+/**
+ * The two hints that wait for the moment itself: a striker parked off the nose,
+ * the first bolts in the air. One lesson at a time: neither steps on a hint
+ * that has not had T.hintSpacing seconds to itself — the first striker opens
+ * fire a second after it parks, and "lock it" has to be read before "roll".
+ */
+function watchHints(w: World, T: Tuning) {
   const m = w.mission;
+  if (m.hints !== 0 && m.t - m.hintT < T.hintSpacing) return;
   if (!(m.hints & (1 << HINTS.indexOf("rocket")))) {
     for (const e of w.enemies) {
-      if (e.alive && e.kind === "striker" && e.brain !== "static" && e.state === STRIKER.holding) { hint(w, "rocket"); break; }
+      if (e.alive && e.kind === "striker" && e.brain !== "static" && e.state === STRIKER.holding) { hint(w, "rocket"); return; }
     }
   }
   if (!(m.hints & (1 << HINTS.indexOf("roll")))) {

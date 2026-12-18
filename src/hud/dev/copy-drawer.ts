@@ -28,6 +28,7 @@ export function createCopyDrawer(): CopyDrawer {
   const status = el("span", "tune-status");
   const lines = el("textarea", "tune-lines");
   lines.readOnly = true;
+  lines.tabIndex = -1;
   lines.spellcheck = false;
   lines.wrap = "off";
   lines.setAttribute("aria-label", "the changed lines of tuning.ts");

@@ -14,7 +14,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Bump when the shape of World changes; a persisted world of another version is discarded. */
-export const WORLD_VERSION = 6;
+export const WORLD_VERSION = 7;
 
 export interface Vec2 { x: number; y: number; }
 export interface Vec3 { x: number; y: number; z: number; }
@@ -225,6 +225,7 @@ export interface Mission {
   clock: number; // script position in seconds AT CRUISE SPEED: the range is a place, so boost runs it faster and brake slower
   seed: number; // fixed per sortie: every layout choice (formations, mine clusters, the debris lane) derives from it
   hints: number; // bit set of the hints this sortie has already shown
+  hintT: number; // mission.t when the latest hint went up (a hint that waits for its moment also waits its turn)
   cursor: number; // next entry of the sortie script
   phase: string; // current phase label ("FIRST CONTACT", "DEBRIS FIELD", …)
   loop: number; // how many times the script has wrapped (endless, and the attract loop behind the title)
@@ -411,6 +412,7 @@ export function createWorld(seed = 0x5f3759df): World {
       clock: 0,
       seed: seed >>> 0 || 1,
       hints: 0,
+      hintT: 0,
       cursor: 0,
       phase: "",
       loop: 0,

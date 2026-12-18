@@ -9,7 +9,7 @@
 //   GATLING    trigger → spool → heat, hard lock     gatlingSpoolTime, heatUpTime, coolTime
 //   FRAMES     one bar per rendered frame, coloured by the sim steps it ran
 //
-// The first three are recorded against SIM time (tape.ts), so they stand still
+// The first three are recorded against SIM time (chart-paper.ts), so they stand still
 // on pause and stretch in slow motion. One ink means one thing on every strip:
 // white is what the pilot asked for, cyan is what the ship did about it, amber
 // is what it cost.
@@ -22,7 +22,8 @@ import "./dev.css";
 import type { HudPart } from "../part.ts";
 import type { FrameView } from "../../loop.ts";
 import type { Engine } from "../../render/scene.ts";
-import { createTape } from "./tape.ts";
+import { keyLabel } from "../../input.ts";
+import { createChartPaper } from "./chart-paper.ts";
 import { createFrameStrip, STEP_CLASSES } from "./frame-strip.ts";
 
 // ── what is recorded ──
@@ -92,7 +93,7 @@ export function createTelemetry(root: HTMLElement): HudPart {
   let wordedTick = -1;
   let seconds = 0;
 
-  const tape = createTape(CHANNELS);
+  const paper = createChartPaper(CHANNELS);
   const frames = createFrameStrip();
   const stats = new Float32Array(3);
   const text: string[] = new Array<string>(READOUTS).fill("");
@@ -103,11 +104,12 @@ export function createTelemetry(root: HTMLElement): HudPart {
   // layout, in CSS pixels
   let W = 0, H = 0, dpr = 1, screenDpr = 0, u = 10, advance = 6;
   let left = 0, wide = 0;
-  let tapeWide = 0, tapeSeconds = 0;
+  let paperWide = 0, paperSeconds = 0;
   const headY = new Float32Array(4), plotY = new Float32Array(4), plotH = new Float32Array(4);
   let lineA = 0, lineB = 0;
   let font = "", bold = "";
   let fontsAsked = false;
+  let key = "G"; // the key that toggles the strips, as this keyboard prints it
   let simHz = 0, fullMs = 0; // the frame bars' scale, in milliseconds
 
   // Text sits on whole pixels, `chars` character cells in from an edge. (Crisper,
@@ -165,6 +167,7 @@ export function createTelemetry(root: HTMLElement): HudPart {
     stepInk[4] = inks.danger;
     p.font = font;
     advance = p.measureText("0").width || u * 0.6;
+    key = keyLabel("KeyG");
     if (!fontsAsked && document.fonts && !(document.fonts.check(font) && document.fonts.check(bold))) {
       // the first picture is being set in a fallback face: lay out again once the real one is in
       fontsAsked = true;
@@ -186,11 +189,11 @@ export function createTelemetry(root: HTMLElement): HudPart {
     lineA = y + Math.round(u * 0.85);
     lineB = lineA + line;
 
-    if (wide !== tapeWide || seconds !== tapeSeconds) {
+    if (wide !== paperWide || seconds !== paperSeconds) {
       // a different width or time span is a different paper: what was recorded no longer lines up
-      tapeWide = wide;
-      tapeSeconds = seconds;
-      tape.setup(wide, seconds);
+      paperWide = wide;
+      paperSeconds = seconds;
+      paper.setup(wide, seconds);
     }
     sized = true;
     dirty = true;
@@ -272,7 +275,7 @@ export function createTelemetry(root: HTMLElement): HudPart {
       p.moveTo(x, Math.round(mid + reach) + 0.5);
       p.lineTo(x + w, Math.round(mid + reach) + 0.5);
     }
-    for (let i = 0; i < 3; i++) tape.seconds(p, x, plotY[i], w, plotH[i]);
+    for (let i = 0; i < 3; i++) paper.seconds(p, x, plotY[i], w, plotH[i]);
     const ceiling = Math.round(plotY[2] + plotH[2] * (1 - (1 - HEAT_LO) / (HEAT_HI - HEAT_LO))) + 0.5; // heat = 100 %
     p.moveTo(x, ceiling);
     p.lineTo(x + w, ceiling);
@@ -289,24 +292,24 @@ export function createTelemetry(root: HTMLElement): HudPart {
     p.lineWidth = 1.5;
     p.strokeStyle = inks.warn;
     p.beginPath();
-    tape.line(p, BANK, -SWING, SWING, x, y, w, h);
+    paper.line(p, BANK, -SWING, SWING, x, y, w, h);
     p.stroke();
     p.strokeStyle = inks.primary;
     p.beginPath();
-    tape.line(p, VEL, -SWING, SWING, x, y, w, h);
+    paper.line(p, VEL, -SWING, SWING, x, y, w, h);
     p.stroke();
     p.lineWidth = 1;
     p.strokeStyle = inks.ink;
     p.beginPath();
-    tape.line(p, STICK, -SWING, SWING, x, y, w, h);
+    paper.line(p, STICK, -SWING, SWING, x, y, w, h);
     p.stroke();
     p.fillStyle = inks.warn;
     p.beginPath();
-    tape.tip(p, BANK, -SWING, SWING, x, y, w, h);
+    paper.tip(p, BANK, -SWING, SWING, x, y, w, h);
     p.fill();
     p.fillStyle = inks.primary;
     p.beginPath();
-    tape.tip(p, VEL, -SWING, SWING, x, y, w, h);
+    paper.tip(p, VEL, -SWING, SWING, x, y, w, h);
     p.fill();
 
     // ── THROTTLE: boost up / brake down, the speed that follows, the tank it drains ──
@@ -315,35 +318,35 @@ export function createTelemetry(root: HTMLElement): HudPart {
     p.fillStyle = inks.danger;
     p.globalAlpha = 0.24;
     p.beginPath();
-    tape.flags(p, DRY, x, y, w, h);
+    paper.flags(p, DRY, x, y, w, h);
     p.fill();
     p.fillStyle = inks.ink;
     p.globalAlpha = 0.16;
     p.beginPath();
-    tape.area(p, THRUST, -SWING, SWING, 0, x, y, w, h);
+    paper.area(p, THRUST, -SWING, SWING, 0, x, y, w, h);
     p.fill();
     p.globalAlpha = 1;
     p.lineWidth = 1.5;
     p.strokeStyle = inks.warn;
     p.beginPath();
-    tape.line(p, TANK, TANK_LO, TANK_HI, x, y, w, h);
+    paper.line(p, TANK, TANK_LO, TANK_HI, x, y, w, h);
     p.stroke();
     p.strokeStyle = inks.primary;
     p.beginPath();
-    tape.line(p, SPEED, -SWING, SWING, x, y, w, h);
+    paper.line(p, SPEED, -SWING, SWING, x, y, w, h);
     p.stroke();
     p.lineWidth = 1;
     p.strokeStyle = inks.ink;
     p.beginPath();
-    tape.line(p, THRUST, -SWING, SWING, x, y, w, h);
+    paper.line(p, THRUST, -SWING, SWING, x, y, w, h);
     p.stroke();
     p.fillStyle = inks.warn;
     p.beginPath();
-    tape.tip(p, TANK, TANK_LO, TANK_HI, x, y, w, h);
+    paper.tip(p, TANK, TANK_LO, TANK_HI, x, y, w, h);
     p.fill();
     p.fillStyle = inks.primary;
     p.beginPath();
-    tape.tip(p, SPEED, -SWING, SWING, x, y, w, h);
+    paper.tip(p, SPEED, -SWING, SWING, x, y, w, h);
     p.fill();
 
     // ── GATLING: the trigger along the floor, the barrels spooling, the heat they build ──
@@ -352,30 +355,30 @@ export function createTelemetry(root: HTMLElement): HudPart {
     p.fillStyle = inks.danger;
     p.globalAlpha = 0.24;
     p.beginPath();
-    tape.flags(p, LOCKED, x, y, w, h);
+    paper.flags(p, LOCKED, x, y, w, h);
     p.fill();
     p.fillStyle = inks.warn;
     p.globalAlpha = 0.2;
     p.beginPath();
-    tape.area(p, HEAT, HEAT_LO, HEAT_HI, 0, x, y, w, h);
+    paper.area(p, HEAT, HEAT_LO, HEAT_HI, 0, x, y, w, h);
     p.fill();
     p.globalAlpha = 1;
     p.lineWidth = 1.5;
     p.strokeStyle = inks.primary;
     p.beginPath();
-    tape.line(p, SPOOL, HEAT_LO, HEAT_HI, x, y, w, h);
+    paper.line(p, SPOOL, HEAT_LO, HEAT_HI, x, y, w, h);
     p.stroke();
     p.strokeStyle = inks.warn;
     p.beginPath();
-    tape.line(p, HEAT, HEAT_LO, HEAT_HI, x, y, w, h);
+    paper.line(p, HEAT, HEAT_LO, HEAT_HI, x, y, w, h);
     p.stroke();
     p.fillStyle = inks.ink;
     p.beginPath();
-    tape.flags(p, TRIGGER, x, y + h - 2, w, 2);
+    paper.flags(p, TRIGGER, x, y + h - 2, w, 2);
     p.fill();
     p.fillStyle = inks.warn;
     p.beginPath();
-    tape.tip(p, HEAT, HEAT_LO, HEAT_HI, x, y, w, h);
+    paper.tip(p, HEAT, HEAT_LO, HEAT_HI, x, y, w, h);
     p.fill();
 
     // ── FRAMES: one bar per rendered frame, on a scale of FULL_STEPS sim steps of time ──
@@ -448,7 +451,7 @@ export function createTelemetry(root: HTMLElement): HudPart {
     p.fillText(text[R_SIM], fromLeft(28), lineA);
     p.textAlign = "right";
     p.fillText(text[R_SPAN], x + w, lineA);
-    // G, drawn as the HUD draws a key; beside it, whether the paper is moving
+    // the G key, drawn as the HUD draws a key; beside it, whether the paper is moving
     const cap = Math.round(u * 0.75) * 2;
     const capX = x + w - cap, capY = Math.round(lineB - u * 1.1);
     p.fillRect(capX, capY, cap, 1);
@@ -456,7 +459,7 @@ export function createTelemetry(root: HTMLElement): HudPart {
     p.fillRect(capX, capY, 1, cap);
     p.fillRect(capX + cap - 1, capY, 1, cap);
     p.textAlign = "center";
-    p.fillText("G", capX + cap / 2, lineB);
+    p.fillText(key, capX + cap / 2, lineB);
     p.textAlign = "right";
     p.fillStyle = shown[R_RATE] === 100 ? inks.dim : inks.warn;
     p.fillText(text[R_RATE], capX - Math.round(advance), lineB);
@@ -478,7 +481,7 @@ export function createTelemetry(root: HTMLElement): HudPart {
         // back on screen: whatever was on the paper is from another moment
         visible = true;
         if (plate) plate.hidden = false;
-        tape.clear();
+        paper.clear();
         frames.clear();
         lastTick = -1;
         sized = false;
@@ -500,13 +503,13 @@ export function createTelemetry(root: HTMLElement): HudPart {
         // then the paper winds back with it. The frame bars are the display's own
         // history, not the world's, and stay either way.
         epoch = view.epoch;
-        if (!view.tape.inPast) tape.clear();
+        if (!view.tape.inPast) paper.clear();
         lastTick = -1;
         dirty = true;
       }
 
       // ── record ──
-      const w = view.w, s = w.ship, g = w.weapons, now = tape.now;
+      const w = view.w, s = w.ship, g = w.weapons, now = paper.now;
       const off = w.speed - T.cruiseSpeed;
       now[STICK] = view.input.moveX;
       now[VEL] = s.vel.x / Math.max(1, T.lateralMaxSpeed);
@@ -519,7 +522,7 @@ export function createTelemetry(root: HTMLElement): HudPart {
       now[SPOOL] = g.gatlingSpool;
       now[HEAT] = g.heat;
       now[LOCKED] = g.overheated ? 1 : 0;
-      if (tape.write(view.simTime)) dirty = true;
+      if (paper.write(view.simTime)) dirty = true;
 
       // a bar for every frame the sim was running in (and for each single step taken while paused)
       const steps = lastTick >= 0 && w.tick >= lastTick ? w.tick - lastTick : view.clock.stepsThisFrame;

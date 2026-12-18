@@ -6,18 +6,75 @@
 //   • a phase slides in under the clock, holds for T.hudBannerTime, and leaves
 //   • bossWarning takes that same slot over with a hazard band and a red edge
 //   • while world.boss exists a bar under the clock tracks the fight: turrets
-//     left, then core integrity, and the two calls that matter in the moment —
-//     CORE EXPOSED (shoot now) and LANCE CHARGING (move now, and which way)
+//     left, then core integrity, how long before it gives up and jumps out, and
+//     the two calls that matter in the moment — CORE EXPOSED (shoot now) and
+//     LANCE CHARGING (move now, and which way)
+//
+// "Which way" is the lance's own fairness rule, read back to the pilot: the aim
+// follows the ship until it LOCKS, and a locked cut never moves again. So the
+// call says TRACKING while there is nothing to dodge yet, and the moment the aim
+// commits it names the way off that line — up or down for a rake (it cuts the
+// whole width at one altitude), left or right for a pillar (the whole height
+// down one column) — or CLEAR once the ship is off it.
 import "./mission.css";
-import type { Boss, GameEvent, World } from "../world.ts";
+import type { Boss, Enemy, GameEvent, World } from "../world.ts";
+import type { Tuning } from "../tuning.ts";
 import type { FrameView } from "../loop.ts";
 import type { HudEnv, Instrument, Slots } from "./layout.ts";
-import { h, attrWriter, classWriter, opacityWriter, placeWriter, scaleWriter, shownWriter, textWriter } from "./dom.ts";
+import { h, attrWriter, classWriter, numberWriter, opacityWriter, placeWriter, scaleWriter, shownWriter, textWriter } from "./dom.ts";
 import { NEVER, blink, clamp01, easeIn, easeOut, phase, within } from "./motion.ts";
 
 const BANNER_IN = 0.45, BANNER_OUT = 0.4;
 const ALARM_TIME = 3.6;
 const MAX_TURRETS = 8;
+const CLEAR_MARGIN = 1.15; // "clear" is called this far outside the lance's actual reach
+
+/** The second half of the call line: what to do about it. */
+interface Go { word: string; dir: "" | "up" | "down" | "left" | "right"; tone: string; }
+const GO = {
+  tracking: { word: "TRACKING YOU", dir: "", tone: "caution" },
+  climb: { word: "CLIMB", dir: "up", tone: "ink" },
+  dive: { word: "DIVE", dir: "down", tone: "ink" },
+  left: { word: "BREAK LEFT", dir: "left", tone: "ink" },
+  right: { word: "BREAK RIGHT", dir: "right", tone: "ink" },
+  clear: { word: "CLEAR", dir: "", tone: "ready" },
+  run: { word: "KEEP MOVING", dir: "", tone: "ink" },
+  fire: { word: "FIRE", dir: "", tone: "ink" },
+} as const satisfies Record<string, Go>;
+
+/**
+ * Which side of a committed line to leave by (+1 / −1 along that axis): the side
+ * the ship is already on — unless the box wall is too close on that side to get
+ * clear, in which case it has to cross.
+ */
+function offLine(ship: number, line: number, half: number, need: number): number {
+  const side = Math.abs(ship - line) < 0.5 ? (line > 0 ? -1 : 1) : ship > line ? 1 : -1;
+  const room = side > 0 ? half - line : half + line;
+  return room >= need ? side : -side;
+}
+
+/** The pilot's answer to the lance, from where it is aimed and whether that aim can still move. */
+function lanceCall(w: World, boss: Boss, T: Tuning): Go {
+  const s = w.ship.pos;
+  const need = T.bossBeamRadius + T.shipRadius;
+  if (boss.sweep === "hound") {
+    // it ignites on the spot it locked, then comes after you — slower than you fly
+    if (boss.beamOn) return GO.run;
+    if (!boss.beamLocked) return GO.tracking;
+    if (Math.hypot(s.x - boss.beamX, s.y - boss.beamY) > need * CLEAR_MARGIN) return GO.run;
+    return offLine(s.x, boss.beamX, T.boxHalfWidth, need) > 0 ? GO.right : GO.left;
+  }
+  if (!boss.beamLocked) return GO.tracking;
+  const cutting = boss.beamOn && boss.stroke % 2 === 0; // else it is parked outside the box, lined up on its next cut
+  if (boss.sweep === "rake") {
+    const line = cutting ? boss.beamY : boss.beamToY;
+    if (Math.abs(s.y - line) > need * CLEAR_MARGIN) return GO.clear;
+    return offLine(s.y, line, T.boxHalfHeight, need) > 0 ? GO.climb : GO.dive;
+  }
+  const line = cutting ? boss.beamX : boss.beamToX;
+  if (Math.abs(s.x - line) > need * CLEAR_MARGIN) return GO.clear;
+  return offLine(s.x, line, T.boxHalfWidth, need) > 0 ? GO.right : GO.left;
+}
 
 function createBanner(slot: HTMLElement, env: HudEnv) {
   const root = slot.appendChild(h("div", "fi-banner"));
@@ -113,6 +170,13 @@ function createFrigateBar(slot: HTMLElement) {
   const flash = classWriter(root, "is-flash");
   const head = root.appendChild(h("div", "fi-boss-head"));
   head.appendChild(h("span", "fi-label", "PICKET FRIGATE"));
+  // the fight has a clock: it jumps out when T.bossTimeout runs down (and every second left is score)
+  const jump = head.appendChild(h("span", "fi-boss-jump"));
+  const showJump = shownWriter(jump, false);
+  const setJumpTone = attrWriter(jump, "data-tone");
+  const dimJump = classWriter(jump, "is-dim");
+  jump.appendChild(h("span", "", "JUMPS IN"));
+  const setJump = numberWriter(jump.appendChild(h("b")), (n) => n + " s");
   const state = head.appendChild(h("span", "fi-boss-state"));
   const setState = textWriter(state);
   const setStateTone = attrWriter(state, "data-tone");
@@ -126,23 +190,21 @@ function createFrigateBar(slot: HTMLElement) {
   const setCallTone = attrWriter(call, "data-tone");
   const showCall = classWriter(call, "is-on");
   const dimCall = classWriter(call, "is-dim");
-  const arrow = call.appendChild(h("span", "fi-boss-break"));
-  const setArrow = textWriter(arrow);
+  // what to do about it: a word and, where there is a way out, an arrow drawn pointing that way
+  const go = call.appendChild(h("span", "fi-boss-go"));
+  go.appendChild(h("i"));
+  const setGoWord = textWriter(go.appendChild(h("b")));
+  const setGoDir = attrWriter(go, "data-dir");
+  const setGoTone = attrWriter(go, "data-tone");
+  const setGo = (to: Go) => { setGoWord(to.word); setGoDir(to.dir); setGoTone(to.tone); };
 
   const turrets: ((on: boolean) => void)[] = [];
-  let phaseAt = NEVER, chargeTenths = -1;
+  let phaseAt = NEVER, chargeTenths = -1, stateKey = -1;
 
-  /** 0..1 hit points left on one of the frigate's parts (0 once it is gone). */
-  const integrityOf = (w: World, id: number): number => {
-    for (const e of w.enemies) if (e.id === id) return e.alive ? Math.max(0, e.hp) / Math.max(1, e.maxHp) : 0;
-    return 0;
-  };
-
-  /** Which way is clear of the lance: away from it, or toward the roomier side if it is dead ahead. */
-  const breakCall = (w: World, boss: Boss): string => {
-    const dx = w.ship.pos.x - boss.beamX;
-    const right = Math.abs(dx) >= 1 ? dx > 0 : boss.beamX < 0;
-    return right ? "BREAK RIGHT ▶" : "◀ BREAK LEFT";
+  /** One of the frigate's parts, while it still stands. */
+  const part = (w: World, id: number): Enemy | null => {
+    for (const e of w.enemies) if (e.id === id) return e.alive ? e : null;
+    return null;
   };
 
   return {
@@ -167,21 +229,37 @@ function createFrigateBar(slot: HTMLElement) {
       }
       let up = 0;
       for (let i = 0; i < count; i++) {
-        const on = integrityOf(w, boss.turretIds[i]) > 0;
+        const on = part(w, boss.turretIds[i]) !== null;
         turrets[i](on);
         if (on) up++;
       }
-      const integrity = integrityOf(w, boss.coreId);
-      const exposed = boss.state === "core" && boss.shutter > 0.5;
+      const core = part(w, boss.coreId);
+      const integrity = core ? Math.max(0, core.hp) / Math.max(1, core.maxHp) : 0;
+      // the sim's own word for it: the shutters are far enough apart that shots reach the reactor
+      const exposed = boss.state === "core" && core !== null && !core.armored;
       fillCore(integrity);
       setCoreState(boss.state === "core" ? (exposed ? "open" : "shut") : boss.state === "dying" ? "gone" : "sealed");
 
-      switch (boss.state) {
-        case "arriving": setState("INBOUND"); setStateTone("caution"); break;
-        case "turrets": setState(`TURRETS ${up}/${count}`); setStateTone("enemy"); break;
-        case "core": setState(`CORE ${Math.ceil(integrity * 100)}%`); setStateTone("enemy"); break;
-        case "dying": setState("BREAKING UP"); setStateTone("ink"); break;
-        default: setState("WITHDRAWING"); setStateTone("caution"); break;
+      // the state word is only rebuilt when the number in it changes
+      const fighting = boss.state === "turrets" || boss.state === "core";
+      const key = boss.state === "turrets" ? 100 + up * 10 + count : boss.state === "core" ? 1000 + Math.ceil(integrity * 100) : 0;
+      if (!fighting || key !== stateKey) {
+        stateKey = key;
+        switch (boss.state) {
+          case "arriving": setState("INBOUND"); setStateTone("caution"); break;
+          case "turrets": setState(`TURRETS ${up}/${count}`); setStateTone("enemy"); break;
+          case "core": setState(`CORE ${key - 1000}%`); setStateTone("enemy"); break;
+          case "dying": setState("BREAKING UP"); setStateTone("ink"); break;
+          default: setState("WITHDRAWING"); setStateTone("caution"); break;
+        }
+      }
+
+      showJump(fighting);
+      if (fighting) {
+        const left = Math.max(0, T.bossTimeout - boss.fightT);
+        setJump(Math.ceil(left));
+        setJumpTone(left <= 5 ? "danger" : left <= 10 ? "caution" : "off");
+        dimJump(left <= 5 && !blink(now, 4));
       }
 
       // the call line: one instruction, the most urgent one
@@ -191,7 +269,7 @@ function createFrigateBar(slot: HTMLElement) {
         setCallTone("danger");
         dimCall(false);
         setCall("LANCE FIRING");
-        setArrow(breakCall(w, boss));
+        setGo(lanceCall(w, boss, T));
       } else if (boss.beamCharge > 0) {
         showCall(true);
         setCallTone("danger");
@@ -201,14 +279,14 @@ function createFrigateBar(slot: HTMLElement) {
           chargeTenths = tenths;
           setCall(`LANCE CHARGING ${(tenths / 10).toFixed(1)} s`);
         }
-        setArrow(breakCall(w, boss));
+        setGo(lanceCall(w, boss, T));
       } else if (exposed) {
         chargeTenths = -1;
         showCall(true);
         setCallTone("ready");
         dimCall(!blink(now, 3));
         setCall("CORE EXPOSED");
-        setArrow("FIRE");
+        setGo(GO.fire);
       } else {
         chargeTenths = -1;
         showCall(false);

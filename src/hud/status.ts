@@ -89,8 +89,8 @@ function createShield(slot: HTMLElement, env: HudEnv) {
 
       // regenerating: a glint runs along the part that is already back
       const regen = frac < 1 && ship.shieldDelay <= 0;
-      setNoteTone("ready");
-      setNote(regen ? "REGEN" : "");
+      setNoteTone(regen ? "ready" : "danger");
+      setNote(regen ? "REGEN" : low ? "LOW" : "");
       showSheen(regen && !env.calm);
       if (regen && !env.calm) {
         const travel = now * 1.3;
@@ -183,12 +183,16 @@ function createClock(slot: HTMLElement) {
   const setLabel = textWriter(row.appendChild(h("span", "fi-label")));
   const setTime = textWriter(row.appendChild(h("span", "fi-read")));
   const setPhase = textWriter(root.appendChild(h("div", "fi-label fi-clock-phase")));
-  let tenths = -1;
+  let tenths = -1, lap = -2;
   return {
     root,
     frame(view: FrameView) {
       const m = view.w.mission;
-      setLabel(m.mode === "endless" ? `ENDLESS · LOOP ${m.loop + 1}` : "SORTIE");
+      const lapNow = m.mode === "endless" ? m.loop : -1;
+      if (lapNow !== lap) {
+        lap = lapNow;
+        setLabel(lap < 0 ? "SORTIE" : `ENDLESS · LOOP ${lap + 1}`);
+      }
       const q = Math.floor(m.t * 10);
       if (q !== tenths) {
         tenths = q;

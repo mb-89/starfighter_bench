@@ -1,4 +1,6 @@
-// tape.ts — the paper in a strip-chart recorder.
+// chart-paper.ts — the paper in a strip-chart recorder: what telemetry.ts writes
+// its samples on and draws its lines from. (Not the flight tape — that is
+// src/tape.ts, the recorder behind rewind and replay. This paper only follows it.)
 //
 // One value per pixel column of SIM time, per channel. Recording against sim
 // time (not against frames) is what keeps the strips honest: they stand still
@@ -18,7 +20,7 @@ const MASK = CAPACITY - 1;
 
 type Pen = CanvasRenderingContext2D;
 
-export interface Tape {
+export interface ChartPaper {
   /** The sample being taken: fill it in, then write(). */
   readonly now: Float32Array;
   /** Start afresh: `columns` pixel columns spanning `seconds` of sim time. */
@@ -42,7 +44,7 @@ export interface Tape {
   seconds(pen: Pen, x: number, y: number, w: number, h: number): void;
 }
 
-export function createTape(channels: number): Tape {
+export function createChartPaper(channels: number): ChartPaper {
   const data: Float32Array[] = [];
   for (let c = 0; c < channels; c++) data.push(new Float32Array(CAPACITY));
   const now = new Float32Array(channels);

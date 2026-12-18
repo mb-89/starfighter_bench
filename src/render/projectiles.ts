@@ -30,7 +30,7 @@ import type { FxToolbox } from "./fx.ts";
 import { PAL } from "../palette.ts";
 import { HARDPOINTS } from "../hardpoints.ts";
 import { blankSprite, SPARK, WORLD } from "./fx/sprites.ts";
-import { createStreaks, TRACER, DART, ORB, SOFT, FLAME, COLLAR } from "./fx/streaks.ts";
+import { createStreaks, TRACER, DART, ORB, SOFT, FLAME, COLLAR, SHEATH } from "./fx/streaks.ts";
 import { createRounds } from "./fx/rounds.ts";
 import { createBeam } from "./fx/beam.ts";
 import { createRibbons } from "./fx/ribbons.ts";
@@ -38,7 +38,11 @@ import { noiseTexture } from "./fx/noise.ts";
 
 // ── how things look in flight ──
 const TRACER_GLOW = 9;
-const SHELL = { radius: 0.42, length: 1.9, slug: 1.25, tail: 4.2, halo: 6.0, glow: 7 };
+/** One round in every few is a bright one: the rhythm that makes a row of rounds read as a belt being fed. */
+const BRIGHT_ROUND = 0.7;
+/** Every round drags a soft glow longer than the gap to the round behind it: that is what makes it ONE stream. */
+const STREAM = { reach: 2.1, width: 2.3, glow: 0.17 };
+const SHELL = { radius: 0.42, length: 1.9, slug: 1.25, tail: 4.2, halo: 6.0, glow: 7, base: 1.7 };
 const SHELL_WAKE_EVERY = 1 / 70; // seconds of flight between smoke puffs
 const ROCKET = { radius: 0.24, length: 2.1, flame: 5.2, flameWidth: 1.0, halo: 3.6, glow: 6.5 };
 const ROCKET_SMOKE_EVERY = 1 / 110;
@@ -83,7 +87,8 @@ export function createProjectiles(ctx: RenderCtx): Layer {
   const cBeam = new THREE.Color(PAL.beam), cCore = new THREE.Color(PAL.core);
   const cSlug = new THREE.Color(0x4a3a2a), cRocket = new THREE.Color(PAL.hull);
   const cSmoke = new THREE.Color(PAL.rocketSmoke), cSoot = new THREE.Color(PAL.smoke);
-  const cLit = new THREE.Color(PAL.rocketFlame).multiplyScalar(0.8); // smoke right behind a flame is lit by it
+  const cLit = new THREE.Color(PAL.rocketSmoke).lerp(cFlame, 0.45); // smoke right behind a flame is lit by it
+  const cWake = new THREE.Color(PAL.smoke).lerp(cShell, 0.35); // the shell's wake: soot, still warm
   const mix = new THREE.Color();
 
   const puff = blankSprite();
@@ -103,8 +108,8 @@ export function createProjectiles(ctx: RenderCtx): Layer {
     const inv = 1 / Math.max(1, Math.hypot(vx, vy, vz));
     for (let n = first; n <= last; n++) {
       const ago = age - n * every;
-      puff.x = x - (vx + vx * inv * back) * ago + (rnd() - 0.5) * size * 0.5;
-      puff.y = y - (vy + vy * inv * back) * ago + (rnd() - 0.5) * size * 0.5;
+      puff.x = x - (vx + vx * inv * back) * ago + (rnd() - 0.5) * size * 0.8;
+      puff.y = y - (vy + vy * inv * back) * ago + (rnd() - 0.5) * size * 0.8;
       puff.z = z - (vz + vz * inv * back) * ago - speed * ago;
       // thrown back out of the nozzle, then left to the world
       puff.vx = -vx * inv * back + (rnd() - 0.5) * 2.4;
@@ -112,7 +117,7 @@ export function createProjectiles(ctx: RenderCtx): Layer {
       puff.vz = -vz * inv * back;
       puff.delay = 0;
       puff.life = life * (0.75 + 0.5 * rnd());
-      puff.size = size * (0.8 + 0.4 * rnd());
+      puff.size = size * (0.6 + 0.8 * rnd()); // no two puffs alike: a trail, not a string of beads
       puff.grow = grow;
       puff.drag = 3;
       puff.r0 = from.r; puff.g0 = from.g; puff.b0 = from.b;
@@ -187,18 +192,26 @@ export function createProjectiles(ctx: RenderCtx): Layer {
 
         if (p.kind === "gatling") {
           // never longer than the distance it has flown: no streak pokes back through the muzzle
-          const len = Math.min(T.tracerLength, age * pace + 1.2);
+          const flown = age * pace + 1.2;
+          const len = Math.min(T.tracerLength, flown);
           mix.copy(cTracer).lerp(cTracerHot, Math.min(1, p.heat * p.heat * 1.15));
-          const glow = TRACER_GLOW * (0.8 + 0.4 * own);
-          streaks.add(TRACER, x, y, z, -ux * len, -uy * len, -uz * len, T.tracerWidth * (0.9 + 0.25 * own), mix.r * glow, mix.g * glow, mix.b * glow, own);
+          const glow = TRACER_GLOW * (own > BRIGHT_ROUND ? 1.6 : 0.8 + 0.4 * own);
+          streaks.add(TRACER, x, y, z, -ux * len, -uy * len, -uz * len, T.tracerWidth * (0.9 + 0.35 * own), mix.r * glow, mix.g * glow, mix.b * glow, own);
+          const reach = Math.min((pace / Math.max(1, T.gatlingFireRate)) * STREAM.reach, flown);
+          const soft = TRACER_GLOW * STREAM.glow;
+          streaks.add(SHEATH, x, y, z, -ux * reach, -uy * reach, -uz * reach, T.tracerWidth * STREAM.width, mix.r * soft, mix.g * soft, mix.b * soft, own);
         } else if (p.kind === "artillery") {
           const shimmer = 0.88 + 0.12 * Math.sin(t * 47 + own * 9) * Math.sin(t * 29 + own * 5);
           const tail = Math.min(SHELL.tail, age * pace + 0.5);
+          // the slug is dark and heavy; what you follow is its base, burning (you are always looking at it from behind)
+          const bx = x - ux * (SHELL.length * 0.5 + 0.3), by = y - uy * (SHELL.length * 0.5 + 0.3), bz = z - uz * (SHELL.length * 0.5 + 0.3);
+          const heat = 7.5 * shimmer;
           rounds.add(x, y, z, ux, uy, uz, SHELL.radius, SHELL.length, cSlug);
-          streaks.add(TRACER, x, y, z, -ux * tail, -uy * tail, -uz * tail, SHELL.slug, cShell.r * SHELL.glow, cShell.g * SHELL.glow, cShell.b * SHELL.glow, own);
+          streaks.add(TRACER, bx, by, bz, -ux * tail, -uy * tail, -uz * tail, SHELL.slug, cShell.r * SHELL.glow, cShell.g * SHELL.glow, cShell.b * SHELL.glow, own);
+          streaks.add(SOFT, bx, by, bz, 0, 0, 0, SHELL.base * shimmer, heat, heat * 0.86, heat * 0.6, own);
           streaks.add(SOFT, x, y, z, 0, 0, 0, SHELL.halo * shimmer, cShell.r * 1.5, cShell.g * 1.5, cShell.b * 1.5, own);
-          layTrail(x - ux, y - uy, z - uz, v.x, v.y, v.z, age, dt, SHELL_WAKE_EVERY, w.speed, 10, 1.0, 2.6, 0.5, 0.5, cLit, cSoot);
-          if (dt > 0 && rnd() < dt * 38) shed(x - ux, y - uy, z - uz);
+          layTrail(bx, by, bz, v.x, v.y, v.z, age, dt, SHELL_WAKE_EVERY, w.speed, 10, 0.9, 2.6, 0.5, 0.36, cWake, cSoot);
+          if (dt > 0 && rnd() < dt * 38) shed(bx, by, bz);
         } else {
           rounds.add(x, y, z, ux, uy, uz, ROCKET.radius, ROCKET.length, cRocket);
           const lit = age - T.rocketArmTime;

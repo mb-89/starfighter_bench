@@ -24,6 +24,16 @@ export function chase(s: Sprung, target: number, omega: number, dt: number): voi
 }
 
 /**
+ * How far a chase() spring has got, 0 → 1, `t` seconds after its target stepped
+ * from 0 to 1: for picking a move up where it would have been by now, instead of
+ * at its beginning.
+ */
+export function arrived(t: number, omega: number): number {
+  const x = Math.max(0, omega * t);
+  return 1 - (1 + x) * Math.exp(-x);
+}
+
+/**
  * Under-damped spring toward zero: what a recoil does after the kick — out, back
  * through home, a small bounce, rest. `zeta` < 1 is the damping (0.5 ≈ one
  * visible rebound). Closed-form like chase().

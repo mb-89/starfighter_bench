@@ -1,7 +1,8 @@
 // weapons.ts — the weapons cluster (bottom right): three rows, three identities.
 //
 //   GATLING    a heat bar. Amber past T.hudHeatCaution, then OVERHEAT in red while
-//              the hard lock-out cools all the way back down.
+//              the hard lock-out cools all the way back down — with the seconds
+//              left, because "when do I get my gun back" is the only question then.
 //   ARTILLERY  one long reload bar and a count of seconds; READY in mint.
 //   ROCKETS    a rack of rounds (the next one visibly recharging, with its timer)
 //              and what the lock-on system is doing — because a rocket only
@@ -53,7 +54,7 @@ export function createWeapons(slots: Slots, env: HudEnv): Instrument {
   const artillery = createRow(root, "ARTILLERY", "artillery");
   const reloadGauge = artillery.body.appendChild(h("div", "fi-gauge"));
   const fillReload = scaleWriter(reloadGauge.appendChild(h("i")));
-  let reloadTenths = -1;
+  let reloadTenths = -1, coolTenths = -1;
 
   // ── rockets: the rack ──
   const rockets = createRow(root, "ROCKETS", "rocket");
@@ -74,7 +75,7 @@ export function createWeapons(slots: Slots, env: HudEnv): Instrument {
     }
   };
 
-  let overheatAt = NEVER, readyAt = NEVER, launchAt = NEVER, regenAt = NEVER;
+  let overheatAt = NEVER, cooledAt = NEVER, readyAt = NEVER, launchAt = NEVER, regenAt = NEVER;
   let artyDeniedAt = NEVER, rocketDeniedAt = NEVER, deniedEmpty = false;
   let tuned: Tuning | null = null;
 
@@ -84,6 +85,7 @@ export function createWeapons(slots: Slots, env: HudEnv): Instrument {
     event(ev: GameEvent, w: World) {
       switch (ev.kind) {
         case "overheat": overheatAt = w.time; break;
+        case "gatlingReady": cooledAt = w.time; break;
         case "artyReady": readyAt = w.time; break;
         case "artyDenied": artyDeniedAt = w.time; break;
         case "rocketLaunch": launchAt = w.time; break;
@@ -94,7 +96,7 @@ export function createWeapons(slots: Slots, env: HudEnv): Instrument {
     },
 
     reset() {
-      overheatAt = readyAt = launchAt = regenAt = artyDeniedAt = rocketDeniedAt = NEVER;
+      overheatAt = cooledAt = readyAt = launchAt = regenAt = artyDeniedAt = rocketDeniedAt = NEVER;
     },
 
     frame(view: FrameView) {
@@ -112,9 +114,20 @@ export function createWeapons(slots: Slots, env: HudEnv): Instrument {
       const firing = view.input.gatlingHeld && !g.overheated && g.gatlingSpool > 0.05 && w.ship.alive;
       const hot = g.heat >= T.hudHeatCaution;
       gatling.setTone(g.overheated ? "danger" : hot ? "caution" : "nominal");
-      gatling.setState(g.overheated ? "OVERHEAT" : hot ? "HOT" : firing ? "FIRING" : "READY");
+      if (g.overheated) {
+        // cooling is linear: what is left of the heat bar is what is left of the wait
+        const tenths = Math.ceil(g.heat * T.coolTime * 10);
+        if (tenths !== coolTenths) {
+          coolTenths = tenths;
+          gatling.setState(`OVERHEAT ${(tenths / 10).toFixed(1)} s`);
+        }
+      } else {
+        coolTenths = -1;
+        gatling.setState(hot ? "HOT" : firing ? "FIRING" : "READY");
+      }
       gatling.setStateTone(g.overheated ? "danger" : hot ? "caution" : firing ? "ink" : "ready");
       gatling.dimState(g.overheated && !blink(now, 5));
+      gatling.flash(within(now, cooledAt, 0.3));
       fillHeat(g.heat);
       gatling.place(jolt(now, overheatAt, 0.4, 4) * knock, 0);
       gatling.glyph.update(meta);

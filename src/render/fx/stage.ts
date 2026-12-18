@@ -22,6 +22,17 @@ import { blankSprite, type Sprite } from "./sprites.ts";
 /** The event a cue answers, by kind. */
 export type Ev<K extends GameEventKind> = Extract<GameEvent, { kind: K }>;
 
+/** One cue: what one kind of event looks and feels like. */
+export type Cue<K extends GameEventKind> = (ev: Ev<K>) => void;
+
+/** What a file of cues keeps going between events: effects that last as long as a state of the world does. */
+export interface Sustained {
+  /** Once per frame, after the frame's events: everything here is read off the world, so a rebuilt renderer resumes it. */
+  frame(view: FrameView): void;
+  reset?(): void;
+  dispose?(): void;
+}
+
 /** A delayed cue: a position (already carried to where it is by now) and two numbers of its own. */
 export type Beat = (x: number, y: number, z: number, a: number, b: number) => void;
 
@@ -53,8 +64,14 @@ export interface Stage {
 
   /** A point of the ship (hardpoints.ts) in rail space as of the event's tick. Returns a shared scratch vector. */
   hardpoint(local: Vec3, side?: number): Vec3;
-  /** The velocity of the enemy that is — or a moment ago was — at this point. Shared scratch; zero when nobody was. */
-  velocityAt(x: number, y: number, z: number): Vec3;
+  /** A ship-local direction (x right, y up, z toward the nose) in rail space: it banks and rolls with the hull. Shared scratch. */
+  axis(x: number, y: number, z: number): Vec3;
+  /** The velocity of the enemy that is — or a moment ago was — at this point. Shared scratch; undefined when nobody was. */
+  velocityAt(x: number, y: number, z: number): Vec3 | undefined;
+  /** Is this point on the frigate (which keeps station ahead: what burns on its hull stays on its hull)? */
+  onFrigate(z: number): boolean;
+  /** A colour `t` of the way from one palette colour to another (sRGB hex in, sRGB hex out). */
+  blend(from: number, to: number, t: number): number;
 
   /** Register a delayed cue once, at start-up; returns its handle for later(). */
   beat(run: Beat): number;
@@ -72,6 +89,8 @@ export interface Stage {
 }
 
 const MEMORY = 96; // enemies remembered from the last frame
+const SAME_ENEMY = 14; // an event further than this from every remembered enemy was somebody else's
+const FRIGATE_BOW = 16; // anything deeper than this far in front of the frigate's bow face is on its hull
 const QUEUE = 64; // delayed cues waiting
 const TRAUMA_FADE = 1.25; // the camera's shake decays at this rate (camera.ts): rumble() mirrors it
 
@@ -80,6 +99,8 @@ export function createStage(ctx: RenderCtx): Stage {
   const { rig, post } = ctx;
 
   const point: Vec3 = { x: 0, y: 0, z: 0 };
+  const local: Vec3 = { x: 0, y: 0, z: 0 };
+  const heading: Vec3 = { x: 0, y: 0, z: 0 };
   const drift: Vec3 = { x: 0, y: 0, z: 0 };
   const projected = new THREE.Vector3();
 
@@ -160,19 +181,44 @@ export function createStage(ctx: RenderCtx): Stage {
       return point;
     },
 
+    axis(x, y, z) {
+      const pose = ctx.pose;
+      local.x = x; local.y = y; local.z = z;
+      ctx.shipPoint(local, heading);
+      heading.x -= pose.x;
+      heading.y -= pose.y;
+      return heading;
+    },
+
     velocityAt(x, y, z) {
-      let best = 14 * 14; // further than this and it was somebody else
-      drift.x = drift.y = drift.z = 0;
+      let best = SAME_ENEMY * SAME_ENEMY;
+      let found = false;
       for (let i = 0; i < remembered; i++) {
         const at = i * 6;
         const dx = memory[at] - x, dy = memory[at + 1] - y, dz = memory[at + 2] - z;
         const d = dx * dx + dy * dy + dz * dz;
         if (d < best) {
           best = d;
+          found = true;
           drift.x = memory[at + 3]; drift.y = memory[at + 4]; drift.z = memory[at + 5];
         }
       }
-      return drift;
+      return found ? drift : undefined;
+    },
+
+    onFrigate(z) {
+      const boss = stage.w.boss;
+      return !!boss && z > boss.pos.z - FRIGATE_BOW;
+    },
+
+    blend(from, to, t) {
+      const k = t <= 0 ? 0 : t >= 1 ? 1 : t;
+      const r = (from >> 16) & 255, g = (from >> 8) & 255, b = from & 255;
+      return (
+        (Math.round(r + (((to >> 16) & 255) - r) * k) << 16) |
+        (Math.round(g + (((to >> 8) & 255) - g) * k) << 8) |
+        Math.round(b + ((to & 255) - b) * k)
+      );
     },
 
     beat(run) {

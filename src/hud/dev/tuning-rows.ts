@@ -83,6 +83,7 @@ export function makeRow(entry: TuningDocEntry, file: TuningValue, section: strin
     track.append(out.fill, out.home, out.thumb);
     const field = (out.field = el("input", "tune-num"));
     field.type = "text";
+    field.tabIndex = -1; // a click enters it; Tab is walked by the panel (a stray Tab must not leave the game)
     field.inputMode = "decimal";
     field.spellcheck = false;
     field.autocomplete = "off";

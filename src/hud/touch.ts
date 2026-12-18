@@ -36,6 +36,10 @@ export function createTouch(slots: Slots, env: HudEnv): Instrument {
     el.addEventListener(type, fn as EventListener);
     listeners.push([el, type, fn]);
   };
+  /** Keep hearing from a finger that slides off its control (a pointer that is already gone has nothing to capture). */
+  const capture = (el: HTMLElement, pointer: number) => {
+    try { el.setPointerCapture(pointer); } catch { /* the control still works while the finger stays on it */ }
+  };
 
   // ── the stick ──
   const stick = root.appendChild(h("div", "fi-pad-stick"));
@@ -52,7 +56,7 @@ export function createTouch(slots: Slots, env: HudEnv): Instrument {
   listen(stick, "pointerdown", (e) => {
     if (finger !== -1) return;
     finger = e.pointerId;
-    stick.setPointerCapture(finger);
+    capture(stick, finger);
     const box = stick.getBoundingClientRect();
     cx = box.left + box.width / 2;
     cy = box.top + box.height / 2;
@@ -83,7 +87,7 @@ export function createTouch(slots: Slots, env: HudEnv): Instrument {
     listen(el, "pointerdown", (e) => {
       if (by !== -1) return;
       by = e.pointerId;
-      el.setPointerCapture(by);
+      capture(el, by);
       held.add(id);
       touchHold(id, true);
     });
