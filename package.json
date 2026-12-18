@@ -1,0 +1,21 @@
+{
+  "name": "starfighter",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "sim": "esbuild scripts/sim-test.ts --bundle --platform=node --format=esm --outfile=.sim-test.mjs --log-level=warning && node .sim-test.mjs"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.4",
+    "vite": "^5.4.2"
+  },
+  "dependencies": {
+    "three": "^0.168.0",
+    "@types/three": "^0.168.0"
+  }
+}

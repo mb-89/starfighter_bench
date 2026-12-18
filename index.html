@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+    <title>Starfighter Nightglass</title>
+    <meta name="claude:search" content="Starfighter: Operation Nightglass is a 3D rail shooter that runs in the browser. You fly a fighter through an asteroid belt, a fleet graveyard and a boss fight, using a gatling gun, artillery shells and lock-on rockets. Dark space visuals with nebulae, bloom and a sci-fi HUD. Also known as an on-rails space shooter or arcade shoot-em-up; plays with keyboard, gamepad or touch." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,400;0,500;0,600;0,700;1,600&family=Michroma&display=swap" />
+    <style>
+      /* One visual world, single theme by choice: cockpit glass over deep space.
+         Layout: instruments hug the four corners; the centre belongs to the fight. */
+      :root {
+        color-scheme: dark;
+        --void: #03060b;
+        --ink: #e6f3ff;
+        --dim: #8fb0c9;
+        --cyan: #5fe3ff;
+        --amber: #ffb24a;
+        --red: #ff4d5e;
+        --green: #6dffa8;
+        --panel: rgba(4, 12, 22, 0.5);
+        --line: rgba(120, 210, 255, 0.28);
+        --display: "Michroma", "Eurostile", "Bank Gothic", "Avenir Next Condensed", system-ui, sans-serif;
+        --body: "Chakra Petch", "Rajdhani", "DIN Alternate", ui-sans-serif, system-ui, sans-serif;
+        --pad: clamp(12px, 2.2vw, 28px);
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { height: 100%; overflow: hidden; background: var(--void); color: var(--ink); font-family: var(--body);
+        -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none; }
+      #app { position: fixed; inset: 0; }
+      canvas { display: block; width: 100%; height: 100%; }
+      button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+      .tnum { font-variant-numeric: tabular-nums; }
+
+      /* ── HUD ─────────────────────────────────────────────────────────── */
+      #hud { position: fixed; inset: 0; pointer-events: none; transition: opacity 0.5s; text-transform: uppercase; }
+      #hud.off { opacity: 0; }
+      .lbl { font-size: 10px; letter-spacing: 0.22em; color: var(--dim); font-weight: 600; }
+
+      .ret { position: absolute; left: 0; top: 0; will-change: transform; color: var(--cyan); }
+      .ret svg { display: block; overflow: visible; filter: drop-shadow(0 0 5px rgba(95, 227, 255, 0.7)); }
+      .ret.hot { color: var(--amber); }
+      .ret.hot svg { filter: drop-shadow(0 0 6px rgba(255, 178, 74, 0.9)); }
+
+      .lock { position: absolute; left: 0; top: 0; width: 46px; height: 46px; margin: -23px 0 0 -23px; display: none; color: var(--amber); will-change: transform; }
+      .lock i { position: absolute; inset: 0; border: 2px solid currentColor; transform: rotate(45deg); }
+      .lock.locked { color: var(--red); }
+      .lock.locked i { box-shadow: 0 0 10px rgba(255, 77, 94, 0.9), inset 0 0 8px rgba(255, 77, 94, 0.5); }
+      .lock b { position: absolute; left: 50%; top: -18px; transform: translateX(-50%); font-size: 9px; letter-spacing: 0.2em; font-weight: 700; white-space: nowrap; }
+
+      .tgt { position: absolute; left: 0; top: 0; display: none; will-change: transform; }
+      .tgt::before, .tgt::after { content: ""; position: absolute; inset: 0; border: 1.5px solid var(--cyan); opacity: 0.75;
+        clip-path: polygon(0 0, 28% 0, 28% 8%, 8% 8%, 8% 28%, 0 28%, 0 72%, 8% 72%, 8% 92%, 28% 92%, 28% 100%, 0 100%); }
+      .tgt::after { transform: scaleX(-1); }
+      .tgt .hp { position: absolute; left: 10%; right: 10%; bottom: -9px; height: 3px; background: rgba(255, 255, 255, 0.15); }
+      .tgt .hp i { display: block; height: 100%; background: var(--red); }
+
+      .pop { position: absolute; left: 0; top: 0; font-weight: 700; font-size: 15px; letter-spacing: 0.08em; color: var(--amber);
+        text-shadow: 0 0 10px rgba(255, 178, 74, 0.8); opacity: 0; white-space: nowrap; }
+      .pop.go { animation: pop 0.9s ease-out forwards; }
+      .pop.big { font-size: 22px; color: #fff; }
+      @keyframes pop { 0% { opacity: 0; margin-top: 6px; } 12% { opacity: 1; } 100% { opacity: 0; margin-top: -42px; } }
+
+      /* top-right: score */
+      #score { position: absolute; right: var(--pad); top: var(--pad); text-align: right; }
+      #scoreV { font-family: var(--display); font-size: clamp(20px, 2.6vw, 32px); letter-spacing: 0.06em; line-height: 1.1; text-shadow: 0 0 18px rgba(95, 227, 255, 0.45); }
+      #multRow { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 6px; }
+      #mult { font-family: var(--display); font-size: 17px; color: var(--amber); min-width: 2.4em; transition: transform 0.12s; }
+      #mult.bump { transform: scale(1.5); }
+      #mult.one { color: var(--dim); }
+      .cbar { width: 120px; height: 4px; background: rgba(255, 255, 255, 0.12); transform: skewX(-24deg); overflow: hidden; }
+      .cbar i { display: block; height: 100%; width: 0; background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+      #chain { font-size: 11px; letter-spacing: 0.2em; color: var(--dim); margin-top: 4px; min-height: 14px; }
+
+      /* top-left: comms */
+      #comms { position: absolute; left: var(--pad); top: var(--pad); width: min(420px, 62vw); padding: 10px 14px 12px; background: var(--panel);
+        border-left: 2px solid var(--cyan); backdrop-filter: blur(3px); opacity: 0; transform: translateX(-12px); transition: opacity 0.25s, transform 0.25s; text-transform: none; }
+      #comms.on { opacity: 1; transform: none; }
+      #comms .who { font-size: 10px; letter-spacing: 0.26em; color: var(--cyan); font-weight: 700; display: flex; align-items: center; gap: 8px; }
+      #comms .who::before { content: ""; width: 7px; height: 7px; background: var(--cyan); box-shadow: 0 0 8px var(--cyan); animation: blink 0.5s steps(2) infinite; }
+      #comms .txt { margin-top: 5px; font-size: clamp(13px, 1.35vw, 16px); line-height: 1.35; font-weight: 500; min-height: 2.7em; text-wrap: balance; }
+      @keyframes blink { 50% { opacity: 0.2; } }
+
+      /* top-centre: boss bar, sector card, warnings */
+      #boss { position: absolute; left: 50%; top: var(--pad); width: min(520px, 54vw); transform: translateX(-50%); opacity: 0; transition: opacity 0.6s; text-align: center; }
+      #boss.on { opacity: 1; }
+      #boss .name { font-family: var(--display); font-size: 13px; letter-spacing: 0.5em; color: var(--red); text-shadow: 0 0 12px rgba(255, 77, 94, 0.7); margin-right: -0.5em; }
+      #boss .bar { margin-top: 7px; height: 9px; background: rgba(255, 60, 80, 0.14); border: 1px solid rgba(255, 77, 94, 0.5); transform: skewX(-24deg); overflow: hidden; }
+      #boss .bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ff2f4a, #ff9a4a); box-shadow: 0 0 12px #ff4d5e; transition: width 0.15s; }
+      #boss .sub { margin-top: 6px; font-size: 10px; letter-spacing: 0.3em; color: var(--dim); }
+
+      #card { position: absolute; left: var(--pad); top: 32%; opacity: 0; }
+      #card.go { animation: card 3.6s ease-out forwards; }
+      #card .sub { font-size: clamp(10px, 1.1vw, 13px); letter-spacing: 0.42em; color: var(--cyan); font-weight: 600; }
+      #card .name { font-family: var(--display); font-size: clamp(26px, 5.2vw, 68px); letter-spacing: 0.08em; line-height: 1.15; margin-top: 6px; text-shadow: 0 0 30px rgba(95, 227, 255, 0.5); }
+      #card .rule { height: 2px; width: 0; background: var(--cyan); margin-top: 10px; box-shadow: 0 0 10px var(--cyan); }
+      #card.go .rule { animation: rule 3.6s ease-out forwards; }
+      @keyframes card { 0% { opacity: 0; transform: translateX(-30px); } 10% { opacity: 1; transform: none; } 78% { opacity: 1; } 100% { opacity: 0; transform: translateX(16px); } }
+      @keyframes rule { 0% { width: 0; } 30% { width: min(46vw, 560px); } 100% { width: min(46vw, 560px); } }
+
+      #warn { position: absolute; left: 50%; top: 21%; transform: translateX(-50%); font-family: var(--display); font-size: clamp(12px, 1.5vw, 17px); letter-spacing: 0.32em;
+        color: var(--red); text-shadow: 0 0 14px rgba(255, 77, 94, 0.9); white-space: nowrap; opacity: 0; margin-right: -0.32em; }
+      #warn.on { opacity: 1; animation: blink 0.36s steps(2) infinite; }
+      #warn.amber { color: var(--amber); text-shadow: 0 0 14px rgba(255, 178, 74, 0.9); }
+
+      #note { position: absolute; left: 50%; top: 68%; transform: translateX(-50%); font-family: var(--display); font-size: clamp(13px, 1.7vw, 20px); letter-spacing: 0.3em;
+        color: var(--amber); text-shadow: 0 0 16px rgba(255, 178, 74, 0.8); white-space: nowrap; opacity: 0; margin-right: -0.3em; }
+      #note.go { animation: note 1.5s ease-out forwards; }
+      @keyframes note { 0% { opacity: 0; transform: translateX(-50%) scale(0.8); } 12% { opacity: 1; transform: translateX(-50%) scale(1.06); } 70% { opacity: 1; transform: translateX(-50%) scale(1); } 100% { opacity: 0; transform: translateX(-50%) scale(1); } }
+
+      /* bottom-left: airframe */
+      #status { position: absolute; left: var(--pad); bottom: var(--pad); width: clamp(170px, 22vw, 260px); display: flex; flex-direction: column; gap: 9px; }
+      .meter .row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 3px; }
+      .meter .num { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; }
+      .bar { height: 9px; background: rgba(120, 200, 255, 0.1); border: 1px solid var(--line); transform: skewX(-24deg); overflow: hidden; position: relative; }
+      .bar.thin { height: 5px; }
+      .bar > i { position: absolute; inset: 0; width: 0%; background: var(--cyan); box-shadow: 0 0 10px currentColor; }
+      #shieldFill { background: var(--cyan); color: var(--cyan); }
+      #hullFill { background: var(--ink); color: var(--ink); }
+      #hullFill.low { background: var(--red); color: var(--red); animation: blink 0.4s steps(2) infinite; }
+      #energyFill { background: var(--amber); color: var(--amber); }
+      .meter.down .lbl { color: var(--red); }
+
+      /* bottom-right: weapons, each with the key that fires it */
+      #arms { position: absolute; right: var(--pad); bottom: var(--pad); width: clamp(190px, 24vw, 280px); display: flex; flex-direction: column; gap: 9px; }
+      .key { display: inline-block; min-width: 20px; padding: 1px 6px 2px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; background: rgba(8, 20, 34, 0.7);
+        font-size: 10px; font-weight: 700; letter-spacing: 0.08em; color: var(--ink); text-align: center; line-height: 1.5; }
+      .key.pad { border-radius: 50%; min-width: 19px; padding: 1px 0 2px; }
+      .wname { display: flex; align-items: center; gap: 7px; }
+      #heatFill { background: var(--cyan); color: var(--cyan); }
+      #heatFill.warm { background: var(--amber); color: var(--amber); }
+      #heatFill.hot { background: var(--red); color: var(--red); }
+      .meter.locked .num { color: var(--red); animation: blink 0.3s steps(2) infinite; }
+      #artyFill { background: var(--amber); color: var(--amber); opacity: 0.55; }
+      #artyFill.ready { opacity: 1; }
+      #pips { display: flex; gap: 6px; }
+      #pips span { flex: 1; height: 9px; border: 1px solid rgba(255, 120, 130, 0.5); transform: skewX(-24deg); position: relative; overflow: hidden; }
+      #pips span i { position: absolute; inset: 0; width: 0; background: var(--red); box-shadow: 0 0 8px var(--red); }
+      #pips span.full i { width: 100%; }
+      #moves { display: flex; gap: 12px; flex-wrap: wrap; font-size: 10px; letter-spacing: 0.16em; color: var(--dim); font-weight: 600; align-items: center; }
+      #moves span { display: flex; gap: 4px; align-items: center; }
+
+      #dev { position: absolute; left: 50%; bottom: var(--pad); transform: translateX(-50%); font-size: 11px; letter-spacing: 0.14em; color: var(--green); text-align: center; white-space: nowrap; }
+
+      /* ── full-screen states ──────────────────────────────────────────── */
+      .screen { position: fixed; inset: 0; display: none; padding: clamp(18px, 5vw, 64px); }
+      .screen.on { display: grid; }
+      .eyebrow { font-size: clamp(10px, 1.1vw, 13px); letter-spacing: 0.5em; color: var(--cyan); font-weight: 600; text-transform: uppercase; }
+      .screen h1 { font-family: var(--display); font-weight: 400; text-wrap: balance; }
+      .prompt { font-family: var(--display); font-size: clamp(12px, 1.4vw, 16px); letter-spacing: 0.28em; display: inline-flex; align-items: center; gap: 12px;
+        padding: 14px 22px; border: 1px solid var(--cyan); background: rgba(8, 26, 40, 0.55); color: var(--ink); text-transform: uppercase; pointer-events: auto;
+        box-shadow: 0 0 24px rgba(95, 227, 255, 0.25), inset 0 0 18px rgba(95, 227, 255, 0.12); animation: breathe 1.6s ease-in-out infinite; }
+      .prompt:focus-visible { outline: 2px solid var(--amber); outline-offset: 4px; }
+      .prompt .key { font-family: var(--body); font-size: 11px; }
+      @keyframes breathe { 50% { box-shadow: 0 0 34px rgba(95, 227, 255, 0.5), inset 0 0 22px rgba(95, 227, 255, 0.22); } }
+
+      /* title: logo low-left, legend right; the demo flies between letterbox bars */
+      #title { grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr); grid-template-rows: 1fr auto; gap: 24px;
+        background: linear-gradient(180deg, rgba(3, 6, 11, 0.9) 0, rgba(3, 6, 11, 0) 20%, rgba(3, 6, 11, 0) 52%, rgba(3, 6, 11, 0.94) 100%); }
+      #title .brand { grid-column: 1; grid-row: 2; align-self: end; }
+      #title h1 { font-size: clamp(30px, 7.4vw, 104px); letter-spacing: 0.04em; line-height: 0.98; margin: 10px 0 0 -0.04em;
+        background: linear-gradient(180deg, #fff 20%, #9fe9ff 62%, #3c8fb5 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+        filter: drop-shadow(0 0 26px rgba(95, 227, 255, 0.35)); }
+      #title .tag { margin-top: 14px; max-width: 46ch; font-size: clamp(13px, 1.4vw, 17px); line-height: 1.45; color: var(--dim); font-weight: 500; }
+      #title .go { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center; }
+      #best { font-size: 12px; letter-spacing: 0.22em; color: var(--dim); text-transform: uppercase; }
+      #best b { color: var(--amber); font-weight: 700; }
+      .legend { grid-column: 2; grid-row: 2; align-self: end; justify-self: end; width: min(100%, 330px); background: var(--panel); border-top: 2px solid var(--cyan); padding: 14px 16px; backdrop-filter: blur(4px); }
+      .legend h2 { font-size: 10px; letter-spacing: 0.3em; color: var(--cyan); font-weight: 700; margin-bottom: 9px; text-transform: uppercase; }
+      .legend dl { display: grid; grid-template-columns: auto 1fr; gap: 7px 12px; font-size: 12px; align-items: center; }
+      .legend dt { display: flex; gap: 4px; justify-content: flex-end; }
+      .legend dd { color: var(--ink); font-weight: 500; }
+      .legend dd small { color: var(--dim); font-size: 11px; }
+      .legend .foot { margin-top: 10px; font-size: 11px; color: var(--dim); line-height: 1.4; }
+
+      .veil { background: radial-gradient(ellipse at 50% 45%, rgba(3, 8, 14, 0.62), rgba(3, 6, 11, 0.93)); place-items: center; text-align: center; }
+      .veil .box { display: grid; justify-items: center; gap: clamp(8px, 2.4vh, 16px); max-width: 760px; }
+      .veil h1 { font-size: clamp(22px, min(5vw, 8.5vh), 60px); letter-spacing: 0.1em; line-height: 1.1; }
+      #dead h1 { color: var(--red); text-shadow: 0 0 30px rgba(255, 77, 94, 0.6); }
+      #win h1 { color: var(--amber); text-shadow: 0 0 30px rgba(255, 178, 74, 0.6); }
+      .veil p { color: var(--dim); font-size: clamp(13px, 1.4vw, 16px); line-height: 1.5; max-width: 54ch; font-weight: 500; }
+      .hint { font-size: 11px; letter-spacing: 0.2em; color: var(--dim); text-transform: uppercase; }
+      .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: min(100%, 560px); }
+      .stat span { font-size: 10px; letter-spacing: 0.2em; color: var(--dim); text-transform: uppercase; }
+      .stat.new { grid-column: 1 / -1; background: none; border: 0; padding: 2px 0 0; color: var(--amber); font-size: 11px; letter-spacing: 0.3em; text-transform: uppercase; }
+      .stat { background: var(--panel); border-top: 1px solid var(--line); padding: clamp(5px, 1.5vh, 10px) 8px; }
+      .stat b { display: block; font-family: var(--display); font-size: clamp(15px, 2vw, 22px); font-weight: 400; margin-top: 4px; }
+      #rank { font-family: var(--display); font-size: clamp(44px, min(12vw, 17vh), 140px); line-height: 1; color: #fff; text-shadow: 0 0 40px rgba(255, 178, 74, 0.9), 0 0 90px rgba(255, 120, 40, 0.6); }
+      .pausegrid { display: grid; grid-template-columns: auto auto; gap: 8px 14px; font-size: 13px; text-align: left; align-items: center; }
+      .pausegrid dt { display: flex; gap: 4px; justify-content: flex-end; }
+
+      /* ── touch ───────────────────────────────────────────────────────── */
+      #touch { position: fixed; inset: 0; display: none; }
+      body.touch #touch.on { display: block; }
+      #tzone { position: absolute; left: 0; top: 0; bottom: 0; width: 55%; pointer-events: auto; }
+      #tstick { position: absolute; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; border: 1px solid var(--line); background: rgba(95, 227, 255, 0.06); opacity: 0; transition: opacity 0.15s; pointer-events: none; }
+      #tstick.on { opacity: 1; }
+      #tnub { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(95, 227, 255, 0.35); border: 1px solid var(--cyan); }
+      .tb { position: absolute; border-radius: 50%; border: 1px solid var(--line); background: rgba(6, 18, 30, 0.55); color: var(--ink); font-size: 10px; font-weight: 700; letter-spacing: 0.12em;
+        display: grid; place-items: center; pointer-events: auto; text-transform: uppercase; }
+      .tb.on { background: rgba(95, 227, 255, 0.4); border-color: var(--cyan); }
+      #tfire { right: 20px; bottom: 26px; width: 88px; height: 88px; border-color: var(--cyan); font-size: 12px; }
+      #tarty { right: 120px; bottom: 18px; width: 60px; height: 60px; border-color: var(--amber); }
+      #trocket { right: 104px; bottom: 90px; width: 60px; height: 60px; border-color: var(--red); }
+      #tboost { right: 24px; bottom: 126px; width: 60px; height: 60px; }
+      #trolll { right: 194px; bottom: 20px; width: 52px; height: 52px; }
+      #trollr { right: 178px; bottom: 96px; width: 52px; height: 52px; }
+      #tpause { left: 50%; top: 10px; width: 44px; height: 34px; margin-left: -22px; border-radius: 6px; }
+      body.touch #status .key { display: none; }
+      body.touch #boss { top: 50px; }
+      body.touch #comms { max-width: 42vw; }
+      body.touch #arms, body.touch .legend, body.touch #moves { display: none; }
+      body.touch #status { bottom: auto; top: calc(var(--pad) + 78px); width: 130px; }
+
+      #mute { position: fixed; right: var(--pad); top: calc(var(--pad) + 86px); font-size: 10px; letter-spacing: 0.2em; color: var(--dim); pointer-events: auto; text-transform: uppercase; display: none; }
+      body.menu #mute { display: block; top: var(--pad); }
+      #mute:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
+
+      @media (max-width: 760px) {
+        #title { grid-template-columns: 1fr; }
+        .legend { display: none; }
+        #card { top: 26%; }
+        #comms .txt { min-height: 0; }
+        .cbar { width: 80px; }
+      }
+      @media (max-height: 460px) {
+        #status, #arms { gap: 5px; }
+        #moves { display: none; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .prompt, #warn.on, #hullFill.low { animation: none; }
+      }
+    </style>
+  </head>
+  <body class="menu">
+    <div id="app"></div>
+
+    <div id="hud" class="off">
+      <div id="tgt" class="tgt"><div class="hp"><i></i></div></div>
+      <div id="reticleNear" class="ret">
+        <svg width="26" height="26" viewBox="-13 -13 26 26" fill="none" stroke="currentColor" stroke-width="1.4"><circle r="8" opacity="0.7" /><path d="M0-12v5M0 12v-5M-12 0h5M12 0h-5" /></svg>
+      </div>
+      <div id="reticleFar" class="ret">
+        <svg width="46" height="46" viewBox="-23 -23 46 46" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M-17-9v-8h8M17-9v-8h-8M-17 9v8h8M17 9v8h-8" /><circle r="1.6" fill="currentColor" stroke="none" /><path d="M0-22v6M0 22v-6M-22 0h6M22 0h-6" opacity="0.6" /></svg>
+      </div>
+      <div id="locks"></div>
+      <div id="pops"></div>
+
+      <div id="comms"><div class="who" id="commsWho">TOWER</div><div class="txt" id="commsTxt"></div></div>
+
+      <div id="boss"><div class="name">ARCHON</div><div class="bar"><i id="bossFill"></i></div><div class="sub" id="bossSub">RING PODS 4 / 4</div></div>
+
+      <div id="score">
+        <div class="lbl">Score</div>
+        <div id="scoreV" class="tnum">0</div>
+        <div id="multRow"><div class="cbar"><i id="comboFill"></i></div><div id="mult" class="one">×1</div></div>
+        <div id="chain"></div>
+      </div>
+
+      <div id="card"><div class="sub" id="cardSub"></div><div class="name" id="cardName"></div><div class="rule"></div></div>
+      <div id="warn"></div>
+      <div id="note"></div>
+
+      <div id="status">
+        <div class="meter" id="mShield"><div class="row"><span class="lbl">Shield</span><span class="num tnum" id="shieldN">60</span></div><div class="bar"><i id="shieldFill"></i></div></div>
+        <div class="meter" id="mHull"><div class="row"><span class="lbl">Hull</span><span class="num tnum" id="hullN">100</span></div><div class="bar"><i id="hullFill"></i></div></div>
+        <div class="meter"><div class="row"><span class="lbl wname">Boost <span class="key" data-k="boost">SHIFT</span></span></div><div class="bar thin"><i id="energyFill"></i></div></div>
+      </div>
+
+      <div id="arms">
+        <div class="meter" id="mHeat"><div class="row"><span class="lbl wname"><span class="key" data-k="fire">SPACE</span> Gatling</span><span class="num" id="heatN">COOL</span></div><div class="bar"><i id="heatFill"></i></div></div>
+        <div class="meter"><div class="row"><span class="lbl wname"><span class="key" data-k="arty">C</span> Artillery</span><span class="num" id="artyN">READY</span></div><div class="bar"><i id="artyFill"></i></div></div>
+        <div class="meter"><div class="row"><span class="lbl wname"><span class="key" data-k="rocket">X</span> Rockets</span><span class="num" id="lockN"></span></div><div id="pips"></div></div>
+        <div id="moves">
+          <span><span class="key" data-k="rolll">Q</span><span class="key" data-k="rollr">E</span> Roll</span>
+          <span><span class="key" data-k="brake">F</span> Brake</span>
+          <span><span class="key" data-k="pause">ESC</span> Pause</span>
+        </div>
+      </div>
+
+      <div id="dev"></div>
+    </div>
+
+    <section id="title" class="screen on" aria-label="Title">
+      <div class="brand">
+        <div class="eyebrow">Operation Nightglass</div>
+        <h1>STAR<wbr />FIGHTER</h1>
+        <p class="tag">Three sectors, two slipgates, and whatever killed the Ninth Fleet waiting at the far end. Fly Kestrel One through all of it.</p>
+        <div class="go">
+          <button class="prompt" id="startBtn"><span class="key" data-k="confirm">ENTER</span> Launch</button>
+          <div id="best"></div>
+        </div>
+      </div>
+      <aside class="legend" aria-label="Controls">
+        <h2>Flight controls</h2>
+        <dl>
+          <dt><span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span></dt><dd>Steer <small>the nose follows</small></dd>
+          <dt><span class="key">SPACE</span></dt><dd>Gatling <small>hold, mind the heat</small></dd>
+          <dt><span class="key">C</span></dt><dd>Artillery <small>one heavy shell</small></dd>
+          <dt><span class="key">X</span></dt><dd>Rockets <small>at every painted target</small></dd>
+          <dt><span class="key">Q</span><span class="key">E</span></dt><dd>Barrel roll <small>bats bolts back</small></dd>
+          <dt><span class="key">SHIFT</span><span class="key">F</span></dt><dd>Boost / brake</dd>
+        </dl>
+        <p class="foot">Gamepad: stick, A, X, B, LB/RB, RT/LT. Double-tap left or right also rolls.</p>
+      </aside>
+    </section>
+
+    <section id="pause" class="screen veil" aria-label="Paused">
+      <div class="box">
+        <div class="eyebrow">Hold</div>
+        <h1>PAUSED</h1>
+        <dl class="pausegrid">
+          <dt><span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span></dt><dd>Steer and aim</dd>
+          <dt><span class="key">SPACE</span></dt><dd>Gatling (hold)</dd>
+          <dt><span class="key">C</span></dt><dd>Artillery shell</dd>
+          <dt><span class="key">X</span></dt><dd>Rockets at painted targets</dd>
+          <dt><span class="key">Q</span><span class="key">E</span></dt><dd>Barrel roll, deflects bolts</dd>
+          <dt><span class="key">SHIFT</span><span class="key">F</span></dt><dd>Boost / brake</dd>
+        </dl>
+        <button class="prompt" id="resumeBtn"><span class="key">ESC</span> Resume</button>
+        <div class="hint"><span class="key">R</span> restart sector &nbsp; <span class="key">M</span> sound &nbsp; <span class="key">T</span> quit to title</div>
+      </div>
+    </section>
+
+    <section id="dead" class="screen veil" aria-label="Ship lost">
+      <div class="box">
+        <div class="eyebrow" id="deadWhere">Sector 01</div>
+        <h1>KESTREL ONE DOWN</h1>
+        <p id="deadTxt"></p>
+        <button class="prompt" id="retryBtn"><span class="key" data-k="confirm">ENTER</span> Fly again</button>
+      </div>
+    </section>
+
+    <section id="win" class="screen veil" aria-label="Mission complete">
+      <div class="box">
+        <div class="eyebrow">Operation Nightglass complete</div>
+        <h1>ARCHON DESTROYED</h1>
+        <div id="rank">A</div>
+        <div class="stats" id="stats"></div>
+        <button class="prompt" id="againBtn"><span class="key" data-k="confirm">ENTER</span> Back to title</button>
+      </div>
+    </section>
+
+    <div id="touch">
+      <div id="tzone"><div id="tstick"><div id="tnub"></div></div></div>
+      <button class="tb" id="tfire">Fire</button>
+      <button class="tb" id="tarty">Shell</button>
+      <button class="tb" id="trocket">Rkt</button>
+      <button class="tb" id="tboost">Boost</button>
+      <button class="tb" id="trolll">&lsaquo; Roll</button>
+      <button class="tb" id="trollr">Roll &rsaquo;</button>
+      <button class="tb" id="tpause">II</button>
+    </div>
+
+    <button id="mute">Sound on</button>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
