@@ -59,9 +59,9 @@ prices of the session's model: input $8, output $40, cache read $0.20, cache wri
 | Part | Cache write | Cache read | Output | List price |
 |---|---|---|---|---|
 | Sub-agents (two build workflows, a review fleet) | 15.6 M | 548.3 M | 4.93 M | $463 |
-| Main thread | 1.5 M | 62.9 M | 0.63 M | $62 |
+| Main thread | 1.6 M | 70.3 M | 0.71 M | $67 |
 | Context compactions, not in the transcripts (estimate) | | | | $5–10 |
-| **Total** | | | | **≈ $530** |
+| **Total** | | | | **≈ $535** |
 
 This is a list-price equivalent, not a bill: most of the session ran on a subscription,
 and only the last stretch on usage credits.
@@ -71,13 +71,55 @@ re-reading large contexts (cache reads and writes together cost more than the ou
 Two container restarts killed running agents in mid-work, so some lanes were briefed
 and paid for twice. The six-agent review fleet was cut off by the weekly usage limit
 after three to four minutes each and returned nothing. The last stretch was done solo
-under a spending cap of $75 set by the owner, of which about $10 was used.
+under a spending cap of $75 set by the owner, of which about $13 was used, the review below included.
 
 ## Open points
 
 Listed in full in `README.md` under "Open points". In short: no review was completed;
 balance has only met the autopilot (ranks are not calibrated for a person); the HUD,
 audio, stage and effects lanes ended without a final pass; nothing was flown by a human.
+
+## Review after submission
+
+Done solo at the owner's request after the three entries were collected, as a review
+only: nothing in the game was changed. The entry as submitted is commit `c5df89b`;
+later commits on this branch touch this report alone.
+
+**Looked at** (headless browser, seeded sortie, autopilot flying): eight frames from
+first contact to the debrief; the title, the help card, the tuning panel with its
+graphs; a landscape-phone and a portrait-phone layout; the touch controls; a staged
+death and respawn. Flown headless: three sorties with nobody at the controls, 200 s of
+endless mode, 30 s of sandbox.
+
+**Findings, most visible first.**
+
+1. Portrait window: the ship can fly off the screen. At 390×844, 1.2 s of full right
+   stick leaves only a wing tip visible. The flight box is 48 units wide, the camera
+   follows 65 % of the ship's sideways travel (`camLateralLead` 0.35), and a portrait
+   view shows about ±4 units at the ship's distance. Landscape phones and desktop are
+   fine.
+2. HUD text washes out where the lance passes behind it (boss bar, speed block).
+3. With the lance close by, the ship is nearly lost in the beam's glow while the HUD
+   correctly reads "CLEAR".
+4. Ranks: the autopilot always scores S, a pilot who does nothing C. Nothing is known
+   about the pilots in between.
+5. Endless mode: 200 s without damage for the autopilot. The ramp does not bite.
+6. The open tuning panel covers the score and the weapon readouts.
+7. `README.md` says the tests cover the roll's mercy frames. They cover the roll and
+   its deflect window; mercy frames are only exercised indirectly by the frigate tests.
+8. In portrait the statistics line wraps and is hard to read over bright rocks.
+9. Housekeeping: eight unused locals or parameters and one unused file
+   (`src/render/pool.ts`).
+
+**Fine as found.** The whole sortie reads clearly frame by frame; the debrief card;
+death and respawn; the flow for a pilot who does nothing (four to five deaths, the
+frigate jumps out at 125 s, debrief with rank C); the touch layout; the feel tools in
+the production build.
+
+**Not reviewed.** Sound by ear, a real GPU, a physical gamepad, feel. The other two
+entries were not read.
+
+Cost of this review: about $3 at list price.
 
 ## Field report on SE
 
