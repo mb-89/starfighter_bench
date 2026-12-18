@@ -4,7 +4,8 @@
 //   TIME        the whole soundscape follows the time scale: pitch and pace drop
 //               at 0.25×, tighten at 2×, the kill-cam sounds like slow motion,
 //               and a pause is a tape stopping into a hush — then starting again
-//   THE MIX     the score sits under the guns, and ducks for the big hits
+//   THE MIX     the score sits under the guns — judged as the ear would, not by
+//               RMS — and ducks for the big hits; the desk is read back as a table
 //   SETTINGS    mute silences everything; the music toggle silences only the score
 //   NO BACKLOG  frames nobody heard (a mute, a fast-forward) never come back
 //               later as a wall of noise; a new world silences the old one's
@@ -14,14 +15,13 @@
 // the engine running, the gatling hammering.
 // ─────────────────────────────────────────────────────────────────────────────
 import type { Tuning } from "../../tuning.ts";
-import { decibels, measure, spacing, strikes, tone, type Take, type Verdict } from "./scope.ts";
+import { decibels, loudness, measure, tone, type Take, type Verdict } from "./scope.ts";
 import { flagged, once, sceneJob, verdict, type Bench, type Job, type Scene, type Stage } from "./stage.ts";
 
 const SILENCE = 0.0001; // −80 dB: below this a stretch counts as silent
-const CRACK_ABOVE = 1500; // Hz: where a gatling round's crack lives at normal speed
 
 const dB = (ratio: number) => `${decibels(ratio).toFixed(1)} dB`;
-const ms = (seconds: number) => `${(seconds * 1000).toFixed(1)} ms`;
+const signed = (db: number) => `${db >= 0 ? "+" : ""}${db.toFixed(1)}`;
 const near = (value: number, target: number, tolerance: number) => Math.abs(value - target) <= tolerance;
 const within = (ratio: number, db: number) => Math.abs(decibels(ratio)) <= db;
 
@@ -111,22 +111,26 @@ function timeMix(bench: Bench): Scene {
   const direct = climb([
     { from: 0, label: "1×", scale: 1 }, { from: 3, label: "0.25×", scale: 0.25 }, { from: 6, label: "2×", scale: 2 }, { from: 8.5, label: "1×", scale: 1 },
   ]);
+  // the settled middle of each rung; the grains started inside each are counted at its edges
+  // (the score's drums are in this take, so the cracks cannot be told apart by ear: weapons.ts does that, gun alone)
+  const RUNGS = [[1, 2.9], [3.6, 5.9], [6.5, 8.4]];
+  const edges = RUNGS.flat().map(once);
+  const grains: number[] = [];
   return {
     name: "rule-time-mix", group: "rule",
     about: "a firefight through the time ladder: gun, engine and score slow down and speed up together",
     seconds: 10, w, T, music: true, pilot: (_w, t) => ({ gatlingHeld: t >= 0.3 }), direct,
+    settle(t, stage) {
+      edges.forEach((reached, i) => { if (reached(t)) grains[i] = stage.played.gatling ?? 0; });
+    },
     judge(take) {
-      const interval = 1 / T.gatlingFireRate;
-      // the tape moves the cracks down and up with everything else: listen for them where they went
-      const gap = (from: number, to: number, speed: number) =>
-        spacing(strikes(take, from, to, CRACK_ABOVE * Math.pow(speed, T.audioTapeDepth), (interval / speed) * 0.6)).mean;
-      const normal = gap(1, 2.9, 1), slow = gap(3.6, 5.9, 0.25), fast = gap(6.5, 8.4, 2);
-      const centre = [measure(take, 1, 2.9).centroid, measure(take, 3.6, 5.9).centroid, measure(take, 6.5, 8.4).centroid];
+      const rate = RUNGS.map(([from, to], i) => (grains[2 * i + 1] - grains[2 * i]) / (to - from));
+      const centre = RUNGS.map(([from, to]) => measure(take, from, to).centroid);
       return [
         verdict(
           "the gun fires in sim time: a quarter of the rate at 0.25×, twice at 2×",
-          near(slow / normal, 4, 0.2) && near(fast / normal, 0.5, 0.03),
-          `rounds ${ms(normal)} apart, ${ms(slow)} at 0.25× (×${(slow / normal).toFixed(2)}), ${ms(fast)} at 2× (×${(fast / normal).toFixed(2)})`,
+          near(rate[0], T.gatlingFireRate, 1.5) && near(rate[1] / rate[0], 0.25, 0.03) && near(rate[2] / rate[0], 2, 0.15),
+          `${rate[0].toFixed(1)} rounds a second, ${rate[1].toFixed(1)} at 0.25×, ${rate[2].toFixed(1)} at 2×`,
         ),
         verdict(
           "everything sinks and tightens together",
@@ -139,25 +143,15 @@ function timeMix(bench: Bench): Scene {
 }
 
 // ── THE MIX ─────────────────────────────────────────────────────────────────
-function underTheGuns(bench: Bench, duck: number): Scene {
+function underTheGuns(bench: Bench, duck: number, music: boolean): Scene {
   const { w, T } = firefight(bench, { engineVolume: 0, audioDuck: duck });
   const fire = once(8.6);
   return {
     name: "rule-under-the-guns", group: "rule",
-    about: "the score at full intensity, alone; then under the gatling; then one artillery shell",
-    seconds: 11, w, T, music: true,
+    about: "the score at full intensity, alone; then under the gatling; then one artillery shell and its far boom",
+    seconds: 14, w, T, music,
     pilot: (_w, t) => ({ gatlingHeld: t >= 4 && t < 8, artilleryPressed: fire(t) }),
-    flags: { artyLaunch: "thud", shellEject: "ping" },
-    judge(take) {
-      const thud = flagged(take, "thud");
-      const alone = measure(take, 1, 3.9).rms, guns = measure(take, 4.6, 7.9).rms, shell = measure(take, thud, thud + 0.3).rms;
-      bench.levels.score = alone;
-      return [verdict(
-        "the score sits under the guns",
-        guns > alone * 2 && shell > alone * 2,
-        `the score alone is at ${dB(alone)}; with the gatling over it ${dB(guns / alone)} more, the artillery's thud ${dB(shell / alone)} more`,
-      )];
-    },
+    flags: { artyLaunch: "thud", shellEject: "ping", artyImpact: "boom" },
   };
 }
 
@@ -171,21 +165,87 @@ function difference(a: Take, b: Take, from: number, to: number): number {
   return Math.sqrt(sum / Math.max(1, n));
 }
 
-/** The same scene rendered twice, with and without ducking: what differs is exactly what the duck did. */
+/**
+ * The same firefight rendered three times: as the game plays it, with no ducking,
+ * and with the band sent home. The third is the guns by themselves, to weigh the
+ * score against; what differs between the first two is exactly what the duck did.
+ */
 function underTheGunsJob(bench: Bench): Job {
   return {
     name: "rule-under-the-guns", group: "rule",
     async run() {
-      const take = await bench.perform(underTheGuns(bench, bench.sim.tuning.audioDuck));
-      const plain = await bench.perform(underTheGuns(bench, 0));
-      const thud = flagged(take, "thud"), alone = measure(take, 1, 3.9).rms;
-      const before = difference(take, plain, 1, 3.9), dip = difference(take, plain, thud + 0.05, thud + 0.35), after = difference(take, plain, thud + 2, thud + 2.3);
+      const duck = bench.sim.tuning.audioDuck;
+      const take = await bench.perform(underTheGuns(bench, duck, true));
+      const plain = await bench.perform(underTheGuns(bench, 0, true));
+      const guns = await bench.perform(underTheGuns(bench, duck, false));
+      const thud = flagged(take, "thud"), boom = flagged(take, "boom");
+
+      const score = loudness(take, 1, 3.9), together = loudness(take, 4.6, 7.9);
+      const gatling = loudness(guns, 4.6, 7.9), shell = loudness(guns, thud, thud + 0.3);
       take.verdicts.push(verdict(
-        "…and ducks for the big hits, then comes back",
-        before < SILENCE && dip > alone * 0.1 && after < dip * 0.4,
-        `against the same take with no ducking: identical before the shot (${dB(before)}), ${dB(dip / alone)} of the score taken out under the thud, ${dB(after / alone)} two seconds on`,
+        "the score sits under the guns",
+        decibels(gatling / score) >= 5 && decibels(shell / score) >= 5,
+        `to the ear the score at full intensity is at ${dB(score)}; the gatling alone is ${dB(gatling / score)} over it, the artillery's thud ${dB(shell / score)} over it`,
       ));
+      take.verdicts.push(verdict(
+        "…and never fights them: with the band playing the gun sounds as loud as it does alone",
+        within(together / gatling, 2),
+        `gun and score together are ${dB(together / gatling)} from the gun alone`,
+      ));
+
+      const alone = measure(take, 1, 3.9).rms;
+      const before = difference(take, plain, 1, 3.9), dip = difference(take, plain, thud + 0.05, thud + 0.35);
+      const landing = difference(take, plain, boom - 0.35, boom - 0.05), after = difference(take, plain, boom + 3, boom + 3.5);
+      take.verdicts.push(verdict(
+        "it ducks for the big hits, then comes back",
+        before < SILENCE && dip > alone * 0.1 && landing < dip * 0.4 && after < dip * 0.1,
+        `against the same take with no ducking: identical before the shot (${dB(before)}); ${dB(dip / alone)} of the score taken out under the thud; ${dB(landing / dip)} of that is left as the shell lands, ${dB(after / dip)} three seconds after its boom`,
+      ));
+      bench.levels.score = score;
       return { takes: [take], notes: [], verdicts: [] };
+    },
+  };
+}
+
+/** What the mix table lists: a level some scene measured, and what to call it. */
+const DESK: [string, string][] = [
+  ["gatling", "the gatling, warm"], ["thud", "the artillery's thud"], ["ping", "…its casing ping"], ["boom", "…its boom, far off"],
+  ["engine", "the engine at cruise"], ["boost", "…under boost"], ["brake", "…under the brake"],
+  ["charge", "the frigate's lance, charging"], ["lance", "…and cutting"],
+  ["score-title", "the score behind the title card"], ["score-contact-busy", "…FIRST CONTACT, in a fight"], ["score-debris-busy", "…DEBRIS FIELD, in a fight"],
+  ["score-interceptors-busy", "…INTERCEPTORS, in a fight"], ["score-frigate", "…THE FRIGATE"], ["score-debriefS", "…the debrief, rank S"],
+];
+const IN_A_FIGHT = ["score", "score-contact-busy", "score-debris-busy", "score-interceptors-busy", "score-frigate"];
+
+/**
+ * The desk, read back: how loud every voice of the game sounds next to the
+ * gatling — each measured alone, through the whole chain, by the scenes before
+ * this one — and the balance the mix is built on.
+ */
+function mixJob(bench: Bench): Job {
+  return {
+    name: "rule-the-mix", group: "rule",
+    async run() {
+      const level = bench.levels;
+      const missing = [...DESK.map(([key]) => key), ...IN_A_FIGHT].filter((key) => !(level[key] > 0));
+      if (missing.length) return { takes: [], notes: [`the mix table needs the whole check: this run did not measure ${[...new Set(missing)].join(", ")}`], verdicts: [] };
+      const over = (key: string) => decibels(level[key] / level.gatling);
+      const notes = ["THE MIX, to the ear: each voice alone through the whole chain (A-weighted dB, then dB against the gatling)"];
+      for (const [key, label] of DESK) notes.push(`  ${label.padEnd(36)}${decibels(level[key]).toFixed(1).padStart(8)}${signed(over(key)).padStart(8)}`);
+      const loudest = IN_A_FIGHT.reduce((a, b) => (level[a] > level[b] ? a : b));
+      return {
+        takes: [], notes,
+        verdicts: [
+          verdict("the heavy gun is not out-shouted by the light one", over("thud") >= 0, `the artillery's thud is ${signed(over("thud"))} dB against a gatling burst`),
+          verdict("the signature carries", over("ping") >= 0, `the casing ping is ${signed(over("ping"))} dB against the gatling`),
+          verdict(
+            "the engine is a bed at cruise and a roar under boost",
+            over("engine") <= -6 && over("boost") >= over("engine") + 6,
+            `cruise ${signed(over("engine"))} dB, boost ${signed(over("boost"))} dB against the gatling`,
+          ),
+          verdict("the score stays under the guns in every phase", over(loudest) <= -4, `its loudest fighting music (${loudest}) is ${signed(over(loudest))} dB against the gatling`),
+        ],
+      };
     },
   };
 }
@@ -377,5 +437,6 @@ export function ruleJobs(bench: Bench): Job[] {
     sceneJob(bench, () => unheard(bench)),
     sceneJob(bench, () => newWorld(bench)),
     sceneJob(bench, () => pausedSteps(bench)),
+    mixJob(bench),
   ];
 }

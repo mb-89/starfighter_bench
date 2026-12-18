@@ -8,7 +8,8 @@
 //            finds you is projectiles.ts); the discharge kicks the camera, and
 //            for as long as the beam burns the air beside it spits and the
 //            airframe hums — harder the closer the beam is to you
-//   VENTING  hot gas boiling out of the open aperture: the window to punish it
+//   VENTING  hot gas boiling out round the rim of the open aperture, in the
+//            lance's own colour: the eye is open, and this is the window to punish it
 //   WOUNDS   a turret you killed leaves a stump that burns for the rest of the fight
 //   THE END  the blasts that walk the dying hull are cues-combat.ts (they are
 //            `blast` events); here is what they lead up to — a whiteout, a chain
@@ -40,11 +41,12 @@ const WARNING_PULSES = 5; // beacon pulses between the warning and the arrival
 const WARNING_EVERY = 0.58;
 const MOTES = 70; // per second into the aperture at full charge
 const CRACKLE = 80; // sparks per second off the live beam
-const GAS = 34; // puffs per second out of the aperture just after the cut-off
+const GAS = 34; // licks of hot gas per second out of the aperture just after the cut-off
 const STUMP_FIRE = 7; // flames per second off each dead turret
 const BLEED = 60; // sparks per second out of the breached core
 const FINALE = 2.6; // seconds the rumble takes to die away after the hull goes
-const HOT_GAS = 0xffb7cf; // what boils out of the aperture: the lance's colour, cooling
+const HOT_GAS = 0xffb7cf; // the steam off it: the lance's colour, cooling
+const TAU = Math.PI * 2;
 
 export function bossCues(stage: Stage): BossCues {
   const { fx, rnd } = stage;
@@ -60,7 +62,7 @@ export function bossCues(stage: Stage): BossCues {
   const gathering: BurstPlus = { count: 1, speed: 50, jitter: 0.3, dir: TOWARD_YOU, cone: 1.35, life: 0.42, size: 1.5, grow: 0.3, color: PAL.core, fade: PAL.fireCore, glow: 7, spread: 20, inward: true, stretch: 0.13, inherit: drift, anchor: RAIL, pierce: 0.6 };
   const discharge: BurstPlus = { count: 46, speed: 150, jitter: 0.75, dir: TOWARD_YOU, cone: 0.55, life: 0.42, size: 0.7, grow: 0.3, color: PAL.fireCore, fade: PAL.beam, glow: 9, drag: 1.6, stretch: 0.06, inherit: drift, anchor: RAIL, pierce: 0.5 };
   const spit: BurstPlus = { count: 1, speed: 30, jitter: 0.6, life: 0.24, size: 0.22, grow: 0.3, color: PAL.fireCore, fade: PAL.beam, glow: 8, drag: 2, stretch: 0.05, anchor: RAIL };
-  const steam: BurstPlus = { count: 1, speed: 20, jitter: 0.6, dir: TOWARD_YOU, cone: 1.15, life: 1.2, size: 2.6, grow: 3, color: HOT_GAS, fade: PAL.smoke, opacity: 0.5, fadeIn: 0.1, drag: 1.7, spread: 3.5, inherit: drift, anchor: RAIL };
+  const steam: BurstPlus = { count: 1, speed: 20, jitter: 0.6, dir: TOWARD_YOU, cone: 1.15, life: 1.2, size: 3, grow: 3, color: HOT_GAS, fade: stage.blend(HOT_GAS, PAL.smoke, 0.5), opacity: 0.7, fadeIn: 0.1, drag: 1.7, spread: 3.5, inherit: drift, anchor: RAIL };
   const drips: BurstPlus = { count: 1, speed: 34, jitter: 0.7, dir: TOWARD_YOU, cone: 1.2, life: 0.55, size: 0.6, grow: 0.3, color: PAL.fireCore, fade: PAL.core, glow: 8, drag: 1.4, stretch: 0.06, inherit: drift, anchor: RAIL, pierce: 0.4 };
   const stumpSmoke: BurstPlus = { count: 1, speed: 2.5, jitter: 0.6, life: 1.6, size: 2.6, grow: 3, color: PAL.fireDeep, fade: PAL.smoke, opacity: 0.6, fadeIn: 0.12, drag: 0.8, spread: 1.2, inherit: plume, anchor: RAIL };
   const stumpSparks: BurstPlus = { count: 2, speed: 22, jitter: 0.7, dir: TOWARD_YOU, cone: 1.3, life: 0.6, size: 0.5, grow: 0.3, color: PAL.fireCore, fade: PAL.fire, glow: 8, drag: 1.2, stretch: 0.06, inherit: drift, anchor: RAIL, pierce: 0.3 };
@@ -73,6 +75,15 @@ export function bossCues(stage: Stage): BossCues {
     rays.glow = glow;
     rays.fade = fade;
     fx.sparks(x, y, z, rays);
+  };
+
+  /** One lick of the hot gas that boils out round the rim of the open aperture (the core itself stays in plain sight). */
+  const ventGas = (x: number, y: number, z: number) => {
+    const a = rnd() * TAU, cx = Math.cos(a), cy = Math.sin(a);
+    const rim = FRIGATE.coreRadius * (0.55 + 0.5 * rnd());
+    const out = 4 + 8 * rnd();
+    plume.x = drift.x + cx * out; plume.y = drift.y + cy * out + 2; plume.z = drift.z - 8 - 16 * rnd();
+    fx.flame(x + cx * rim, y + cy * rim, z - 1, 2.2 + 2.4 * rnd(), PAL.core, 0.4 + 0.4 * rnd(), RAIL, plume);
   };
   const storm: BurstPlus = { count: 150, speed: 150, jitter: 0.85, life: 1.5, size: 0.8, grow: 0.3, color: PAL.fireCore, fade: PAL.core, glow: 9, drag: 0.5, stretch: 0.07, inherit: drift, anchor: RAIL, pierce: 0.5 };
 
@@ -163,7 +174,8 @@ export function bossCues(stage: Stage): BossCues {
       if (!boss) return;
       // cut off: the aperture gasps
       fx.glint(boss.pos.x, boss.pos.y, boss.pos.z, 22, PAL.beam, 0.3, 4, RAIL, false, drift, 0, 0.5);
-      steam.count = 10;
+      for (let i = 0; i < 10; i++) ventGas(boss.pos.x, boss.pos.y, boss.pos.z);
+      steam.count = 8;
       fx.smoke(boss.pos.x, boss.pos.y, boss.pos.z - 1, steam);
       steam.count = 1;
       stage.shake(0.1);
@@ -275,14 +287,15 @@ export function bossCues(stage: Stage): BossCues {
         crackle = glow = 0;
       }
 
-      // venting: what the lance left in the aperture boils out, less and less
+      // venting: what the lance left in the aperture boils out, less and less, for as long as the eye stays open
       if (boss.state === "core" && boss.beat === "venting") {
         const left = Math.max(0, 1 - boss.beatT / Math.max(0.1, view.T.bossVentTime));
-        gas += dt * GAS * left * left;
+        gas += dt * GAS * (0.25 + 0.75 * left);
         while (gas >= 1) {
           gas -= 1;
-          fx.smoke(x, y, z - 1, steam);
-          if (rnd() < 0.5) fx.sparks(x, y, z - 1, drips);
+          ventGas(x, y, z);
+          if (rnd() < 0.5) fx.smoke(x, y, z - 1, steam);
+          if (rnd() < 0.4) fx.sparks(x, y, z - 1, drips);
         }
       } else {
         gas = 0;

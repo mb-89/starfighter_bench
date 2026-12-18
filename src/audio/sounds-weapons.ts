@@ -91,9 +91,9 @@ export const artyLaunch: Recipe = (k, v) => {
   k.sine(sub, glide(244, 74, 0.17), perc(0.002, 0.11, 0.3));
   k.mix(o, k.lowpass(k.drive(sub, 1.7), 260), 1);
   // the punch, and the crack on top
-  k.mix(o, thump(k, 270, 84, 0.045, 0.04, 2), 0.7);
-  k.mix(o, air(k, 0.12, perc(0.0002, 0.018), "bandpass", 3200, 0.7), 1.0);
-  k.mix(o, air(k, 0.5, perc(0.001, 0.085), "lowpass", glide(4200, 420, 0.14)), 0.7);
+  k.mix(o, thump(k, 270, 84, 0.045, 0.04, 2), 0.9);
+  k.mix(o, air(k, 0.12, perc(0.0002, 0.018), "bandpass", 3200, 0.7), 1.4);
+  k.mix(o, air(k, 0.5, perc(0.001, 0.085), "lowpass", glide(4200, 420, 0.14)), 1.2);
   // the action: the recoil slide, then the breech dropping open for the casing
   const tune = v === 0 ? 1 : 0.94;
   k.modes(o, ACTION, 0.2, 0.085, tune);

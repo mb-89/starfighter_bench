@@ -59,7 +59,7 @@ export function weaponCues(stage: Stage): WeaponCues {
   // ── recipes (rescaled per shot: a round allocates nothing) ──
   const tongue: BurstPlus = { count: 3, speed: 110, jitter: 0.55, dir: nose, cone: 0.14, life: 0.07, size: 0.3, grow: 0.3, color: PAL.tracer, fade: PAL.tracerHot, glow: 9, stretch: 0.03, anchor: SHIP };
   const wisp: BurstPlus = { count: 1, speed: 1.6, life: 0.55, size: 0.45, grow: 3.4, color: PAL.smoke, fade: PAL.rocketSmoke, opacity: 0.4, drag: 2.4, inherit: thrown, anchor: WORLD };
-  const gout: BurstPlus = { count: 18, speed: 10, jitter: 0.7, dir: nose, cone: 1.25, life: 0.85, size: 0.75, grow: 4.2, color: STEAM, fade: PAL.rocketSmoke, opacity: 0.6, fadeIn: 0.1, drag: 2.6, inherit: thrown, stagger: 0.32, anchor: WORLD };
+  const gout: BurstPlus = { count: 14, speed: 10, jitter: 0.7, dir: nose, cone: 1.25, life: 0.7, size: 0.75, grow: 4, color: STEAM, fade: PAL.rocketSmoke, opacity: 0.55, fadeIn: 0.1, drag: 2.6, inherit: thrown, stagger: 0.32, anchor: WORLD };
   const spatter: BurstPlus = { count: 12, speed: 26, jitter: 0.7, dir: nose, cone: 1.4, life: 0.32, size: 0.13, grow: 0.3, color: PAL.tracerHot, fade: PAL.ember, glow: 7, drag: 2, stretch: 0.05, anchor: SHIP };
 
   const bore: BurstPlus = { count: 20, speed: 170, jitter: 0.6, dir: nose, cone: 0.17, life: 0.17, size: 0.36, grow: 0.3, color: PAL.fireCore, fade: PAL.shell, glow: 10, drag: 3, stretch: 0.045, anchor: SHIP };

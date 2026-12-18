@@ -12,7 +12,7 @@
 //   escape    the fight nobody won: the drive winds up and its crack lands as
 //             the ship vanishes
 // ─────────────────────────────────────────────────────────────────────────────
-import { band, decibels, envelope, measure, tone, type Verdict } from "./scope.ts";
+import { band, decibels, envelope, loudness, measure, tone, type Verdict } from "./scope.ts";
 import { flagged, once, sceneJob, verdict, type Bench, type Job, type Scene } from "./stage.ts";
 
 const DRONE_HZ = 73.42; // D2 (loop-engine.ts)
@@ -41,19 +41,27 @@ function engine(bench: Bench): Scene {
         `boost ${boost.toFixed(1)} Hz (×${(boost / cruise).toFixed(3)}, a fifth is ${FIFTH.toFixed(3)}); brake ${brake.toFixed(1)} Hz (×${(brake / cruise).toFixed(3)}, a third down is ${MAJOR_THIRD_DOWN.toFixed(3)})`,
       ));
       const calm = measure(take, 0.5, 1.4), open = measure(take, 2.5, 3.4);
+      const cruising = loudness(take, 0.5, 1.4), roaring = loudness(take, 2.5, 3.4), braking = loudness(take, 6.5, 7.4);
       found.push(verdict(
-        "boost opens it up: louder and brighter",
-        open.rms > calm.rms * 1.5 && open.centroid > calm.centroid * 1.3,
-        `${dB(open.rms / calm.rms)} louder, centre ${calm.centroid.toFixed(0)} → ${open.centroid.toFixed(0)} Hz`,
+        "boost opens it up: a roar, louder and brighter",
+        roaring > cruising * 2 && open.centroid > calm.centroid * 1.3,
+        `${dB(roaring / cruising)} louder to the ear, centre ${calm.centroid.toFixed(0)} → ${open.centroid.toFixed(0)} Hz`,
       ));
       const retros = band(take, 6.5, 7.4, 2000, 3400), quiet = band(take, 0.5, 1.4, 2000, 3400);
-      found.push(verdict("the brake lights the retros", retros > quiet * 3, `2–3.4 kHz is ${dB(retros / quiet)} up`));
+      const choked = band(take, 6.5, 7.4, 20, 500), body = band(take, 0.5, 1.4, 20, 500);
+      found.push(verdict(
+        "the brake chokes it and lights the retros",
+        retros > quiet * 3 && choked < body * 0.8,
+        `the body drops ${dB(choked / body)}; 2–3.4 kHz, where the retros sputter, is ${dB(retros / quiet)} up`,
+      ));
       const level = envelope(take, 0.05, 0.4);
       let least = Infinity;
       for (let i = 0; i < level.length; i++) least = Math.min(least, level[i]);
       found.push(verdict("it never stops", least > 0.004, `the quietest twentieth of a second is at ${dB(least)}`));
       found.push(verdict("a roll is heard going over", take.heard.roll === 1, `roll ×${take.heard.roll ?? 0}`));
-      bench.levels.engine = calm.rms;
+      bench.levels.engine = cruising;
+      bench.levels.boost = roaring;
+      bench.levels.brake = braking;
       return found;
     },
   };
@@ -94,14 +102,22 @@ function frigate(bench: Bench): Scene {
       const counts = moments.map((name) => `${name} ×${take.heard[name] ?? 0}`);
       found.push(verdict("every moment of the fight is told exactly once", moments.every((name) => take.heard[name] === 1), counts.join(", ")));
       const charge = flagged(take, "charging"), lance = flagged(take, "LANCE"), vent = flagged(take, "vent");
-      const early = tone(take, charge + 0.35, charge + 0.65, 150, 2500).hz, late = tone(take, lance - 0.3, lance - 0.05, 150, 2500).hz;
+      // the whine is on the move, so it is caught in short frames; above 250 Hz, clear of the reactor
+      const whine = (share: number) => {
+        const at = charge + share * (lance - charge);
+        return tone(take, at - 0.04, at + 0.04, 250, 5000, 2048).hz;
+      };
+      const early = whine(0.55), late = whine(0.95);
+      const before = band(take, charge - 0.6, charge - 0.1, 250, 5000), rising = band(take, lance - 0.5, lance - 0.05, 250, 5000);
       found.push(verdict(
         "the charge is a whine that climbs: the telegraph you can hear",
-        late > early * 1.8 && near(lance - charge, T.bossBeamCharge, 0.05),
-        `${early.toFixed(0)} Hz a third of the way in, ${late.toFixed(0)} Hz as it fires, ${(lance - charge).toFixed(2)} s of warning`,
+        late > early * 2 && rising > before * 3 && near(lance - charge, T.bossBeamCharge, 0.05),
+        `${early.toFixed(0)} Hz halfway, ${late.toFixed(0)} Hz as it fires; ${dB(rising / before)} over the sealed core above 250 Hz; ${(lance - charge).toFixed(2)} s of warning`,
       ));
-      const sealed = measure(take, charge - 1.5, charge - 0.2).rms, cutting = measure(take, lance + 0.1, vent - 0.1).rms;
-      found.push(verdict("the lance is the loudest thing the frigate does", cutting > sealed * 2, `${dB(cutting / sealed)} against the sealed core`));
+      const sealed = loudness(take, charge - 1.5, charge - 0.2), cutting = loudness(take, lance + 0.1, vent - 0.1);
+      found.push(verdict("the lance is the loudest thing the frigate does", cutting > sealed * 2, `${dB(cutting / sealed)} louder to the ear than the sealed core`));
+      bench.levels.lance = cutting;
+      bench.levels.charge = loudness(take, lance - 0.5, lance - 0.05);
       const reactor = band(take, charge - 1.5, charge - 0.2, 30, 120), nothing = band(take, 2.6, 3.2, 30, 120);
       found.push(verdict("its reactor throbs under the fight", reactor > nothing * 4 && reactor > 0.004, `30–120 Hz at ${dB(reactor)}`));
       const dying = flagged(take, "dying"), gone = flagged(take, "hull goes");
@@ -128,20 +144,22 @@ function escape(bench: Bench): Scene {
       w.ship.invuln = 1;
       if (cues.arrive(t)) {
         bench.sim.spawnBoss(w, T);
-        if (w.boss) w.boss.stateT = T.bossArriveTime; // skip the arrival
+        if (w.boss) w.boss.stateT = T.bossArriveTime; // skip the arrival…
+        w.events.length = 0; // …and its bass drop, which would bury what this scene listens for
       }
       if (cues.giveUp(t) && w.boss) w.boss.fightT = T.bossTimeout;
     },
     flags: { bossEscape: "gone", bossPhase: (ev) => (ev.kind === "bossPhase" ? ev.state : "") },
     judge(take) {
       const gone = flagged(take, "gone"), leaving = flagged(take, "leaving");
-      const level = envelope(take, 0.01);
+      const level = envelope(take, 0.01, 0, Infinity, 1000); // the crack, not the boom under it
       let top = 0;
       for (let i = 1; i < level.length; i++) if (level[i] > level[top]) top = i;
+      const windUp = band(take, gone - 0.6, gone - 0.1, 300, 4000), idle = band(take, leaving - 0.3, leaving - 0.05, 300, 4000);
       return [verdict(
-        "the crack of its drive lands as the ship vanishes",
-        take.heard.frigateEscape === 1 && near(top * 0.01, gone, 0.2) && near(gone - leaving, T.bossLeaveTime, 0.05),
-        `loudest at ${(top * 0.01).toFixed(2)} s; it vanishes at ${gone.toFixed(2)} s, ${(gone - leaving).toFixed(2)} s after it gave up`,
+        "its drive winds up, and the crack lands as the ship vanishes",
+        take.heard.frigateEscape === 1 && near(top * 0.01, gone, 0.06) && windUp > idle * 3 && near(gone - leaving, T.bossLeaveTime, 0.05),
+        `the crack is at ${(top * 0.01).toFixed(2)} s; it vanishes at ${gone.toFixed(2)} s, ${(gone - leaving).toFixed(2)} s after it gave up; the wind-up before it is ${dB(windUp / idle)} over the idle drive`,
       )];
     },
   };

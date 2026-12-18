@@ -22,7 +22,10 @@ const MASK = CAPACITY - 1;
 // is boxed on the way in — a heap number per coordinate, tens of kilobytes a
 // frame for strips this wide — and a whole number is not. So curves are traced
 // on a grid of sixteenths of a pixel, with the pen scaled to match for the
-// length of the call: finer than anyone can see, and free.
+// length of the call: finer than anyone can see, and free. For the same reason
+// a sample is clipped to its box in the pen's numbers, after scaling, not
+// against the lo..hi it was handed: choosing between a sample and an argument
+// boxes the sample too.
 const FINE = 16;
 const TO_FINE = 1 / FINE;
 
@@ -35,11 +38,12 @@ export interface ChartPaper {
   setup(columns: number, seconds: number): void;
   clear(): void;
   /**
-   * Record `now` at `simTime`. An earlier time than the last one winds the paper back to it;
-   * a time off either end of what is recorded starts a fresh sheet.
+   * Record `now` at the clock's sim time. (The clock is handed over, not its reading: a
+   * fraction passed across a call is a heap number too.) An earlier time than the last one
+   * winds the paper back to it; a time off either end of what is recorded starts a fresh sheet.
    * False if the paper did not change (the same instant, the same values).
    */
-  write(simTime: number): boolean;
+  write(clock: { readonly simTime: number }): boolean;
   /** Add channel `ch` to the current path as a line across a box: `lo`..`hi` runs bottom to top, the newest sample sits on the right edge. */
   line(pen: Pen, ch: number, lo: number, hi: number, x: number, y: number, w: number, h: number): void;
   /** The same line, closed down to the value `base`: a shape to fill. */
@@ -77,8 +81,8 @@ export function createChartPaper(channels: number): ChartPaper {
       clear();
     },
 
-    write(simTime) {
-      const col = Math.floor(simTime * perSecond);
+    write(clock) {
+      const col = Math.floor(clock.simTime * perSecond);
       let changed = false;
       if (head < 0 || col - head >= columns || col <= head - filled) {
         // the first sample, or the clock jumped clean off the paper: a fresh sheet
@@ -116,12 +120,12 @@ export function createChartPaper(channels: number): ChartPaper {
       const d = data[ch];
       const n = Math.min(filled, w);
       const k = (h * FINE) / (hi - lo);
-      const bottom = (y + h) * FINE;
+      const top = y * FINE, bottom = (y + h) * FINE;
       const newest = (x + w) * FINE - FINE / 2; // a sample sits in the middle of its column
       pen.scale(TO_FINE, TO_FINE);
       for (let i = n - 1; i >= 0; i--) {
-        const v = d[(head - i) & MASK];
-        const py = Math.round(bottom - ((v < lo ? lo : v > hi ? hi : v) - lo) * k);
+        const q = bottom - (d[(head - i) & MASK] - lo) * k;
+        const py = Math.round(q < top ? top : q > bottom ? bottom : q);
         if (i === n - 1) pen.moveTo(newest - i * FINE, py);
         else pen.lineTo(newest - i * FINE, py);
       }
@@ -133,14 +137,14 @@ export function createChartPaper(channels: number): ChartPaper {
       const n = Math.min(filled, w);
       if (n < 1) return;
       const k = (h * FINE) / (hi - lo);
-      const bottom = (y + h) * FINE;
+      const top = y * FINE, bottom = (y + h) * FINE;
       const newest = (x + w) * FINE - FINE / 2;
       const floor = Math.round(bottom - (base - lo) * k);
       pen.scale(TO_FINE, TO_FINE);
       pen.moveTo((x + w - n) * FINE, floor);
       for (let i = n - 1; i >= 0; i--) {
-        const v = d[(head - i) & MASK];
-        pen.lineTo(newest - i * FINE, Math.round(bottom - ((v < lo ? lo : v > hi ? hi : v) - lo) * k));
+        const q = bottom - (d[(head - i) & MASK] - lo) * k;
+        pen.lineTo(newest - i * FINE, Math.round(q < top ? top : q > bottom ? bottom : q));
       }
       pen.lineTo((x + w) * FINE, floor);
       pen.closePath();
@@ -149,10 +153,11 @@ export function createChartPaper(channels: number): ChartPaper {
 
     tip(pen, ch, lo, hi, x, y, w, h) {
       if (head < 0) return;
-      const v = data[ch][head & MASK];
-      const py = y + h - (((v < lo ? lo : v > hi ? hi : v) - lo) * h) / (hi - lo);
+      const top = y * FINE, bottom = (y + h) * FINE;
+      const q = bottom - ((data[ch][head & MASK] - lo) * (h * FINE)) / (hi - lo);
+      const py = Math.round((q < top ? top : q > bottom ? bottom : q) * TO_FINE);
       pen.scale(TO_FINE, TO_FINE);
-      pen.rect((x + w - 2) * FINE, Math.round(py) * FINE - FINE * 1.5, 3 * FINE, 3 * FINE);
+      pen.rect((x + w - 2) * FINE, py * FINE - FINE * 1.5, 3 * FINE, 3 * FINE);
       pen.scale(FINE, FINE);
     },
 

@@ -4,9 +4,10 @@
 // The game's audio is built on a BaseAudioContext so that this can exist: the
 // very same Session (mixer, voices, cue sheet, loops, score) rendered through an
 // OfflineAudioContext, with a staged world in front of it instead of a player.
-// The bench presents frames exactly as a 60 Hz display would — it stops the
-// offline clock every sixtieth of a second, steps the real sim, hands the
-// session that frame's view and events, and lets the clock run on.
+// The bench presents frames exactly as a display would — it stops the offline
+// clock every sixtieth of a second (or at the rate a scene asks for), steps the
+// real sim, hands the session that frame's view and events, and lets the clock
+// run on.
 //
 // What comes out is a Take: the samples, flags at the moments things were asked
 // to happen, and the verdicts of the rules the scene was held against. The
@@ -25,7 +26,7 @@ import { createSession } from "../session.ts";
 import { createMixer } from "../mixer.ts";
 import { createVoices } from "../voices.ts";
 import { RENDER_RATE, SOUNDS, SOUND_NAMES, type SoundName } from "../sounds.ts";
-import type { Mark, Take, Verdict } from "./scope.ts";
+import { snaps, type Mark, type Take, type Verdict } from "./scope.ts";
 import { verdict, type Bench, type Job, type Scene, type Sim, type Stage } from "./stage.ts";
 import { weaponJobs } from "./weapons.ts";
 import { loopJobs } from "./loops.ts";
@@ -33,7 +34,7 @@ import { scoreJobs } from "./score.ts";
 import { ruleJobs } from "./rules.ts";
 import { reelJobs } from "./reel.ts";
 
-/** Frames a second the bench presents: what most displays do, and the hardest case for anything on a clock. */
+/** Frames a second the bench presents unless a scene asks otherwise: what most displays do. */
 export const FPS = 60;
 const LEAD_IN = 0.02; // seconds of silence before a one-shot, so its picture shows the attack
 const RING_OUT = 0.25; // …and after it, for whatever the mixer adds
@@ -54,11 +55,11 @@ const NOBODY: InputMeta = {
   stickX: 0, stickY: 0, anyPressed: false, pausePressed: false, confirmPressed: false, idle: 0, focused: true,
 };
 
-function viewOf(w: World, T: Tuning, music: boolean, hz: number): FrameView {
+function viewOf(w: World, T: Tuning, music: boolean, hz: number, fps = FPS): FrameView {
   return {
-    w, T, alpha: 1, simTime: w.time, fxDt: 0, frameDt: 1 / FPS,
+    w, T, alpha: 1, simTime: w.time, fxDt: 0, frameDt: 1 / fps,
     time: { scale: 1, paused: false, pendingSteps: 0 },
-    clock: { acc: 0, alpha: 1, stepsThisFrame: 0, frames: 0, fps: FPS, frameMs: 1000 / FPS, lastSimTime: w.time },
+    clock: { acc: 0, alpha: 1, stepsThisFrame: 0, frames: 0, fps, frameMs: 1000 / fps, lastSimTime: w.time },
     settings: { muted: false, music, autopilot: false, help: false, telemetry: false, panel: false, hud: true },
     input: neutral(), meta: NOBODY, autopilot: false, epoch: 1, reloads: 0, tuningDoc: [], fileTuning: T, draw: true, simHz: hz,
     tape: { tick: 0, begin: 0, end: 0, inPast: false, loop: false, loopStart: 0, loopEnd: 0 },
@@ -109,7 +110,8 @@ export async function createBench(sim: Sim, seed = 7): Promise<{ jobs: Job[] }> 
     const ctx = new OfflineAudioContext(2, Math.ceil(scene.seconds * RENDER_RATE), RENDER_RATE);
     const tally = tallying(bank);
     const session = createSession(ctx, tally.bank);
-    const view = viewOf(w, T, scene.music, sim.hz);
+    const fps = scene.fps ?? FPS;
+    const view = viewOf(w, T, scene.music, sim.hz, fps);
     const marks: Mark[] = [];
     const events: GameEvent[] = [];
     const memory: Record<string, number> = {};
@@ -136,13 +138,13 @@ export async function createBench(sim: Sim, seed = 7): Promise<{ jobs: Job[] }> 
     let owed = 0, lastSimTime = w.time;
     let failure: unknown = null;
     const frame = (index: number) => {
-      now = index / FPS;
+      now = index / fps;
       events.length = 0;
       stage.heard = true;
       scene.direct?.(now, stage);
       const time = view.time;
       if (scene.pilot === null) {
-        if (!time.paused) w.time += time.scale / FPS; // a posed world still has a clock
+        if (!time.paused) w.time += time.scale / fps; // a posed world still has a clock
         view.simTime = w.time;
       } else if (time.paused) {
         owed = 0;
@@ -150,7 +152,7 @@ export async function createBench(sim: Sim, seed = 7): Promise<{ jobs: Job[] }> 
         time.pendingSteps = 0;
         view.simTime = w.time;
       } else {
-        owed += (time.scale * (w.slowmo > 0 ? T.killcamScale : 1)) / FPS;
+        owed += (time.scale * (w.slowmo > 0 ? T.killcamScale : 1)) / fps;
         while (owed >= step - 1e-9) {
           stepOnce();
           owed -= step;
@@ -166,8 +168,8 @@ export async function createBench(sim: Sim, seed = 7): Promise<{ jobs: Job[] }> 
       try { if (!failure) frame(index); } catch (err) { failure = err; }
     };
 
-    const frames = Math.floor(scene.seconds * FPS);
-    for (let f = 1; f < frames; f++) void ctx.suspend(f / FPS).then(() => { guarded(f); return ctx.resume(); });
+    const frames = Math.floor(scene.seconds * fps);
+    for (let f = 1; f < frames; f++) void ctx.suspend(f / fps).then(() => { guarded(f); return ctx.resume(); });
     guarded(0);
     const rendered = await ctx.startRendering();
     session.dispose();
@@ -210,6 +212,8 @@ export async function createBench(sim: Sim, seed = 7): Promise<{ jobs: Job[] }> 
               else if (a > peak) peak = a;
             }
             end = Math.max(end, Math.abs(data[data.length - 1]));
+            const snap = snaps(data, buffer.sampleRate);
+            if (snap.length) wrong.push(`${name}/${v} snaps ${snap[0].toFixed(3)} s in: a part of it is cut off mid-swing`);
           }
           if (broken) wrong.push(`${name}/${v} holds ${broken} samples that are not numbers`);
           else if (peak < SILENT_BELOW) wrong.push(`${name}/${v} is silent`);
@@ -218,7 +222,7 @@ export async function createBench(sim: Sim, seed = 7): Promise<{ jobs: Job[] }> 
         }
       }
       const found: Verdict = verdict(
-        "every variant of every sound is in the bank: finite, audible, within full scale, ending at zero",
+        "every variant of every sound is in the bank: finite, audible, within full scale, free of clicks, ending at zero",
         wrong.length === 0, wrong.slice(0, 6).join("; ") || `${renderings} renderings, ${seconds.toFixed(1)} s of audio`,
       );
       return { takes: [], notes: [`the bank: ${bankReport}`], verdicts: [found] };

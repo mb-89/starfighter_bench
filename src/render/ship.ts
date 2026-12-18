@@ -120,7 +120,7 @@ export function createShip(ctx: RenderCtx): Layer {
 
     reset() {
       fresh = true;
-      sinceHit = sinceBack = 99;
+      sinceShot = sinceHit = sinceBack = 99;
     },
 
     frame(view) {

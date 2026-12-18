@@ -4,8 +4,10 @@
 // Each scene is a pilot doing one thing on an empty range, and a list of what a
 // listener must be able to tell with their eyes shut — written as measurements:
 //
-//   gatling    keeps time at the rate of fire and never stutters with the frame
-//              rate; strains as it heats; goes DEAD on overheat; says when clear
+//   gatling    keeps time at the rate of fire — at 30, 60 and 144 frames a
+//              second, in slow motion and at double speed: the rhythm is the
+//              sim's, never the display's; strains as it heats; goes DEAD on
+//              overheat; says when clear
 //   artillery  one heavy thud, energy down low — and a beat later the casing
 //              ping: one pure note, in key, ringing for seconds. Then the boom,
 //              far off; a dry click while it reloads; the breech when it is ready
@@ -16,7 +18,7 @@
 // show the weapon and nothing else.
 // ─────────────────────────────────────────────────────────────────────────────
 import type { Enemy } from "../../world.ts";
-import { band, decibels, measure, pulse, spacing, strikes, tone, type Take, type Verdict } from "./scope.ts";
+import { band, decibels, loudness, measure, pulse, spacing, strikes, tone, type Take, type Verdict } from "./scope.ts";
 import { excerpt, flagged, once, sceneJob, verdict, type Bench, type Job, type Scene } from "./stage.ts";
 
 const PING_HZ = 2349.32; // D7: the casing's note (sounds-weapons.ts)
@@ -102,7 +104,7 @@ function gatling(bench: Bench): Scene {
         (take.heard.coolTick ?? 0) >= 6 && take.heard.gatlingReady === 1,
         `cooling ticks ×${take.heard.coolTick ?? 0}, clear ×${take.heard.gatlingReady ?? 0} at ${flagged(take, "clear").toFixed(2)} s`,
       ));
-      bench.levels.gatling = firing;
+      bench.levels.gatling = loudness(take, from, to);
       return found;
     },
   };
@@ -113,7 +115,7 @@ function gatlingBurst(bench: Bench): Scene {
   const { w, T } = bench.range({ engineVolume: 0 });
   const TRIGGER = 0.15, RELEASE = 1.0;
   const pulled = once(TRIGGER), released = once(RELEASE);
-  let rounds = 0;
+  let rounds = 0, lastRound = 0, spinDown = -1;
   return {
     name: "weapon-gatling-burst", group: "weapon",
     about: "one short burst, close up: the spool-up, the single rounds, the spin-down",
@@ -123,8 +125,13 @@ function gatlingBurst(bench: Bench): Scene {
       if (pulled(t)) stage.mark("trigger");
       if (released(t)) stage.mark("release");
     },
-    settle(_t, stage) {
-      for (const ev of stage.events) if (ev.kind === "gatlingFire") rounds++;
+    settle(t, stage) {
+      for (const ev of stage.events) {
+        if (ev.kind !== "gatlingFire") continue;
+        rounds++;
+        lastRound = t;
+      }
+      if (spinDown < 0 && stage.played.gatlingTail) spinDown = t;
     },
     judge(take) {
       const interval = 1 / T.gatlingFireRate;
@@ -139,7 +146,42 @@ function gatlingBurst(bench: Bench): Scene {
           `gaps ${gaps.slice(0, 5).map(ms).join(", ")} … then ${ms(steady)}`,
         ),
         verdict("every round the sim fires is heard", (take.heard.gatling ?? 0) === rounds, `${take.heard.gatling ?? 0} grains for ${rounds} rounds`),
-        verdict("letting go earns the spin-down", take.heard.gatlingTail === 1, `tail ×${take.heard.gatlingTail ?? 0}`),
+        verdict(
+          "letting go earns the spin-down, with no hole before it",
+          take.heard.gatlingTail === 1 && spinDown - lastRound <= 2 * interval,
+          `tail ×${take.heard.gatlingTail ?? 0}, called for ${ms(spinDown - lastRound)} after the last round was reported`,
+        ),
+      ];
+    },
+  };
+}
+
+/** The same gun under another display, or another speed of time: the rhythm has to be the sim's all the same. */
+function gatlingAt(bench: Bench, label: string, about: string, fps: number, scale: number): Scene {
+  const { w, T } = bench.range({ engineVolume: 0, heatUpTime: 600 });
+  const TRIGGER = 0.2, seconds = 1.2 + 1.6 / scale;
+  let rounds = 0;
+  return {
+    name: `weapon-gatling-${label}`, group: "weapon", about,
+    seconds, w, T, music: false, fps,
+    pilot: (_w, t) => ({ gatlingHeld: t >= TRIGGER }),
+    direct(_t, stage) {
+      stage.view.time.scale = scale;
+    },
+    settle(_t, stage) {
+      for (const ev of stage.events) if (ev.kind === "gatlingFire") rounds++;
+    },
+    judge(take) {
+      const interval = 1 / (T.gatlingFireRate * scale);
+      const tape = Math.pow(scale, T.audioTapeDepth); // the cracks move down and up with the tape: listen where they went
+      const beats = spacing(strikes(take, TRIGGER + 0.5 / scale, seconds - 0.1, CRACK_ABOVE * tape, interval * 0.6));
+      return [
+        verdict(
+          "the rhythm is the sim's",
+          near(beats.mean, interval, interval * 0.03) && beats.scatter < interval * 0.09,
+          `${beats.count + 1} cracks, ${ms(beats.mean)} apart (the sim fires every ${ms(interval)} of wall clock), scattered by ${ms(beats.scatter)} (${((beats.scatter / interval) * 100).toFixed(1)} %)`,
+        ),
+        verdict("every round the sim fires is heard", rounds > 0 && (take.heard.gatling ?? 0) >= rounds * 0.98, `${take.heard.gatling ?? 0} grains for ${rounds} rounds`),
       ];
     },
   };
@@ -198,7 +240,9 @@ function artillery(bench: Bench): Scene {
         take.heard.artyReady === 1 && near(flagged(take, "breech") - thud, T.artilleryReloadTime, 0.03),
         `${(flagged(take, "breech") - thud).toFixed(2)} s after the launch`,
       ));
-      bench.levels.thud = close.rms;
+      bench.levels.thud = loudness(take, thud, thud + 0.3);
+      bench.levels.ping = loudness(take, ping + 0.02, ping + 0.5);
+      bench.levels.boom = loudness(take, boom, boom + 0.5);
       return found;
     },
   };
@@ -291,6 +335,10 @@ export function weaponJobs(bench: Bench): Job[] {
       },
     },
     sceneJob(bench, () => gatlingBurst(bench)),
+    sceneJob(bench, () => gatlingAt(bench, "30fps", "the gatling on a 30 Hz display: every frame brings a round, some bring two", 30, 1)),
+    sceneJob(bench, () => gatlingAt(bench, "144fps", "the gatling on a 144 Hz display: most frames bring nothing", 144, 1)),
+    sceneJob(bench, () => gatlingAt(bench, "slow", "the gatling at a quarter speed: the same gun, slower and lower", 60, 0.25)),
+    sceneJob(bench, () => gatlingAt(bench, "fast", "the gatling at double speed", 60, 2)),
     sceneJob(bench, () => artillery(bench)),
     sceneJob(bench, () => rockets(bench)),
   ];

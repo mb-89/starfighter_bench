@@ -15,8 +15,8 @@
 import { createWorld, type World } from "../../world.ts";
 import type { Tuning } from "../../tuning.ts";
 import type { MoodName } from "../score-book.ts";
-import { decibels, measure, pulse, tone, type Verdict } from "./scope.ts";
-import { once, verdict, type Bench, type Job, type Scene } from "./stage.ts";
+import { band, decibels, loudness, measure, pulse, tone, type Verdict } from "./scope.ts";
+import { once, verdict, type Bench, type Job, type Scene, type Stage } from "./stage.ts";
 
 const BARS = 8;
 const D2 = 73.42;
@@ -28,8 +28,8 @@ interface Pose {
   about: string;
   /** Put the world into the state that calls for this mood. */
   pose(w: World, T: Tuning, bench: Bench): void;
-  /** Drones arrive halfway through: the band should answer. */
-  fight?: boolean;
+  /** Drones arrive halfway through, and the band should answer: by at least this many dB to the ear. */
+  lift?: number;
   /** The mood has a beat to keep. */
   pulse?: boolean;
   silent?: boolean;
@@ -43,9 +43,9 @@ const rank = (letter: string) => (w: World) => {
 
 const POSES: Pose[] = [
   { mood: "title", about: "behind the title card: a low pulse, a pad that breathes", pose: (w) => { Object.assign(w, createWorld(7)); } },
-  { mood: "contact", about: "FIRST CONTACT: lean and driving; hat, rim and arp are earned", pose: phase("FIRST CONTACT"), fight: true, pulse: true },
-  { mood: "debris", about: "DEBRIS FIELD: sparse, tense, a second that will not resolve", pose: phase("DEBRIS FIELD"), fight: true },
-  { mood: "interceptors", about: "INTERCEPTORS: a gallop in the bass, sixteenths on top", pose: phase("INTERCEPTORS"), fight: true, pulse: true },
+  { mood: "contact", about: "FIRST CONTACT: lean and driving; hat, rim and arp are earned", pose: phase("FIRST CONTACT"), lift: 2, pulse: true },
+  { mood: "debris", about: "DEBRIS FIELD: sparse, tense, a second that will not resolve", pose: phase("DEBRIS FIELD"), lift: 0.5 },
+  { mood: "interceptors", about: "INTERCEPTORS: a gallop in the bass, sixteenths on top", pose: phase("INTERCEPTORS"), lift: 2, pulse: true },
   { mood: "arrival", about: "the frigate brakes in: one held note under everything", pose: (w, T, bench) => bench.sim.spawnBoss(w, T) },
   {
     mood: "frigate", about: "THE FRIGATE: heavy, half-time, with its own tune",
@@ -59,14 +59,19 @@ const POSES: Pose[] = [
 ];
 
 const dB = (ratio: number) => `${decibels(ratio).toFixed(1)} dB`;
+/** Drum hits the score has called for so far. */
+const drums = (stage: Stage) => (stage.played.kick ?? 0) + (stage.played.hat ?? 0) + (stage.played.rim ?? 0) + (stage.played.tom ?? 0);
 
 function moodScene(bench: Bench, pose: Pose): Scene {
   const { w, T } = bench.range({ engineVolume: 0, threatVolume: 0 });
   pose.pose(w, T, bench);
   const bar = 240 / T.musicTempo;
-  const foes = pose.fight ? Array.from({ length: FOES_AT_HEIGHT }, () => bench.sim.spawnEnemy(w, "dart", 0, 60, 280, T)) : [];
+  const foes = pose.lift !== undefined ? Array.from({ length: FOES_AT_HEIGHT }, () => bench.sim.spawnEnemy(w, "dart", 0, 60, 280, T)) : [];
   for (const foe of foes) foe.alive = false;
   const debriefed = once(0.1);
+  // the calm stretch is bars 2–4, the busy one the last two and a half: drum hits are counted at their edges
+  const edges = [bar, 4 * bar, 5.5 * bar].map(once);
+  const hits = [0, 0, 0, 0];
   let playing = "";
   return {
     name: `score-${pose.mood}`, group: "score", about: pose.about,
@@ -76,14 +81,16 @@ function moodScene(bench: Bench, pose: Pose): Scene {
       foes.forEach((foe, i) => { foe.alive = i < arrived; });
       if (w.mission.mode === "results" && debriefed(t)) stage.events.push({ kind: "sortieComplete", rank: w.mission.rank, score: 0 });
     },
-    settle(_t, stage) {
+    settle(t, stage) {
       playing = stage.stats().mood;
+      edges.forEach((reached, i) => { if (reached(t)) hits[i] = drums(stage); });
+      hits[3] = drums(stage);
     },
     judge(take) {
       const found: Verdict[] = [verdict(`the world calls for "${pose.mood}" and gets it`, playing === pose.mood, `the score reports "${playing}"`)];
       if (pose.silent) return found;
       const whole = measure(take);
-      bench.levels[`score-${pose.mood}`] = whole.rms;
+      bench.levels[`score-${pose.mood}`] = whole.loud;
       bench.levels[`score-${pose.mood}-centre`] = whole.centroid;
       if (pose.pulse) {
         const beat = T.musicTempo / 60, rates: number[] = [];
@@ -99,13 +106,16 @@ function moodScene(bench: Bench, pose: Pose): Scene {
         const root = tone(take, 0.2, 4 * bar, 60, 90);
         found.push(verdict("the bass sits on D, where the engine drones", Math.abs(root.hz - D2) < D2 * 0.015, `${root.hz.toFixed(1)} Hz (D2 is ${D2})`));
       }
-      if (pose.fight) {
-        const calm = measure(take, bar, 4 * bar), busy = measure(take, 5.5 * bar, 8 * bar);
+      if (pose.lift !== undefined) {
+        const calm = loudness(take, bar, 4 * bar), busy = loudness(take, 5.5 * bar, 8 * bar);
+        const top = band(take, 5.5 * bar, 8 * bar, 2000, 16000) / Math.max(1e-9, band(take, bar, 4 * bar, 2000, 16000));
+        const before = (hits[1] - hits[0]) / 3, after = (hits[3] - hits[2]) / 2.5;
         found.push(verdict(
           "the fight brings the band in",
-          busy.rms > calm.rms * 1.1 && busy.centroid > calm.centroid * 1.1,
-          `with ${FOES_AT_HEIGHT} drones on the range: ${dB(busy.rms / calm.rms)} louder, centre ${calm.centroid.toFixed(0)} → ${busy.centroid.toFixed(0)} Hz`,
+          decibels(busy / calm) >= pose.lift && after > before,
+          `with ${FOES_AT_HEIGHT} drones on the range it is ${dB(busy / calm)} louder to the ear (${dB(top)} above 2 kHz), and the drums go from ${before.toFixed(1)} to ${after.toFixed(1)} hits a bar`,
         ));
+        bench.levels[`score-${pose.mood}-busy`] = busy;
       }
       const centres = RANKS.map((letter) => bench.levels[`score-debrief${letter}-centre`] ?? 0);
       if (pose.mood === "debriefC" && centres.every((c) => c > 0)) { // the last of the four: all of them have been heard

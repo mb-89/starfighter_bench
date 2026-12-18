@@ -181,7 +181,7 @@ export const TUNING = {
   bossSwayX: 6, // how far the hull drifts side to side while it fights…
   bossSwayY: 2.5, // …and up and down
   bossSwayPeriod: 9, // seconds per side-to-side drift
-  bossTurretHp: 8,
+  bossTurretHp: 8, // hit points of each turret (a gatling round takes gatlingDamage)
   bossVolleyEvery: 1.2, // quiet seconds between turret volleys (upper pair, lower pair, upper…)
   bossVolleyBurst: 3, // bolts per turret in a volley
   bossVolleyGap: 0.12, // seconds between one turret's bolts
@@ -195,7 +195,7 @@ export const TUNING = {
   bossBeamCharge: 1.6, // seconds of telegraph
   bossBeamLock: 0.6, // share of the telegraph after which the aim stops following you
   bossBeamTime: 2.2, // seconds the lance sweeps
-  bossBeamRadius: 3.2,
+  bossBeamRadius: 3.2, // how thick the lance is: it touches a ship whose centre is within this + shipRadius
   bossBeamChase: 20, // how fast the lance hunts you in the hound sweep (the ship tops out near 31)
   bossVentTime: 2.6, // seconds the shutters stay open after the lance: the window to punish
   bossTimeout: 34, // seconds before it jumps out if you can't crack it
@@ -265,7 +265,7 @@ export const TUNING = {
   shieldFlash: 1.0, // brightness of the shell that lights around the hull when you are hit (0 = none)
   mercyBlink: 11, // blinks per second while the ship cannot be hurt: after a hit, after a respawn (0 = steady)
   droneGlow: 1.0, // brightness of the drones' eyes, cannons and hearts
-  droneTell: 0.9, // seconds before it fires that a striker's or a gunship's cannons start to glow
+  droneTell: 0.9, // seconds before a burst that a striker's cannons start to glow (a gunship a fifth longer, a dart's eye half)
   frigateGlare: 1.0, // strength of the engine glare the frigate's bow is silhouetted against
 
   // ── HUD ──
@@ -282,7 +282,7 @@ export const TUNING = {
   // ── Audio ──
   masterVolume: 0.8,
   sfxVolume: 1.0,
-  musicVolume: 0.55,
+  musicVolume: 0.35,
   weaponVolume: 1.0, // your guns: gatling, artillery launch, rockets
   pingVolume: 1.0, // the artillery casing ping — the signature sound
   blastVolume: 1.0, // explosions, kills, hits

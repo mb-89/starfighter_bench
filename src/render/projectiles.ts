@@ -57,8 +57,11 @@ const ENGINE_L = 0, ENGINE_R = 1, WING_L = 2, WING_R = 3;
 const EXHAUST_SPAN = 0.05; // seconds of exhaust shown at cruise…
 const EXHAUST_BOOST = 0.085; // …more at full boost…
 const EXHAUST_BRAKE = 0.03; // …less at full brake
-const VAPOUR_SPAN = 0.34;
-const VAPOUR_BANK = 0.5; // bank (rad) at which the wingtips start to pull vapour
+/**
+ * Wingtip vapour. `reach`: world units of it behind each tip — a corkscrew in a roll, and never back as far as the lens.
+ * `from` … `full`: the bank (rad) at which a turn starts to pull it, and pulls all it can; `turn`: how much that is, next to a roll's 1.
+ */
+const VAPOUR = { reach: 9, from: 0.36, full: 0.66, turn: 0.8 };
 
 /** A repeatable 0..1 from an entity id: every round flickers its own way, the same way in every screenshot. */
 function hash(id: number): number {
@@ -297,7 +300,9 @@ export function createProjectiles(ctx: RenderCtx): Layer {
       const span = Math.max(0.01, (EXHAUST_SPAN + EXHAUST_BOOST * boost - EXHAUST_BRAKE * brake) * T.exhaustLength);
       // vapour: a hard bank pulls a little, a barrel roll pulls a lot
       const bank = Math.abs(w.ship.bank);
-      const pull = pose.alive ? Math.max(w.ship.rolling ? 1 : 0, Math.min(1, Math.max(0, (bank - VAPOUR_BANK) / 0.25)) * 0.6) : 0;
+      const turning = Math.min(1, Math.max(0, (bank - VAPOUR.from) / (VAPOUR.full - VAPOUR.from))) * VAPOUR.turn;
+      const pull = pose.alive ? Math.max(w.ship.rolling ? 1 : 0, turning) : 0;
+      const vapour = VAPOUR.reach / Math.max(1, w.speed);
 
       ribbons.advance(t, dt, w.speed);
       ctx.shipPoint(HARDPOINTS.engine, nozzle, -1);
@@ -305,9 +310,9 @@ export function createProjectiles(ctx: RenderCtx): Layer {
       ctx.shipPoint(HARDPOINTS.engine, nozzle, 1);
       ribbons.feed(ENGINE_R, nozzle.x, nozzle.y, nozzle.z, burn, span);
       ctx.shipPoint(HARDPOINTS.wingtip, nozzle, -1);
-      ribbons.feed(WING_L, nozzle.x, nozzle.y, nozzle.z, pull, VAPOUR_SPAN);
+      ribbons.feed(WING_L, nozzle.x, nozzle.y, nozzle.z, pull, vapour);
       ctx.shipPoint(HARDPOINTS.wingtip, nozzle, 1);
-      ribbons.feed(WING_R, nozzle.x, nozzle.y, nozzle.z, pull, VAPOUR_SPAN);
+      ribbons.feed(WING_R, nozzle.x, nozzle.y, nozzle.z, pull, vapour);
       if (view.draw) ribbons.build();
     },
   };

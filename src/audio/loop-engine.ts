@@ -17,7 +17,7 @@ import { createPatch } from "./patch.ts";
 const DRONE_HZ = 73.42; // D2 at cruise
 const BOOST_SEMITONES = 7; // full boost: up a fifth
 const BRAKE_SEMITONES = -4; // full brake: down a major third
-const LEVEL = 0.3;
+const LEVEL = 0.15; // a bed: at cruise it stays under the limiter's knee, so the guns are what the limiter hears
 
 /** A continuous sound: follow the world every frame, and stop for good when told to. */
 export interface Loop {
@@ -113,7 +113,7 @@ export function createEngine(mixer: Mixer): Loop {
       d.windR.to(wind * (1 + 0.5 * lean), 0.1, 0.02);
       d.windToneL.to(700 + 1500 * pace, 0.1, 0.01);
       d.windToneR.to(820 + 1700 * pace, 0.1, 0.01);
-      d.retro.to(0.3 * brake, 0.05, 0.02);
+      d.retro.to(0.9 * brake, 0.05, 0.02);
     },
     dispose() {
       p.dispose();

@@ -5,6 +5,9 @@
 // bossWarning, the Boss record in the world. How that reads is decided here:
 //   • a phase slides in under the clock, holds for T.hudBannerTime, and leaves
 //   • bossWarning takes that same slot over with a hazard band and a red edge
+//     (both step aside while the game is paused: the pause card sits above that
+//     slot and would push them down over the fight — they carry on where they
+//     were, since their clock is the sim's)
 //   • while world.boss exists a bar under the clock tracks the fight: turrets
 //     left, then core integrity, how long before it gives up and jumps out, and
 //     the two calls that matter in the moment — CORE EXPOSED (shoot now) and
@@ -107,9 +110,9 @@ function createBanner(slot: HTMLElement, env: HudEnv) {
       held = on;
     },
     reset() { at = NEVER; waiting = false; },
-    frame(now: number, stay: number) {
+    frame(now: number, stay: number, paused: boolean) {
       const total = BANNER_IN + stay + BANNER_OUT;
-      const live = !held && within(now, at, total);
+      const live = !held && !paused && within(now, at, total);
       setShown(live);
       if (!live) return;
       const age = now - at;
@@ -145,8 +148,8 @@ function createAlarm(slot: HTMLElement, edgeSlot: HTMLElement, env: HudEnv) {
     fire(time: number) { at = time; },
     reset() { at = NEVER; },
     active(now: number) { return within(now, at, ALARM_TIME); },
-    frame(now: number) {
-      const live = within(now, at, ALARM_TIME);
+    frame(now: number, paused: boolean) {
+      const live = !paused && within(now, at, ALARM_TIME);
       setShown(live);
       showEdge(live);
       if (!live) return;
@@ -324,9 +327,9 @@ export function createMission(slots: Slots, env: HudEnv): Instrument {
       if (!env.flying) return;
       const now = view.simTime;
       bar.frame(view);
-      alarm.frame(now);
+      alarm.frame(now, view.time.paused);
       banner.hold(alarm.active(now), now, view.T.hudBannerTime);
-      banner.frame(now, view.T.hudBannerTime);
+      banner.frame(now, view.T.hudBannerTime, view.time.paused);
     },
 
     dispose() {

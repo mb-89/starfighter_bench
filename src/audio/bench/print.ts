@@ -75,7 +75,7 @@ function label(seconds: number): string {
 /** One line of numbers for a take: what the table prints, and what its picture is captioned with. */
 export function caption(r: Reading): string {
   const hz = r.centroid >= 1000 ? `${(r.centroid / 1000).toFixed(1)} kHz` : `${r.centroid.toFixed(0)} Hz`;
-  return `${r.seconds.toFixed(2)} s · peak ${decibels(r.peak).toFixed(1)} dB · rms ${decibels(r.rms).toFixed(1)} dB · centre ${hz} · ${(r.low * 100).toFixed(0)} % under 250 Hz · clipped ${r.clipped}`;
+  return `${r.seconds.toFixed(2)} s · peak ${decibels(r.peak).toFixed(1)} dB · rms ${decibels(r.rms).toFixed(1)} dB · to the ear ${decibels(r.loud).toFixed(1)} dB · centre ${hz} · ${(r.low * 100).toFixed(0)} % under 250 Hz · clipped ${r.clipped}`;
 }
 
 /**

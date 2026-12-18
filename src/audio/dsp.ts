@@ -23,6 +23,9 @@ const ATTACK = 512; // an envelope is read every 8 samples through its first 512
 const CONTROL = 8;
 const CRUISE = 32; // …and every 32 after that
 const SWEEP = 16; // samples between two redesigns of a swept filter
+const LOOSE_END = 96; // samples at the end of a part that say whether it had finished…
+const STILL_SOUNDING = 0.001; // …it had not if any of them is above this (−60 dB)…
+const EASE_OUT = 0.03; // …and is then eased to zero over this many seconds (never more than its last quarter)
 const COEF = new Float64Array(5); // b0 b1 b2 a1 a2 of the filter being designed
 
 export type Env = number | ((t: number) => number);
@@ -386,11 +389,20 @@ export class Kit {
     return out;
   }
 
-  /** Add `src` into `out`, `at` seconds in. */
+  /**
+   * Add `src` into `out`, `at` seconds in. A part that is still sounding where it
+   * runs out (its own end, or the end of `out`) is eased to zero over its last
+   * moments: a swing cut off mid-air is a click, however quiet the part.
+   */
   mix(out: Mono, src: Mono, gain = 1, at = 0): Mono {
     const start = Math.round(at * this.sr);
     const n = Math.min(src.length, out.length - start);
-    for (let i = 0; i < n; i++) out[start + i] += src[i] * gain;
+    let loose = 0;
+    for (let i = Math.max(0, n - LOOSE_END); i < n; i++) loose = Math.max(loose, Math.abs(src[i]));
+    const ease = loose > STILL_SOUNDING ? Math.min(n >> 2, Math.round(EASE_OUT * this.sr)) : 0;
+    const body = n - ease;
+    for (let i = 0; i < body; i++) out[start + i] += src[i] * gain;
+    for (let i = body; i < n; i++) out[start + i] += src[i] * gain * ((n - 1 - i) / ease);
     return out;
   }
 

@@ -67,7 +67,9 @@ export function createSession(ctx: BaseAudioContext, bank: Bank): Session {
       }
 
       if (heard) {
-        for (let i = 0; i < events.length; i++) cues.event(events[i], view);
+        // On a stopped tape nothing new can be heard, so nothing new is started: what the . key
+        // steps through is watched in silence (and can never come back as a pile on resume).
+        if (!view.time.paused) for (let i = 0; i < events.length; i++) cues.event(events[i], view);
         cues.frame(view);
         gatling.frame(view);
         score.frame(view, cues.warned);

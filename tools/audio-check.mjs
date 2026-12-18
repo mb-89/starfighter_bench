@@ -14,8 +14,9 @@
 // it builds the game's own audio session on an OfflineAudioContext and plays it
 // staged worlds — every one-shot alone, each weapon, each loop, the score in
 // every mood, the rules the rig promises to keep, and one whole sortie. For
-// every take it prints duration, peak, RMS, spectral centre and clipped samples,
-// and writes a WAV and a picture (waveform over spectrogram) into shots/audio/.
+// every take it prints duration, peak, RMS, loudness to the ear (A-weighted),
+// spectral centre and clipped samples, and writes a WAV and a picture (waveform
+// over spectrogram) into shots/audio/.
 // LOOK AT THE PICTURES: the thud is weight at the bottom, the ping one bright
 // line that goes on and on, the gatling a row of evenly spaced cracks.
 //
@@ -113,7 +114,7 @@ async function bench() {
     for (const name of only) if (!jobs.some((j) => j.name === name)) fail("bench", `no job called "${name}" (try --list)`);
     mkdirSync(out, { recursive: true });
 
-    say(`  ${"take".padEnd(26)}${pad("seconds", 8)}${pad("peak dB", 9)}${pad("rms dB", 8)}${pad("centre Hz", 11)}${pad("<250 Hz", 9)}${pad("clipped", 9)}`);
+    say(`  ${"take".padEnd(26)}${pad("seconds", 8)}${pad("peak dB", 9)}${pad("rms dB", 8)}${pad("ear dB", 8)}${pad("centre Hz", 11)}${pad("<250 Hz", 9)}${pad("clipped", 9)}`);
     const notes = [];
     const report = [];
     let group = "";
@@ -154,7 +155,7 @@ async function bench() {
         const r = take.reading;
         writeFileSync(join(out, `${take.name}.png`), Buffer.from(take.png, "base64"));
         if (take.wav) writeFileSync(join(out, `${take.name}.wav`), Buffer.from(take.wav, "base64"));
-        say(`  ${take.name.padEnd(26)}${pad(r.seconds.toFixed(2), 8)}${pad(dB(r.peak), 9)}${pad(dB(r.rms), 8)}${pad(r.centroid.toFixed(0), 11)}${pad((r.low * 100).toFixed(0) + " %", 9)}${pad(r.clipped, 9)}${take.silent ? "   (silence, on purpose)" : ""}`);
+        say(`  ${take.name.padEnd(26)}${pad(r.seconds.toFixed(2), 8)}${pad(dB(r.peak), 9)}${pad(dB(r.rms), 8)}${pad(dB(r.loud), 8)}${pad(r.centroid.toFixed(0), 11)}${pad((r.low * 100).toFixed(0) + " %", 9)}${pad(r.clipped, 9)}${take.silent ? "   (silence, on purpose)" : ""}`);
         if (r.broken > 0) fail(take.name, `${r.broken} samples are not numbers`);
         if (r.clipped > 0) fail(take.name, `${r.clipped} clipped samples (peak ${dB(r.peak)} dB)`);
         if (!take.silent && r.peak < SILENT_BELOW) fail(take.name, `silent (peak ${dB(r.peak)} dB)`);

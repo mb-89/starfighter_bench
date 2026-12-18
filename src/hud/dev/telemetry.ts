@@ -69,11 +69,12 @@ const G2 = 21, G3 = 33, G4 = 43; // GATLING: trigger, spool, heat, "LOCKED"
 const F2 = 22; // FRAMES: mean, worst
 const STEP_LABEL = ["0", "1", "2", "3", "4+"];
 const SWING = 1.25; // a ±1 signal fills 80 % of its strip: an overshoot (a barrel-roll dash) still shows
+const SWING_LO = -SWING, SWING_HI = SWING; // (worked out once: a "-SWING" written at each call is a new heap number every frame)
 const TANK_LO = -0.06, TANK_HI = 1.06; // the tank and the gatling run 0..1, with a little air above and below
 const HEAT_LO = -0.04, HEAT_HI = 1.12;
 const BAR_PITCH = 3; // pixels per frame bar: two of bar, one of gap
 const FULL_STEPS = 4; // the frame-time scale: a frame as long as this many sim steps fills the strip
-const READOUT_EVERY = 0.1; // seconds between re-wordings of the numbers
+const READOUT_EVERY = 100_000; // microseconds between re-wordings of the numbers (counted whole: a fraction kept from frame to frame is a new heap number every frame)
 
 interface Inks { ink: string; primary: string; dim: string; warn: string; danger: string; line: string; }
 
@@ -250,16 +251,19 @@ export function createTelemetry(root: HTMLElement): HudPart {
     p.lineJoin = "round";
 
     // ── scales: a floor under every strip, a centre line where zero sits in the middle ──
+    // (a level hairline lies along the middle of a pixel row: the pen is moved down half a
+    // pixel for these, so that the numbers handed to it stay whole — see chart-paper.ts)
     p.lineWidth = 1;
     p.strokeStyle = inks.line;
+    p.translate(0, 0.5);
     p.beginPath();
     for (let i = 0; i < 4; i++) {
-      const y = plotY[i] + plotH[i] + 0.5;
+      const y = plotY[i] + plotH[i];
       p.moveTo(x, y);
       p.lineTo(x + w, y);
     }
     for (let i = 0; i < 2; i++) {
-      const y = Math.round(plotY[i] + plotH[i] / 2) + 0.5;
+      const y = Math.round(plotY[i] + plotH[i] / 2);
       p.moveTo(x, y);
       p.lineTo(x + w, y);
     }
@@ -270,20 +274,22 @@ export function createTelemetry(root: HTMLElement): HudPart {
     for (let i = 0; i < 2; i++) {
       const mid = plotY[i] + plotH[i] / 2;
       const reach = plotH[i] / 2 / SWING;
-      p.moveTo(x, Math.round(mid - reach) + 0.5);
-      p.lineTo(x + w, Math.round(mid - reach) + 0.5);
-      p.moveTo(x, Math.round(mid + reach) + 0.5);
-      p.lineTo(x + w, Math.round(mid + reach) + 0.5);
+      const up = Math.round(mid - reach), down = Math.round(mid + reach);
+      p.moveTo(x, up);
+      p.lineTo(x + w, up);
+      p.moveTo(x, down);
+      p.lineTo(x + w, down);
     }
-    for (let i = 0; i < 3; i++) paper.seconds(p, x, plotY[i], w, plotH[i]);
-    const ceiling = Math.round(plotY[2] + plotH[2] * (1 - (1 - HEAT_LO) / (HEAT_HI - HEAT_LO))) + 0.5; // heat = 100 %
+    const ceiling = Math.round(plotY[2] + plotH[2] * (1 - (1 - HEAT_LO) / (HEAT_HI - HEAT_LO))); // heat = 100 %
     p.moveTo(x, ceiling);
     p.lineTo(x + w, ceiling);
     for (let k = 1; k < FULL_STEPS; k++) {
-      const y = Math.round(plotY[3] + plotH[3] * (1 - k / FULL_STEPS)) + 0.5;
+      const y = Math.round(plotY[3] + plotH[3] * (1 - k / FULL_STEPS));
       p.moveTo(x, y);
       p.lineTo(x + w, y);
     }
+    p.translate(0, -0.5);
+    for (let i = 0; i < 3; i++) paper.seconds(p, x, plotY[i], w, plotH[i]);
     p.stroke();
     p.globalAlpha = 1;
 
@@ -292,24 +298,24 @@ export function createTelemetry(root: HTMLElement): HudPart {
     p.lineWidth = 1.5;
     p.strokeStyle = inks.warn;
     p.beginPath();
-    paper.line(p, BANK, -SWING, SWING, x, y, w, h);
+    paper.line(p, BANK, SWING_LO, SWING_HI, x, y, w, h);
     p.stroke();
     p.strokeStyle = inks.primary;
     p.beginPath();
-    paper.line(p, VEL, -SWING, SWING, x, y, w, h);
+    paper.line(p, VEL, SWING_LO, SWING_HI, x, y, w, h);
     p.stroke();
     p.lineWidth = 1;
     p.strokeStyle = inks.ink;
     p.beginPath();
-    paper.line(p, STICK, -SWING, SWING, x, y, w, h);
+    paper.line(p, STICK, SWING_LO, SWING_HI, x, y, w, h);
     p.stroke();
     p.fillStyle = inks.warn;
     p.beginPath();
-    paper.tip(p, BANK, -SWING, SWING, x, y, w, h);
+    paper.tip(p, BANK, SWING_LO, SWING_HI, x, y, w, h);
     p.fill();
     p.fillStyle = inks.primary;
     p.beginPath();
-    paper.tip(p, VEL, -SWING, SWING, x, y, w, h);
+    paper.tip(p, VEL, SWING_LO, SWING_HI, x, y, w, h);
     p.fill();
 
     // ── THROTTLE: boost up / brake down, the speed that follows, the tank it drains ──
@@ -323,7 +329,7 @@ export function createTelemetry(root: HTMLElement): HudPart {
     p.fillStyle = inks.ink;
     p.globalAlpha = 0.16;
     p.beginPath();
-    paper.area(p, THRUST, -SWING, SWING, 0, x, y, w, h);
+    paper.area(p, THRUST, SWING_LO, SWING_HI, 0, x, y, w, h);
     p.fill();
     p.globalAlpha = 1;
     p.lineWidth = 1.5;
@@ -333,12 +339,12 @@ export function createTelemetry(root: HTMLElement): HudPart {
     p.stroke();
     p.strokeStyle = inks.primary;
     p.beginPath();
-    paper.line(p, SPEED, -SWING, SWING, x, y, w, h);
+    paper.line(p, SPEED, SWING_LO, SWING_HI, x, y, w, h);
     p.stroke();
     p.lineWidth = 1;
     p.strokeStyle = inks.ink;
     p.beginPath();
-    paper.line(p, THRUST, -SWING, SWING, x, y, w, h);
+    paper.line(p, THRUST, SWING_LO, SWING_HI, x, y, w, h);
     p.stroke();
     p.fillStyle = inks.warn;
     p.beginPath();
@@ -346,7 +352,7 @@ export function createTelemetry(root: HTMLElement): HudPart {
     p.fill();
     p.fillStyle = inks.primary;
     p.beginPath();
-    paper.tip(p, SPEED, -SWING, SWING, x, y, w, h);
+    paper.tip(p, SPEED, SWING_LO, SWING_HI, x, y, w, h);
     p.fill();
 
     // ── GATLING: the trigger along the floor, the barrels spooling, the heat they build ──
@@ -522,7 +528,7 @@ export function createTelemetry(root: HTMLElement): HudPart {
       now[SPOOL] = g.gatlingSpool;
       now[HEAT] = g.heat;
       now[LOCKED] = g.overheated ? 1 : 0;
-      if (paper.write(view.simTime)) dirty = true;
+      if (paper.write(view)) dirty = true;
 
       // a bar for every frame the sim was running in (and for each single step taken while paused)
       const steps = lastTick >= 0 && w.tick >= lastTick ? w.tick - lastTick : view.clock.stepsThisFrame;
@@ -533,7 +539,7 @@ export function createTelemetry(root: HTMLElement): HudPart {
       }
 
       // the numbers: a few times a second while flying, and at once when the sim stops on a tick
-      sinceReadouts += view.frameDt;
+      sinceReadouts += Math.round(view.frameDt * 1e6);
       if (sinceReadouts >= READOUT_EVERY || (view.time.paused && wordedTick !== w.tick)) {
         sinceReadouts = 0;
         wordedTick = w.tick;

@@ -55,6 +55,7 @@ export function createLockBox(slots: Slots, env: HudEnv): Instrument {
   const rim: ScreenPoint = { x: 0, y: 0, visible: false };
   let lockedAt = NEVER, lostAt = NEVER;
   let lastX = 0, lastY = 0, lastSide = 0, tracking = false;
+  let named = "";
 
   const find = (w: World): Enemy | null => {
     const id = w.lock.targetId;
@@ -115,7 +116,7 @@ export function createLockBox(slots: Slots, env: HudEnv): Instrument {
           showHead(locked);
           if (locked) {
             placeHead(0, -side / 2 - env.u * 0.55, pop);
-            setKind(e.kind.toUpperCase());
+            if (e.kind !== named) { named = e.kind; setKind(named.toUpperCase()); }
             setRange(z);
           }
           lastX = centre.x; lastY = centre.y; lastSide = base;

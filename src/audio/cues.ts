@@ -86,12 +86,14 @@ export function createCues(mixer: Mixer, voices: Voices, gatling: Gatling): Cues
   function watch(view: FrameView, aloud: boolean) {
     const { w, T } = view;
     const lock = w.lock, ship = w.ship, boss = w.boss;
+    const paused = view.time.paused;
+    const live = aloud && !paused; // the world's own cues: a stopped tape is followed, not played
 
     // the lock closing: tick, tick, tick-tick-tick
     if (lock.targetId === null || lock.locked) lockTicks = lock.locked ? LOCK_TICKS.length : 0;
     else {
       while (lockTicks < LOCK_TICKS.length && lock.progress >= LOCK_TICKS[lockTicks]) {
-        if (aloud) voices.play("lockTick", inside(w.weapons.rockets > 0 ? 1 : 0.4, 1 + 0.07 * lockTicks));
+        if (live) voices.play("lockTick", inside(w.weapons.rockets > 0 ? 1 : 0.4, 1 + 0.07 * lockTicks));
         lockTicks++;
       }
     }
@@ -100,13 +102,12 @@ export function createCues(mixer: Mixer, voices: Voices, gatling: Gatling): Cues
     const low = ship.alive && ship.shield <= T.shieldMax * 0.3;
     if (!low) warnsLeft = 0;
     else if (warnsLeft > 0 && view.simTime >= warnAt) {
-      if (aloud) voices.play("shieldWarn", inside());
+      if (live) voices.play("shieldWarn", inside());
       warnsLeft--;
       warnAt = view.simTime + WARN_EVERY;
     }
 
     // pause and resume, on the interface bus: the one sound the stopped tape does not swallow
-    const paused = view.time.paused;
     if (paused !== wasPaused && aloud) {
       const s = inside();
       s.variant = paused ? 0 : 1; // falling for pause, rising for resume
@@ -117,13 +118,13 @@ export function createCues(mixer: Mixer, voices: Voices, gatling: Gatling): Cues
     // the frigate's shutters: the moment the core can be hurt, and the moment it cannot
     if (boss) {
       const open = T.bossShutterOpen;
-      if (aloud && boss.state === "core" && shutter < open && boss.shutter >= open) voices.play("coreExposed", inside());
-      if (aloud && shutter > 0 && boss.shutter <= 0) voices.play("shutterShut", out(boss.pos.x, boss.pos.z));
+      if (live && boss.state === "core" && shutter < open && boss.shutter >= open) voices.play("coreExposed", inside());
+      if (live && shutter > 0 && boss.shutter <= 0) voices.play("shutterShut", out(boss.pos.x, boss.pos.z));
       shutter = boss.shutter;
       // it is running: start the drive early, so its crack lands as the ship vanishes
       const leaving = boss.state === "leaving";
       if (leaving && !escaping && boss.stateT >= T.bossLeaveTime - ESCAPE_WINDUP) {
-        if (aloud) voices.play("frigateEscape", out(boss.pos.x, boss.pos.z));
+        if (live) voices.play("frigateEscape", out(boss.pos.x, boss.pos.z));
         escaping = true;
       }
       if (!leaving) escaping = false;

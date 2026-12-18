@@ -44,6 +44,7 @@ export interface Reading {
   seconds: number;
   peak: number; // the loudest sample (1 = full scale)
   rms: number; // level over the whole stretch
+  loud: number; // the same, as the ear takes it (A-weighted; a full-scale sine at 1 kHz reads 1)
   centroid: number; // Hz: where the spectrum balances — "how bright"
   low: number; // share of the energy below 250 Hz, 0..1 — "how heavy"
   clipped: number; // samples at or beyond full scale
@@ -53,6 +54,9 @@ export interface Reading {
 const TAU = Math.PI * 2;
 const FULL_SCALE = 0.999;
 const LOW_BELOW = 250;
+const SNAP_SPAN = 48; // samples either side that a jump is held against
+const SNAP_FACTOR = 16; // a snap is this many times the ordinary step around it…
+const SNAP_FLOOR = 0.002; // …and at least this big (−54 dB): smaller ones are nobody's click
 
 export const decibels = (x: number) => 20 * Math.log10(Math.max(x, 1e-9));
 
@@ -160,6 +164,13 @@ function averagePower(take: Take, from: number, to: number, size: number): Float
   return power;
 }
 
+/** How much of a tone at `hz` the ear takes in at an ordinary listening level (the A-weighting curve, as a power gain). */
+function earGain(hz: number): number {
+  const f2 = hz * hz;
+  const r = (148693636 * f2 * f2) / ((f2 + 424.36) * Math.sqrt((f2 + 11599.29) * (f2 + 544496.41)) * (f2 + 148693636));
+  return r * r * 1.5849; // +2 dB: the curve is pinned to 0 dB at 1 kHz
+}
+
 /** The basic reading of a stretch of a take (all of it unless `from` / `to` say otherwise). */
 export function measure(take: Take, from = 0, to = Infinity): Reading {
   const [a, b] = span(take, from, to);
@@ -175,15 +186,16 @@ export function measure(take: Take, from = 0, to = Infinity): Reading {
   }
   const power = averagePower(take, from, to, 4096);
   const hzPerBin = take.rate / 4096;
-  let all = 0, weighted = 0, low = 0;
+  let all = 0, weighted = 0, low = 0, heard = 0;
   for (let k = 1; k < power.length; k++) {
     all += power[k];
+    heard += power[k] * earGain(k * hzPerBin);
     weighted += power[k] * k * hzPerBin;
     if (k * hzPerBin < LOW_BELOW) low += power[k];
   }
   return {
     seconds: (b - a) / take.rate,
-    peak, rms: Math.sqrt(sum / Math.max(1, 2 * (b - a))),
+    peak, rms: Math.sqrt(sum / Math.max(1, 2 * (b - a))), loud: Math.sqrt(heard / 1.5), // (a Hann window spreads one tone's power over a bin and a half)
     centroid: all > 0 ? weighted / all : 0, low: all > 0 ? low / all : 0,
     clipped, broken,
   };
@@ -200,12 +212,19 @@ export function band(take: Take, from: number, to: number, lowHz: number, highHz
 }
 
 /**
+ * How LOUD a stretch sounds, as an amplitude (a full-scale sine at 1 kHz reads 1).
+ * RMS weighs a 40 Hz rumble like a 2 kHz crack; ears do not. Balance between
+ * sounds — is the score under the guns? — is judged with this, never with RMS.
+ */
+export const loudness = (take: Take, from = 0, to = Infinity): number => measure(take, from, to).loud;
+
+/**
  * The strongest steady tone in a stretch, looking only between `lowHz` and
  * `highHz`: its frequency, and the share of the energy in that range that lies
- * within 3 % of it (1 = a pure note).
+ * within 3 % of it (1 = a pure note). `size` is the analysis frame in samples: a
+ * long one for a held note, a short one to catch a tone that is on the move.
  */
-export function tone(take: Take, from = 0, to = Infinity, lowHz = 20, highHz = Infinity): { hz: number; share: number } {
-  const size = 16384;
+export function tone(take: Take, from = 0, to = Infinity, lowHz = 20, highHz = Infinity, size = 16384): { hz: number; share: number } {
   const power = averagePower(take, from, to, size);
   const hzPerBin = take.rate / size;
   const first = Math.max(1, Math.ceil(lowHz / hzPerBin)), last = Math.min(power.length - 2, Math.floor(highHz / hzPerBin));
@@ -305,6 +324,27 @@ export function pulse(take: Take, from: number, to: number, aboveHz: number, rat
     }
     return (2 * Math.hypot(re, im)) / (level.length * Math.max(mean, 1e-12));
   });
+}
+
+/**
+ * Where a channel SNAPS: times (seconds) at which one sample jumps away from both
+ * its neighbourhoods. That is the mark a part leaves when it is cut off mid-swing
+ * — a click. An attack is not a snap (the sound carries on after it), and neither
+ * is noise (its neighbours jump just as far).
+ */
+export function snaps(x: Float32Array, rate: number): number[] {
+  const steps = new Float64Array(x.length + 1); // running sum of the squared sample-to-sample steps
+  for (let i = 1; i < x.length; i++) steps[i + 1] = steps[i] + (x[i] - x[i - 1]) * (x[i] - x[i - 1]);
+  const found: number[] = [];
+  for (let n = SNAP_SPAN + 2; n < x.length - SNAP_SPAN - 2; n++) {
+    const jump = Math.abs(x[n] - x[n - 1]);
+    if (jump < SNAP_FLOOR) continue;
+    const before = Math.sqrt((steps[n - 1] - steps[n - 1 - SNAP_SPAN]) / SNAP_SPAN);
+    const after = Math.sqrt((steps[n + 2 + SNAP_SPAN] - steps[n + 2]) / SNAP_SPAN);
+    if (jump < SNAP_FACTOR * before || jump < SNAP_FACTOR * after) continue;
+    if (!found.length || n / rate - found[found.length - 1] > 0.005) found.push(n / rate);
+  }
+  return found;
 }
 
 /** The gaps between successive times: their mean, and how much they scatter (standard deviation). */

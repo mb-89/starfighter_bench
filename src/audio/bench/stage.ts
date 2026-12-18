@@ -61,6 +61,8 @@ export interface Scene {
   T: Tuning;
   music: boolean;
   pilot: Pilot;
+  /** Frames a second the display presents in this scene (60 unless it says otherwise). */
+  fps?: number;
   /** Before each frame's sim steps: pose the world, turn a dial, push an event. `t` is seconds into the take. */
   direct?(t: number, stage: Stage): void;
   /** After each frame has been presented. */

@@ -38,7 +38,7 @@ export interface PlayerCues extends Sustained {
 const SHIELD_LOW = 0.3; // share of the shield below which the hull trails smoke (the sim's own threshold for shieldLow)
 const LIMP_RATE = 30; // puffs per second off a hull with no shield left at all
 const WRECK_FIRE = 34; // flames per second off the wreck, at first
-const WRECK_SMOKE = 26;
+const WRECK_SMOKE = 20;
 /** Where the hurt hull smokes from: the left engine's cowling. */
 const SCAR: Vec3 = { x: -1.1, y: 0.35, z: -1.6 };
 
@@ -73,11 +73,12 @@ export function playerCues(stage: Stage): PlayerCues {
   const hullSparks: BurstPlus = { count: 18, speed: 24, jitter: 0.8, life: 0.5, size: 0.14, grow: 0.3, color: PAL.fireCore, fade: PAL.accent, glow: 8, drag: 1.4, stretch: 0.06, inherit: pace, anchor: WORLD };
 
   // a hull with no shield left
-  const limpSmoke: BurstPlus = { count: 1, speed: 1.4, life: 0.75, size: 0.5, grow: 3.6, color: PAL.smoke, fade: PAL.rocketSmoke, opacity: 0.5, fadeIn: 0.1, drag: 2.2, inherit: pace, anchor: WORLD };
+  const limpSmoke: BurstPlus = { count: 1, speed: 1.4, life: 0.75, size: 0.7, grow: 3.2, color: PAL.smoke, fade: PAL.rocketSmoke, opacity: 0.5, fadeIn: 0.1, drag: 2.2, spread: 0.35, inherit: pace, anchor: WORLD };
   const limpSpark: BurstPlus = { count: 2, speed: 9, jitter: 0.7, life: 0.3, size: 0.1, grow: 0.3, color: PAL.fireCore, fade: PAL.accent, glow: 6, drag: 1.2, stretch: 0.06, inherit: pace, anchor: WORLD };
 
   // the wreck
-  const wreckSmoke: BurstPlus = { count: 1, speed: 3, jitter: 0.6, life: 1.25, size: 1.5, grow: 3.4, color: PAL.fireDeep, fade: PAL.smoke, opacity: 0.66, fadeIn: 0.12, drag: 1.5, spread: 1.2, inherit: lick, anchor: RAIL };
+  // soot with the fire still showing through it, not a second fire
+  const wreckSmoke: BurstPlus = { count: 1, speed: 3, jitter: 0.6, life: 1.1, size: 0.9, grow: 3.6, color: stage.blend(PAL.fireDeep, PAL.smoke, 0.62), fade: PAL.smoke, opacity: 0.6, fadeIn: 0.12, drag: 1.5, spread: 1.6, inherit: lick, anchor: RAIL };
   const wreckSparks: BurstPlus = { count: 3, speed: 22, jitter: 0.8, life: 0.55, size: 0.13, grow: 0.3, color: PAL.fireCore, fade: PAL.fire, glow: 8, drag: 1.2, stretch: 0.06, inherit: pace, anchor: WORLD };
 
   // back on the range: light falling in to where the ship will be
@@ -208,7 +209,7 @@ export function playerCues(stage: Stage): PlayerCues {
       const s = stage.w.ship.pos;
       fx.sparks(s.x, s.y, 0, gather);
       fx.glint(s.x, s.y, 0, 9, PAL.engineHot, 0.3, 4, SHIP, true, undefined, 0.16);
-      fx.wave(s.x, s.y, 0, 11, PAL.shield, 0.4, 3, SHIP, undefined, 0.18);
+      fx.wave(s.x, s.y, 0, 6.5, PAL.shield, 0.34, 2.6, SHIP, undefined, 0.18);
       fx.light(s.x, s.y, 1, PAL.shield, 2.6, 20, 0.4, false);
       stage.flash(PAL.shield, 0.06, 0.3);
       stage.punch(-1.6);
@@ -216,7 +217,7 @@ export function playerCues(stage: Stage): PlayerCues {
 
     deflect(ev) {
       const { x, y, z } = ev;
-      fx.wave(x, y, z, 4.6, PAL.deflected, 0.22, 5, SHIP);
+      fx.wave(x, y, z, 3.8, PAL.deflected, 0.18, 4, SHIP);
       fx.glint(x, y, z, 3.4, 0xffffff, 0.09, 7, SHIP, true);
       fx.glint(x, y, z, 2.4, PAL.deflected, 0.14, 6, SHIP, false);
       fx.sparks(x, y, z, batted);
@@ -249,12 +250,12 @@ export function playerCues(stage: Stage): PlayerCues {
       // the nozzles bang open: fire aft, and a ring left behind for the camera to fly through
       for (let side = -1; side <= 1; side += 2) {
         const n = stage.hardpoint(HARDPOINTS.engine, side);
-        fx.glint(n.x, n.y, n.z - 0.4, 2.4, PAL.engineHot, 0.16, 8, SHIP, false);
+        fx.glint(n.x, n.y, n.z - 0.4, 1.8, PAL.engineHot, 0.14, 7, SHIP, false);
         fx.sparks(n.x, n.y, n.z - 0.3, afterburn);
       }
       const s = stage.w.ship.pos;
-      fx.wave(s.x, s.y, HARDPOINTS.engine.z - 0.6, 7, PAL.engineHot, 0.34, 3.2, WORLD);
-      fx.glint(s.x, s.y, HARDPOINTS.engine.z - 0.6, 5.5, PAL.engine, 0.12, 4, SHIP, true);
+      fx.wave(s.x, s.y, HARDPOINTS.engine.z - 0.6, 5, PAL.engineHot, 0.3, 1.5, WORLD);
+      fx.glint(s.x, s.y, HARDPOINTS.engine.z - 0.6, 3.2, PAL.engine, 0.1, 3, SHIP, true);
       fx.light(s.x, s.y, HARDPOINTS.engine.z - 1.5, PAL.engine, 2.6, 16, 0.25, false);
       stage.punch(3.4);
       stage.kick(0.55, -0.04);
