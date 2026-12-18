@@ -55,6 +55,13 @@ const NOBODY: InputMeta = {
   stickX: 0, stickY: 0, anyPressed: false, pausePressed: false, confirmPressed: false, idle: 0, focused: true,
 };
 
+/** One turn of the event loop: whatever was already waiting in line gets to run first. */
+const line = new MessageChannel();
+const turn = () => new Promise<void>((resolve) => {
+  line.port1.onmessage = () => resolve();
+  line.port2.postMessage(0);
+});
+
 function viewOf(w: World, T: Tuning, music: boolean, hz: number, fps = FPS): FrameView {
   return {
     w, T, alpha: 1, simTime: w.time, fxDt: 0, frameDt: 1 / fps,
@@ -168,8 +175,11 @@ export async function createBench(sim: Sim, seed = 7): Promise<{ jobs: Job[] }> 
       try { if (!failure) frame(index); } catch (err) { failure = err; }
     };
 
+    // A voice that ran out hands its seat back in an "ended" event. Let those land before each frame, as they
+    // have in a live context: otherwise which voice is cut next hangs on a race between two threads, and two
+    // renders of one scene are not the same render.
     const frames = Math.floor(scene.seconds * fps);
-    for (let f = 1; f < frames; f++) void ctx.suspend(f / fps).then(() => { guarded(f); return ctx.resume(); });
+    for (let f = 1; f < frames; f++) void ctx.suspend(f / fps).then(turn).then(() => { guarded(f); return ctx.resume(); });
     guarded(0);
     const rendered = await ctx.startRendering();
     session.dispose();
