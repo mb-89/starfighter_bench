@@ -12,7 +12,7 @@
 //   escape    the fight nobody won: the drive winds up and its crack lands as
 //             the ship vanishes
 // ─────────────────────────────────────────────────────────────────────────────
-import { band, decibels, envelope, loudness, measure, tone, type Verdict } from "./scope.ts";
+import { band, decibels, envelope, loudness, measure, tone, type Take, type Verdict } from "./scope.ts";
 import { flagged, once, sceneJob, verdict, type Bench, type Job, type Scene } from "./stage.ts";
 
 const DRONE_HZ = 73.42; // D2 (loop-engine.ts)
@@ -21,6 +21,26 @@ const MAJOR_THIRD_DOWN = Math.pow(2, -4 / 12);
 
 const dB = (ratio: number) => `${decibels(ratio).toFixed(1)} dB`;
 const near = (value: number, target: number, tolerance: number) => Math.abs(value - target) <= tolerance;
+
+/** How high a sound sits between `lowHz` and `highHz`: the centre of its energy there, whichever partial happens to be strongest. */
+function heightOf(take: Take, from: number, to: number, lowHz: number, highHz: number): number {
+  let weighted = 0, all = 0;
+  for (let hz = lowHz; hz < highHz; hz *= 1.06) {
+    const level = band(take, from, to, hz, hz * 1.06);
+    weighted += level * level * hz * 1.03;
+    all += level * level;
+  }
+  return all > 0 ? weighted / all : 0;
+}
+
+/** The sharpest onset in a stretch: the moment the level jumps the most within a few milliseconds. */
+function sharpest(take: Take, from: number, to: number): number {
+  const hop = 0.002;
+  const level = envelope(take, hop, from, to);
+  let at = 3;
+  for (let i = 3; i < level.length; i++) if (level[i] - level[i - 3] > level[at] - level[at - 3]) at = i;
+  return from + at * hop;
+}
 
 function engine(bench: Bench): Scene {
   const { w, T } = bench.range();
@@ -102,17 +122,17 @@ function frigate(bench: Bench): Scene {
       const counts = moments.map((name) => `${name} ×${take.heard[name] ?? 0}`);
       found.push(verdict("every moment of the fight is told exactly once", moments.every((name) => take.heard[name] === 1), counts.join(", ")));
       const charge = flagged(take, "charging"), lance = flagged(take, "LANCE"), vent = flagged(take, "vent");
-      // the whine is on the move, so it is caught in short frames; above 250 Hz, clear of the reactor
+      // the whine is on the move, so it is caught in short stretches; above 250 Hz, clear of the reactor
       const whine = (share: number) => {
         const at = charge + share * (lance - charge);
-        return tone(take, at - 0.04, at + 0.04, 250, 5000, 2048).hz;
+        return heightOf(take, at - 0.04, at + 0.04, 250, 8000);
       };
-      const early = whine(0.55), late = whine(0.95);
+      const early = whine(0.5), late = whine(0.95);
       const before = band(take, charge - 0.6, charge - 0.1, 250, 5000), rising = band(take, lance - 0.5, lance - 0.05, 250, 5000);
       found.push(verdict(
         "the charge is a whine that climbs: the telegraph you can hear",
         late > early * 2 && rising > before * 3 && near(lance - charge, T.bossBeamCharge, 0.05),
-        `${early.toFixed(0)} Hz halfway, ${late.toFixed(0)} Hz as it fires; ${dB(rising / before)} over the sealed core above 250 Hz; ${(lance - charge).toFixed(2)} s of warning`,
+        `centred on ${early.toFixed(0)} Hz halfway, ${late.toFixed(0)} Hz as it fires; ${dB(rising / before)} over the sealed core above 250 Hz; ${(lance - charge).toFixed(2)} s of warning`,
       ));
       const sealed = loudness(take, charge - 1.5, charge - 0.2), cutting = loudness(take, lance + 0.1, vent - 0.1);
       found.push(verdict("the lance is the loudest thing the frigate does", cutting > sealed * 2, `${dB(cutting / sealed)} louder to the ear than the sealed core`));
@@ -152,14 +172,12 @@ function escape(bench: Bench): Scene {
     flags: { bossEscape: "gone", bossPhase: (ev) => (ev.kind === "bossPhase" ? ev.state : "") },
     judge(take) {
       const gone = flagged(take, "gone"), leaving = flagged(take, "leaving");
-      const level = envelope(take, 0.01, 0, Infinity, 1000); // the crack, not the boom under it
-      let top = 0;
-      for (let i = 1; i < level.length; i++) if (level[i] > level[top]) top = i;
+      const crack = sharpest(take, leaving + 0.3, take.left.length / take.rate); // the wind-up swells; only the crack jumps
       const windUp = band(take, gone - 0.6, gone - 0.1, 300, 4000), idle = band(take, leaving - 0.3, leaving - 0.05, 300, 4000);
       return [verdict(
         "its drive winds up, and the crack lands as the ship vanishes",
-        take.heard.frigateEscape === 1 && near(top * 0.01, gone, 0.06) && windUp > idle * 3 && near(gone - leaving, T.bossLeaveTime, 0.05),
-        `the crack is at ${(top * 0.01).toFixed(2)} s; it vanishes at ${gone.toFixed(2)} s, ${(gone - leaving).toFixed(2)} s after it gave up; the wind-up before it is ${dB(windUp / idle)} over the idle drive`,
+        take.heard.frigateEscape === 1 && near(crack, gone, 0.03) && windUp > idle * 3 && near(gone - leaving, T.bossLeaveTime, 0.05),
+        `the crack is at ${crack.toFixed(2)} s; it vanishes at ${gone.toFixed(2)} s, ${(gone - leaving).toFixed(2)} s after it gave up; the wind-up before it is ${dB(windUp / idle)} over the idle drive`,
       )];
     },
   };

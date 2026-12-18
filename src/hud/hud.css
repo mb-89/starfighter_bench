@@ -12,6 +12,8 @@
   --u: calc(clamp(9px, 1.45vh, 16px) * var(--fi-scale, 1));
   --hair: max(1px, calc(var(--u) * 0.09));
   --edge: calc(var(--u) * 2);
+  /* how far above the bottom edge the notices must stop: clear of the corner clusters */
+  --notice-floor: calc(var(--u) * 13);
   --strong: rgba(143, 243, 255, 0.6);
   --faint: rgba(143, 243, 255, 0.14);
   /* a dark halo keeps thin type readable over a sun, a blast or a nebula */
@@ -70,16 +72,23 @@
   flex-direction: column;
   align-items: flex-end;
 }
+/* notices hang beside the stack: as wide as the gutter allows, and never down
+   into the bottom clusters — when the room runs out it is the oldest notice
+   that leaves the frame (the clip is vertical only: they slide in from the left) */
 .fi-notices {
   position: absolute;
   left: var(--edge);
-  top: calc(var(--u) * 8.4);
-  width: calc(var(--u) * 30);
+  top: calc(var(--u) * 6.9);
+  width: clamp(calc(var(--u) * 26), calc((100% - var(--u) * 46) / 2 - var(--u) * 3), calc(var(--u) * 30));
+  max-height: calc(100vh - var(--u) * 8.4 - var(--notice-floor));
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: calc(var(--u) * 0.6);
+  justify-content: flex-end;
+  clip-path: inset(0 -100vw);
 }
+/* with no sortie flown the shield bar is gone: notices take its corner, clear of the cards */
+.fi:not(.is-flying) .fi-notices { top: calc(var(--u) * 0.1); }
 
 .fi-bottom {
   position: absolute;
@@ -165,11 +174,13 @@
   .fi-stack { width: min(calc(var(--u) * 46), calc(100% - var(--u) * 4)); margin-top: calc(var(--u) * 7); min-height: calc(var(--u) * 5); }
   .fi-bottom { flex-wrap: wrap; justify-content: space-between; row-gap: calc(var(--u) * 1); }
   .fi-bc { order: -1; flex: 0 0 100%; }
+  /* no gutter beside the stack: notices queue under it, and the announce slot waits below them */
+  .fi-notices { position: static; width: min(calc(var(--u) * 46), calc(100% - var(--u) * 4)); max-height: none; clip-path: none; }
 }
 @media (max-aspect-ratio: 3/4) {
   .fi { --edge: calc(var(--u) * 1); }
   .fi-stack { margin-top: calc(var(--u) * 8.2); }
   .fi-tl, .fi-tr { width: calc(var(--u) * 14.5); }
   .fi-bl, .fi-br { width: calc(50% - var(--u) * 0.75); }
-  .fi-notices { width: calc(100% - var(--u) * 2); top: calc(var(--u) * 13); }
+  .fi-notices { width: calc(100% - var(--u) * 2); }
 }

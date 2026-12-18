@@ -254,7 +254,7 @@ export function playerCues(stage: Stage): PlayerCues {
         fx.sparks(n.x, n.y, n.z - 0.3, afterburn);
       }
       const s = stage.w.ship.pos;
-      fx.wave(s.x, s.y, HARDPOINTS.engine.z - 0.6, 5, PAL.engineHot, 0.3, 1.5, WORLD);
+      fx.wave(s.x, s.y, HARDPOINTS.engine.z - 0.6, 3.2, PAL.engineHot, 0.22, 1.1, WORLD);
       fx.glint(s.x, s.y, HARDPOINTS.engine.z - 0.6, 3.2, PAL.engine, 0.1, 3, SHIP, true);
       fx.light(s.x, s.y, HARDPOINTS.engine.z - 1.5, PAL.engine, 2.6, 16, 0.25, false);
       stage.punch(3.4);

@@ -80,7 +80,8 @@ function detonate(w: World, p: Projectile, trippedBy: number, T: Tuning) {
   const arty = p.kind === "artillery";
   w.events.push({ kind: arty ? "artyImpact" : "rocketImpact", x: p.pos.x, y: p.pos.y, z: p.pos.z, radius: p.aoeRadius });
   // the artillery shell also punches whatever tripped its fuse
-  if (arty && trippedBy >= 0) hurtEnemy(w, w.enemies[trippedBy], T.artilleryDirectDamage, "artillery", T);
+  // (the spark belongs where the shell burst, not at the centre of whatever it hit)
+  if (arty && trippedBy >= 0) hurtEnemy(w, w.enemies[trippedBy], T.artilleryDirectDamage, "artillery", T, p.pos.x, p.pos.y, p.pos.z);
   aoe(w, p.pos.x, p.pos.y, p.pos.z, p.aoeRadius, p.damage, p.kind, T);
 }
 

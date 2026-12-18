@@ -47,6 +47,14 @@ export function createCopyDrawer(): CopyDrawer {
   };
   const copied = () => say("copied · paste over the lines in tuning.ts", "good");
 
+  // An embedded frame that was not granted the clipboard refuses the modern API
+  // AND has the browser log the attempt as an error. Where the page can tell
+  // beforehand (Chromium can), it does not ask.
+  const mayAsk = (): boolean => {
+    const policy = (document as { featurePolicy?: { allowsFeature(name: string): boolean } }).featurePolicy;
+    try { return policy ? policy.allowsFeature("clipboard-write") : true; } catch { return true; }
+  };
+
   // The clipboard API said no. Select the lines and try the old command, which
   // still works in most frames; failing that, they stay selected for Ctrl+C.
   const byHand = () => {
@@ -77,7 +85,7 @@ export function createCopyDrawer(): CopyDrawer {
       const mine = ++attempt;
       say("copying…", "");
       let asked: Promise<void> | undefined;
-      try { asked = navigator.clipboard?.writeText(text); } catch { asked = undefined; }
+      try { asked = mayAsk() ? navigator.clipboard?.writeText(text) : undefined; } catch { asked = undefined; }
       if (!asked) { byHand(); return; }
       asked.then(
         () => { if (open && mine === attempt) copied(); },

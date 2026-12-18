@@ -95,7 +95,7 @@ export interface Bench {
   range(over?: Partial<Tuning>): { w: World; T: Tuning };
   /** Render one scene. */
   perform(scene: Scene): Promise<Take>;
-  /** Levels (RMS) of takes already rendered, by name: how the mix is compared across scenes. */
+  /** How loud the voices of the game measured, each alone (scope.ts: loudness), by name: how the mix is compared across scenes. */
   readonly levels: Record<string, number>;
 }
 

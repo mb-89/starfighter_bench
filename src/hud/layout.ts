@@ -15,6 +15,10 @@
 //
 // `world` lies underneath it all for symbology glued to the 3D scene (aiming
 // rings, lock box); `cards` and `touch` lie on top.
+//
+// Notices hang in the left gutter beside the stack. A narrow window has no
+// gutter, so there they take their turn in the top column, under the stack —
+// which is why the slot is built inside that column.
 import "./hud.css";
 import { h } from "./dom.ts";
 import type { HudPart } from "./part.ts";
@@ -71,10 +75,10 @@ export function createLayout(parent: HTMLElement): Layout {
   const world = region("fi-world fi-instr");
   const top = region("fi-top");
   const stack = region("fi-stack", top);
+  const notices = region("fi-notices", top);
   const announce = region("fi-announce fi-instr", top);
   const topLeft = region("fi-tl");
   const topRight = region("fi-tr");
-  const notices = region("fi-notices");
   const bottom = region("fi-bottom");
   const slots: Slots = {
     world, stack, announce, topLeft, topRight, notices,

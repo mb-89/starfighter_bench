@@ -284,11 +284,12 @@ export function decay(take: Take, db: number): number {
 /**
  * The moments something STRIKES in a stretch of the take: times (seconds into the
  * take) at which the level above `aboveHz` jumps. Two strikes closer than
- * `apart` seconds count as one.
+ * `apart` seconds count as one. `tape` is how fast the tape ran while the take
+ * was made (1 = normal): a slowed take is listened to as slowly, lower and longer.
  */
-export function strikes(take: Take, from: number, to: number, aboveHz: number, apart: number): number[] {
-  const hop = 0.001;
-  const level = envelope(take, hop, from, to, aboveHz);
+export function strikes(take: Take, from: number, to: number, aboveHz: number, apart: number, tape = 1): number[] {
+  const hop = 0.001 / tape;
+  const level = envelope(take, hop, from, to, aboveHz * tape);
   let top = 0;
   for (let i = 0; i < level.length; i++) if (level[i] > top) top = level[i];
   const times: number[] = [];

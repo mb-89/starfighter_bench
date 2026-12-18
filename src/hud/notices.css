@@ -34,6 +34,8 @@
 /* you did it */
 .fi-hint[data-state="done"] { border-color: var(--good); box-shadow: 0 0 calc(var(--u) * 1.2) rgba(125, 255, 184, 0.35); }
 .fi-hint[data-state="done"] .fi-hint-what { color: var(--good); }
+/* queued with the notices (an upright touch screen): centred under the top stack */
+.fi-notices > .fi-hint { align-self: center; margin: calc(var(--u) * 0.75) 0 0; }
 
 /* ── time control: chips under the clock ── */
 .fi-time { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: calc(var(--u) * 0.8); --k: calc(var(--u) * 1.5); }
@@ -63,12 +65,14 @@
 }
 
 /* ── toasts ── */
-.fi-toasts { display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--u) * 0.6); }
+.fi-toasts { flex: none; width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--u) * 0.6); }
 .fi-toast {
   position: relative;
+  flex: none;
+  box-sizing: border-box;
   overflow: hidden;
   min-width: calc(var(--u) * 14);
-  max-width: calc(var(--u) * 30);
+  max-width: 100%;
   padding: calc(var(--u) * 0.75) calc(var(--u) * 1.1) calc(var(--u) * 0.85) calc(var(--u) * 1);
   background: var(--plate);
   border-left: calc(var(--hair) * 2.5) solid currentColor;
@@ -112,6 +116,12 @@
 @keyframes fi-toast-sweep { to { transform: translateX(100%); } }
 @keyframes fi-toast-new { from { color: #fff; text-shadow: 0 0 calc(var(--u) * 0.9) rgba(125, 255, 184, 0.95); } }
 
+@media (max-aspect-ratio: 5/4) {
+  .fi-toasts:not(:empty) { margin-top: calc(var(--u) * 0.75); }
+  /* a hint keeps to the width it has: the note drops to a second row */
+  .fi-hint { box-sizing: border-box; max-width: 100%; flex-wrap: wrap; justify-content: center; row-gap: calc(var(--u) * 0.6); }
+  .fi-hint-note { flex: 0 0 100%; padding-left: 0; border-left: 0; text-align: center; }
+}
 @media (max-aspect-ratio: 3/4) {
   .fi-stats { white-space: normal; text-align: center; line-height: 1.5; }
 }

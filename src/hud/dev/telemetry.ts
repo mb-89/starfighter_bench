@@ -47,7 +47,7 @@ const WORDING: ((q: number) => string)[] = [
   (q) => `SPOOL ${String(q).padStart(3)}%`,
   (q) => `HEAT ${String(q).padStart(3)}%`,
   (q) => `${(q / 10).toFixed(1).padStart(4)} ms`,
-  (q) => `worst ${(q / 10).toFixed(1)}`,
+  (q) => `worst ${q < 1000 ? (q / 10).toFixed(1) : Math.round(q / 10)}`, // (a hitch of 100 ms or more in whole milliseconds: it stays clear of the key to the bars)
   (q) => `${String(q).padStart(3)} fps`,
   (q) => `${(q / 100).toFixed(2)} steps/frame`,
   (q) => `SIM ${q} Hz`,
@@ -74,7 +74,7 @@ const TANK_LO = -0.06, TANK_HI = 1.06; // the tank and the gatling run 0..1, wit
 const HEAT_LO = -0.04, HEAT_HI = 1.12;
 const BAR_PITCH = 3; // pixels per frame bar: two of bar, one of gap
 const FULL_STEPS = 4; // the frame-time scale: a frame as long as this many sim steps fills the strip
-const READOUT_EVERY = 100_000; // microseconds between re-wordings of the numbers (counted whole: a fraction kept from frame to frame is a new heap number every frame)
+const READOUT_EVERY = 100000; // microseconds between re-wordings of the numbers (counted whole: a fraction kept from frame to frame is a new heap number every frame)
 
 interface Inks { ink: string; primary: string; dim: string; warn: string; danger: string; line: string; }
 

@@ -85,13 +85,13 @@ export function combatCues(stage: Stage): CombatCues {
         fx.glint(x, y, z, 1.7, COLD, 0.1, 6, anchor, true, v);
         return;
       }
-      const mine = ev.by === "gatling" || ev.by === "deflect"; // a round of yours struck: the rest are blasts washing over it
-      chips.count = mine ? 6 : 9;
+      const direct = ev.by === "gatling" || ev.by === "deflect"; // a round of yours struck: the rest are blasts washing over it
+      chips.count = direct ? 6 : 9;
       chips.color = ev.by === "deflect" ? PAL.deflected : PAL.tracer;
       chips.inherit = v;
       chips.anchor = anchor;
       fx.sparks(x, y, z, chips);
-      fx.glint(x, y, z, mine ? 1.5 : 2.6, PAL.fireCore, 0.07, 6, anchor, false, v);
+      fx.glint(x, y, z, direct ? 1.5 : 2.6, PAL.fireCore, 0.07, 6, anchor, false, v);
     },
 
     kill(ev) {

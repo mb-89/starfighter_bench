@@ -6,6 +6,8 @@
 /* the buttons carry the weapon and thruster state, so the corner clusters make room */
 .fi[data-device="touch"].is-flying .fi-bl,
 .fi[data-device="touch"].is-flying .fi-br { display: none; }
+/* … and the notices stop above the stick */
+.fi[data-device="touch"].is-flying { --notice-floor: calc(var(--u) * 19.5); }
 
 .fi-pad-stick {
   position: absolute;
@@ -91,4 +93,10 @@
     gap: calc(var(--u) * 0.8);
   }
   .fi-pad-btn { font-size: calc(var(--u) * 0.72); letter-spacing: 0.04em; }
+}
+
+/* held upright there is no room between the stick and the buttons: the stats
+   line stays home (hints.ts moves the hint up under the top stack) */
+@media (max-aspect-ratio: 1/1) {
+  .fi[data-device="touch"].is-flying .fi-stats { display: none; }
 }

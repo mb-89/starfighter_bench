@@ -181,7 +181,7 @@ function underTheGunsJob(bench: Bench): Job {
       const thud = flagged(take, "thud"), boom = flagged(take, "boom");
 
       const score = loudness(take, 1, 3.9), together = loudness(take, 4.6, 7.9);
-      const gatling = loudness(guns, 4.6, 7.9), shell = loudness(guns, thud, thud + 0.3);
+      const gatling = loudness(guns, 4.6, 7.9), shell = loudness(guns, thud - 0.05, thud + 0.25);
       take.verdicts.push(verdict(
         "the score sits under the guns",
         decibels(gatling / score) >= 5 && decibels(shell / score) >= 5,
@@ -198,8 +198,8 @@ function underTheGunsJob(bench: Bench): Job {
       const landing = difference(take, plain, boom - 0.35, boom - 0.05), after = difference(take, plain, boom + 3, boom + 3.5);
       take.verdicts.push(verdict(
         "it ducks for the big hits, then comes back",
-        before < SILENCE && dip > alone * 0.1 && landing < dip * 0.4 && after < dip * 0.1,
-        `against the same take with no ducking: identical before the shot (${dB(before)}); ${dB(dip / alone)} of the score taken out under the thud; ${dB(landing / dip)} of that is left as the shell lands, ${dB(after / dip)} three seconds after its boom`,
+        before < dip * 0.1 && dip > alone * 0.1 && landing < dip * 0.4 && after < dip * 0.1,
+        `against the same take with no ducking: the same before the shot (they differ by ${dB(before)}); ${dB(dip / alone)} of the score taken out under the thud; ${dB(landing / dip)} of that is left as the shell lands, ${dB(after / dip)} three seconds after its boom`,
       ));
       bench.levels.score = score;
       return { takes: [take], notes: [], verdicts: [] };

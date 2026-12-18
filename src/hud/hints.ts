@@ -5,6 +5,10 @@
 // do the thing (then confirms it with a tick of mint and steps aside), and
 // gives up quietly after T.hudHintTime. The autopilot doing it does not count,
 // and a pilot who is already doing it is not told to.
+//
+// Its place is above the key strip — except on a touch screen held upright,
+// where the stick and the buttons leave no room there: then it queues with the
+// notices, under the top stack.
 import "./notices.css";
 import type { GameEvent, GameEventKind, World } from "../world.ts";
 import type { FrameView } from "../loop.ts";
@@ -61,6 +65,7 @@ export function createHints(slots: Slots, env: HudEnv): Instrument {
   let autopilot = false;
   /** On a touch screen the on-screen button already carries this hint's word ("HOLD [BOOST]"). */
   let namedByButton = false;
+  let upright = false;
 
   return {
     name: "hints",
@@ -91,6 +96,12 @@ export function createHints(slots: Slots, env: HudEnv): Instrument {
     frame(view: FrameView) {
       autopilot = view.autopilot;
       if (!env.flying) return;
+      const squeezed = view.meta.device === "touch" && env.width <= env.height;
+      if (squeezed !== upright) {
+        upright = squeezed;
+        if (upright) slots.notices.prepend(root);
+        else slots.bottomCentre.prepend(root);
+      }
       const now = view.simTime;
       const age = now - shownAt;
       if (current && doneAt === NEVER && !autopilot && current.doing?.(view.w)) doneAt = view.w.time;

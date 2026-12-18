@@ -74,7 +74,7 @@ export function createGatling(mixer: Mixer, voices: Voices): Gatling {
   const heats = new Float32Array(ROUNDS_A_FRAME); // the rounds this frame brought, oldest first
   let brought = 0;
   let beatSim = -Infinity, beatWhen = 0; // the newest round on the beat: when the sim fired it, and where that sits on the audio clock
-  let lastGrain = 0; // audio time of the newest grain
+  let lastGrain = -Infinity; // audio time of the newest grain
   let rounds = 0; // rounds in the burst so far
   let lastSpool = 0;
   let coolAt = 0, dryAt = 0; // sim times of the next cooling tick and the next dry click

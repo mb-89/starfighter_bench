@@ -27,13 +27,16 @@
 }
 /* the words keep a band of dusk behind them: the frigate dies in a white-out, and this is when they must read */
 .fi-banner-text {
-  padding: calc(var(--u) * 0.5) calc(var(--u) * 3) calc(var(--u) * 0.7);
+  box-sizing: border-box;
+  max-width: 100vw;
+  padding: calc(var(--u) * 0.5) min(calc(var(--u) * 3), 4vw) calc(var(--u) * 0.7);
   text-align: center;
   background: radial-gradient(closest-side, rgba(3, 6, 12, 0.5), rgba(3, 6, 12, 0.32) 60%, rgba(3, 6, 12, 0));
   will-change: transform;
 }
+/* the longest name the sortie announces (FRIGATE DESTROYED) still fits an upright phone */
 .fi-banner-name {
-  font: 900 calc(var(--u) * 4.6) / 1 var(--display);
+  font: 900 min(calc(var(--u) * 4.6), 10.2vw) / 1 var(--display);
   letter-spacing: 0.09em;
   text-indent: 0.09em;
   text-transform: uppercase;
@@ -170,3 +173,13 @@
 .fi-boss-go[data-dir="down"] > i { display: block; clip-path: polygon(0 0, 100% 0, 50% 100%); }
 .fi-boss-go[data-dir="left"] > i { display: block; clip-path: polygon(0 50%, 100% 0, 100% 100%); }
 .fi-boss-go[data-dir="right"] > i { display: block; order: 1; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+
+/* ── an upright phone: long lines break instead of running off the glass ── */
+@media (max-aspect-ratio: 3/4) {
+  .fi-banner { gap: 0; }
+  .fi-banner-rule { display: none; }
+  .fi-banner-sub, .fi-alarm-sub { white-space: normal; line-height: 1.5; text-wrap: balance; }
+  .fi-alarm-sub { padding: 0 calc(var(--u) * 1.5); letter-spacing: 0.2em; text-indent: 0.2em; }
+  .fi-boss-call { box-sizing: border-box; max-width: 100%; flex-wrap: wrap; justify-content: center; gap: calc(var(--u) * 0.45) calc(var(--u) * 1.2); }
+  .fi-boss-go { margin-left: 0; }
+}

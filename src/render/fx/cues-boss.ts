@@ -15,7 +15,8 @@
 //            `blast` events); here is what they lead up to — a whiteout, a chain
 //            of detonations down the hull, a ring across the whole sky, pieces
 //            of it coming past you, and a rumble that takes its time
-//   ESCAPE   if you could not crack it: the same flash, going away
+//   ESCAPE   if you could not crack it: the jump again, going away — a blink on
+//            the lens this time, not a whiteout
 //
 // What lasts (motes, crackle, gas, stumps) is read off the world every frame, so
 // it is there again after a rewind or a rebuilt renderer.
@@ -219,7 +220,7 @@ export function bossCues(stage: Stage): BossCues {
       fx.glint(last.x, last.y, last.z, 50, 0xffffff, 0.3, 9, RAIL, false, undefined, 0, 1);
       fx.glint(last.x, last.y, last.z, 110, PAL.enemyGlow2, 0.7, 3, RAIL, false, undefined, 0, 1);
       fx.wave(last.x, last.y, last.z, 200, PAL.enemyGlow2, 1, 2.5, RAIL, undefined, 0, 1);
-      stage.flash(PAL.enemyGlow2, 0.22, 0.5);
+      stage.flash(PAL.enemyGlow2, 0.12, 0.3);
       stage.shake(0.22);
     },
 

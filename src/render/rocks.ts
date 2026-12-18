@@ -120,10 +120,11 @@ export function createRocks(ctx: RenderCtx): Layer {
           vec3 toEye = normalize(vViewPosition);
           vec3 sun = normalize(mat3(viewMatrix) * uSun);
           vec3 ball = normalize(vBall);
-          float limb = 1.0 - clamp(dot(ball, toEye), 0.0, 1.0);
+          // a band a tenth of the rock wide, not a hairline: it has to read on a rock a few pixels across
+          float limb = smoothstep(0.25, 0.9, 1.0 - clamp(dot(ball, toEye), 0.0, 1.0));
           float sunward = smoothstep(-0.6, 0.3, dot(ball, sun)); // a rock right in front of the sun is ringed all the way round
           float facing = smoothstep(-0.1, 0.5, dot(normal, sun));
-          totalEmissiveRadiance += uSunRim * (limb * limb * sunward * (0.45 + 0.55 * facing) + ${RIM_WASH.toFixed(3)} * facing);
+          totalEmissiveRadiance += uSunRim * (limb * sunward * (0.45 + 0.55 * facing) + ${RIM_WASH.toFixed(3)} * facing);
           if (vRock.x > 0.004) {
             float width = 0.05 + 0.3 * vRock.x;
             float crack = 1.0 - smoothstep(0.0, width, abs(veins(vGrain * 2.1 + vRock.y * 37.0)));

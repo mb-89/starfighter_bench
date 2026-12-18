@@ -116,7 +116,7 @@ export interface Enemy {
   phase: number; // generic phase accumulator (weaving)
   seed: number; // per-enemy random constant 0..1
   anchor: Vec3; // formation anchor / base position
-  slot: Vec2; // offset inside the formation
+  slot: Vec2; // offset inside the formation (frigate lid plates: y = +1 / -1, the lid they ride)
   fireCd: number; // seconds until the next shot
   burst: number; // shots left in the current burst
   fuse: number; // >0 = armed, counting down to self-detonation (mines); 0 = unarmed

@@ -134,6 +134,7 @@ export function aoe(w: World, x: number, y: number, z: number, radius: number, d
     if (!e.alive) continue;
     const d = Math.hypot(e.pos.x - x, e.pos.y - y, e.pos.z - z) - e.radius;
     if (d > radius) continue;
+    if (e.kind === "hull") continue; // armour plating shrugs a blast off: the burst itself is the show
     if (e.kind === "mine" && by === "blast") {
       if (e.fuse <= 0) e.fuse = 0.06 + rand(w) * 0.14; // ripple
       continue;

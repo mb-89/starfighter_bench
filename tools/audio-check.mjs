@@ -151,6 +151,7 @@ async function bench() {
           if (!v.ok) fail(where, `${v.rule} — ${v.detail}`);
         }
       };
+      if (result.takes.length === 0) say(`  ${job.name}`);
       for (const take of result.takes) {
         const r = take.reading;
         writeFileSync(join(out, `${take.name}.png`), Buffer.from(take.png, "base64"));
