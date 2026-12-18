@@ -88,16 +88,20 @@ export const artyLaunch: Recipe = (k, v) => {
   // the sub drop: felt before it is heard
   const sub = k.buf(1.3);
   k.sine(sub, glide(122, 37, 0.17), perc(0.002, 0.3));
-  k.sine(sub, glide(244, 74, 0.17), perc(0.002, 0.11, 0.3));
+  k.sine(sub, glide(244, 74, 0.17), perc(0.002, 0.14, 0.55));
   k.mix(o, k.lowpass(k.drive(sub, 1.7), 260), 1);
-  // the punch, and the crack on top
-  k.mix(o, thump(k, 270, 84, 0.045, 0.04, 2), 0.9);
-  k.mix(o, air(k, 0.12, perc(0.0002, 0.018), "bandpass", 3200, 0.7), 1.4);
-  k.mix(o, air(k, 0.5, perc(0.001, 0.085), "lowpass", glide(4200, 420, 0.14)), 1.2);
+  // …and its growl: the same drop driven hard, kept where a small speaker can still say it
+  const growl = k.buf(0.6);
+  k.sine(growl, glide(122, 37, 0.17), perc(0.002, 0.16));
+  k.mix(o, k.filter(k.drive(growl, 6), "bandpass", 330, 0.8), 0.75);
+  // the punch, the crack on top, and the report rolling off after it
+  k.mix(o, thump(k, 270, 84, 0.045, 0.04, 2), 1.2);
+  k.mix(o, air(k, 0.12, perc(0.0002, 0.018), "bandpass", 3200, 0.7), 2.0);
+  k.mix(o, air(k, 0.7, perc(0.001, 0.15), "lowpass", glide(4200, 420, 0.2)), 2.0);
   // the action: the recoil slide, then the breech dropping open for the casing
   const tune = v === 0 ? 1 : 0.94;
-  k.modes(o, ACTION, 0.2, 0.085, tune);
-  k.modes(o, ACTION, 0.16, 0.15, tune * 0.8);
+  k.modes(o, ACTION, 0.28, 0.085, tune);
+  k.modes(o, ACTION, 0.22, 0.15, tune * 0.8);
   k.mix(o, air(k, 0.14, swell(0.12, 0.4), "bandpass", glide(1100, 2700, 0.12), 2.5), 0.25, 0.09);
   // the floor it shakes
   const floor = k.buf(1.2);

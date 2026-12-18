@@ -282,7 +282,7 @@ export const TUNING = {
   // ── Audio ──
   masterVolume: 0.8,
   sfxVolume: 1.0,
-  musicVolume: 0.35,
+  musicVolume: 0.32,
   weaponVolume: 1.0, // your guns: gatling, artillery launch, rockets
   pingVolume: 1.0, // the artillery casing ping — the signature sound
   blastVolume: 1.0, // explosions, kills, hits

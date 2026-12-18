@@ -4,7 +4,12 @@
 // of the middle: the name and the pitch up top, the control table for the
 // device in your hands along the bottom, and one instruction between them.
 // Touch another device and the table redraws itself for that one.
+//
+// A phone shows this card before anyone has touched anything, while the input
+// layer still assumes a keyboard. So where the main pointer is a finger, the
+// untouched card speaks touch from the first frame.
 import "./cards.css";
+import type { InputMeta } from "../input.ts";
 import type { FrameView } from "../loop.ts";
 import type { HudEnv, Instrument } from "./layout.ts";
 import { h, shownWriter, textWriter } from "./dom.ts";
@@ -40,13 +45,21 @@ export function createTitleCard(slot: HTMLElement, _env: HudEnv): Instrument {
   const blocked = foot.appendChild(h("div", "fi-title-blocked", "GAMEPAD BLOCKED IN THIS FRAME — open the game in its own tab to fly with a controller"));
   const showBlocked = shownWriter(blocked, false);
 
+  const fingerFirst = typeof window.matchMedia === "function" && window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+  let asTouch: InputMeta | null = null;
+
   return {
     name: "title card",
     frame(view: FrameView) {
       const on = view.w.mission.mode === "title";
       setShown(on);
       if (!on) return;
-      const meta = view.meta;
+      let meta = view.meta;
+      if (fingerFirst && meta.device === "keyboard" && !meta.gamepadConnected) {
+        asTouch = Object.assign(asTouch ?? { ...meta }, meta);
+        asTouch.device = "touch";
+        meta = asTouch;
+      }
       setPress(meta.device === "touch" ? "TAP ANYWHERE" : "PRESS ANY BUTTON");
       setDevice(
         meta.device === "gamepad" ? "GAMEPAD LIVE"

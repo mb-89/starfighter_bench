@@ -132,6 +132,8 @@
 .fi-pause-keys { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--u) * 0.55) calc(var(--u) * 1.4); --k: calc(var(--u) * 1.55); }
 .fi-pause-key { display: flex; align-items: center; gap: calc(var(--u) * 0.35); }
 .fi-pause-key .fi-label { margin-left: calc(var(--u) * 0.25); color: var(--primary); }
+/* a touch screen has the PAUSE button and no keys: only RESUME is listed */
+.fi-pause-keys.is-keyless > .fi-pause-key:not(:first-child) { display: none; }
 
 /* ── debrief ── */
 .fi-debrief {

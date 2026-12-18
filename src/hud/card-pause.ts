@@ -4,11 +4,12 @@
 // walk it one 120 Hz tick at a time — forward, or back along the flight tape.
 // So the card is a strip under the clock, never a curtain over the middle: the
 // word, the tick counter (it kicks "+1" each time a single step runs), where
-// "now" sits on the tape, and the keys that matter while frozen.
+// "now" sits on the tape, and the keys that matter while frozen. On a touch
+// screen that is the PAUSE button alone: the rest are keys it does not have.
 import "./cards.css";
 import type { FrameView } from "../loop.ts";
 import type { HudEnv, Instrument } from "./layout.ts";
-import { h, attrWriter, numberWriter, opacityWriter, shownWriter, slideWriter, textWriter } from "./dom.ts";
+import { h, attrWriter, classWriter, numberWriter, opacityWriter, shownWriter, slideWriter, textWriter } from "./dom.ts";
 import { createGlyph, createKeycap, type Keycap } from "./glyphs.ts";
 
 const LEGEND: { label: string; codes: string[] }[] = [
@@ -42,6 +43,7 @@ export function createPauseCard(slot: HTMLElement, _env: HudEnv): Instrument {
   const setBehindTone = attrWriter(behind, "data-tone");
 
   const legend = root.appendChild(h("div", "fi-pause-keys"));
+  const setKeyless = classWriter(legend, "is-keyless");
   const resume = createGlyph("pause");
   const first = legend.appendChild(h("span", "fi-pause-key"));
   first.append(resume.el, h("span", "fi-label", "RESUME"));
@@ -85,6 +87,7 @@ export function createPauseCard(slot: HTMLElement, _env: HudEnv): Instrument {
       }
 
       resume.update(view.meta);
+      setKeyless(view.meta.device === "touch");
       if (++relabel >= 120) {
         relabel = 0;
         for (const cap of keycaps) cap.refresh();

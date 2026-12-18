@@ -33,10 +33,13 @@ function heightOf(take: Take, from: number, to: number, lowHz: number, highHz: n
   return all > 0 ? weighted / all : 0;
 }
 
-/** The sharpest onset in a stretch: the moment the level jumps the most within a few milliseconds. */
+/**
+ * The sharpest onset in a stretch: the moment the level jumps the most within a few
+ * milliseconds. Heard above 2 kHz, where a bass note's own swing cannot pass for a jump.
+ */
 function sharpest(take: Take, from: number, to: number): number {
   const hop = 0.002;
-  const level = envelope(take, hop, from, to);
+  const level = envelope(take, hop, from, to, 2000);
   let at = 3;
   for (let i = 3; i < level.length; i++) if (level[i] - level[i - 3] > level[at] - level[at - 3]) at = i;
   return from + at * hop;

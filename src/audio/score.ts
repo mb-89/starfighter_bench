@@ -31,7 +31,7 @@ const SOFT_HIT = 0.45; // an "o" against an "x"
 // the desk
 const PAD_LEVEL = 0.05;
 const BASS_LEVEL = 0.26;
-const ARP_LEVEL = 0.13;
+const ARP_LEVEL = 0.11;
 const LEAD_LEVEL = 0.12;
 const DRONE_LEVEL = 0.028;
 

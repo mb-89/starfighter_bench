@@ -40,7 +40,7 @@ function stepFor(span: number, whole: boolean): number {
 }
 
 // A whole number under one of these names is a count, not a quantity.
-const COUNT_NAME = /(Hp|Max|Burst|Step|Mult|Count)$/;
+const COUNT_NAME = /(Hp|Max|Burst|Step|Mult|Count|Fan|Cap)$/;
 
 /**
  * The slider a number gets, from the value written in the file: zero to a round

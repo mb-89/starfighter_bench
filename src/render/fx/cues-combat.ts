@@ -32,7 +32,6 @@ export interface CombatCues {
 }
 
 const COLD = PAL.star; // the colour of "no damage"
-const MINE_HEART = 0xf2e6ff;
 /** How big the glint of arrival is, by who arrived (0 = arrives unannounced: the frigate's own parts). */
 const ARRIVAL: Record<EnemyKind, number> = { dart: 8, striker: 13, mine: 6, gunship: 20, turret: 0, core: 0, hull: 0 };
 
@@ -46,7 +45,7 @@ export function combatCues(stage: Stage): CombatCues {
   // ── recipes ──
   const chips: BurstPlus = { count: 6, speed: 42, jitter: 0.75, dir: TOWARD_YOU, cone: 1.15, life: 0.22, size: 0.16, grow: 0.3, color: PAL.tracer, fade: PAL.enemyGlow, glow: 8, drag: 2.5, stretch: 0.045 };
   const ricochet: BurstPlus = { count: 4, speed: 105, jitter: 0.5, dir: TOWARD_YOU, cone: 1.35, life: 0.11, size: 0.15, grow: 0.4, color: 0xffffff, fade: COLD, glow: 9, stretch: 0.075 };
-  const arcs: BurstPlus = { count: 26, speed: 60, jitter: 0.8, life: 0.42, size: 0.24, grow: 0.3, color: MINE_HEART, fade: PAL.enemyGlow2, glow: 9, drag: 2.2, stretch: 0.06 };
+  const arcs: BurstPlus = { count: 26, speed: 60, jitter: 0.8, life: 0.42, size: 0.24, grow: 0.3, color: PAL.mineHeart, fade: PAL.enemyGlow2, glow: 9, drag: 2.2, stretch: 0.06 };
   const grit: BurstPlus = { count: 4, speed: 20, jitter: 0.7, dir: TOWARD_YOU, cone: 1.2, life: 0.3, size: 0.14, grow: 0.3, color: PAL.rockHot, fade: PAL.ember, glow: 5, drag: 2, stretch: 0.05 };
   const dust: BurstPlus = { count: 1, speed: 3, jitter: 0.6, life: 0.9, size: 1, grow: 2.6, color: PAL.rock, fade: PAL.rockDark, opacity: 0.45, fadeIn: 0.08, drag: 1.6, spread: 0 };
 
@@ -174,7 +173,7 @@ export function combatCues(stage: Stage): CombatCues {
       const v = stage.velocityAt(x, y, z);
       fx.explosion(x, y, z, radius * 0.42, PAL.enemyGlow2, v, false, radius);
       fx.glint(x, y, z, radius * 0.9, PAL.enemyGlow2, 0.3, 3.2, WORLD, false, v);
-      fx.glint(x, y, z, radius * 0.5, MINE_HEART, 0.16, 8, WORLD, false, v);
+      fx.glint(x, y, z, radius * 0.5, PAL.mineHeart, 0.16, 8, WORLD, false, v);
       arcs.inherit = v;
       fx.sparks(x, y, z, arcs);
       const near = stage.near(x, y, z, radius, 150);

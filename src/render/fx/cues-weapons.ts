@@ -34,8 +34,6 @@ export interface WeaponCues extends Sustained {
   rocketImpact: Cue<"rocketImpact">;
 }
 
-const STEAM = 0xe6edf2; // vapour off hot metal
-const GUNSMOKE = 0xa8998a; // propellant smoke, still warm from the flash
 const SMOULDER_RATE = 26; // wisps per second off an overheated gun
 const BARREL_SMOKE_FROM = 0.55; // gatling heat at which the barrels start to smoke
 const CASING_SPEED = 8.5; // how hard the breech throws the casing clear (u/s)
@@ -59,17 +57,17 @@ export function weaponCues(stage: Stage): WeaponCues {
   // ── recipes (rescaled per shot: a round allocates nothing) ──
   const tongue: BurstPlus = { count: 3, speed: 110, jitter: 0.55, dir: nose, cone: 0.14, life: 0.07, size: 0.3, grow: 0.3, color: PAL.tracer, fade: PAL.tracerHot, glow: 9, stretch: 0.03, anchor: SHIP };
   const wisp: BurstPlus = { count: 1, speed: 1.6, life: 0.55, size: 0.45, grow: 3.4, color: PAL.smoke, fade: PAL.rocketSmoke, opacity: 0.4, drag: 2.4, inherit: thrown, anchor: WORLD };
-  const gout: BurstPlus = { count: 14, speed: 10, jitter: 0.7, dir: nose, cone: 1.25, life: 0.7, size: 0.75, grow: 4, color: STEAM, fade: PAL.rocketSmoke, opacity: 0.55, fadeIn: 0.1, drag: 2.6, inherit: thrown, stagger: 0.32, anchor: WORLD };
+  const gout: BurstPlus = { count: 14, speed: 10, jitter: 0.7, dir: nose, cone: 1.25, life: 0.7, size: 0.75, grow: 4, color: PAL.steam, fade: PAL.rocketSmoke, opacity: 0.55, fadeIn: 0.1, drag: 2.6, inherit: thrown, stagger: 0.32, anchor: WORLD };
   const spatter: BurstPlus = { count: 12, speed: 26, jitter: 0.7, dir: nose, cone: 1.4, life: 0.32, size: 0.13, grow: 0.3, color: PAL.tracerHot, fade: PAL.ember, glow: 7, drag: 2, stretch: 0.05, anchor: SHIP };
 
   const bore: BurstPlus = { count: 20, speed: 170, jitter: 0.6, dir: nose, cone: 0.17, life: 0.17, size: 0.36, grow: 0.3, color: PAL.fireCore, fade: PAL.shell, glow: 10, drag: 3, stretch: 0.045, anchor: SHIP };
   const brake: BurstPlus = { count: 8, speed: 46, jitter: 0.5, dir: aside, cone: 0.22, life: 0.13, size: 0.42, grow: 0.3, color: PAL.fireCore, fade: PAL.fireDeep, glow: 9, drag: 5, stretch: 0.05, anchor: SHIP };
-  const gunsmoke: BurstPlus = { count: 9, speed: 16, jitter: 0.7, dir: nose, cone: 0.7, life: 0.6, size: 1.1, grow: 3.4, color: GUNSMOKE, fade: PAL.smoke, opacity: 0.34, fadeIn: 0.05, drag: 3, inherit: thrown, anchor: WORLD };
-  const breech: BurstPlus = { count: 5, speed: 3.5, life: 0.5, size: 0.4, grow: 3.2, color: STEAM, fade: PAL.rocketSmoke, opacity: 0.32, drag: 2, inherit: thrown, anchor: WORLD };
+  const gunsmoke: BurstPlus = { count: 9, speed: 16, jitter: 0.7, dir: nose, cone: 0.7, life: 0.6, size: 1.1, grow: 3.4, color: PAL.gunSmoke, fade: PAL.smoke, opacity: 0.34, fadeIn: 0.05, drag: 3, inherit: thrown, anchor: WORLD };
+  const breech: BurstPlus = { count: 5, speed: 3.5, life: 0.5, size: 0.4, grow: 3.2, color: PAL.steam, fade: PAL.rocketSmoke, opacity: 0.32, drag: 2, inherit: thrown, anchor: WORLD };
   const shower: BurstPlus = { count: 34, speed: 46, jitter: 0.8, life: 0.95, size: 0.2, grow: 0.3, color: PAL.fire, fade: PAL.ember, glow: 7, drag: 1.7, stretch: 0.06, anchor: WORLD };
 
   const clamps: BurstPlus = { count: 7, speed: 20, jitter: 0.7, dir: aside, cone: 0.9, life: 0.2, size: 0.11, grow: 0.3, color: PAL.fireCore, fade: PAL.rocketFlame, glow: 7, stretch: 0.05, anchor: SHIP };
-  const railPuff: BurstPlus = { count: 4, speed: 5, life: 0.45, size: 0.5, grow: 3, color: STEAM, fade: PAL.rocketSmoke, opacity: 0.35, drag: 2, inherit: thrown, anchor: WORLD };
+  const railPuff: BurstPlus = { count: 4, speed: 5, life: 0.45, size: 0.5, grow: 3, color: PAL.steam, fade: PAL.rocketSmoke, opacity: 0.35, drag: 2, inherit: thrown, anchor: WORLD };
   const backblast: BurstPlus = { count: 16, speed: 70, jitter: 0.7, dir: { x: 0, y: 0, z: -1 }, cone: 0.42, life: 0.2, size: 0.2, grow: 0.3, color: PAL.fireCore, fade: PAL.rocketFlame, glow: 9, drag: 2, stretch: 0.05, anchor: RAIL };
   const cough: BurstPlus = { count: 7, speed: 9, jitter: 0.6, life: 0.7, size: 1.0, grow: 3.4, color: PAL.rocketFlame, fade: PAL.rocketSmoke, opacity: 0.5, drag: 2.4, anchor: WORLD };
   const needles: BurstPlus = { count: 40, speed: 80, jitter: 0.75, life: 0.3, size: 0.2, grow: 0.3, color: PAL.fireCore, fade: PAL.fire, glow: 11, drag: 1.2, stretch: 0.05, anchor: WORLD };

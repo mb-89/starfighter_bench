@@ -219,6 +219,27 @@ export function band(take: Take, from: number, to: number, lowHz: number, highHz
 export const loudness = (take: Take, from = 0, to = Infinity): number => measure(take, from, to).loud;
 
 /**
+ * How loud the LOUDEST MOMENT of a stretch sounds, on the same scale: the highest
+ * reading of a sound-level meter set to FAST — an eighth of a second of the ear's
+ * memory. This is how a single strike is weighed (a thud, a boom): an average
+ * over any longer stretch dilutes it with the quiet around it. A steady sound
+ * reads the same either way.
+ */
+export function loudest(take: Take, from = 0, to = Infinity): number {
+  const size = 16384, hop = 1024; // a Hann frame this long weighs about an eighth of a second
+  const [a, b] = span(take, from, to);
+  const mid = midOf(take), frame = new Float32Array(size / 2), hzPerBin = take.rate / size;
+  let top = 0;
+  for (let centre = a; centre <= b; centre += hop) {
+    spectrum(mid, centre, size, frame);
+    let heard = 0;
+    for (let k = 1; k < frame.length; k++) heard += frame[k] * frame[k] * earGain(k * hzPerBin);
+    if (heard > top) top = heard;
+  }
+  return Math.sqrt(top / 1.5);
+}
+
+/**
  * The strongest steady tone in a stretch, looking only between `lowHz` and
  * `highHz`: its frequency, and the share of the energy in that range that lies
  * within 3 % of it (1 = a pure note). `size` is the analysis frame in samples: a

@@ -46,7 +46,6 @@ const GAS = 34; // licks of hot gas per second out of the aperture just after th
 const STUMP_FIRE = 7; // flames per second off each dead turret
 const BLEED = 60; // sparks per second out of the breached core
 const FINALE = 2.6; // seconds the rumble takes to die away after the hull goes
-const HOT_GAS = 0xffb7cf; // the steam off it: the lance's colour, cooling
 const TAU = Math.PI * 2;
 
 export function bossCues(stage: Stage): BossCues {
@@ -63,7 +62,7 @@ export function bossCues(stage: Stage): BossCues {
   const gathering: BurstPlus = { count: 1, speed: 50, jitter: 0.3, dir: TOWARD_YOU, cone: 1.35, life: 0.42, size: 1.5, grow: 0.3, color: PAL.core, fade: PAL.fireCore, glow: 7, spread: 20, inward: true, stretch: 0.13, inherit: drift, anchor: RAIL, pierce: 0.6 };
   const discharge: BurstPlus = { count: 46, speed: 150, jitter: 0.75, dir: TOWARD_YOU, cone: 0.55, life: 0.42, size: 0.7, grow: 0.3, color: PAL.fireCore, fade: PAL.beam, glow: 9, drag: 1.6, stretch: 0.06, inherit: drift, anchor: RAIL, pierce: 0.5 };
   const spit: BurstPlus = { count: 1, speed: 30, jitter: 0.6, life: 0.24, size: 0.22, grow: 0.3, color: PAL.fireCore, fade: PAL.beam, glow: 8, drag: 2, stretch: 0.05, anchor: RAIL };
-  const steam: BurstPlus = { count: 1, speed: 20, jitter: 0.6, dir: TOWARD_YOU, cone: 1.15, life: 1.2, size: 3, grow: 3, color: HOT_GAS, fade: stage.blend(HOT_GAS, PAL.smoke, 0.5), opacity: 0.7, fadeIn: 0.1, drag: 1.7, spread: 3.5, inherit: drift, anchor: RAIL };
+  const steam: BurstPlus = { count: 1, speed: 20, jitter: 0.6, dir: TOWARD_YOU, cone: 1.15, life: 1.2, size: 3, grow: 3, color: PAL.ventGas, fade: stage.blend(PAL.ventGas, PAL.smoke, 0.5), opacity: 0.7, fadeIn: 0.1, drag: 1.7, spread: 3.5, inherit: drift, anchor: RAIL };
   const drips: BurstPlus = { count: 1, speed: 34, jitter: 0.7, dir: TOWARD_YOU, cone: 1.2, life: 0.55, size: 0.6, grow: 0.3, color: PAL.fireCore, fade: PAL.core, glow: 8, drag: 1.4, stretch: 0.06, inherit: drift, anchor: RAIL, pierce: 0.4 };
   const stumpSmoke: BurstPlus = { count: 1, speed: 2.5, jitter: 0.6, life: 1.6, size: 2.6, grow: 3, color: PAL.fireDeep, fade: PAL.smoke, opacity: 0.6, fadeIn: 0.12, drag: 0.8, spread: 1.2, inherit: plume, anchor: RAIL };
   const stumpSparks: BurstPlus = { count: 2, speed: 22, jitter: 0.7, dir: TOWARD_YOU, cone: 1.3, life: 0.6, size: 0.5, grow: 0.3, color: PAL.fireCore, fade: PAL.fire, glow: 8, drag: 1.2, stretch: 0.06, inherit: drift, anchor: RAIL, pierce: 0.3 };

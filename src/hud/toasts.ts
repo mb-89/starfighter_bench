@@ -18,12 +18,13 @@ export interface Toasts extends Instrument {
 }
 
 const MAX_VISIBLE = 4;
+const MAX_NARROW = 2; // a narrow window queues them under the top stack, over the fight: two is plenty there
 const EXIT = 0.3; // seconds the leave transition takes
 const DIFF = /^(\S+)\s{2,}(.+) → (.+)$/; // "key  old → new", as main.ts writes a tuning change
 
 interface Toast { el: HTMLElement; age: number; life: number; leaving: boolean; }
 
-export function createToasts(slots: Slots, _env: HudEnv): Toasts {
+export function createToasts(slots: Slots, env: HudEnv): Toasts {
   const root = slots.notices.appendChild(h("div", "fi-toasts"));
   const live: Toast[] = [];
   let lifeTime = 4.5;
@@ -54,7 +55,8 @@ export function createToasts(slots: Slots, _env: HudEnv): Toasts {
       root.appendChild(el);
       live.push({ el, age: 0, life, leaving: false });
       // the oldest give way when the stack is full
-      for (let i = 0; i < live.length - MAX_VISIBLE; i++) leave(live[i]);
+      const room = env.width * 4 <= env.height * 5 ? MAX_NARROW : MAX_VISIBLE;
+      for (let i = 0; i < live.length - room; i++) leave(live[i]);
     },
 
     frame(view: FrameView) {

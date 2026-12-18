@@ -18,7 +18,7 @@
 // show the weapon and nothing else.
 // ─────────────────────────────────────────────────────────────────────────────
 import type { Enemy } from "../../world.ts";
-import { band, decibels, loudness, measure, pulse, spacing, strikes, tone, type Take, type Verdict } from "./scope.ts";
+import { band, decibels, loudest, loudness, measure, pulse, spacing, strikes, tone, type Take, type Verdict } from "./scope.ts";
 import { excerpt, flagged, once, sceneJob, verdict, type Bench, type Job, type Scene } from "./stage.ts";
 
 const PING_HZ = 2349.32; // D7: the casing's note (sounds-weapons.ts)
@@ -26,6 +26,7 @@ const LOCK_HZ = 1174.66; // D6: the root of the lock tone
 const WHOLE_TONE = Math.pow(2, 1 / 6);
 const CRACK_ABOVE = 1500; // Hz: where a gatling round's crack and a lock tick live, clear of the motor
 const LEAD = 0.05; // seconds before a strike at which weighing it begins: the analysis frames fade in, and the crack must not be in the fade
+const STRIKE = 0.3; // seconds of a strike that are searched for its loudest moment
 
 const ms = (seconds: number) => `${(seconds * 1000).toFixed(1)} ms`;
 const dB = (ratio: number) => `${decibels(ratio).toFixed(1)} dB`;
@@ -205,7 +206,7 @@ function artillery(bench: Bench): Scene {
       found.push(verdict(
         "the thud is heavy: its energy sits down low",
         launch.low > 0.6 && launch.centroid < 500,
-        `${(launch.low * 100).toFixed(0)} % of it under 250 Hz, centre ${launch.centroid.toFixed(0)} Hz, peak ${dB(launch.peak)}, ${dB(launch.loud)} to the ear`,
+        `${(launch.low * 100).toFixed(0)} % of it under 250 Hz, centre ${launch.centroid.toFixed(0)} Hz, peak ${dB(launch.peak)}; to the ear its loudest moment is at ${dB(loudest(take, thud, thud + STRIKE))}`,
       ));
       found.push(verdict(
         "…then the ping, a beat later",
@@ -226,12 +227,12 @@ function artillery(bench: Bench): Scene {
         `a second later it is still at ${dB(later)}, ${dB(later / struck)} against its strike`,
       ));
       // a strike is weighed from just before it lands, so its crack counts in full
-      const far = measure(take, boom - LEAD, boom + 0.5), close = measure(take, thud - LEAD, thud + 0.5);
-      const farAir = band(take, boom - LEAD, boom + 0.5, 2000, 12000), closeAir = band(take, thud - LEAD, thud + 0.5, 2000, 12000);
+      const far = measure(take, boom - LEAD, boom + 0.5), farAir = band(take, boom - LEAD, boom + 0.5, 2000, 12000), closeAir = band(take, thud - LEAD, thud + 0.5, 2000, 12000);
+      const heavy = loudest(take, thud, thud + STRIKE), distant = loudest(take, boom, boom + STRIKE);
       found.push(verdict(
         "the boom arrives when the shell does, heavy, and further off than the gun",
-        near(boom - thud, T.artilleryShellLife, 0.03) && far.low > 0.5 && far.loud < close.loud && farAir < closeAir * 0.5,
-        `${(boom - thud).toFixed(2)} s after the launch, ${(far.low * 100).toFixed(0)} % under 250 Hz; against the launch it is ${dB(far.loud / close.loud)} to the ear and ${dB(farAir / closeAir)} above 2 kHz, where distance takes the most`,
+        near(boom - thud, T.artilleryShellLife, 0.03) && far.low > 0.5 && distant < heavy && farAir < closeAir * 0.5,
+        `${(boom - thud).toFixed(2)} s after the launch, ${(far.low * 100).toFixed(0)} % under 250 Hz; against the launch it is ${dB(distant / heavy)} to the ear and ${dB(farAir / closeAir)} above 2 kHz, where distance takes the most`,
       ));
       found.push(verdict(
         "a press while it reloads is a dry click, not a shot",
@@ -243,9 +244,9 @@ function artillery(bench: Bench): Scene {
         take.heard.artyReady === 1 && near(flagged(take, "breech") - thud, T.artilleryReloadTime, 0.03),
         `${(flagged(take, "breech") - thud).toFixed(2)} s after the launch`,
       ));
-      bench.levels.thud = loudness(take, thud - LEAD, thud + 0.25);
-      bench.levels.ping = loudness(take, ping - LEAD, ping + 0.45);
-      bench.levels.boom = loudness(take, boom - LEAD, boom + 0.45);
+      bench.levels.thud = heavy;
+      bench.levels.ping = loudest(take, ping, ping + STRIKE);
+      bench.levels.boom = distant;
       return found;
     },
   };

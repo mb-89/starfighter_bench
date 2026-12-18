@@ -15,7 +15,7 @@
 // the engine running, the gatling hammering.
 // ─────────────────────────────────────────────────────────────────────────────
 import type { Tuning } from "../../tuning.ts";
-import { decibels, loudness, measure, tone, type Take, type Verdict } from "./scope.ts";
+import { decibels, loudest, loudness, measure, tone, type Take, type Verdict } from "./scope.ts";
 import { flagged, once, sceneJob, verdict, type Bench, type Job, type Scene, type Stage } from "./stage.ts";
 
 const SILENCE = 0.0001; // −80 dB: below this a stretch counts as silent
@@ -175,13 +175,14 @@ function underTheGunsJob(bench: Bench): Job {
     name: "rule-under-the-guns", group: "rule",
     async run() {
       const duck = bench.sim.tuning.audioDuck;
+      const fullBand = 240 / bench.sim.tuning.musicTempo + 0.15; // the lanes of the score join on its second bar
       const take = await bench.perform(underTheGuns(bench, duck, true));
       const plain = await bench.perform(underTheGuns(bench, 0, true));
       const guns = await bench.perform(underTheGuns(bench, duck, false));
       const thud = flagged(take, "thud"), boom = flagged(take, "boom");
 
-      const score = loudness(take, 1, 3.9), together = loudness(take, 4.6, 7.9);
-      const gatling = loudness(guns, 4.6, 7.9), shell = loudness(guns, thud - 0.05, thud + 0.25);
+      const score = loudness(take, fullBand, 3.9), together = loudness(take, 4.6, 7.9);
+      const gatling = loudness(guns, 4.6, 7.9), shell = loudest(guns, thud, thud + 0.3);
       take.verdicts.push(verdict(
         "the score sits under the guns",
         decibels(gatling / score) >= 5 && decibels(shell / score) >= 5,
@@ -193,7 +194,7 @@ function underTheGunsJob(bench: Bench): Job {
         `gun and score together are ${dB(together / gatling)} from the gun alone`,
       ));
 
-      const alone = measure(take, 1, 3.9).rms;
+      const alone = measure(take, fullBand, 3.9).rms;
       const before = difference(take, plain, 1, 3.9), dip = difference(take, plain, thud + 0.05, thud + 0.35);
       const landing = difference(take, plain, boom - 0.35, boom - 0.05), after = difference(take, plain, boom + 3, boom + 3.5);
       take.verdicts.push(verdict(
@@ -230,7 +231,10 @@ function mixJob(bench: Bench): Job {
       const missing = [...DESK.map(([key]) => key), ...IN_A_FIGHT].filter((key) => !(level[key] > 0));
       if (missing.length) return { takes: [], notes: [`the mix table needs the whole check: this run did not measure ${[...new Set(missing)].join(", ")}`], verdicts: [] };
       const over = (key: string) => decibels(level[key] / level.gatling);
-      const notes = ["THE MIX, to the ear: each voice alone through the whole chain (A-weighted dB, then dB against the gatling)"];
+      const notes = [
+        "THE MIX, to the ear: each voice alone through the whole chain (A-weighted dB, then dB against the gatling)",
+        "  steady voices by their average, single strikes (thud, ping, boom) by their loudest moment",
+      ];
       for (const [key, label] of DESK) notes.push(`  ${label.padEnd(36)}${decibels(level[key]).toFixed(1).padStart(8)}${signed(over(key)).padStart(8)}`);
       const loudest = IN_A_FIGHT.reduce((a, b) => (level[a] > level[b] ? a : b));
       return {

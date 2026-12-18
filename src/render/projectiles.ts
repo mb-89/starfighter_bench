@@ -88,7 +88,7 @@ export function createProjectiles(ctx: RenderCtx): Layer {
   const cFlame = new THREE.Color(PAL.rocketFlame);
   const cBolt = new THREE.Color(PAL.bolt), cOrb = new THREE.Color(PAL.orb), cBack = new THREE.Color(PAL.deflected);
   const cBeam = new THREE.Color(PAL.beam), cCore = new THREE.Color(PAL.core);
-  const cSlug = new THREE.Color(0x4a3a2a), cRocket = new THREE.Color(PAL.hull);
+  const cSlug = new THREE.Color(PAL.slug), cRocket = new THREE.Color(PAL.hull);
   const cSmoke = new THREE.Color(PAL.rocketSmoke), cSoot = new THREE.Color(PAL.smoke);
   const cLit = new THREE.Color(PAL.rocketSmoke).lerp(cFlame, 0.45); // smoke right behind a flame is lit by it
   const cWake = new THREE.Color(PAL.smoke).lerp(cShell, 0.35); // the shell's wake: soot, still warm

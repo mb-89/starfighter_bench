@@ -36,9 +36,12 @@ export const PAL = {
   tracer: 0xffe6a0, // gatling, cold barrels
   tracerHot: 0xff6a2a, // gatling, barrels near overheat
   shell: 0xffb347, // artillery
+  slug: 0x4a3a2a, // the shell's own dark metal, under the glow
   brass: 0xd9a441, // the casing
   rocketFlame: 0xffa04a,
   rocketSmoke: 0xa7b0bb,
+  gunSmoke: 0xa8998a, // propellant smoke off the artillery, still warm from the flash
+  steam: 0xe6edf2, // vapour off hot metal: an overheated gatling, a breech, a rocket rail
   shield: 0x7fe8ff,
   hurt: 0xff3a2c, // the red that burns at the frame edge when you are hit
 
@@ -52,6 +55,8 @@ export const PAL = {
   deflected: 0x7fe8ff, // a bolt you batted back is yours now
   beam: 0xff3b6b,
   core: 0xff4fa0,
+  ventGas: 0xffb7cf, // what the lance leaves in the frigate's aperture: its own colour, cooling
+  mineHeart: 0xf2e6ff, // the white-violet middle of a mine going off
 
   // ── fire ──
   fireCore: 0xfff4d0,
