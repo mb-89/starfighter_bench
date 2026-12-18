@@ -185,7 +185,7 @@ export const TUNING = {
   bossVolleyEvery: 1.2, // quiet seconds between turret volleys (upper pair, lower pair, upper…)
   bossVolleyBurst: 3, // bolts per turret in a volley
   bossVolleyGap: 0.12, // seconds between one turret's bolts
-  bossCoreHp: 120, // about one full heat bar of gatling on target: a clean pilot cracks it in one cycle, most need two
+  bossCoreHp: 260, // about two heat bars of gatling on target: even a clean pilot sits through a lance cycle, most need three
   bossShutterTime: 0.9, // seconds the shutters take to slide open or shut
   bossShutterOpen: 0.5, // how far open (0..1) before shots reach the core
   bossSealedTime: 2.2, // core cycle: seconds sealed between lance attacks (orb fans)
@@ -198,7 +198,7 @@ export const TUNING = {
   bossBeamRadius: 3.2, // how thick the lance is: it touches a ship whose centre is within this + shipRadius
   bossBeamChase: 20, // how fast the lance hunts you in the hound sweep (the ship tops out near 31)
   bossVentTime: 2.6, // seconds the shutters stay open after the lance: the window to punish
-  bossTimeout: 34, // seconds before it jumps out if you can't crack it
+  bossTimeout: 48, // seconds before it jumps out if you can't crack it (the autopilot needs about 26)
   bossLeaveTime: 2.6, // seconds it takes to pull away once it gives up
   bossDeathTime: 2.0, // sim-seconds of secondary explosions before the hull goes
   bossTimeScore: 150, // kill bonus per second left on the timeout clock

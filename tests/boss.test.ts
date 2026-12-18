@@ -652,9 +652,10 @@ describe("every sweep can be read and dodged", () => {
 /**
  * A complete fight: the dodger on the stick (turning circles whenever the lance
  * leaves it alone), one turret shot away every second, and a heavy hit on the core
- * every half second while it vents.
+ * every half second while it vents (an eighth of its hit points each, so the scripted
+ * fight stays two lance cycles long however tough the core is tuned).
  */
-function fight(seed: number, T2: Tuning, coreHit = 15) {
+function fight(seed: number, T2: Tuning, coreHit = T2.bossCoreHp / 8) {
   const w = emptyWorld(seed);
   const log: GameEvent[] = [];
   const dodge = dodger();
