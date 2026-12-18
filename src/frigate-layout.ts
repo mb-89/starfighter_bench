@@ -11,6 +11,9 @@
 import type { Vec3 } from "./world.ts";
 
 export const FRIGATE = {
+  /** It drops out of its jump this far above the rail and settles onto it (the sim flies it, the effects mark the spot). */
+  arriveDrop: 26,
+
   /** Reactor core / lance aperture, recessed behind the bow shutters. Only exposed while they are open. */
   core: { x: 0, y: 0, z: 5 } as Vec3,
   coreRadius: 5.5,

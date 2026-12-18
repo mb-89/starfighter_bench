@@ -50,7 +50,7 @@ export function installDebug(h: DebugHooks) {
      */
     run(seconds: number, pilot: ScriptOptions["pilot"] = "bot") {
       h.loop().runScripted(h.presenter, seconds, { draw: "none", pilot });
-      h.loop().runScripted(h.presenter, 1 / 120, { fps: 120, draw: "all", pilot: "idle" });
+      h.loop().runScripted(h.presenter, 1 / 120, { fps: 120, draw: "all", pilot });
     },
     /**
      * With the page frozen (?capture or __sf.freeze(true)): play `seconds` through the

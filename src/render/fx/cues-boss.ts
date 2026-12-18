@@ -37,7 +37,7 @@ export interface BossCues extends Sustained {
   bossEscape: Cue<"bossEscape">;
 }
 
-const JUMP_HEIGHT = 26; // it drops out of its jump this far above the rail (as systems/boss.ts has it)
+const JUMP_HEIGHT = FRIGATE.arriveDrop; // it drops out of its jump this far above the rail
 const WARNING_PULSES = 5; // beacon pulses between the warning and the arrival
 const WARNING_EVERY = 0.58;
 const MOTES = 70; // per second into the aperture at full charge

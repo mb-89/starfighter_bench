@@ -57,8 +57,7 @@ const NOBODY: InputMeta = {
 
 /** One turn of the event loop: whatever was already waiting in line gets to run first. */
 const line = new MessageChannel();
-const turn = () => (globalThis as unknown as { __turn?: () => Promise<void> }).__turn ? (globalThis as unknown as { __turn: () => Promise<void> }).__turn() : plainTurn(); /*DEBUG*/
-const plainTurn = () => new Promise<void>((resolve) => {
+const turn = () => new Promise<void>((resolve) => {
   line.port1.onmessage = () => resolve();
   line.port2.postMessage(0);
 });

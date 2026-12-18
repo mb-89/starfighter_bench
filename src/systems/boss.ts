@@ -46,7 +46,7 @@ import { hurtShip } from "./damage.ts";
 const TAU = Math.PI * 2;
 
 // ── shape constants (the dials worth turning live are in tuning.ts, "The frigate") ──
-const ARRIVE_DROP = 26; // it comes in this far above the rail and settles onto it
+const ARRIVE_DROP = FRIGATE.arriveDrop; // it comes in this far above the rail and settles onto it
 const SWAY_EASE_IN = 2.5; // seconds for the sway to build once it has parked
 const SWAY_Y_RATIO = 1.37; // the vertical drift runs this much faster than the sideways one (never quite repeats)
 const FIRST_VOLLEY = 0.9; // seconds between "turrets live" and the first bolt

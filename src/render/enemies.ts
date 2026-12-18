@@ -118,7 +118,10 @@ export function createEnemies(ctx: RenderCtx): Layer {
         toPlayer.set(pose.x - position.x, pose.y - position.y, -position.z).normalize();
         velocity.set(e.vel.x, e.vel.y, -e.vel.z);
         const speed = velocity.length();
-        const hit = clamp01(e.hitFlash / 0.1);
+        // a hit flares white and falls away fast (cubed): under a gatling's 26 rounds a second the hull
+        // flickers between hot and half-lit instead of sitting solid white, and the sparks stay visible
+        const heat = clamp01(e.hitFlash / 0.1);
+        const hit = heat * heat * heat;
         let g0 = 1, g1 = 1, g2 = 1, shade = 1;
 
         switch (e.kind as DroneKind) {
