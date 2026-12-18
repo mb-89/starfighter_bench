@@ -144,7 +144,7 @@ export function aoe(w: World, x: number, y: number, z: number, radius: number, d
   for (const a of w.asteroids) {
     if (!a.alive) continue;
     const d = Math.hypot(a.pos.x - x, a.pos.y - y, a.pos.z - z) - a.radius;
-    if (d <= radius) breakAsteroid(w, a); // explosives shatter any rock
+    if (d <= radius) breakAsteroid(w, a, by !== "blast"); // explosives shatter any rock
   }
 }
 
@@ -155,10 +155,11 @@ export function hurtAsteroid(w: World, a: Asteroid, amount: number, x: number, y
   else w.events.push({ kind: "asteroidHit", x, y, z });
 }
 
-export function breakAsteroid(w: World, a: Asteroid) {
+/** Shatter a rock. It only pays when the pilot's own weapon did it (not a tripped mine, not the hull). */
+export function breakAsteroid(w: World, a: Asteroid, pays = true) {
   if (!a.alive) return;
   a.alive = false;
-  w.score += Math.round(a.radius) * 5;
+  if (pays) w.score += Math.round(a.radius) * 5;
   w.events.push({ kind: "asteroidBreak", x: a.pos.x, y: a.pos.y, z: a.pos.z, radius: a.radius });
 }
 

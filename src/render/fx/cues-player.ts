@@ -114,7 +114,6 @@ export function playerCues(stage: Stage): PlayerCues {
 
       spray.count = 10 + 14 * hard;
       fx.sparks(x, y, 0.5, spray);
-      fx.wave(x, y, 0, 6.5, PAL.shield, 0.24, 2.2 + 2 * hard, SHIP);
 
       switch (ev.source) {
         case "bolt":
@@ -160,9 +159,8 @@ export function playerCues(stage: Stage): PlayerCues {
 
       fx.light(x, y, 1.5, PAL.shield, 2.4 + 1.6 * hard, 16, 0.2, false);
       stage.shake(0.3 + 0.36 * hard);
-      stage.hurt(0.5 + 0.5 * hard);
+      stage.hurt(0.3 + 0.5 * hard);
       stage.kick(0.2 + 0.5 * hard, 0.05, (rnd() - 0.5) * 0.07 * hard);
-      stage.flash(PAL.hurt, 0.04 + 0.05 * hard, 0.22);
     },
 
     shieldLow() {
@@ -191,7 +189,7 @@ export function playerCues(stage: Stage): PlayerCues {
       fx.sparks(x, y, 0, hullSparks);
       // the reactor lets go a beat later: plasma, not fire
       fx.glint(x, y, 0, 17, PAL.engineHot, 0.3, 6, RAIL, true, undefined, 0.12);
-      fx.wave(x, y, 0, 34, PAL.engine, 0.6, 3.5, RAIL, undefined, 0.12);
+      fx.wave(x, y, 0, 34, PAL.engine, 0.5, 1.8, RAIL, undefined, 0.12);
       fx.light(x, y, 0, PAL.fireCore, 4, 60, 0.5, false);
       stage.later(0.2, cookOff, x + (rnd() - 0.5) * 5, y + (rnd() - 0.5) * 3, 1.5, 6);
       stage.later(0.42, cookOff, x + (rnd() - 0.5) * 6, y + (rnd() - 0.5) * 3, -1, 8);

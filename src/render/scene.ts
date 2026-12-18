@@ -144,6 +144,7 @@ export function createEngine(parent: HTMLElement): Engine {
     mount("events", createChoreography),
   ];
   const layers: Layer[] = [rig, createLighting(scene), ...drawn.filter((l) => !hidden.has(l.name)), post];
+  const switchedOff = drawn.filter((l) => hidden.has(l.name)); // built all the same, so still owed a dispose()
 
   // ── fences ──
   const faults = new Map<string, number>();
@@ -251,7 +252,7 @@ export function createEngine(parent: HTMLElement): Engine {
     dispose() {
       observer?.disconnect();
       window.removeEventListener("resize", resize);
-      for (const l of layers) {
+      for (const l of [...layers, ...switchedOff]) {
         try { l.dispose?.(); } catch (e) { fault(l, "dispose", e); }
       }
       for (const r of owned) {

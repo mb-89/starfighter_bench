@@ -57,7 +57,7 @@ export function bossCues(stage: Stage): BossCues {
   let finale = 0;
 
   // ── recipes (things on the hull are a hundred and fifty units away: they are built big) ──
-  const gathering: BurstPlus = { count: 1, speed: 36, jitter: 0.3, life: 0.36, size: 0.75, grow: 0.3, color: PAL.core, fade: PAL.fireCore, glow: 8, spread: 14, inward: true, stretch: 0.08, inherit: drift, anchor: RAIL, pierce: 0.6 };
+  const gathering: BurstPlus = { count: 1, speed: 50, jitter: 0.3, dir: TOWARD_YOU, cone: 1.35, life: 0.42, size: 1.5, grow: 0.3, color: PAL.core, fade: PAL.fireCore, glow: 7, spread: 20, inward: true, stretch: 0.13, inherit: drift, anchor: RAIL, pierce: 0.6 };
   const discharge: BurstPlus = { count: 46, speed: 150, jitter: 0.75, dir: TOWARD_YOU, cone: 0.55, life: 0.42, size: 0.7, grow: 0.3, color: PAL.fireCore, fade: PAL.beam, glow: 9, drag: 1.6, stretch: 0.06, inherit: drift, anchor: RAIL, pierce: 0.5 };
   const spit: BurstPlus = { count: 1, speed: 30, jitter: 0.6, life: 0.24, size: 0.22, grow: 0.3, color: PAL.fireCore, fade: PAL.beam, glow: 8, drag: 2, stretch: 0.05, anchor: RAIL };
   const steam: BurstPlus = { count: 1, speed: 20, jitter: 0.6, dir: TOWARD_YOU, cone: 1.15, life: 1.2, size: 2.6, grow: 3, color: HOT_GAS, fade: PAL.smoke, opacity: 0.5, fadeIn: 0.1, drag: 1.7, spread: 3.5, inherit: drift, anchor: RAIL };
@@ -65,6 +65,15 @@ export function bossCues(stage: Stage): BossCues {
   const stumpSmoke: BurstPlus = { count: 1, speed: 2.5, jitter: 0.6, life: 1.6, size: 2.6, grow: 3, color: PAL.fireDeep, fade: PAL.smoke, opacity: 0.6, fadeIn: 0.12, drag: 0.8, spread: 1.2, inherit: plume, anchor: RAIL };
   const stumpSparks: BurstPlus = { count: 2, speed: 22, jitter: 0.7, dir: TOWARD_YOU, cone: 1.3, life: 0.6, size: 0.5, grow: 0.3, color: PAL.fireCore, fade: PAL.fire, glow: 8, drag: 1.2, stretch: 0.06, inherit: drift, anchor: RAIL, pierce: 0.3 };
   const bleeding: BurstPlus = { count: 1, speed: 70, jitter: 0.7, dir: TOWARD_YOU, cone: 1.2, life: 0.6, size: 0.65, grow: 0.3, color: PAL.fireCore, fade: PAL.core, glow: 9, drag: 1.2, stretch: 0.06, inherit: drift, anchor: RAIL, pierce: 0.5 };
+  // a jump (or a reactor) throws light right across the sky: thin rays, not one fat flare
+  const rays: BurstPlus = { count: 22, speed: 1400, jitter: 0.6, life: 0.55, size: 3.6, grow: 0.3, color: PAL.fireCore, fade: PAL.enemyGlow, glow: 6, drag: 3.2, stretch: 0.16, anchor: RAIL, pierce: 1 };
+  const burstOfRays = (x: number, y: number, z: number, speed: number, size: number, glow: number, fade: number) => {
+    rays.speed = speed;
+    rays.size = size;
+    rays.glow = glow;
+    rays.fade = fade;
+    fx.sparks(x, y, z, rays);
+  };
   const storm: BurstPlus = { count: 150, speed: 150, jitter: 0.85, life: 1.5, size: 0.8, grow: 0.3, color: PAL.fireCore, fade: PAL.core, glow: 9, drag: 0.5, stretch: 0.07, inherit: drift, anchor: RAIL, pierce: 0.5 };
 
   /** One more of the detonations that run down the hull as it goes. */
@@ -77,10 +86,11 @@ export function bossCues(stage: Stage): BossCues {
 
   /** The second wind of the finale: the reactor itself, a moment after the hull. */
   const reactor = stage.beat((x, y, z) => {
-    fx.glint(x, y, z, 230, PAL.fireCore, 0.5, 5, RAIL, true, drift, 0, 0.9);
-    fx.glint(x, y, z, 120, PAL.core, 0.8, 3, RAIL, false, drift, 0, 0.8);
+    burstOfRays(x, y, z, 520, 1.3, 4.5, PAL.core);
+    fx.glint(x, y, z, 90, 0xffffff, 0.4, 9, RAIL, false, drift, 0, 0.9);
+    fx.glint(x, y, z, 150, PAL.core, 0.9, 3, RAIL, false, drift, 0, 0.8);
     fx.wave(x, y, z, 320, PAL.core, 1.5, 3, RAIL, drift, 0, 0.9);
-    stage.flash(PAL.fireCore, 0.5, 0.5);
+    stage.flash(PAL.fireCore, 0.3, 0.4);
     stage.shock(x, y, z, 1.4);
     stage.shake(0.6);
   });
@@ -112,13 +122,14 @@ export function bossCues(stage: Stage): BossCues {
       const boss = stage.w.boss;
       const x = boss ? boss.pos.x : 0, y = boss ? boss.pos.y : JUMP_HEIGHT, z = boss ? boss.pos.z : stage.T.bossJumpZ;
       // the jump flash: a star across the whole sky, a white heart, rings running out of it
-      fx.glint(x, y, z, 380, PAL.fireCore, 0.55, 6, RAIL, true, undefined, 0, 1);
-      fx.glint(x, y, z, 150, PAL.enemyGlow, 0.9, 4, RAIL, false, undefined, 0, 1);
-      fx.glint(x, y, z, 60, 0xffffff, 0.3, 12, RAIL, false, undefined, 0, 1);
+      burstOfRays(x, y, z, 1400, 3.6, 6, PAL.enemyGlow);
+      fx.glint(x, y, z, 150, PAL.fireCore, 0.4, 3, RAIL, true, undefined, 0, 1);
+      fx.glint(x, y, z, 170, PAL.enemyGlow, 0.9, 3, RAIL, false, undefined, 0, 1);
+      fx.glint(x, y, z, 70, 0xffffff, 0.35, 10, RAIL, false, undefined, 0, 1);
       fx.wave(x, y, z, 170, PAL.enemyGlow, 0.8, 4, RAIL, undefined, 0, 1);
       fx.wave(x, y, z, 300, PAL.enemyGlow2, 1.4, 2.5, RAIL, undefined, 0.12, 1);
-      stage.flash(0xffffff, 0.62, 0.45);
-      stage.flash(PAL.enemyGlow, 0.3, 1.2);
+      stage.flash(0xffffff, 0.6, 0.4);
+      stage.flash(PAL.enemyGlow, 0.12, 0.9);
       stage.shock(x, y, z, 1.3);
       stage.shake(0.5);
       stage.punch(-3.6);
@@ -163,7 +174,8 @@ export function bossCues(stage: Stage): BossCues {
       const F = FRIGATE;
       // the hull goes: fire first, the reactor a moment after, and the detonations running aft
       fx.explosion(x, y, z, 34, PAL.core, drift, true);
-      fx.glint(x, y, z, 260, 0xffffff, 0.34, 9, RAIL, true, drift, 0, 1);
+      burstOfRays(x, y, z, 620, 1.5, 4.5, PAL.fire);
+      fx.glint(x, y, z, 110, 0xffffff, 0.3, 10, RAIL, false, drift, 0, 1);
       fx.wave(x, y, z, 210, PAL.fireCore, 0.9, 4, RAIL, drift, 0, 0.9);
       fx.sparks(x, y, z, storm);
       fx.debris(x, y, z, 46, 80, 1.5, PAL.enemyPlate, 4.2, drift);
@@ -180,8 +192,8 @@ export function bossCues(stage: Stage): BossCues {
           13 + 9 * rnd(),
         );
       }
-      stage.flash(0xffffff, 1, 0.6);
-      stage.flash(PAL.core, 0.36, 1.8);
+      stage.flash(0xffffff, 1, 0.45);
+      stage.flash(PAL.core, 0.14, 1.6);
       stage.shock(x, y, z, 1.5);
       stage.shake(1);
       stage.punch(6);
@@ -191,8 +203,9 @@ export function bossCues(stage: Stage): BossCues {
 
     bossEscape() {
       // gone the way it came
-      fx.glint(last.x, last.y, last.z, 260, PAL.fireCore, 0.45, 5, RAIL, true, undefined, 0, 1);
-      fx.glint(last.x, last.y, last.z, 90, PAL.enemyGlow2, 0.7, 4, RAIL, false, undefined, 0, 1);
+      burstOfRays(last.x, last.y, last.z, 1400, 3.6, 6, PAL.enemyGlow2);
+      fx.glint(last.x, last.y, last.z, 50, 0xffffff, 0.3, 9, RAIL, false, undefined, 0, 1);
+      fx.glint(last.x, last.y, last.z, 110, PAL.enemyGlow2, 0.7, 3, RAIL, false, undefined, 0, 1);
       fx.wave(last.x, last.y, last.z, 200, PAL.enemyGlow2, 1, 2.5, RAIL, undefined, 0, 1);
       stage.flash(PAL.enemyGlow2, 0.22, 0.5);
       stage.shake(0.22);
@@ -228,8 +241,8 @@ export function bossCues(stage: Stage): BossCues {
       if (!boss.beamOn && boss.beamCharge > 0) {
         const k = boss.beamCharge;
         motes += dt * MOTES * (0.25 + 0.75 * k);
-        gathering.spread = 9 + 9 * k;
-        gathering.speed = gathering.spread / 0.36;
+        gathering.spread = 14 + 14 * k;
+        gathering.speed = gathering.spread / 0.42;
         while (motes >= 1) {
           motes -= 1;
           fx.sparks(x, y, z, gathering);

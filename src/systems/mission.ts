@@ -167,7 +167,8 @@ export function updateMission(w: World, dt: number, T: Tuning) {
     if (w.boss) break; // the frigate is in: everything after it waits
   }
 
-  if (m.cursor >= script.length && !w.boss && m.clock >= script[script.length - 1].at + T.debriefDelay) {
+  const lastBeat = script.length > 0 ? script[script.length - 1].at : 0; // (a table emptied mid-edit is simply over)
+  if (m.cursor >= script.length && !w.boss && m.clock >= lastBeat + T.debriefDelay) {
     if (m.mode === "sortie") debrief(w, T);
     else { m.cursor = 0; m.clock = 0; m.loop += 1; } // endless and attract: around again
   }

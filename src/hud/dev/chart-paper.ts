@@ -18,6 +18,14 @@
 const CAPACITY = 1024;
 const MASK = CAPACITY - 1;
 
+// The pen is only ever handed whole numbers. A fraction passed to a canvas call
+// is boxed on the way in — a heap number per coordinate, tens of kilobytes a
+// frame for strips this wide — and a whole number is not. So curves are traced
+// on a grid of sixteenths of a pixel, with the pen scaled to match for the
+// length of the call: finer than anyone can see, and free.
+const FINE = 16;
+const TO_FINE = 1 / FINE;
+
 type Pen = CanvasRenderingContext2D;
 
 export interface ChartPaper {
@@ -107,35 +115,45 @@ export function createChartPaper(channels: number): ChartPaper {
     line(pen, ch, lo, hi, x, y, w, h) {
       const d = data[ch];
       const n = Math.min(filled, w);
-      const k = h / (hi - lo);
+      const k = (h * FINE) / (hi - lo);
+      const bottom = (y + h) * FINE;
+      const newest = (x + w) * FINE - FINE / 2; // a sample sits in the middle of its column
+      pen.scale(TO_FINE, TO_FINE);
       for (let i = n - 1; i >= 0; i--) {
         const v = d[(head - i) & MASK];
-        const py = y + h - ((v < lo ? lo : v > hi ? hi : v) - lo) * k;
-        if (i === n - 1) pen.moveTo(x + w - 0.5 - i, py);
-        else pen.lineTo(x + w - 0.5 - i, py);
+        const py = Math.round(bottom - ((v < lo ? lo : v > hi ? hi : v) - lo) * k);
+        if (i === n - 1) pen.moveTo(newest - i * FINE, py);
+        else pen.lineTo(newest - i * FINE, py);
       }
+      pen.scale(FINE, FINE);
     },
 
     area(pen, ch, lo, hi, base, x, y, w, h) {
       const d = data[ch];
       const n = Math.min(filled, w);
       if (n < 1) return;
-      const k = h / (hi - lo);
-      const floor = y + h - (base - lo) * k;
-      pen.moveTo(x + w - n, floor);
+      const k = (h * FINE) / (hi - lo);
+      const bottom = (y + h) * FINE;
+      const newest = (x + w) * FINE - FINE / 2;
+      const floor = Math.round(bottom - (base - lo) * k);
+      pen.scale(TO_FINE, TO_FINE);
+      pen.moveTo((x + w - n) * FINE, floor);
       for (let i = n - 1; i >= 0; i--) {
         const v = d[(head - i) & MASK];
-        pen.lineTo(x + w - 0.5 - i, y + h - ((v < lo ? lo : v > hi ? hi : v) - lo) * k);
+        pen.lineTo(newest - i * FINE, Math.round(bottom - ((v < lo ? lo : v > hi ? hi : v) - lo) * k));
       }
-      pen.lineTo(x + w, floor);
+      pen.lineTo((x + w) * FINE, floor);
       pen.closePath();
+      pen.scale(FINE, FINE);
     },
 
     tip(pen, ch, lo, hi, x, y, w, h) {
       if (head < 0) return;
       const v = data[ch][head & MASK];
       const py = y + h - (((v < lo ? lo : v > hi ? hi : v) - lo) * h) / (hi - lo);
-      pen.rect(x + w - 2, Math.round(py) - 1.5, 3, 3);
+      pen.scale(TO_FINE, TO_FINE);
+      pen.rect((x + w - 2) * FINE, Math.round(py) * FINE - FINE * 1.5, 3 * FINE, 3 * FINE);
+      pen.scale(FINE, FINE);
     },
 
     flags(pen, ch, x, y, w, h) {
@@ -156,12 +174,14 @@ export function createChartPaper(channels: number): ChartPaper {
       if (head < 0) return;
       const right = (head + 1) / perSecond; // sim time at the right edge of the paper
       const left = right - w / perSecond;
+      pen.scale(TO_FINE, TO_FINE);
       for (let s = Math.ceil(left); s <= right; s++) {
-        const px = Math.round(x + w - (right - s) * perSecond) - 0.5;
-        if (px < x) continue;
-        pen.moveTo(px, y);
-        pen.lineTo(px, y + h);
+        const px = Math.round(x + w - (right - s) * perSecond); // the rule runs down the pixel column that ends here
+        if (px <= x) continue;
+        pen.moveTo(px * FINE - FINE / 2, y * FINE);
+        pen.lineTo(px * FINE - FINE / 2, (y + h) * FINE);
       }
+      pen.scale(FINE, FINE);
     },
   };
 }

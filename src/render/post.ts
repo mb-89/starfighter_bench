@@ -70,6 +70,7 @@ export function createPost(ctx: RenderCtx): PostLayer {
   let sting = 0; // damage vignette, 0..1
   let jolt = 0; // chromatic jolt, 0..1
   let boost = 0; // smoothed forward thrust, 0..1: what the lens reacts to
+  let fresh = true; // first frame, or a new world: nothing remembered to ease from
   let threshold = 1, radius = 0.6, strength = 0.85;
   let cssWidth = 1, cssHeight = 1, ratio = 1;
 
@@ -127,6 +128,7 @@ export function createPost(ctx: RenderCtx): PostLayer {
       for (const s of shocks) s.age = SHOCK_LIFE;
       sting = 0;
       jolt = 0;
+      fresh = true;
     },
 
     frame(view) {
@@ -156,6 +158,11 @@ export function createPost(ctx: RenderCtx): PostLayer {
 
       sting = damp(sting, 0, STING_FADE, dt);
       jolt = damp(jolt, 0, JOLT_FADE, dt);
+      if (fresh) {
+        // a rebuilt renderer, or a step along the flight tape: the lens is as far open as the speed has got
+        fresh = false;
+        boost = Math.min(1, Math.max(0, (view.w.speed - T.cruiseSpeed) / Math.max(1, T.boostSpeed - T.cruiseSpeed)));
+      }
       boost = damp(boost, Math.max(0, view.w.ship.thrust), 6, dt);
       u.uHurt.value = sting;
 

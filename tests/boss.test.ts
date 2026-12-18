@@ -507,7 +507,7 @@ describe("every sweep can be read and dodged", () => {
   for (const sweep of SWEEPS) {
     it(`${sweep}: the scripted dodge is never touched, from anywhere in the box; standing still always is`, () => {
       const sides = new Set<number>();
-      for (const seed of [1, 2, 3, 4]) {
+      for (const seed of [1, 2, 6, 8]) {
         const base = beforeTheCharge(seed, sweep);
         for (const [x, y] of STARTS) {
           const flown = flySweep(base, x, y, dodger());
@@ -529,8 +529,8 @@ describe("every sweep can be read and dodged", () => {
 
   it("the telegraph rides the ship while the aim hunts; locked, it draws back along the cut to come, to where the lance ignites", () => {
     const reach = reachOf(PATIENT);
-    for (const sweep of ["rake", "pillar"] as const) {
-      const w = beforeTheCharge(3, sweep);
+    for (const [sweep, seed] of [["rake", 3], ["rake", 6], ["pillar", 3], ["pillar", 6]] as const) { // seed 3 cuts from one edge first, seed 6 from the other
+      const w = beforeTheCharge(seed, sweep);
       const boss = w.boss!;
       place(w, -10, 5);
       // flat out across the box while the aim hunts, hands off the stick the moment it locks
@@ -870,13 +870,13 @@ function gunAt(x: number, y: number): Pilot {
 describe("straight shots land on what they were aimed at", () => {
   it("gatling: each turret, from dead ahead of it", () => {
     for (let i = 0; i < FRIGATE.turrets.length; i++) {
-      const w = atTurrets(13, STRAIGHT);
+      const w = atTurrets(13, STILL);
       const t = findEnemy(w, w.boss!.turretIds[i])!;
       place(w, t.pos.x, t.pos.y);
-      const log = flyFor(w, STRAIGHT, () => input({ gatlingHeld: true }), 1);
+      const log = flyFor(w, STILL, () => input({ gatlingHeld: true }), 1.5);
       const landed = log.filter((e) => e.kind === "hit" || e.kind === "kill");
       const killedAt = landed.findIndex((e) => e.kind === "kill");
-      expect(killedAt, `turret ${i}`).toBe(STRAIGHT.bossTurretHp - 1); // every round up to the kill went into the turret …
+      expect(killedAt, `turret ${i}`).toBe(STILL.bossTurretHp - 1); // every round up to the kill went into the turret …
       for (const e of landed.slice(0, killedAt + 1)) expect(e.enemy).toBe("turret");
       const after = landed.slice(killedAt + 1); // … and the rest sparked off the stump it left, right where the head had been
       expect(after.length, `turret ${i}`).toBeGreaterThan(5);
@@ -993,7 +993,7 @@ describe("straight shots land on what they were aimed at", () => {
       const boss = w.boss!;
       const gun = gunAt(x, y);
       const log = flyFor(w, STILL, (w2, T2) => ({ ...gun(w2, T2), artilleryPressed: w2.weapons.artilleryReload <= 0 }), 1.5);
-      const sparks = log.filter((e) => e.kind === "hit" && e.by === "gatling");
+      const sparks = log.filter((e) => e.kind === "hit").filter((e) => e.by === "gatling");
       expect(sparks.length, name).toBeGreaterThan(20);
       for (const e of sparks) {
         expect(e.enemy === "hull" && e.armored, name).toBe(true);

@@ -174,7 +174,7 @@ function bodies(w: World, T: Tuning) {
     if (d > a.radius * 0.85 + T.shipRadius) continue;
     if (hurtShip(w, T.asteroidDamage, "asteroid", T)) {
       shove(w, a.pos.x, a.pos.y, 34);
-      if (a.radius < 4) breakAsteroid(w, a);
+      if (a.radius < 4) breakAsteroid(w, a, false);
     }
   }
 }

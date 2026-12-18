@@ -149,7 +149,7 @@ export function combatCues(stage: Stage): CombatCues {
           fx.debris(x, y, z, 16, 30, 0.7, PAL.enemyPlate, 3);
           stage.shake(0.6);
           stage.shock(x, y, z, 1.1);
-          stage.flash(PAL.core, 0.32, 0.5);
+          stage.flash(PAL.core, 0.1, 0.4);
           stage.punch(3);
           break;
 

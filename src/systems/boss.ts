@@ -25,8 +25,8 @@
 // sparks where its lids are and an open one has to be shot through.
 //
 // FAIRNESS — the promises tests/boss.test.ts holds this file to:
-//   • the telegraph rides the ship while the aim hunts, stops dead when it locks
-//     (boss.beamLocked), then draws back along the cut it is about to make
+//   • the telegraph rides the ship while the aim hunts; when the aim locks
+//     (boss.beamLocked) it leaves the ship, drawing back along the cut to come
 //   • a cut is aimed at where the ship WAS when the aim locked, and the lock
 //     always comes a readable beat before the cut: step off the line and it
 //     misses; stand still and it does not
@@ -204,7 +204,11 @@ export function updateBoss(w: World, dt: number, T: Tuning) {
       break;
   }
 
-  if (w.boss) armour(w, boss, T);
+  // 4 — the shutters have moved: their plates go with them, and who can be hurt is settled
+  if (w.boss) {
+    seatLids(w, boss);
+    armour(w, boss, T);
+  }
 }
 
 function enter(w: World, boss: Boss, state: BossState) {
@@ -247,22 +251,26 @@ function pullAway(boss: Boss, dt: number, T: Tuning) {
   boss.pos.y += v * dt * LEAVE_CLIMB;
 }
 
-/**
- * Put every living part at its offset on the hull, moving with it; a shutter's
- * plates slide with their lid. Returns how many turrets still stand.
- */
+/** Put every living part at its offset on the hull, moving with it. Returns how many turrets still stand. */
 function rideHull(w: World, boss: Boss, vx: number, vy: number, vz: number): number {
-  const lift = boss.shutter * FRIGATE.shutterTravel;
   let turrets = 0;
   for (const e of w.enemies) {
     if (e.parentId !== boss.id || !e.alive) continue;
     e.pos.x = boss.pos.x + e.anchor.x;
-    e.pos.y = boss.pos.y + e.anchor.y + e.slot.y * lift;
+    e.pos.y = boss.pos.y + e.anchor.y;
     e.pos.z = boss.pos.z + e.anchor.z;
     e.vel.x = vx; e.vel.y = vy; e.vel.z = vz;
     if (e.kind === "turret") turrets += 1;
   }
   return turrets;
+}
+
+/** The plates on the two lids of the eye slide apart with them: exactly as far as the shutters are open. */
+function seatLids(w: World, boss: Boss) {
+  const lift = boss.shutter * FRIGATE.shutterTravel;
+  for (const e of w.enemies) {
+    if (e.parentId === boss.id && e.slot.y !== 0) e.pos.y = boss.pos.y + e.anchor.y + e.slot.y * lift;
+  }
 }
 
 /**
@@ -413,13 +421,14 @@ function orbFans(w: World, boss: Boss, dt: number, T: Tuning) {
 // boss.beamX / beamY is where the lance meets the plane of the movement box:
 // the telegraph while it charges, the burning spot once it fires.
 //
-// The telegraph is a wind-up. While the aim hunts it rides the ship (the mark);
-// when the aim locks it stops dead on the spot the ship was on. For a cutting
-// sweep (rake, pillar) it then draws back along the cut to come — sideways for
-// a rake, up or down for a pillar — out to the edge of the box, where the lance
-// ignites and scythes straight back across, through the mark, to the far edge.
-// There it parks, re-aims — it slides to your new position and stops — and cuts
-// back. The hound has no wind-up: it ignites on the mark and comes after you.
+// The telegraph is a wind-up. While the aim hunts it rides the ship; when the
+// aim locks, the spot the ship was on becomes the mark and the telegraph stops
+// following. For a cutting sweep (rake, pillar) it then draws back from the
+// mark along the cut to come — sideways for a rake, up or down for a pillar —
+// out past the edge of the box, where the lance ignites and scythes straight
+// back across, through the mark, to the far edge. There it parks, re-aims — it
+// slides to your new position and stops — and cuts back. The hound has no
+// wind-up: it stays on the mark, ignites there and comes after you.
 
 /** SEALED → CHARGING: pick this cycle's sweep and put the mark on the ship. */
 function takeAim(w: World, boss: Boss, T: Tuning) {
