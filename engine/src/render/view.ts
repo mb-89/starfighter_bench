@@ -51,7 +51,7 @@ export function viewOf(w: World, alpha: number, warpVariant: string): View {
   switch (w.scene) {
     case "title": v = titleView(base(), t); break;
     case "warpout": v = warpOutView(base(), t, warpVariant, w, alpha); break;
-    case "warpin": v = warpInView(base(), t, w, alpha); break;
+    case "warpin": v = warpInView(base(), t, warpVariant, w, alpha); break;
     default: v = trainingView(base(), w, alpha);
   }
   v.scene = w.scene;

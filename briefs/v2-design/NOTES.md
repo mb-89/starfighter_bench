@@ -275,6 +275,10 @@ Open questions on the UI:
 - **Leaving the warp:** the whole opening (the tear wrapping round you) happens in the title's
   view; only once you are in real space does the camera switch to behind the ship. The swing
   stays, as a short move once already in real space.
+- **Going into the warp** (the other way round): the ship stays on its course and the tear
+  opens just ahead of it; the camera keeps its place behind the ship until you are inside
+  the warp, and only then switches to the warp/title view. Before, the ship was pulled to the
+  centre at the start, which looked like a jump everywhere but the centre.
 - **Chase camera:** lower than before; you mainly see the ship's back, like Lylat Wars (Star Fox
   64; dictated as "Lilith Wars"). The ship must never be able to leave the screen.
   - Correction: no bouncing at the edge, and not so strict: half the ship may leave the

@@ -43,9 +43,6 @@ const titleCam = (): V3 => [P.get("title.x"), P.get("title.y"), P.get("title.z")
 const titleTarget = (): V3 => [P.get("title.ax"), P.get("title.ay"), 0];
 /** Seconds the camera takes to swing behind the ship once real space is there ("swing"). */
 const SWING = 0.75;
-// Behind the ship in the void (warp in).
-const CHASE_CAM = () => { const r = chaseRest(0, 0).pos; return [r[0], r[1] + 0.8, r[2] + 0.5] as V3; };
-const CHASE_TARGET: V3 = [0, 0, -40];
 
 const phaseOf = (table: Record<string, [number, number]>, t: number) => {
   let name = "";
@@ -148,41 +145,47 @@ export function warpOutView(v: View, t: number, variant: string, w: World, a: nu
   return v;
 }
 
-export function warpInView(v: View, t: number, w: World, a: number): View {
+export function warpInView(v: View, t: number, variant: string, w: World, a: number): View {
   const I = inTimes(w.tear.seed);
   v.phase = phaseOf(I.phases, t);
   physics(v, w, a);
   const f = w.from;
-  const c = smoother(invLerp(0, 0.5, t));
+  // The ship keeps its course and the tear opens ahead of it; the camera stays where
+  // it was, behind the ship as in flight. Only once the void is all round you does
+  // the camera cut or swing to the title's view. In the void there is nothing to see
+  // a move by, so the ship is put back at the centre at that moment, unseen.
+  const inside = t >= I.full;
   const settle = smoother(invLerp(I.turn1, I.end, t));
   const b = bob(t - I.end); // lands on the title's drift at the end
+  const level = smoother(invLerp(0, 0.7, t)); // the bank and pitch from flying level out
+  const sx = inside ? 0 : f.x, sy = inside ? 0 : f.y;
   v.ship = {
-    pos: [lerp(f.x, 0, c), lerp(f.y, 0, c) + b.y * settle, 0],
-    pitch: lerp(f.pitch, 0, c) + b.pitch * settle,
+    pos: [sx, sy + b.y * settle, 0],
+    pitch: lerp(f.pitch, 0, level) + b.pitch * settle,
     yaw: 0,
-    roll: lerp(f.roll, 0, c) + b.roll * settle,
+    roll: lerp(f.roll, 0, level) + b.roll * settle,
     glow: lerp(1.6, 4.2, easeIn(invLerp(0, I.full, t), 2)) - 3 * smooth(invLerp(I.full, I.turn1 + 0.5, t)),
   };
 
-  const tc = titleCam();
-  // camera: training chase → void chase → orbit round to the front
-  const start = chaseRest(f.x, f.y);
-  const startPos = start.pos, startTarget = start.target;
-  const toChase = smoother(invLerp(0, 0.9, t));
-  const CC = CHASE_CAM();
-  let pos = vlerp(startPos, CC, toChase);
-  let target = vlerp(startTarget, CHASE_TARGET, toChase);
-  const turn = smoother(invLerp(I.turn0, I.turn1, t));
-  if (turn > 0) {
-    // orbit in cylinder coordinates round the ship, so the camera never clips it
-    const a1 = Math.atan2(tc[0], tc[2]);
-    const r0 = Math.hypot(CC[0], CC[2]), r1 = Math.hypot(tc[0], tc[2]);
-    const ang = lerp(0, a1, turn), r = lerp(r0, r1, turn);
-    pos = [Math.sin(ang) * r, lerp(CC[1], tc[1], turn), Math.cos(ang) * r];
-    target = vlerp(CHASE_TARGET, titleTarget(), smoother(invLerp(I.turn0, I.turn1 - 0.2, t)));
+  // the chase camera's place relative to the ship, as it was when you jumped
+  const rest = chaseRest(f.x, f.y);
+  const off: V3 = [rest.pos[0] - f.x, rest.pos[1] - f.y, rest.pos[2]];
+  const tOff: V3 = [rest.target[0] - f.x, rest.target[1] - f.y, rest.target[2]];
+  let pos: V3 = [sx + off[0], sy + off[1], off[2]];
+  let target: V3 = [sx + tOff[0], sy + tOff[1], tOff[2]];
+  let roll = lerp(0, 0.16, smooth(invLerp(I.c0 + 0.1, I.full, t)));
+  let fov = lerp(T.fovBase, 100, easeIn(invLerp(0, I.full, t), 2.2));
+  if (inside) {
+    const tc = titleCam();
+    const s = variant === "cut" ? 1 : smoother(invLerp(I.turn0, I.turn1, t));
+    // swing round the ship in cylinder coordinates, so the camera never clips it
+    const a0 = Math.atan2(off[0], off[2]), a1 = Math.atan2(tc[0], tc[2]);
+    const r = lerp(Math.hypot(off[0], off[2]), Math.hypot(tc[0], tc[2]), s), ang = lerp(a0, a1, s);
+    pos = [Math.sin(ang) * r, lerp(off[1], tc[1], s), Math.cos(ang) * r];
+    target = vlerp(tOff, titleTarget(), s);
+    roll = lerp(0.16, b.camRoll, s);
+    fov = lerp(100, 50, s);
   }
-  const roll = lerp(0, 0.16, smooth(invLerp(I.c0 + 0.1, I.full, t))) * (1 - turn) + b.camRoll * turn;
-  const fov = lerp(T.fovBase, 100, easeIn(invLerp(0, I.full, t), 2.2)) * (1 - turn) + 50 * turn;
   v.cam = { pos, target, roll, fov };
 
   // The same opening as leaving the warp, the other way round: the void opens ahead,

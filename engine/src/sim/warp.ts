@@ -92,10 +92,11 @@ export function tearStep(tr: Tear, t: number, dt: number, start: number) {
 export function inTimes(seed = 0) {
   const c0 = 0.7;
   const { ripAt, full } = openTimes(c0, seed);
-  const turn0 = ripAt + (full - ripAt) * 0.4, turn1 = turn0 + 0.9;
-  const end = Math.max(full + 0.3, turn1 + 1.1);
+  // the camera keeps behind the ship until the void is all round you, then turns ("swing")
+  const turn0 = full, turn1 = full + 0.75;
+  const end = Math.max(full + 0.3, turn1 + 0.6);
   return {
-    phases: { center: [0, 0.5], accel: [0, ripAt], rip: [c0, ripAt], open: [ripAt, full], turn: [turn0, turn1], settle: [turn1, end] } as Record<string, [number, number]>,
+    phases: { accel: [0, ripAt], rip: [c0, ripAt], open: [ripAt, full], turn: [turn0, turn1], settle: [turn1, end] } as Record<string, [number, number]>,
     c0, ripAt, full, turn0, turn1, end,
   };
 }
