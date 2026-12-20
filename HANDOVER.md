@@ -1,6 +1,6 @@
 # Handover: starfighter_bench
 
-For the next agent (or person) who works on the benchmark. Last updated 2026-12-20.
+For the next agent (or person) who works on the benchmark. Last updated 2026-12-20 (design input session).
 
 ## State
 
@@ -15,8 +15,12 @@ For the next agent (or person) who works on the benchmark. Last updated 2026-12-
   unchanged. It was the starting point and the only design input of all three series 1 entries,
   and is the starting point of later series. The benchmark measures it as a baseline
   (`baselines` in `bench/config.json`), so the report shows what each entry added.
-- Series 2 is drafted in `briefs/v2-design/`; its design input (`DESIGN.md`) is a template the
-  owner fills in.
+- Series 2 is drafted in `briefs/v2-design/`. The owner's design input was collected on
+  2026-12-20: `NOTES.md` is the raw, sorted brain dump with the owner's references (keep them
+  as named); `DESIGN.md` is the brief written from it (owner to review). **No series 2 run has
+  been started; the owner wants to start runs later, not in the session that wrote the input.**
+- Reticle drafts (the power triangle) are on the owner's claude.ai design canvas; their source
+  and status are in `design/reticle-drafts/` (draft D is the current direction).
 
 ## Rules
 

@@ -1,0 +1,14 @@
+import { readFileSync } from 'node:fs';
+const html = readFileSync('canvas/DraftD.dc.html', 'utf8');
+const js = html.split('data-dc-script')[1].split('>').slice(1).join('>').split('</script>')[0];
+const DCLogic = class { constructor(p) { this.props = p; } setState(u) { this.state = Object.assign({}, this.state, u); } };
+const Component = new Function('DCLogic', 'setInterval', 'setTimeout', 'clearTimeout', 'clearInterval', js + '\nreturn Component;')(DCLogic, () => 0, () => 0, () => 0, () => 0);
+const c = new Component({});
+let v = c.renderVals();
+const holes = [...new Set([...html.matchAll(/\{\{\s*([\w.]+)\s*\}\}/g)].map((m) => m[1]))];
+console.log('missing:', holes.filter((h) => v[h] === undefined).join(',') || 'none');
+console.log('colS', v.colS); v.shieldDown({}); v.shieldUp(); v = c.renderVals(); console.log('after tap: pol', c.S.pol, 'colS', v.colS);
+c.setState({ p: [0.1, 0.8, 0.1] }); v = c.renderVals(); console.log('overload colS', v.colS, 'colD', v.colD, 'colW', v.colW);
+v.shieldDown({}); c.setState({ shDown: Date.now() - 400 }); for (let k = 0; k < 20; k++) c.step();
+v = c.renderVals(); console.log('charging', c.S.charging, 'rail', c.S.rail.toFixed(2), 'railOp', v.railOp);
+v.shieldKeyUp({ key: ' ', preventDefault() {} }); v = c.renderVals(); console.log('fired: shield rel', c.S.rS.toFixed(2), 'beamW', v.beamW.toFixed(1), 'beamOp', v.beamOp, 'pol', c.S.pol);
