@@ -239,6 +239,9 @@ Cost by kind for the whole session: cache reads $16.90, output $10.18, cache wri
 - Costs are list-price equivalents. Prefer `transcript-count` (`bench/count-cost.mjs`) over
   self-estimates; record the method.
 - Compare entries within a series only (`briefs/README.md`).
+- Design and engine sessions (owner-directed) end on `main`. Afterwards, the `claude/*` session
+  branches are deleted with `scripts/delete-merged-claude-branches.sh`, which only deletes branches
+  fully merged into `main`. A cloud session cannot delete branches itself: the proxy refuses it.
 
 ## How to
 
