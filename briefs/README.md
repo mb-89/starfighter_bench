@@ -9,6 +9,7 @@ old ones.
 |---|---|---|---|
 | 1 | [`v1-feelspike`](v1-feelspike/README.md) | branch `seed`: the seed is the only design input | `entry-12usd`, `entry-31usd`, `entry-530usd` |
 | 2 | [`v2-design`](v2-design/README.md) (draft) | branch `seed`, plus more design input | none yet |
+| 3 | [`v3-level`](v3-level/README.md) | `main` @ 444f4b7: engine, ship and design input; one level | started 2026-12-20 |
 
 ## Where this is going: system by system
 
