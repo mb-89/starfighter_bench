@@ -141,21 +141,29 @@ function set(id: string, v: number, via: string, opt: { build?: "now" | "soon" |
   saveSoon();
 }
 
-/** Move the poses to a mode's values over 0.9 s, so the change can be watched. */
+/** Move the poses to a mode's values so the change can be watched: one tween (0.9 s), or a mode's
+ *  `steps` one after another (0.7 s each), e.g. doors open, then the guns come out, then the barrels. */
 let modeAnim = 0;
 function playMode(id: string) {
   const m = (model.modes ?? []).find((x: any) => x.id === id);
   if (!m) return;
-  const from: Record<string, number> = {}, to: Record<string, number> = m.pose;
-  for (const k of Object.keys(to)) from[k] = values[k];
-  const t0 = performance.now(), run = ++modeAnim;
-  const tick = () => {
-    if (run !== modeAnim) return;
-    const t = Math.min(1, (performance.now() - t0) / 900), e = t * t * (3 - 2 * t);
-    for (const k of Object.keys(to)) set(k, from[k] + (to[k] - from[k]) * e, `mode ${m.label}`);
-    if (t < 1) requestAnimationFrame(tick);
+  const steps: Record<string, number>[] = m.steps ?? [m.pose];
+  const dur = m.steps ? 700 : 900, run = ++modeAnim;
+  const step = (i: number) => {
+    if (run !== modeAnim || i >= steps.length) return;
+    const to = steps[i], from: Record<string, number> = {};
+    for (const k of Object.keys(to)) from[k] = values[k];
+    const t0 = performance.now();
+    const tick = () => {
+      if (run !== modeAnim) return;
+      const t = Math.min(1, (performance.now() - t0) / dur), e = t * t * (3 - 2 * t);
+      for (const k of Object.keys(to)) set(k, from[k] + (to[k] - from[k]) * e, `mode ${m.label}`);
+      if (t < 1) requestAnimationFrame(tick);
+      else step(i + 1);
+    };
+    tick();
   };
-  tick();
+  step(0);
   for (const b of document.querySelectorAll<HTMLButtonElement>("[data-mode]")) b.classList.toggle("on", b.dataset.mode === id);
 }
 
@@ -296,7 +304,7 @@ function panel() {
   $("#note").textContent = model.note ?? "";
   const s = $<HTMLSelectElement>("#model");
   if (s) s.value = file;
-  const modes = (model.modes ?? []).map((m: any) => `<button data-mode="${esc(m.id)}" title="${esc(Object.entries(m.pose).map(([k, v]) => `${label(k)}: ${v}`).join(", "))}">${esc(m.label)}</button>`).join("");
+  const modes = (model.modes ?? []).map((m: any) => `<button data-mode="${esc(m.id)}" title="${esc(Object.entries(Object.assign({}, ...(m.steps ?? [m.pose]))).map(([k, v]) => `${label(k)}: ${v}`).join(", "))}">${esc(m.label)}</button>`).join("");
   $("#pose").innerHTML = (model.poses ?? []).length ? `<h2>Moving parts</h2>${modes ? `<div class="row modes">${modes}</div>` : ""}${model.poses.map((p: any) => row(p.id)).join("")}` : "";
   for (const b of document.querySelectorAll<HTMLButtonElement>("[data-mode]")) b.onclick = () => playMode(b.dataset.mode!);
   const groups = new Map<string, string[]>();
@@ -426,5 +434,5 @@ const api = {
   select: (id: string | null) => { selected = id; viewer.select(id); panelSelected(); },
   camera: (c: any) => viewer.setCamera(c),
   /** Jump to a mode's poses (no animation). */
-  mode: (id: string) => { const m = (model.modes ?? []).find((x: any) => x.id === id); if (m) for (const [k, v] of Object.entries(m.pose)) set(k, v as number, "tool"); },
+  mode: (id: string) => { const m = (model.modes ?? []).find((x: any) => x.id === id); if (m) for (const [k, v] of Object.entries(Object.assign({}, ...(m.steps ?? [m.pose])))) set(k, v as number, "tool"); },
 };

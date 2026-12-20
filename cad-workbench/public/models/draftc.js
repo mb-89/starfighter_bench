@@ -15,16 +15,21 @@
 // Revision 2 (owner's marks on screenshots): the centre body keeps its width behind the
 // cockpit, the nose is one smooth curve, the window follows the body's edges, spoilers at
 // the back, a round iris, a slimmer body, and the thrusters and intakes move with the body.
-// No guns yet. Metres; x right, y up, nose to −z.
+// Revision 3: four guns, one in each angled corner face. Battle, in order: the bay doors open,
+// the receivers rise out on two-axis gimbals (a turntable and a fork, like a laser tracker),
+// then the barrels are pushed out through the receivers and click in. The barrels are longer
+// than the hull they sit on. Overheating: the hot barrel goes back in and a fresh one comes out.
+// The gimbals follow the reticle a little (the two aim poses).
+// Metres; x right, y up, nose to −z.
 
-import { helpers, turn } from "./lib.js";
+import { helpers, turn, slide, stretch } from "./lib.js";
 
 const DEG = Math.PI / 180;
 
 export const model = {
   name: "Starfighter: Draft C (owner's sketch)",
   units: "m",
-  note: "Revision 2: smooth nose that keeps its width, window following the body's edges, spoilers at the back, a real iris, slimmer body; thrusters and intakes move with the body. Mode buttons: battle, high speed, warp.",
+  note: "Revision 3: four guns in the corner bays (Battle: doors, then receivers on gimbals, then barrels; Barrel change). Revision 2: smooth nose that keeps its width, window following the body's edges, spoilers at the back, a real iris, slimmer body; thrusters and intakes move with the body. Mode buttons: battle, high speed, warp.",
   params: [
     // body (owner's values, then a bit slimmer)
     { id: "len", label: "Length", group: "Body", min: 16, max: 50, step: 0.1, def: 24.2, unit: "m" },
@@ -59,6 +64,14 @@ export const model = {
     { id: "spoilRun", label: "Spoilers: start ahead of the back", group: "Back", min: 0.5, max: 10, step: 0.05, def: 3.5, unit: "m" },
     { id: "spoilOut", label: "Spoilers: reach behind the back", group: "Back", min: 0, max: 4, step: 0.05, def: 1.2, unit: "m" },
     { id: "spoilUp", label: "Spoilers: rise (top up, bottom down)", group: "Back", min: 0, max: 2, step: 0.01, def: 0.5, unit: "m" },
+    // guns
+    { id: "gunPos", label: "Gun bays: back from the side blocks' front", group: "Guns", min: 0, max: 12, step: 0.05, def: 1.2, unit: "m" },
+    { id: "gunLen", label: "Receiver length", group: "Guns", min: 1.5, max: 6, step: 0.05, def: 3.0, unit: "m" },
+    { id: "gunW", label: "Receiver width", group: "Guns", min: 0.3, max: 1.4, step: 0.01, def: 0.6, unit: "m" },
+    { id: "gunH", label: "Receiver height", group: "Guns", min: 0.3, max: 1.2, step: 0.01, def: 0.52, unit: "m" },
+    { id: "barrelLen", label: "Barrel length (out of the receiver)", group: "Guns", min: 1, max: 16, step: 0.05, def: 6.5, unit: "m" },
+    { id: "barrelR", label: "Barrel size", group: "Guns", min: 0.05, max: 0.4, step: 0.005, def: 0.12, unit: "m" },
+    { id: "aimMax", label: "Follows the reticle by up to", group: "Guns", min: 0, max: 20, step: 0.5, def: 6, unit: "°" },
     // wings
     { id: "stubLen", label: "Stub wing length (always there)", group: "Side wings", min: 0.3, max: 5, step: 0.05, def: 1.4, unit: "m" },
     { id: "stubT", label: "Stub thickness", group: "Side wings", min: 0.3, max: 2, step: 0.01, def: 0.8, unit: "m" },
@@ -75,11 +88,18 @@ export const model = {
   poses: [
     { id: "wings", label: "Wing flaps: out (battle) ↔ up and down (speed)", def: 0 },
     { id: "iris", label: "Main drive iris: closed ↔ open", def: 0 },
+    { id: "doors", label: "Gun bay doors: closed ↔ open", def: 0 },
+    { id: "guns", label: "Receivers: stowed ↔ out", def: 0 },
+    { id: "barrel", label: "Barrels: in ↔ out", def: 0 },
+    { id: "aimX", label: "Aim: left ↔ right (follows the reticle)", def: 0.5 },
+    { id: "aimY", label: "Aim: down ↔ up (follows the reticle)", def: 0.5 },
   ],
+  /** The game's modes. `steps` play one after another. */
   modes: [
-    { id: "battle", label: "Battle", pose: { wings: 0, iris: 0 } },
-    { id: "speed", label: "High speed", pose: { wings: 1, iris: 0.5 } },
-    { id: "warp", label: "Warp", pose: { wings: 1, iris: 1 } },
+    { id: "battle", label: "Battle", steps: [{ wings: 0, iris: 0, doors: 1 }, { guns: 1 }, { barrel: 1 }] },
+    { id: "speed", label: "High speed", steps: [{ barrel: 0, aimX: 0.5, aimY: 0.5 }, { guns: 0 }, { doors: 0, wings: 1, iris: 0.5 }] },
+    { id: "warp", label: "Warp", steps: [{ barrel: 0, aimX: 0.5, aimY: 0.5 }, { guns: 0 }, { doors: 0, wings: 1, iris: 1 }] },
+    { id: "swap", label: "Barrel change", steps: [{ barrel: 0 }, { barrel: 1 }] },
   ],
 
   palette(p) {
@@ -182,10 +202,29 @@ export const model = {
       return [-1, 1].map((sg) => [sg * x, 0, r]);
     };
 
+    // ── gun bays: one in each angled corner face. Each is worked out in its own frame (x along the
+    // face, y out of it, z along the ship) and placed on the face; motions are given in the ship's frame.
+    const GUN = ["gunPos", "gunLen", "gunW", "gunH"];
+    const L = Math.hypot(c, h - s);
+    const bays = [];
+    for (const [sg, up] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      const n = [(sg * (h - s)) / L, (up * c) / L], u = [-n[1], n[0]];
+      const M = [sg * (w - c / 2), up * (h + s) / 2];
+      const ang = Math.atan2(n[1], n[0]) - Math.PI / 2;
+      const gw = p.gunW, gh = p.gunH, gl = p.gunLen;
+      const bw = Math.min(gw + 0.62, L - 0.3), bl = gl + 0.5, pd = gh + 0.5;
+      const zc = zS + fs + 0.3 + p.gunPos + bl / 2;
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      const pt = ([x, y, z]) => [M[0] + ca * x - sa * y, M[1] + sa * x + ca * y, z]; // frame → ship
+      const dir = ([x, y, z]) => [ca * x - sa * y, sa * x + ca * y, z];
+      const place = (shape) => shape.rotate((ang * 180) / Math.PI, [0, 0, 0], [0, 0, 1]).translate(M[0], M[1], 0);
+      bays.push({ sg, up, n, u, M, bw, bl, pd, zc, gw, gh, gl, pt, dir, place, name: `${up > 0 ? "top" : "bottom"} ${sg > 0 ? "right" : "left"}`, id: `${up > 0 ? "T" : "B"}${sg > 0 ? "R" : "L"}` });
+    }
+
     // ── the hull: body + centre body, the back set in, everything cut into it ──
     const BACK = ["rim", "recess", "driveR", "irisN", "smallR", "smallPos", "smallGap"];
     parts.push({
-      id: "hull", label: "Hull", uses: [...BODY, ...BACK, "intakeR", "intakePos", "canLen"],
+      id: "hull", label: "Hull", uses: [...BODY, ...BACK, ...GUN, "intakeR", "intakePos", "canLen"],
       params: ["len", "bodyW", "bodyH", "sideS", "endC", "frontSlope", "noseOut", "noseW", "noseH", "noseY", "noseCurve", "fusW", "humpH", "spineW", "keelH"],
       drag: { x: { id: "bodyW", k: 2, side: true }, y: { id: "bodyH", k: 2, side: true }, z: { id: "noseOut", k: -1 } },
       make: () => {
@@ -196,12 +235,14 @@ export const model = {
         hull = hull.cut(along(ngon(40, R0, 0, 0), zf - 0.55, zf + 0.2).fuse(along(ngon(40, ch, 0, 0), zf - 0.95, zf - 0.5)).fuse(along(ngon(40, R0 * 0.98, 0, 0), zf - 2.6, zf - 0.9)));
         const cuts = [];
         for (const [x, y] of smallSpots()) cuts.push(along(ngon(14, p.smallR, x, y), zf - 0.45, zf + 0.2));
-        for (const [x, y, r] of intakes()) cuts.push(along(ngon(18, r, x, y), zS - 2, zS + fs + 1.4));
+        for (const [x, y, r] of intakes()) cuts.push(along(ngon(18, r, x, y), zS - 2, zS + fs + 0.9));
         hull = cutAll(hull, cuts);
+        hull = cutAll(hull, bays.map((b) => b.place(box(b.bw, b.pd + 0.3, b.bl, 0, -b.pd / 2 + 0.15, b.zc)))); // the gun bays
         const out = [{ shape: hull, finish: "paint" }];
+        for (const b of bays) out.push({ shape: b.place(box(b.bw - 0.02, 0.05, b.bl - 0.02, 0, -b.pd + 0.03, b.zc)), finish: "dark" });
         out.push({ shape: along(ngon(40, R0 * 0.98, 0, 0), zf - 2.6, zf - 2.5), finish: "glow" });
         for (const [x, y] of smallSpots()) out.push({ shape: along(ngon(14, p.smallR, x, y), zf - 0.45, zf - 0.35), finish: "glow" });
-        for (const [x, y, r] of intakes()) out.push({ shape: along(ngon(18, r, x, y), zS + fs + 1.3, zS + fs + 1.4), finish: "dark" });
+        for (const [x, y, r] of intakes()) out.push({ shape: along(ngon(18, r, x, y), zS + fs + 0.8, zS + fs + 0.9), finish: "dark" });
         // paint: a stripe along each side edge, twin stripes on the nose ahead of the window
         out.push({ shape: loft(bodySecs(0.04)).intersect(R.makeCompound([-1, 1].map((sg) => box(0.6, s * 1.1, p.len, sg * (w + 0.1), 0, 0)))), finish: "stripe" });
         const z1 = zc0 - p.canLen * 0.8 - 0.4;
@@ -276,6 +317,76 @@ export const model = {
         id: `iris.${k}`, label: "Iris blade", finish: "metal", uses: [...BODY, ...BACK], params: ["driveR", "irisN"],
         make: () => [poly(P).sketchOnPlane("XY", zb - 0.015).extrude(0.03)],
         motions: [turn("iris", [0, 0, 1], pv, 0, OPEN)],
+      });
+    }
+
+    // ── guns: doors, gimbal (turntable + fork), receiver, barrel ──
+    const A = p.aimMax * DEG, bR = p.barrelR, GP = ["gunPos", "gunLen", "gunW", "gunH"];
+    for (const b of bays) {
+      const { bw, bl, pd, zc, gw, gh, gl, pt, dir, place, n, u } = b;
+      // doors: two halves flush with the face, hinged on the bay's long edges, swinging out
+      for (const side of [1, -1]) {
+        parts.push({
+          id: `door.${b.id}.${side > 0 ? "a" : "b"}`, label: `Gun bay door (${b.name})`, uses: [...BODY, ...GUN], params: GP,
+          make: () => [{ shape: chamfer(place(box(bw / 2 - 0.02, 0.07, bl - 0.04, (side * bw) / 4, -0.04, zc)), 0.02), finish: "paint" },
+            { shape: place(box(bw / 2 - 0.3, 0.075, 0.18, (side * bw) / 4, -0.04, zc - bl / 2 + 0.4)), finish: "stripe" }],
+          motions: [turn("doors", dir([0, 0, 1]), pt([(side * bw) / 2, 0, 0]), 0, -side * 105 * DEG)],
+        });
+      }
+      // gimbal: the turntable sits on the bay floor; the fork holds the receiver on its side bearings.
+      // Stowed, the receiver lies in the bay; it rises out along the face's normal.
+      const yp = -pd / 2 + 0.05; // the receiver's pivot (stowed), in the frame
+      const rise = pd / 2 + gh / 2 + 0.35;
+      const pivot = pt([0, yp, zc]);
+      const ARM = 0.1, fx = gw / 2 + 0.03 + ARM / 2;
+      const aimAz = (pose, k) => turn(pose, n.concat(0), pivot, -A * k, A * k); // about the face's normal
+      parts.push({
+        id: `gun.${b.id}.mount`, label: `Gun gimbal (${b.name})`, finish: "metal", uses: [...BODY, ...GUN], params: GP,
+        make: () => {
+          const z0 = zc + gl * 0.1, floor = -pd + 0.06;
+          const disk = along(ngon(16, Math.min(bw / 2 - 0.05, gw / 2 + 0.2)), -0.08, 0.08).rotate(-90, [0, 0, 0], [1, 0, 0]).translate(0, floor + 0.08, z0);
+          const fork = [-1, 1].map((sx) => box(ARM, yp - floor + 0.1, 0.5, sx * fx, (yp + floor) / 2 + 0.05, z0));
+          const bear = [-1, 1].map((sx) => along(ngon(12, 0.16), -0.07, 0.07).rotate(90, [0, 0, 0], [0, 1, 0]).translate(sx * (fx + ARM / 2 + 0.02), yp, z0));
+          return [place(chamfer(disk, 0.02)), ...fork.map((f) => place(chamfer(f, 0.02))), ...bear.map(place)];
+        },
+        motions: [slide("guns", n.concat(0).map((v) => v * rise)), aimAz("aimX", u[0]), aimAz("aimY", u[1])],
+      });
+      // receiver and chamber: the long part that points (it tilts in the fork: about the face's long axis)
+      const pivR = pt([0, yp, zc + gl * 0.1]);
+      const tilt = (pose, k) => turn(pose, u.concat(0), pivR, A * k, -A * k);
+      parts.push({
+        id: `gun.${b.id}.receiver`, label: `Gun receiver (${b.name})`, parent: `gun.${b.id}.mount`, uses: [...BODY, ...GUN], params: GP,
+        make: () => {
+          const zf = zc - gl / 2, zr = zc + gl / 2;
+          const body = loft([
+            { z: zf, pts: section(gw * 0.36, gw * 0.4, gh * 0.4, 0.06, yp) },
+            { z: zf + 0.4, pts: section(gw * 0.48, gw * 0.5, gh * 0.5, 0.08, yp) },
+            { z: zr - 0.3, pts: section(gw * 0.48, gw * 0.5, gh * 0.5, 0.08, yp) },
+            { z: zr, pts: section(gw * 0.4, gw * 0.44, gh * 0.42, 0.08, yp) },
+          ]).cut(along(ngon(12, bR * 1.15, 0, yp), zf - 0.1, zf + 0.6));
+          const chamber = chamfer(box(gw * 0.7, gh * 0.3, gl * 0.36, 0, yp + gh * 0.55, zc + gl * 0.12), 0.04);
+          const sensor = along(ngon(14, gh * 0.22, gw * 0.5 + 0.02, yp + gh * 0.1), zf + 0.25, zf + 0.5);
+          return [{ shape: place(body), finish: "metal" }, { shape: place(chamber), finish: "paint" },
+            { shape: place(box(gw * 0.72, 0.06, 0.12, 0, yp + gh * 0.55, zc + gl * 0.12 - gl * 0.1)), finish: "stripe" },
+            { shape: place(sensor), finish: "glass" }];
+        },
+        motions: [tilt("aimX", n[0]), tilt("aimY", n[1])],
+      });
+      // barrel: pushed out from inside through the receiver; the muzzle leads, the tube follows and clicks in
+      const zf = zc - gl / 2, bl2 = p.barrelLen, front = pt([0, yp, zf]);
+      parts.push({
+        id: `gun.${b.id}.barrel`, label: `Gun barrel (${b.name})`, parent: `gun.${b.id}.receiver`, finish: "metal",
+        uses: [...BODY, ...GUN, "barrelLen", "barrelR"], params: ["barrelLen", "barrelR"],
+        make: () => [place(along(ngon(12, bR, 0, yp), zf - bl2, zf + 0.5)),
+          ...[0.25, 0.4, 0.55].map((t) => place(along(ngon(12, bR * 1.35, 0, yp), zf - bl2 * t - 0.06, zf - bl2 * t + 0.06)))],
+        motions: [stretch("barrel", front, [1, 1, 0.02], [1, 1, 1])],
+      });
+      parts.push({
+        id: `gun.${b.id}.muzzle`, label: `Gun muzzle (${b.name})`, parent: `gun.${b.id}.receiver`, finish: "metal",
+        uses: [...BODY, ...GUN, "barrelR"], params: ["barrelLen", "barrelR"],
+        make: () => [place(chamfer(box(bR * 3, bR * 2.3, 0.5, 0, yp, zf - 0.27), 0.03).cut(along(ngon(12, bR * 0.7, 0, yp), zf - 0.6, zf + 0.1))),
+          { shape: place(along(ngon(12, bR * 0.7, 0, yp), zf - 0.12, zf - 0.08)), finish: "hot" }],
+        motions: [slide("barrel", [0, 0, -bl2])],
       });
     }
 

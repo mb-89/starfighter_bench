@@ -350,3 +350,11 @@ dictated; a name the speech-to-text garbled is written here as meant.)
 - THE IRIS IS ROUND AND OPENS LIKE AN IRIS. Blades pinned on the rim, turning together (78°, worked out numerically so the closed blades cover the hole and the open ones clear 96 % of it; the drive's size is limited so the turning blades stay inside the body).
 - Thrusters and intakes must move when the body changes: their places are now fractions of the free space (centre ↔ side). The thruster triangles point outward, to fit the octagon's tapering ends.
 - The workbench must keep changes when switching models: now saved per model (db `work/<model>`), dropped only when Claude bumps that model's revision (having worked them in).
+
+### Draft C, revision 3: the guns (owner's description; first shot, owner will draw corrections)
+- Four guns, not big, one in each angled corner face of the body (the faces point diagonally).
+- The corner faces store the guns. When the wings flip for battle, the bays open; the rear half of each gun (receiver + chamber) comes out first, on a two-axis gimbal like a laser tracker (reference: draft-c-marks/gimbal-reference.png): turntable on the bay floor, fork, the receiver held on side bearings.
+- Then the barrels: pushed from inside the ship through the receiver, they grow out to the front and click in (like an MG barrel change, but nothing around the barrel). That is why a barrel can be longer than the hull it sits on.
+- Overheating: the hot barrel is taken out and a fresh one comes in: that is the cooldown animation ("Barrel change" mode).
+- The gimbals follow the reticle a little when flying (poses aimX / aimY, up to 6°).
+- Modes now have `steps` that play in order. Battle: doors + wings + iris → receivers → barrels. Speed/warp: barrels in → receivers in → doors close + wings + iris.
