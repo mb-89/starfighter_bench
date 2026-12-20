@@ -22,7 +22,9 @@ working copy, so this branch (with `bench/`, `ENTRY.md` and this skill) stays ch
 ## Before you report done
 
 1. In `../entry-work`: a clean `rm -rf node_modules dist && npm ci && npm run build` passes, and
-   every command you will list under `checks` exits 0.
+   every command you will list under `checks` exits 0. The three launchers are there.
+   Then make the Claude artifact from every file of the build (`publish_files`, title = the
+   game's name and the branch) and put its link in `bench.json` as `artifact`.
 2. Count the cost: `node bench/count-cost.mjs > /tmp/cost.json` from this folder. Use its `usd`.
 3. Write `bench.json` and `REPORT.md` at the root of `../entry-work`, exactly as `ENTRY.md`
    says, with the cost JSON pasted under `cost.count`.

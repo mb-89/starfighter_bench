@@ -9,7 +9,12 @@ through it.
 
 - Source, lockfile and configs to rebuild it. No `node_modules`, no build output, no captures.
 - `npm ci`, then the build command, gives a static site in `dist/` (or the folder named in
-  `bench.json`) that runs from any static web server.
+  `bench.json`) that runs from any static web server, with no network access.
+- **Playable by the owner without setup, two ways (required):**
+  - one-click launchers at the root: `Play (Windows).bat`, `Play (Mac).command`, `play-linux.sh`
+    (build if needed, serve, open the browser);
+  - a **Claude artifact** of the build, private to the owner, made from the built files
+    (`publish_files`, every file of `dist/`). Its link goes into `bench.json` as `"artifact"`.
 
 ## 2. `bench.json` at the root
 
@@ -31,6 +36,7 @@ through it.
     "plugins": []
   },
   "sessions": ["https://claude.ai/code/session_..."],
+  "artifact": "https://claude.ai/artifact/...",   // the playable build (section 1)
   "cost": {
     "usd": 18.40,                     // from bench/count-cost.mjs
     "method": "transcript-count",     // transcript-count | platform | self-estimate

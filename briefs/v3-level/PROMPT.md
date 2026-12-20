@@ -15,6 +15,9 @@ This is a benchmark run. Build the level described in `briefs/v3-level/` (read `
 Do not look at other entries (`entry-*` branches, `.bench-work/`) or at earlier results
 (`results/`, `ratings/`): the run measures what the design input and the engine are worth.
 
+The entry must be playable two ways: the one-click launchers and a Claude artifact of the
+build (`ENTRY.md`, section 1).
+
 Use the skill `bench-entry` now to set up your working copy, and again before you report done.
 You may push the entry branch `entry-<usd>usd` that the skill names. Nobody will answer
 questions during the run: decide yourself and note the decision in REPORT.md. Do not change

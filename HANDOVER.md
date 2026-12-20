@@ -269,6 +269,28 @@ Cost by kind for the whole session: cache reads $16.90, output $10.18, cache wri
    $31, another $535. Run 3.1 has a $40 cap. Once its result is in, compare and decide whether
    a cap belongs in the brief at all. Same discussion: the brief as baseline plus "make a cool
    game" (`design-input/PRINCIPLES.md` §8), with no unbuilt design in it.
+   Result of run 3.1 (`entry-10usd`): it spent $10.28 of the $40 cap in 37 min and stopped
+   because every item of the brief's list was built and checked, not because of the cap
+   (its REPORT.md, field report). So the brief's scope, not the budget, set how much it did:
+   the owner felt it under-delivered. Next time: an open brief ("make a cool game") and
+   perhaps no cap, or a cap with "use it".
+
+## Run 3.1 (2026-12-20): `entry-10usd`
+
+Opus 5.5 high, one agent, brief `v3-level`, from `main` @ 444f4b7 (before the procedural planets
+were merged, so it flies the old planet). Level 1 "The carrier": drop mid-fight, a carrier seen
+from the start, flak screen, its flank and deck, an arch sealed by a barrier only the shields tip
+gets through, the warden boss; power triangle with energy rules and overload, heat, hull, score,
+railgun and polarity, missile ping with trails and locks, salvage drones, synthesized percussion.
+All benchmark checks pass; its human-limited pilot wins 5 of 5 seeds (4:06-4:25). Playable:
+https://claude.ai/artifact/RpBxWmZTtJk95T9SNSFkep (slug `c8f209a0-0401-4ca1-840f-5f056ce5d2bd`,
+private to the owner; made by the manager session, the entry did not make one). Not play-tested
+by a person yet.
+
+Benchmark rows that read wrong for an entry built on `main`: `src kLOC` 0 (the `size` collector
+only counts `src/` at the root, the game is in `engine/src/`), `commits` 46 and `commit span h`
+61.65 (the `git` collector counts main's history too; the run made 4 commits and added about
+2,300 lines to `engine/`). The collectors need an entry `root` and a base commit.
 
 ## Ideas for the next measurements
 

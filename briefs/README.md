@@ -12,7 +12,7 @@ source; see `design-input/` and `design-output/` at the repository root):
 |---|---|---|---|---|
 | 1 | no design input: the seed only | [`v1-feelspike`](v1-feelspike/README.md) | branch `seed` | `entry-12usd`, `entry-31usd`, `entry-530usd` |
 | 2 | design input, no built systems | [`v2-design`](v2-design/README.md) (draft) | branch `seed` + `design-input/` at a fixed commit | none yet |
-| 3 | design input and design output | [`v3-level`](v3-level/README.md) | `main` @ 444f4b7 (engine, ship, input) | run 3.1 started 2026-12-20 |
+| 3 | design input and design output | [`v3-level`](v3-level/README.md) | `main` @ 444f4b7 (engine, ship, input) | `entry-10usd` (run 3.1) |
 
 A brief names the commit of the design folders it gives, so a series stays fixed while the
 design keeps growing.
