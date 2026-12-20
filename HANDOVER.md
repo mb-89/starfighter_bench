@@ -22,6 +22,30 @@ For the next agent (or person) who works on the benchmark. Last updated 2026-12-
 - Reticle drafts (the power triangle) are on the owner's claude.ai design canvas; their source
   and status are in `design/reticle-drafts/` (draft D is the current direction).
 
+## Next: the engine track (owner's plan, 2026-12-20)
+
+Before more benchmark runs, the owner wants the engine built and tuned with them, system by
+system (`briefs/README.md`, "Where this is going"). This is owner-directed development, not a
+benchmark entry: its own branch (proposal: `engine`, started from `seed`), costs still counted
+with `bench/count-cost.mjs`.
+
+1. **Engine skeleton = the workbench** from `briefs/v2-design/DESIGN.md`: systems as drop-in
+   modules, a variant toggle while playing (`?dev`), hot reload.
+2. **Title screen in warp**, then **start → drop out of warp → a training ground**: free flight
+   under the sky, nothing else (no enemies, no score) for now.
+3. **Get the warp animation right with the owner, frame by frame.** The warp in and out is a
+   timeline on a fixed clock, so it can be paused and stepped one frame back or forward, with
+   the frame number on screen and a URL to open at a frame (e.g. `?warp&frame=17`). The owner
+   says "frame 17: do this" (or sends a screenshot) and the change appears on hot reload. A
+   headless script renders chosen frames to images so the agent sees the same frame.
+   Reference: `entry-530usd` has comma / period for one tick back / forward and hold-to-scrub
+   (`src/hud/card-help.ts`, rewind via its flight tape `src/tape.ts`); `entry-31usd` has
+   forward stepping only (`.`, `src/store.ts`). For a scripted timeline, stepping back is just
+   evaluating the timeline at an earlier frame: no tape needed.
+
+Open: whether the owner plays it locally (`npm run dev`) or from a private claude.ai artifact
+of the built page (no setup on their side).
+
 ## Rules
 
 - This branch holds the benchmark only. Entries live on `entry-*` branches and are never
