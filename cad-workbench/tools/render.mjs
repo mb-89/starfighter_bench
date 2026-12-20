@@ -69,7 +69,7 @@ for (const v0 of views) {
   const [mode, cam] = (extra ?? "").split(":");
   await page.evaluate((v) => window.__wb.view(v), v);
   if (mode) await page.evaluate((m) => window.__wb.mode(m), mode);
-  const CAMS = { rear: { pos: [26, 14, 52], target: [0, 0, 8] }, low: { pos: [-20, -6, 48], target: [0, 0, 10] }, front: { pos: [-38, 22, -44], target: [0, 0, 0] }, under: { pos: [-30, -16, -34], target: [0, -1, -3] }, wide: { pos: [-46, -14, -30], target: [0, -1, -9] }, q3: { pos: [-21, 11, -22], target: [0, -0.5, 0] }, chase: { pos: [9, 8, 32], target: [0, 0, 2] } };
+  const CAMS = { rear: { pos: [26, 14, 52], target: [0, 0, 8] }, low: { pos: [-20, -6, 48], target: [0, 0, 10] }, front: { pos: [-38, 22, -44], target: [0, 0, 0] }, under: { pos: [-30, -16, -34], target: [0, -1, -3] }, wide: { pos: [-46, -14, -30], target: [0, -1, -9] }, q3: { pos: [-21, 11, -22], target: [0, -0.5, 0] }, chase: { pos: [9, 8, 32], target: [0, 0, 2] }, top: { pos: [0, 50, 3], target: [0, 0, 2] }, side: { pos: [-44, 2, 2], target: [0, 0, 2] }, back: { pos: [0, 3, 42], target: [0, 0, 0] } };
   if (cam) await page.evaluate((c) => window.__wb.camera(c), CAMS[cam]);
   await page.waitForTimeout(400);
   const path = resolve(out, `${file}-${v0.replace(/[@:]/g, "-")}${opt.tag ? "-" + opt.tag : ""}.png`);

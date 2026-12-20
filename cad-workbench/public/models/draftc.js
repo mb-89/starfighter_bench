@@ -25,6 +25,9 @@
 // top, three a side, in line with the gun bays: a light ring shows each one ready; a rocket pops
 // up, its thrusters turn it to the target, then it goes. Six drones underneath, three a side,
 // in the same places: they pop out to the left and right like flares and come back by themselves.
+// Revision 7 (second design session): the baseline (sharper chine, panel seams, gimbal fix) is kept
+// as draftc-base.js. Here: a grille at the nose tip, winglets on the flap tips, the fuller nose,
+// and silhouette proposals (params under "Silhouette", all off by default; see `proposals`).
 // Metres; x right, y up, nose to −z.
 
 import { helpers, turn, slide, stretch } from "./lib.js";
@@ -34,7 +37,7 @@ const DEG = Math.PI / 180;
 export const model = {
   name: "Starfighter: Draft C (owner's sketch)",
   units: "m",
-  note: "Revision 6: the shield lance under the hull (Shield, Railgun, Lance in; it drops, slides forward and its mast telescopes far past the nose; the tip throws the shield, the coil bands glow as the railgun charges), and refinement proposals A–D as buttons (Current puts them back). Revision 5: the drives' flames (blue main drive, yellow thrusters; Drives: energy, afterburner), and the warp switchover in order: guns in, doors shut, flaps up, iris open. Boosting no longer changes the shape. Revision 4: sliding bay doors, radiators that glow with heat (Heat slider, Overdrive), six rockets on top with ready lights (Launch, Rockets ready), six drones underneath (Drones out). Revision 3: four guns in the corner bays (Battle: doors, then receivers on gimbals, then barrels; Barrel change). Revision 2: smooth nose that keeps its width, window following the body's edges, spoilers at the back, a real iris, slimmer body; thrusters and intakes move with the body. Mode buttons: battle, overdrive, warp, barrel change.",
+  note: "Revision 7: silhouette proposals as buttons (1 twin nacelles, 2 arrowhead, 3 shark fin, 4 wings down, 5 tail blades, 6 dart, and two picks that combine them; Current puts them back; their numbers are under Silhouette). Also: the nose tip set in as a grille, winglets with a forward spike on the flap tips (they fold with the flaps), the gun turntables down in the bay with long arms, the fuller nose you saved (curve 2.3, tip 3.2 m, window 5 m), panel seams and the sharper chine (the baseline, kept as its own model). Revision 6: the shield lance under the hull (Shield, Railgun, Lance in; it drops, slides forward and its mast telescopes far past the nose; the tip throws the shield, the coil bands glow as the railgun charges), and refinement proposals A–D as buttons (Current puts them back). Revision 5: the drives' flames (blue main drive, yellow thrusters; Drives: energy, afterburner), and the warp switchover in order: guns in, doors shut, flaps up, iris open. Boosting no longer changes the shape. Revision 4: sliding bay doors, radiators that glow with heat (Heat slider, Overdrive), six rockets on top with ready lights (Launch, Rockets ready), six drones underneath (Drones out). Revision 3: four guns in the corner bays (Battle: doors, then receivers on gimbals, then barrels; Barrel change). Revision 2: smooth nose that keeps its width, window following the body's edges, spoilers at the back, a real iris, slimmer body; thrusters and intakes move with the body. Mode buttons: battle, overdrive, warp, barrel change.",
   params: [
     // body (owner's values, then a bit slimmer)
     { id: "len", label: "Length", group: "Body", min: 16, max: 50, step: 0.1, def: 24.2, unit: "m" },
@@ -42,20 +45,24 @@ export const model = {
     { id: "bodyH", label: "Height", group: "Body", min: 2, max: 7, step: 0.05, def: 3.8, unit: "m" },
     { id: "sideS", label: "Side edge height", group: "Body", min: 0.1, max: 5, step: 0.05, def: 0.95, unit: "m" },
     { id: "endC", label: "Corner slope (how far in the corners run)", group: "Body", min: 0.2, max: 6, step: 0.05, def: 2.3, unit: "m" },
-    { id: "frontSlope", label: "Side block front slope", group: "Body", min: 0, max: 5, step: 0.05, def: 1.6, unit: "m" },
+    { id: "frontSlope", label: "Side block front slope", group: "Body", min: 0, max: 10, step: 0.05, def: 1.6, unit: "m" },
+    { id: "frontNarrow", label: "Side block front: narrower by (of the slope)", group: "Body", min: 0, max: 1, step: 0.01, def: 0.4 },
     // nose and cockpit
     { id: "noseOut", label: "Nose ahead of the side blocks", group: "Nose and cockpit", min: 0, max: 18, step: 0.1, def: 8.7, unit: "m" },
-    { id: "noseW", label: "Nose tip width", group: "Nose and cockpit", min: 0.6, max: 7, step: 0.05, def: 2.55, unit: "m" },
+    { id: "noseW", label: "Nose tip width", group: "Nose and cockpit", min: 0.6, max: 7, step: 0.05, def: 3.2, unit: "m" },
     { id: "noseH", label: "Nose tip height", group: "Nose and cockpit", min: 0.3, max: 3, step: 0.05, def: 1.0, unit: "m" },
     { id: "noseY", label: "Nose tip up / down", group: "Nose and cockpit", min: -1.5, max: 1, step: 0.05, def: -0.4, unit: "m" },
-    { id: "noseCurve", label: "Nose curve: straight ↔ full", group: "Nose and cockpit", min: 1, max: 3, step: 0.05, def: 1.7 },
+    { id: "noseCurve", label: "Nose curve: straight ↔ full", group: "Nose and cockpit", min: 1, max: 3, step: 0.05, def: 2.3 },
     { id: "fusW", label: "Centre body width", group: "Nose and cockpit", min: 2.5, max: 12, step: 0.05, def: 6.7, unit: "m" },
     { id: "humpH", label: "Centre ridge above the body", group: "Nose and cockpit", min: 0, max: 1.6, step: 0.05, def: 0.55, unit: "m" },
     { id: "spineW", label: "Centre ridge width at the back", group: "Nose and cockpit", min: 0.6, max: 12, step: 0.05, def: 2.6, unit: "m" },
     { id: "keelH", label: "Keel below the body", group: "Nose and cockpit", min: 0, max: 1.2, step: 0.05, def: 0.45, unit: "m" },
     { id: "canZ", label: "Cockpit: where the nose reaches full height (back from the tip)", group: "Nose and cockpit", min: 1, max: 18, step: 0.1, def: 5.5, unit: "m" },
-    { id: "canLen", label: "Window length", group: "Nose and cockpit", min: 1, max: 9, step: 0.05, def: 4.2, unit: "m" },
+    { id: "canLen", label: "Window length", group: "Nose and cockpit", min: 1, max: 9, step: 0.05, def: 5, unit: "m" },
     { id: "canIn", label: "Window: frame width at the edges", group: "Nose and cockpit", min: 0, max: 1, step: 0.01, def: 0.12, unit: "m" },
+    { id: "grille", label: "Nose tip set in (a grille, like the back): depth", group: "Nose and cockpit", min: 0, max: 1.2, step: 0.01, def: 0.45, unit: "m" },
+    { id: "grilleRim", label: "Nose grille: rim width", group: "Nose and cockpit", min: 0.05, max: 0.6, step: 0.01, def: 0.14, unit: "m" },
+    { id: "grilleBars", label: "Nose grille: bars", group: "Nose and cockpit", min: 0, max: 8, step: 1, def: 3 },
     { id: "intakeR", label: "Front intakes size", group: "Nose and cockpit", min: 0, max: 1.6, step: 0.01, def: 0.75, unit: "m" },
     { id: "intakePos", label: "Front intakes: centre ↔ side", group: "Nose and cockpit", min: 0, max: 1, step: 0.01, def: 0.5 },
     // the back
@@ -104,6 +111,9 @@ export const model = {
     { id: "wingTip", label: "Wing tip length (of the root)", group: "Side wings", min: 0.2, max: 1, step: 0.01, def: 0.55 },
     { id: "wingSweep", label: "Wing sweep", group: "Side wings", min: -3, max: 10, step: 0.05, def: 3, unit: "m" },
     { id: "wingBack", label: "Wing: distance from the back", group: "Side wings", min: 0, max: 16, step: 0.1, def: 1.8, unit: "m" },
+    { id: "wlH", label: "Winglets: height (0 = none)", group: "Side wings", min: 0, max: 4, step: 0.05, def: 1.3, unit: "m" },
+    { id: "wlSpike", label: "Winglets: spike ahead of the wing", group: "Side wings", min: 0, max: 4, step: 0.05, def: 1.2, unit: "m" },
+    { id: "wlRake", label: "Winglets: rake back", group: "Side wings", min: -1, max: 3, step: 0.05, def: 0.9, unit: "m" },
     // look
     { id: "tone", label: "Hull paint lightness", group: "Paint", min: 0.1, max: 1, step: 0.01, def: 0.72 },
     { id: "hue", label: "Stripe colour (hue)", group: "Paint", min: 0, max: 360, step: 1, def: 14, unit: "°" },
@@ -111,6 +121,14 @@ export const model = {
     { id: "flare", label: "Back rim flares out by", group: "Refinements", min: 0, max: 0.8, step: 0.01, def: 0, unit: "m" },
     { id: "flareRun", label: "Rim flare: starts ahead of the back", group: "Refinements", min: 0.4, max: 4, step: 0.05, def: 1.4, unit: "m" },
     { id: "seams", label: "Panel seams (0 off · 1 on)", group: "Refinements", min: 0, max: 1, step: 1, def: 1 },
+    // silhouette proposals: each is off at 0; the proposal buttons set them
+    { id: "nacGap", label: "Nacelles: open gap between fuselage and pods (0 = one body)", group: "Silhouette", min: 0, max: 2.5, step: 0.05, def: 0, unit: "m" },
+    { id: "nacWeb", label: "Nacelles: pylon thickness", group: "Silhouette", min: 0.2, max: 2, step: 0.05, def: 0.5, unit: "m" },
+    { id: "dorsal", label: "Dorsal fin height (0 = none)", group: "Silhouette", min: 0, max: 4, step: 0.05, def: 0, unit: "m" },
+    { id: "dorsalRun", label: "Dorsal fin: starts behind the window", group: "Silhouette", min: 0, max: 10, step: 0.1, def: 1.5, unit: "m" },
+    { id: "wingDih", label: "Wings tilt: tips down ↔ up", group: "Silhouette", min: -35, max: 35, step: 1, def: 0, unit: "°" },
+    { id: "tailOut", label: "Tail blades: reach behind the back (0 = none)", group: "Silhouette", min: 0, max: 7, step: 0.05, def: 0, unit: "m" },
+    { id: "tailW", label: "Tail blades: width at the root", group: "Silhouette", min: 0.6, max: 3, step: 0.05, def: 1.6, unit: "m" },
   ],
   poses: [
     { id: "wings", label: "Wing flaps: out (battle) ↔ up and down (speed)", def: 0 },
@@ -130,6 +148,18 @@ export const model = {
     { id: "energy", label: "Drives: energy (below 1/3 the small thrusters go out; the game opens the iris with it)", def: 0.6 },
     { id: "boost", label: "Drives: afterburner (boost)", def: 0 },
   ],
+  /** Silhouette proposals (round 2): bold changes to the shape, each a few numbers. "Current" puts them back. */
+  proposals: [
+    { id: "nacelles", label: "1 · Twin nacelles", note: "the side blocks come off the body as two pods of their own (closed octagon tubes, their own intake and set-in back with a column of thrusters), open air between them and the fuselage, joined by one swept pylon each; a little wider so the pods keep their size. From above two gaps, from behind three engines", values: { nacGap: 1.4, nacWeb: 0.4, bodyW: 16, fusW: 6, endC: 1.5, smallR: 0.34, smallGap: 0.95, wingSpan: 4.4 } },
+    { id: "arrow", label: "2 · Arrowhead", note: "the side blocks' fronts sweep back over 7 m: from above the rectangle becomes an arrow that continues the nose's taper", values: { frontSlope: 7, frontNarrow: 0.6 } },
+    { id: "fin", label: "3 · Shark fin", note: "one tall swept fin on the spine, raked back over the top spoiler: the side view gets a signature, from behind it is a cross with the flaps", values: { dorsal: 2.4, dorsalRun: 1.5 } },
+    { id: "gull", label: "4 · Wings down", note: "the wings tilt 20° down from the root: from the front and back an M, a hunting stance; the flaps still fold upright for the warp", values: { wingDih: -20 } },
+    { id: "tail", label: "5 · Tail blades", note: "the side edges run on 5 m past the back as two splayed blades; the flames burn between them: from above a fork, a tail you remember", values: { tailOut: 5, tailW: 2.2 } },
+    { id: "dart", label: "6 · Dart", note: "new proportions: longer (30 m), narrower (11 m), the nose far ahead, bigger swept wings: a needle, closer to an interceptor", values: { len: 30, bodyW: 11, noseOut: 12, noseW: 1.9, canZ: 7.5, wingChord: 10.5, wingSweep: 5, wingSpan: 6 } },
+    { id: "pick", label: "★ Pick: arrow + pods", note: "my pick, 1 + 2 + 4 + 5 together: an arrowhead of two pods round the fuselage, wings down, tail blades. From above a trident, from behind three engines and an M", values: { nacGap: 1.4, nacWeb: 0.4, bodyW: 16, fusW: 6, endC: 1.5, smallR: 0.34, smallGap: 0.95, wingSpan: 4.4, frontSlope: 5.5, frontNarrow: 0.55, wingDih: -14, tailOut: 4, tailW: 1.8 } },
+    { id: "interceptor", label: "★ Pick: interceptor", note: "the second pick, 6 + 3 + 4: the dart with a shark fin and wings down; lean and fast, one big readable side view", values: { len: 30, bodyW: 11, noseOut: 12, noseW: 1.9, canZ: 7.5, wingChord: 10.5, wingSweep: 5, wingSpan: 6, dorsal: 1.8, wingDih: -16 } },
+  ],
+
   /** The game's modes. `steps` play one after another. */
   modes: [
     { id: "battle", label: "Battle", steps: [{ wings: 0, iris: 0, doors: 1 }, { guns: 1 }, { barrel: 1 }] },
@@ -180,8 +210,28 @@ export const model = {
     const zS = Math.min(zN + p.noseOut, zT - fs - 6); // front of the side blocks
     const zc0 = clamp(zN + p.canZ, zN + 1, zT - 6); // the nose has reached full width and height here
     const fw = Math.min(p.fusW / 2, w - 1), top = h + p.humpH;
-    const wf = Math.max(fw + 0.5, w - 0.4 * fs); // side blocks' half width at their front
-    const BODY = ["len", "bodyW", "bodyH", "sideS", "endC", "frontSlope", "noseOut", "noseW", "noseH", "noseY", "noseCurve", "fusW", "humpH", "spineW", "keelH", "canZ"];
+    // nacelles (a proposal): the side blocks come off the body and become pods of their own, each a
+    // closed octagon tube with its own front, intake and set-in back; open air between pod and
+    // fuselage, joined only by a swept pylon at mid height. Their outer faces stay where the side
+    // blocks' were, so the gun bays, rockets, drones and wings sit as before. xIn: where a pod starts.
+    const nac = p.nacGap > 0.05, xIn = nac ? fw + p.nacGap : fw;
+    const wf = Math.max(xIn + (nac ? 0.7 : 0.5), w - p.frontNarrow * fs); // side blocks' half width at their front
+    const xp = (xIn + w) / 2, pw = (w - xIn) / 2; // a pod's centre and half width
+    const kxF = clamp((wf - xp) / pw, 0.3, 1); // how much narrower a pod is at its front
+    /** A pod's cross-section (side sg), grown by g, or set in by `inset` (for its back). */
+    const podPts = (sg, g = 0, inset = 0) => {
+      const xa = xIn - g + inset, xb = w + g - inset * 1.3, hh = h + g - inset, ss = Math.max(0.03, s + g * 0.4 - inset * 0.3);
+      let co = c, ci = clamp(Math.min(c, 2 * pw - c - 0.2), 0.15, c);
+      const room = xb - xa - 0.1; if (co + ci > room) { const k = room / (co + ci); co *= k; ci *= k; }
+      const pts = [[xb, -ss], [xb, ss], [xb - co, hh], [xa + ci, hh], [xa, ss], [xa, -ss], [xa + ci, -hh], [xb - co, -hh]];
+      return sg > 0 ? pts : pts.map(([x, y]) => [-x, y]).reverse();
+    };
+    const podSecs = (sg, g = 0) => {
+      const full = podPts(sg, g), cx = sg * xp;
+      const front = full.map(([x, y]) => [cx + (x - cx) * kxF, y * 0.72]);
+      return [{ z: zS, pts: front }, ...(fs > 0.05 ? [{ z: zS + fs, pts: full }] : []), { z: zT, pts: full }];
+    };
+    const BODY = ["len", "bodyW", "bodyH", "sideS", "endC", "frontSlope", "frontNarrow", "noseOut", "noseW", "noseH", "noseY", "noseCurve", "fusW", "humpH", "spineW", "keelH", "canZ", "nacGap", "nacWeb"];
     const parts = [], sketches = [];
 
     // ── cross-sections ──
@@ -208,6 +258,13 @@ export const model = {
     const fusC = (f) => Math.min(0.4, (f.hi - f.lo) * 0.22); // its chamfer
     const fusSec = (z, g = 0) => { const f = fus(z); return { z, pts: section(f.wb * 0.86 + g, f.wb + g, (f.hi - f.lo) / 2 + g, fusC(f), (f.hi + f.lo) / 2) }; };
     const fusBody = (g = 0) => loft(fusZ.map((z) => fusSec(z, g)));
+    /** The nose tip's set-in grille: the tip's own section, inset by the rim, pushed in (null when off). */
+    const grilleTool = () => {
+      if (p.grille < 0.02) return null;
+      const f0 = fus(zN), hw = f0.wb - p.grilleRim, hh = (f0.hi - f0.lo) / 2 - p.grilleRim;
+      if (hw < 0.2 || hh < 0.15) return null;
+      return along(section(hw * 0.86, hw, hh, Math.min(0.15, fusC(f0) * 0.7), (f0.hi + f0.lo) / 2), zN - 1, zN + p.grille);
+    };
 
     // ── the back ──
     const zf = zT - p.recess; // floor of the set-in back
@@ -235,6 +292,12 @@ export const model = {
       const r = p.smallR, ring = r * 1.3;
       let g = p.smallGap;
       const xMin = rimR + 0.25 + ring, xMax = Math.max(xMin, wi - 0.15 - ring - g * 0.866);
+      if (nac) { // a column of three in each pod's back: it reads as an engine
+        g = Math.min(g, h - p.rim - ring - 0.1);
+        const out = [];
+        for (const sg of [-1, 1]) out.push([sg * xp, g], [sg * xp, -g], [sg * xp, 0]);
+        return out;
+      }
       const x0 = lerp(xMin, xMax, p.smallPos);
       g = Math.min(g, 2 * (octH(wi, hi, si, c, x0) - ring - 0.08)); // fit the height there
       const x1 = x0 + g * 0.866, out = [];
@@ -242,9 +305,10 @@ export const model = {
       return out;
     };
     const intakes = () => {
-      const r = Math.min(p.intakeR, (wf - fw) / 2 / 1.22 - 0.12, h * 0.72 * 0.75);
+      const r = Math.min(p.intakeR, (wf - xIn) / 2 / 1.22 - 0.12, h * 0.72 * 0.75);
+      if (nac) { const rn = Math.min(p.intakeR * 1.3, kxF * pw * 0.6, h * 0.72 * 0.6); return rn < 0.1 ? [] : [-1, 1].map((sg) => [sg * xp, 0, rn]); }
       if (r < 0.1) return [];
-      const x = lerp(fw + r * 1.22 + 0.1, wf - r * 1.22 - 0.15, p.intakePos);
+      const x = lerp(xIn + r * 1.22 + 0.1, wf - r * 1.22 - 0.15, p.intakePos);
       return [-1, 1].map((sg) => [sg * x, 0, r]);
     };
 
@@ -272,7 +336,7 @@ export const model = {
     const CELL = ["rkR", "rkPos", "rkGap", "rkZ", "drSize", "rkLen"];
     const cells = (up) => {
       const zc = bays[0].zc + p.rkZ, out = [];
-      const x = lerp(fw + p.rkR + 0.2, w - c - p.rkR - 0.15, p.rkPos);
+      const x = nac ? xp : lerp(fw + p.rkR + 0.2, w - c - p.rkR - 0.15, p.rkPos); // on a pod: along its top
       for (const sg of [-1, 1]) for (let k = 0; k < 3; k++) out.push([sg * x, zc + (k - 1) * p.rkGap * (up > 0 ? 1 : Math.max(1, p.drSize * 1.15))]);
       return out;
     };
@@ -298,12 +362,26 @@ export const model = {
     // ── the hull: body + centre body, the back set in, everything cut into it ──
     const BACK = ["rim", "recess", "driveR", "irisN", "smallR", "smallPos", "smallGap"];
     parts.push({
-      id: "hull", label: "Hull", uses: [...BODY, ...BACK, ...GUN, ...CELL, ...LANCE, "radLen", "intakeR", "intakePos", "canLen", "flare", "flareRun", "seams"],
+      id: "hull", label: "Hull", uses: [...BODY, ...BACK, ...GUN, ...CELL, ...LANCE, "radLen", "intakeR", "intakePos", "canLen", "flare", "flareRun", "seams", "grille", "grilleRim", "grilleBars"],
       params: ["len", "bodyW", "bodyH", "sideS", "endC", "frontSlope", "noseOut", "noseW", "noseH", "noseY", "noseCurve", "fusW", "humpH", "spineW", "keelH"],
       drag: { x: { id: "bodyW", k: 2, side: true }, y: { id: "bodyH", k: 2, side: true }, z: { id: "noseOut", k: -1 } },
       make: () => {
-        let hull = loft(bodySecs()).fuse(fusBody());
-        hull = hull.cut(along(inner, zf, zT + 1)); // the set-in back
+        let hull;
+        if (!nac) {
+          hull = loft(bodySecs()).fuse(fusBody());
+          hull = hull.cut(along(inner, zf, zT + 1)); // the set-in back
+        } else {
+          // the fuselage: the centre body carried full depth to the back; two pods; a swept pylon to each
+          const zF2 = zS + fs, cs = (k) => section(fw * 0.86, fw * k, h * (k > 0.97 ? 1 : 0.85), 0.45, 0);
+          hull = loft([{ z: zc0, pts: cs(0.95) }, ...(zF2 - zc0 > 0.5 ? [{ z: zF2, pts: cs(1) }] : []), { z: zT, pts: cs(1) }]).fuse(fusBody());
+          for (const sg of [-1, 1]) {
+            hull = hull.fuse(loft(podSecs(sg)));
+            const za = zF2 + 1.2, zb = zT - 1.0, x0 = sg * (fw - 0.4), x1 = sg * (xIn + 0.4);
+            hull = hull.fuse(chamfer(topPlate([[x0, za], [x1, za + Math.min(3, (zb - za) * 0.4)], [x1, zb], [x0, zb]], p.nacWeb, 0), Math.min(0.08, p.nacWeb * 0.2)));
+          }
+          // set-in backs: the fuselage's round the iris, each pod's round its thrusters
+          hull = cutAll(hull, [along(section(fw * 0.86 - p.rim, fw - p.rim, h - p.rim, 0.3, 0), zf, zT + 1), ...[-1, 1].map((sg) => along(podPts(sg, 0, p.rim), zf, zT + 1))]);
+        }
         // iris: lip, the chamber the blades turn into, the bore (one solid: overlapping tools do not cut reliably)
         const ch = (reach + 0.04) * R0;
         hull = hull.cut(along(ngon(40, R0, 0, 0), zf - 0.55, zf + 0.2).fuse(along(ngon(40, ch, 0, 0), zf - 0.95, zf - 0.5)).fuse(along(ngon(40, R0 * 0.98, 0, 0), zf - 2.6, zf - 0.9)));
@@ -323,17 +401,20 @@ export const model = {
         // panel seams: big calm plates, divided where a builder would join them (along the centre body,
         // across the side blocks behind the rocket cells and ahead of the rim, along the side faces)
         if (p.seams > 0.5) {
-          const g = 0.1, d = 0.08, xa = fw + 0.35, xb = w - c - 0.05, zA = zS + fs + 0.15, zB2 = zT - (fl > 0.005 ? flRun : 0) - 0.15;
+          const g = 0.1, d = 0.08, xa = xIn + 0.35, xb = w - c - 0.05, zA = zS + fs + 0.15, zB2 = zT - (fl > 0.005 ? flRun : 0) - 0.15;
           const zCells = Math.max(...cells(1).map(([, z]) => z)) + p.rkR + 0.5, zBack = zB2 - 1.6;
           const seam = [];
           for (const sg of [-1, 1]) {
-            for (const up of [1, -1]) seam.push(box(g, 2 * d, zB2 - zA, sg * xa, up * h, (zA + zB2) / 2)); // along the centre body, top and bottom
-            for (const zq of [zCells, zBack]) for (const up of [1, -1]) seam.push(box(xb - xa, 2 * d, g, sg * (xa + xb) / 2, up * h, zq)); // across
+            if (!nac) for (const up of [1, -1]) seam.push(box(g, 2 * d, zB2 - zA, sg * xa, up * h, (zA + zB2) / 2)); // along the centre body, top and bottom
+            if (xb - xa > 0.3) for (const zq of [zCells, zBack]) for (const up of [1, -1]) seam.push(box(xb - xa, 2 * d, g, sg * (xa + xb) / 2, up * h, zq)); // across
             for (const up of [1, -1]) seam.push(box(2 * d, g, zB2 - zA, sg * w, up * s * 0.55, (zA + zB2) / 2)); // along the side face
             seam.push(box(2 * d, 2 * s * 0.55, g, sg * w, 0, zBack)); // down the side face
           }
           hull = cutAll(hull, seam);
         }
+        // the nose tip set in like the back: a rim round a grille
+        const gr = grilleTool();
+        if (gr) hull = hull.cut(gr);
         const out = [{ shape: hull, finish: "paint" }];
         for (const b of bays) out.push({ shape: b.place(box(b.bw - 0.02, 0.05, b.bl - 0.02, 0, -b.pd + 0.03, b.zc)), finish: "dark" });
         out.push({ shape: along(ngon(40, R0 * 0.98, 0, 0), zf - 2.6, zf - 2.5), finish: "glow" });
@@ -341,9 +422,23 @@ export const model = {
         for (const [x, y, r] of intakes()) out.push({ shape: along(ngon(18, r, x, y), zS + fs + 0.8, zS + fs + 0.9), finish: "dark" });
         out.push({ shape: box(2 * ln.W + 0.28, 0.04, ln.L + 0.2, 0, ln.top + 0.1, ln.zc), finish: "dark" }); // the slot's roof
         // paint: a stripe along each side edge, twin stripes on the nose ahead of the window
-        out.push({ shape: loft(bodySecs(0.04)).intersect(R.makeCompound([-1, 1].map((sg) => box(0.6, s * 1.1, p.len, sg * (w + 0.1), 0, 0)))), finish: "stripe" });
+        out.push({ shape: (nac ? R.makeCompound([-1, 1].map((sg) => loft(podSecs(sg, 0.04)))) : loft(bodySecs(0.04))).intersect(R.makeCompound([-1, 1].map((sg) => box(0.6, s * 1.1, p.len, sg * (w + 0.1), 0, 0)))), finish: "stripe" });
         const z1 = zc0 - p.canLen * 0.8 - 0.4;
-        if (z1 - zN > 0.6) out.push({ shape: fusBody(0.04).intersect(R.makeCompound([-1, 1].map((sx) => box(0.4, 6, z1 - zN + 1, sx * 0.45, top, (zN - 1 + z1) / 2)))), finish: "stripe" });
+        if (z1 - zN > 0.6) {
+          let st = fusBody(0.04).intersect(R.makeCompound([-1, 1].map((sx) => box(0.4, 6, z1 - zN + 1, sx * 0.45, top, (zN - 1 + z1) / 2))));
+          if (gr) st = st.cut(gr);
+          out.push({ shape: st, finish: "stripe" });
+        }
+        // the grille: a dark back wall and bars across
+        if (gr) {
+          const f0 = fus(zN), hw = f0.wb - p.grilleRim, cy = (f0.hi + f0.lo) / 2, hh = (f0.hi - f0.lo) / 2 - p.grilleRim, zb = zN + p.grille;
+          out.push({ shape: along(section(hw * 0.86 + 0.05, hw + 0.05, hh + 0.05, 0.1, cy), zb - 0.04, zb), finish: "dark" });
+          const nb = Math.round(p.grilleBars);
+          for (let k = 0; k < nb; k++) {
+            const y = cy - hh + ((k + 1) * 2 * hh) / (nb + 1);
+            out.push({ shape: chamfer(box(2 * hw + 0.1, 0.08, p.grille * 0.7, 0, y, zb - p.grille * 0.35 - 0.04), 0.02), finish: "metal" });
+          }
+        }
         return out;
       },
     });
@@ -363,10 +458,16 @@ export const model = {
       },
     });
     parts.push({
-      id: "fin", label: "Cockpit fin", finish: "metal", uses: [...BODY, "canLen"], params: ["canZ"],
+      id: "fin", label: "Cockpit fin", finish: "metal", uses: [...BODY, "canLen", "dorsal", "dorsalRun", "spoilRun", "spoilOut", "spoilUp"], params: ["canZ", "dorsal", "dorsalRun"],
+      drag: { y: { id: "dorsal", k: 1 } },
       make: () => {
         const z0 = Math.max(zN + 0.3, zc0 - p.canLen * 0.8) + p.canLen + 0.5, hh = 0.55;
-        return [chamfer(sidePlate([[z0, top - 0.05], [z0 + 2.2, top - 0.05], [z0 + 2.2, top + hh * 0.6], [z0 + 1.2, top + hh]], 0.16), 0.03)];
+        if (p.dorsal < 0.05) return [chamfer(sidePlate([[z0, top - 0.05], [z0 + 2.2, top - 0.05], [z0 + 2.2, top + hh * 0.6], [z0 + 1.2, top + hh]], 0.16), 0.03)];
+        // a dorsal fin (a proposal): low at the front, swept, its trailing edge raked back over the spoiler
+        const za = Math.min(z0 - 0.5 + p.dorsalRun, zT - 3), d = p.dorsal, zb = zT + p.spoilOut * 0.6, wt = 0.3;
+        const prof = [[za, top - 0.1], [zb - 1.2, top - 0.1], [zb, top + p.spoilUp * 0.4], [zb + d * 0.45, top + d], [zb - Math.max(1.2, (zb - za) * 0.22), top + d], [za + (zb - za) * 0.25, top + 0.35]];
+        const cap = [[zb - Math.max(1.2, (zb - za) * 0.22), top + d], [zb + d * 0.45, top + d], [zb + d * 0.45 * 0.86, top + d * 0.86], [zb - Math.max(1.2, (zb - za) * 0.22) - 0.15, top + d * 0.86]];
+        return [{ shape: chamfer(sidePlate(prof, wt), 0.06), finish: "paint" }, { shape: sidePlate(cap, wt + 0.04), finish: "stripe" }];
       },
     });
 
@@ -569,10 +670,14 @@ export const model = {
     const le = (d) => c0 + (p.wingSweep * d) / S;
     const chord = (d) => p.wingChord * (1 + (p.wingTip - 1) * (d / S));
     const xh = w + p.stubLen; // hinge line
-    const WING = ["len", "bodyW", "stubLen", "stubT", "wingSpan", "wingT", "wingChord", "wingTip", "wingSweep", "wingBack"];
+    const WING = ["len", "bodyW", "stubLen", "stubT", "wingSpan", "wingT", "wingChord", "wingTip", "wingSweep", "wingBack", "wlH", "wlSpike", "wlRake", "wingDih"];
     const WP = WING.slice(2);
     for (const sg of [-1, 1]) {
       const W = sg < 0 ? "L" : "R", side = sg < 0 ? "left" : "right";
+      // the whole wing tilts about its root (a proposal: tips down, or up); the flaps still fold to upright
+      const th = sg * p.wingDih * DEG;
+      const tilt = (parts) => parts.map((q) => (Math.abs(th) < 1e-4 ? q : q.shape ? { ...q, shape: q.shape.rotate(th / DEG, [sg * wx, 0, 0], [0, 0, 1]) } : q.rotate(th / DEG, [sg * wx, 0, 0], [0, 0, 1])));
+      const hinge = [sg * wx + (xh - wx) * sg * Math.cos(th), (xh - wx) * sg * Math.sin(th), 0];
       const wp = (d, k) => [sg * (wx + d), le(d) + chord(d) * k];
       const dh = p.stubLen + 0.3;
       parts.push({
@@ -580,10 +685,10 @@ export const model = {
         drag: { x: { id: "stubLen", k: sg }, z: { id: "wingBack", k: -1 } },
         make: () => {
           const za = le(dh) + 0.25, zb = le(dh) + chord(dh) - 0.25;
-          return [
+          return tilt([
             { shape: chamfer(topPlate([wp(0, 0), wp(dh, 0), wp(dh, 1), wp(0, 1)], Math.min(p.stubT, p.sideS + 0.4), 0), 0.08), finish: "paint" },
             { shape: along(ngon(10, t * 1.2, sg * xh, 0), za, zb), finish: "metal" },
-          ];
+          ]);
         },
       });
       const d0 = dh + t * 1.2;
@@ -593,11 +698,25 @@ export const model = {
         parts.push({
           id: `flap.${W}.${up > 0 ? "upper" : "lower"}`, label: `Wing flap, ${up > 0 ? "upper" : "lower"} (${side})`, uses: WING, params: WP,
           drag: { x: { id: "wingSpan", k: sg }, z: { id: "wingBack", k: -1 } },
-          make: () => [
-            { shape: chamfer(topPlate(flap, t, (up * t) / 2), Math.min(0.05, t * 0.25)), finish: "paint" },
-            { shape: topPlate(stripe, t + 0.04, (up * t) / 2), finish: "stripe" },
-          ],
-          motions: [turn("wings", [0, 0, 1], [sg * xh, 0, 0], 0, (up * sg * Math.PI) / 2)],
+          make: () => {
+            const out = [
+              { shape: chamfer(topPlate(flap, t, (up * t) / 2), Math.min(0.05, t * 0.25)), finish: "paint" },
+              { shape: topPlate(stripe, t + 0.04, (up * t) / 2), finish: "stripe" },
+            ];
+            // winglet on the tip, standing up off the upper flap and down off the lower one; a spike
+            // reaches forward ahead of the wing. It moves with its flap: out flat for battle, folded
+            // inward over the body for speed.
+            if (p.wlH > 0.05) {
+              const dT = S + 0.3, zLe = le(dT), ch = chord(dT), zTe = zLe + ch, hw = p.wlH, rk = p.wlRake, sp = p.wlSpike, wt = 0.14;
+              const prof = [[zLe - sp, t * 0.5], [zLe + 0.3 * ch, 0], [zTe + 0.05, 0], [zTe + 0.05 + rk, t + hw], [zTe + rk - 0.4 * ch, t + hw], [zLe + 0.2 * ch, t + 0.3]]
+                .map(([z, y]) => [z, up * y]);
+              const cx = sg * (wx + dT - wt / 2);
+              out.push({ shape: chamfer(sidePlate(prof, wt, cx), 0.03), finish: "paint" });
+              out.push({ shape: sidePlate([[zTe + rk - 0.4 * ch, up * (t + hw)], [zTe + 0.05 + rk, up * (t + hw)], [zTe + 0.05 + rk * 0.88, up * (t + hw * 0.88)], [zTe + rk * 0.88 - 0.4 * ch, up * (t + hw * 0.88)]], wt + 0.03, cx), finish: "stripe" });
+            }
+            return tilt(out);
+          },
+          motions: [turn("wings", [0, 0, 1], hinge, 0, (up * sg * Math.PI) / 2 - th)],
         });
       }
       if (sg > 0) sketches.push({
@@ -681,6 +800,22 @@ export const model = {
       });
     }
 
+    // ── tail blades (a proposal): the side edges run on past the back as two flat blades, the flames between them ──
+    if (p.tailOut > 0.05) for (const sg of [-1, 1]) {
+      parts.push({
+        id: `tail.${sg < 0 ? "L" : "R"}`, label: `Tail blade (${sg < 0 ? "left" : "right"})`, finish: "paint", uses: [...BODY, "tailOut", "tailW", "rim"], params: ["tailOut", "tailW"],
+        drag: { z: { id: "tailOut", k: 1 } },
+        make: () => {
+          const tw = Math.min(p.tailW, w - 1), z0 = zT - 2.2, z1 = zT + p.tailOut, th = Math.max(0.3, s * 2 * 0.85);
+          const sp = p.tailOut * 0.12; // they splay out a little
+          const plan = [[sg * w, z0], [sg * w, zT], [sg * (w + sp), z1 - 0.2], [sg * (w + sp - 0.25), z1], [sg * (w + sp - tw * 0.35), z1 - 0.4], [sg * (w - tw), zT - 0.1], [sg * (w - tw), z0]];
+          const k = 1.2 / Math.max(1.2, z1 - zT), xo = w + sp * (1 - k); // the stripe: the last 1.2 m
+          const cap = [[sg * (xo + 0.01), z1 - 1.2], [sg * (w + sp + 0.01), z1 - 0.2], [sg * (w + sp - 0.25), z1 + 0.01], [sg * (w + sp - tw * 0.35), z1 - 0.4], [sg * (xo - tw * 0.4), z1 - 1.2]];
+          return [{ shape: chamfer(topPlate(plan, th, 0), 0.06), finish: "paint" }, { shape: topPlate(cap, th + 0.04, 0), finish: "stripe" }];
+        },
+      });
+    }
+
     // ── sketches ──
     const planPts = fusZ.filter((z) => z <= zc0).map((z) => [fus(z).wb, z]);
     sketches.push({
@@ -705,3 +840,9 @@ export const model = {
     return { parts, sketches, exhausts };
   },
 };
+
+// "Current" sets every number a proposal touches back to its default
+{
+  const keys = [...new Set(model.proposals.flatMap((q) => Object.keys(q.values)))];
+  model.proposals.unshift({ id: "current", label: "Current", note: "the design as it is", values: Object.fromEntries(keys.map((k) => [k, model.params.find((x) => x.id === k).def])) });
+}

@@ -302,3 +302,13 @@ Cost by kind for the whole session: cache reads $16.90, output $10.18, cache wri
   - boost only sets `View.burn`;
   - the "drive.energy" slider stands in for the energy system.
 - **Seeing a boost in a frame:** `node tools/frame.mjs training 300 --eval="__engine.world.speed=110"`.
+
+### Silhouette proposals (2026-12-20)
+
+Draft C rev 7: silhouette params (`nacGap`, `nacWeb`, `frontNarrow`, `dorsal`, `dorsalRun`,
+`wingDih`, `tailOut`, `tailW`) are 0/off by default and set by the proposal buttons; "Current"
+is generated from the params' defaults at the end of draftc.js. `draftc-base.js` is the frozen
+baseline. The render tool has `top`, `side` and `back` cameras for silhouette checks
+(`node tools/render.mjs draftc "3d@:top" "3d@:side" "3d@:back" --p=…`). Before bumping a model's
+rev, copy the owner's saved values (db `work/<model>`) into the file.
+

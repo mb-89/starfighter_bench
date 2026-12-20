@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Draft C: silhouette proposals</title>
+<style>
+  :root { --bg: #111418; --panel: #191d23; --line: #2a3039; --text: #e4e6ea; --dim: #9aa2ad; --accent: #e0906a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 40px 24px 80px; }
+  h1 { font-size: 30px; margin: 0 0 6px; letter-spacing: -0.01em; }
+  h2 { font-size: 22px; margin: 0 0 4px; }
+  h3 { font-size: 17px; margin: 18px 0 4px; }
+  .lede { color: var(--dim); max-width: 780px; margin: 0 0 28px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 22px; margin: 0 0 22px; }
+  .tag { display: inline-block; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); margin-bottom: 6px; }
+  figure { margin: 14px 0 10px; }
+  figure img { width: 100%; display: block; border-radius: 6px; border: 1px solid var(--line); }
+  figcaption { font-size: 13px; color: var(--dim); margin-top: 4px; }
+  .why { max-width: 900px; }
+  .nums { font: 13px/1.5 ui-monospace, Menlo, monospace; color: var(--dim); margin-top: 8px; }
+  .pick { border-color: #5a4334; }
+  .update { border-color: #3d5568; }
+  ul { margin: 6px 0 0 18px; padding: 0; }
+  li { margin: 3px 0; }
+  a { color: #8fc1ff; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; margin-top: 8px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Draft C: silhouette proposals</h1>
+  <p class="lede">This round changes the shape itself, so the ship reads at a glance from above, from the side and from behind. Each proposal is a button under <b>Proposals</b> in the workbench, and <b>Current</b> puts everything back. The new numbers are under <b>Silhouette</b>; they start at 0 (off) and can be combined and tuned by hand. Each picture shows four views: front quarter, from above, side and from behind.</p>
+
+  <section class="update">
+    <span class="tag">Your note on the nacelles</span>
+    <h2>Pods, not slots</h2>
+    <p class="why">You were right: cutting channels into the box only gave a grooved box. Proposal 1 now builds real pods:</p>
+    <ul>
+      <li>Each side block comes off the body as its own closed octagon tube, with its own pointed front, intake and set-in back with a column of three thrusters.</li>
+      <li>There is open air between each pod and the fuselage. Each pod is joined by a single swept pylon at mid height, so you can see through the gap from above and from behind.</li>
+      <li>The fuselage keeps its full depth to the back and carries the iris alone.</li>
+    </ul>
+    <p class="why">The pods' outer faces stay where the side blocks were, so the gun bays, rockets, drones and wings work as before. The ship is a little wider (16 m) so the pods keep a good size.</p>
+  </section>
+
+  <section>
+    <span class="tag">What makes a silhouette readable</span>
+    <h2>Research, in short</h2>
+    <ul>
+      <li><b>Outline first.</b> Get the outline right before adding detail. A plain geometric outline looks artificial however much detail sits inside it, so the test is whether it is recognisable from every angle (<a href="https://endless-sky.github.io/2016/09/08/designing-ship-sprites.html">Endless Sky</a>, <a href="https://www.creativebloq.com/sci-fi/video-game-spaceship-design-21619331">Creative Bloq</a>).</li>
+      <li><b>A few big volumes</b> set the silhouette. Thrusters and nozzles placed on them say "spacecraft" and show what each part does (<a href="https://acapulco.artstation.com/blog/z6Br/design-analysis-moth-by-john-liberto">design analysis of "Moth"</a>, <a href="https://androidarts.com/spaceships/spaceship_design.htm">androidarts</a>).</li>
+      <li><b>One simple shape for the hero.</b> A triangle or arrow reads at once (<a href="https://discover.therookies.co/2020/10/20/concept-design-tips-for-emerging-artists/">The Rookies</a>).</li>
+      <li><b>Star Wars</b> ships are named after their silhouette: the X-wing's crossed wings and the TIE's bow-tie (<a href="https://www.theautopian.com/remembering-star-wars-vehicle-designer-colin-cantwell-the-man-who-designed-the-legendary-x-wing-based-on-a-dragster/">Colin Cantwell</a>, <a href="https://www.ilm.com/how-to-build-an-x-wing-star-wars-model-50-ilm">ILM</a>). The open space between the parts is as much the shape as the parts are.</li>
+      <li><b>The Swordfish II</b> (Kimitoshi Yamane) is a long needle with swept wings and the cannon, and is named after a biplane (<a href="https://en.wikipedia.org/wiki/Spike_Spiegel">Wikipedia</a>, <a href="https://www.goodsmile.info/en/product/8545/">Good Smile</a>). The <b>VF-1</b> takes its shape from real jets (<a href="https://www.denofgeek.com/?p=28625">Den of Geek</a>), and the <b>Arwing</b> is an almost-triangle with angled wings (<a href="https://en.wikibooks.org/wiki/Star_Fox_franchise_strategy_guide/Vehicles/Arwing">Wikibooks</a>).</li>
+    </ul>
+    <p class="why">For Draft C, from above the ship is a rectangle with a nose, from the side a flat slab, and from behind a wide octagon. Each proposal below breaks one of those three views.</p>
+  </section>
+
+  <section>
+    <span class="tag">Reference</span>
+    <h2>Current</h2>
+    <p class="why">This now includes the fuller nose you saved in the workbench (curve 2.3, tip 3.2 m, window 5 m), the grille at the nose tip and the winglets on the flap tips.</p>
+    <figure><img src="img/current.jpg" alt="Current: four views"><figcaption>Front quarter · above · side · behind</figcaption></figure>
+  </section>
+
+  <section>
+    <span class="tag">1 · breaks the back view</span>
+    <h2>Twin nacelles</h2>
+    <p class="why">One box becomes three masses: a fuselage and two engine pods with open gaps between them. From behind you see three engines; from above, two gaps run beside the fuselage. This is the Star Wars move: the open space becomes part of the shape.</p>
+    <figure><img src="img/nacelles.jpg" alt="Twin nacelles: four views"><figcaption>Real pods, swept pylons, a thruster column in each pod</figcaption></figure>
+    <div class="nums">nacGap 1.4 · nacWeb 0.4 · bodyW 16 · fusW 6 · endC 1.5 · smallR 0.34 · smallGap 0.95 · wingSpan 4.4</div>
+  </section>
+
+  <section>
+    <span class="tag">2 · breaks the top view</span>
+    <h2>Arrowhead</h2>
+    <p class="why">The side blocks' fronts sweep back over 7 m and carry on the nose's taper, so from above the rectangle becomes an arrow. The gun bays move back with them, and the front intakes go.</p>
+    <figure><img src="img/arrow.jpg" alt="Arrowhead: four views"></figure>
+    <div class="nums">frontSlope 7 · frontNarrow 0.6</div>
+  </section>
+
+  <section>
+    <span class="tag">3 · breaks the side view</span>
+    <h2>Shark fin</h2>
+    <p class="why">A tall swept fin on the spine, raked back over the top spoiler. The flat slab gets a profile, and from behind it makes a cross with the flaps. It replaces the small cockpit fin.</p>
+    <figure><img src="img/fin.jpg" alt="Shark fin: four views"></figure>
+    <div class="nums">dorsal 2.4 · dorsalRun 1.5</div>
+  </section>
+
+  <section>
+    <span class="tag">4 · breaks the front and back views</span>
+    <h2>Wings down</h2>
+    <p class="why">The whole wing tilts 20° down from the root, so from in front and behind the ship is an M, a hunting stance like the Arwing's. In the warp the flaps still fold fully upright, and the winglets move with them.</p>
+    <figure><img src="img/gull.jpg" alt="Wings down: four views"></figure>
+    <div class="nums">wingDih −20°</div>
+  </section>
+
+  <section>
+    <span class="tag">5 · breaks the top view at the back</span>
+    <h2>Tail blades</h2>
+    <p class="why">The side edges run on 5 m past the back as two slightly splayed blades. From above they make a fork, and the flames burn between them.</p>
+    <figure><img src="img/tail.jpg" alt="Tail blades: four views"></figure>
+    <div class="nums">tailOut 5 · tailW 2.2</div>
+  </section>
+
+  <section>
+    <span class="tag">6 · new proportions</span>
+    <h2>Dart</h2>
+    <p class="why">The ship is longer (30 m) and narrower (11 m), with the nose far ahead and bigger swept wings. That makes it a needle, closer to an interceptor and to the Swordfish's long line.</p>
+    <figure><img src="img/dart.jpg" alt="Dart: four views"></figure>
+    <div class="nums">len 30 · bodyW 11 · noseOut 12 · noseW 1.9 · canZ 7.5 · wingChord 10.5 · wingSweep 5 · wingSpan 6</div>
+  </section>
+
+  <section class="pick">
+    <span class="tag">★ my pick</span>
+    <h2>Arrow + pods (1 + 2 + 4 + 5)</h2>
+    <p class="why">The pods get pointed fronts from the arrowhead, the wings tilt down and the tail blades run past the back. Each view now has its own clear shape:</p>
+    <ul>
+      <li>from above, a trident with gaps;</li>
+      <li>from behind, three engines and an M;</li>
+      <li>from the side, a low wedge with blades.</li>
+    </ul>
+    <p class="why">I'd keep this one: it is still your Draft C (the nose, window, iris and bays), just no longer one box.</p>
+    <figure><img src="img/pick.jpg" alt="Pick: four views"></figure>
+    <figure><img src="img/pick-modes.jpg" alt="Pick in battle and in the warp"><figcaption>Battle (guns out) · warp (flaps up, iris open)</figcaption></figure>
+    <div class="nums">1 (nacGap 1.4 …) + frontSlope 5.5 · frontNarrow 0.55 · wingDih −14° · tailOut 4 · tailW 1.8</div>
+  </section>
+
+  <section class="pick">
+    <span class="tag">★ second pick</span>
+    <h2>Interceptor (6 + 3 + 4)</h2>
+    <p class="why">The dart with a shark fin and the wings down. It is lean and fast, and its side view is one big readable shape.</p>
+    <figure><img src="img/interceptor.jpg" alt="Interceptor: four views"></figure>
+    <div class="nums">dart + dorsal 1.8 · wingDih −16°</div>
+  </section>
+
+  <section>
+    <span class="tag">How to try</span>
+    <h2>In the workbench</h2>
+    <table>
+      <tr><th>Button</th><th>What it changes</th></tr>
+      <tr><td>Current</td><td>puts every number a proposal touches back</td></tr>
+      <tr><td>1 · Twin nacelles</td><td>pods off the body, open gaps, pylons</td></tr>
+      <tr><td>2 · Arrowhead</td><td>side block fronts swept back</td></tr>
+      <tr><td>3 · Shark fin</td><td>tall dorsal fin</td></tr>
+      <tr><td>4 · Wings down</td><td>wings tilted at the root</td></tr>
+      <tr><td>5 · Tail blades</td><td>blades past the back</td></tr>
+      <tr><td>6 · Dart</td><td>long and narrow proportions</td></tr>
+      <tr><td>★ Pick: arrow + pods</td><td>1 + 2 + 4 + 5</td></tr>
+      <tr><td>★ Pick: interceptor</td><td>6 + 3 + 4</td></tr>
+    </table>
+    <p class="why">Buttons set their numbers on top of what you have, so 3 after 1 gives pods with a fin. The sliders under <b>Silhouette</b> (nacelle gap, pylon, fin height, wing tilt, tail blades) and <b>Body → Side block front: narrower by</b> go further.</p>
+  </section>
+</main>
+</body>
+</html>

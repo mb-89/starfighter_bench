@@ -422,3 +422,25 @@ dictated; a name the speech-to-text garbled is written here as meant.)
 - **C · Rest and detail:** panel seams (new param `seams`).
 - **D · Fuller nose:** fuller nose and a longer window.
 - **My pick:** A + C, plus the lower nose from B. Waiting for the owner.
+
+## Second design session: baseline, grille, winglets, silhouette proposals (owner, 2026-12-20)
+
+- Owner kept A (sharper chine) and C (panel seams); that state, with the gimbal fix (turntable
+  down in the bay, long fork arms), is frozen as its own model `draftc-base.js` ("Draft C
+  baseline (A + C)"). Draft C goes on from it.
+- The owner's saved workbench values (rev 6) held proposal D's fuller nose (curve 2.3, tip 3.2 m,
+  window 5 m); they are now Draft C's defaults (rev 7).
+- Nose tip set in like the back: a rim round a grille (`grille`, `grilleRim`, `grilleBars`).
+- Winglets on the flap tips with a spike forward (`wlH`, `wlSpike`, `wlRake`); they move with the
+  flaps (out in battle, folded inward over the body in the warp).
+- Owner: "it's a bit too boxy… every spaceship needs to be identifiable by its silhouette…
+  create nacelles out of the sides, but do it right… be wild." Research and six proposals plus two
+  combinations, as buttons (params under "Silhouette", all off by default): 1 twin nacelles,
+  2 arrowhead, 3 shark fin, 4 wings down, 5 tail blades, 6 dart; picks "arrow + pods" (1+2+4+5)
+  and "interceptor" (6+3+4). Page: briefs/v2-design/silhouette/ (artifact "Draft C: silhouette
+  proposals").
+- Owner on the first nacelle try (channels cut into the box): "just cutting slots into it isn't
+  it". Nacelles are now real pods: closed octagon tubes with their own front, intake and set-in
+  back (a column of three thrusters), open air to the fuselage, one swept pylon each. Their outer
+  faces stay where the side blocks were, so bays, rockets, drones and wings are unchanged.
+- Waiting for the owner's choice; the game flies Draft C with no proposal on.
