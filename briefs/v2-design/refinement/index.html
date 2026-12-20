@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Draft C: refinement proposals</title>
+<style>
+  :root { --bg: #111418; --panel: #191d23; --line: #2a3039; --text: #e4e6ea; --dim: #9aa2ad; --accent: #e0906a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 40px 24px 80px; }
+  h1 { font-size: 30px; margin: 0 0 6px; letter-spacing: -0.01em; }
+  h2 { font-size: 22px; margin: 0 0 4px; }
+  .lede { color: var(--dim); max-width: 760px; margin: 0 0 28px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 22px; margin: 0 0 22px; }
+  .tag { display: inline-block; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); margin-bottom: 6px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0 12px; }
+  .pair figure { margin: 0; }
+  .pair img { width: 100%; display: block; border-radius: 6px; border: 1px solid var(--line); }
+  figcaption { font-size: 13px; color: var(--dim); margin-top: 4px; }
+  .why { color: var(--text); max-width: 900px; }
+  .nums { font: 13px/1.5 ui-monospace, Menlo, monospace; color: var(--dim); margin-top: 8px; }
+  .pick { border-color: #4a3a30; }
+  ul { margin: 6px 0 0 18px; padding: 0; }
+  li { margin: 2px 0; }
+  a { color: #8fc1ff; }
+  @media (max-width: 720px) { .pair { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Draft C: refinement proposals</h1>
+  <p class="lede">The shape stays as it is. Each proposal changes a few numbers or adds one small detail. In the workbench they are buttons under <b>Proposals</b>: click one to try it, combine them, fine-tune the sliders, and click <b>Current</b> to go back. The pictures show each proposal on its own, front quarter on the left, the chase view from behind on the right.</p>
+
+  <section>
+    <span class="tag">Added first</span>
+    <h2>The shield lance</h2>
+    <p class="why">A plain, slim lance under the hull, with the same idea as the Swordfish's cannon but less dominant. Stowed, it sits in a slot along the bottom centre with only its underside and fins showing. When it comes out:</p>
+    <ul>
+      <li>the carriage drops it about a metre;</li>
+      <li>it slides forward through the carriage;</li>
+      <li>a slim mast extends in two telescoping stages until the needle tip is about half a ship length past the nose.</li>
+    </ul>
+    <p class="why">The tip glows when the shield is up. Coil bands along the mast glow as the railgun charges, and the shot runs along the mast and leaves from the tip. There are no rails and no spikes.</p>
+    <p class="why">The workbench has buttons for <b>Shield</b>, <b>Railgun</b> and <b>Lance in</b>, and the Warp button stows the lance. Under "Shield lance" there are sliders for its length, how far it drops, how far it slides and how far the mast extends.</p>
+    <div class="pair">
+      <figure><img src="img/lance-out.jpg" alt="Lance out, shield up"><figcaption>Out: dropped, slid forward, mast extended, tip lit</figcaption></figure>
+      <figure><img src="img/lance-stowed.jpg" alt="Lance stowed"><figcaption>Stowed in the bottom slot</figcaption></figure>
+    </div>
+  </section>
+
+  <section>
+    <span class="tag">Reference</span>
+    <h2>Current</h2>
+    <div class="pair">
+      <figure><img src="img/cur-front.jpg" alt="Current, front quarter"><figcaption>Front quarter</figcaption></figure>
+      <figure><img src="img/cur-back.jpg" alt="Current, from behind"><figcaption>Chase view</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="pick">
+    <span class="tag">Proposal A</span>
+    <h2>Sharper chine</h2>
+    <p class="why">The side edge gets thinner and the corner slopes longer, so the tall flat side band turns into one crisp line along the ship. From behind (where you look at it most) the back reads as a long hexagon instead of a box: slimmer and faster.</p>
+    <ul>
+      <li>The angled corner faces get bigger, so the gun bays and radiators sit on more surface.</li>
+      <li>This is the car designers' "character line": one strong line that catches the light and sets the stance.</li>
+      <li>It also follows the concept-art rule to settle the silhouette and big forms first, before any detail.</li>
+    </ul>
+    <div class="pair">
+      <figure><img src="img/A-front.jpg" alt="Proposal A, front quarter"><figcaption>Front quarter</figcaption></figure>
+      <figure><img src="img/A-back.jpg" alt="Proposal A, from behind"><figcaption>Chase view</figcaption></figure>
+    </div>
+    <div class="nums">side edge height 1.7 → 0.95 m · corner slope 1.8 → 2.3 m</div>
+  </section>
+
+  <section>
+    <span class="tag">Proposal B</span>
+    <h2>Forward lean</h2>
+    <p class="why">The nose comes down, the side blocks' front slopes get longer, the centre ridge and spoilers rise a little, and the back rim flares out slightly. Each change is small, but together they tilt the silhouette into the direction of flight, the way racing machines lean forward even standing still. The flared rim also makes the "set-in back with a rim around it" from your sketch read more clearly.</p>
+    <div class="pair">
+      <figure><img src="img/B-front.jpg" alt="Proposal B, front quarter"><figcaption>Front quarter</figcaption></figure>
+      <figure><img src="img/B-back.jpg" alt="Proposal B, from behind"><figcaption>Chase view: the rim flare</figcaption></figure>
+    </div>
+    <div class="nums">nose up/down −0.4 → −0.75 m · front slope 1.6 → 2.6 m · ridge 0.55 → 0.75 m · spoiler rise 0.5 → 0.8 m · rim flare 0 → 0.3 m (new)</div>
+  </section>
+
+  <section class="pick">
+    <span class="tag">Proposal C</span>
+    <h2>Rest and detail</h2>
+    <p class="why">Panel seams split the big plates the way a builder would join them:</p>
+    <ul>
+      <li>along the centre body, top and bottom;</li>
+      <li>across the side blocks, behind the rocket cells and ahead of the back;</li>
+      <li>along and down the side faces.</li>
+    </ul>
+    <p class="why">The large calm areas stay calm, and the detail gathers where things happen: the bays, the cells and the back. This is the usual primary → secondary → tertiary order: big masses, then panels that break them up, then small detail. The seams also give the eye a measure, so the ship reads at its real size. Later, the worn paint can follow the seams too.</p>
+    <div class="pair">
+      <figure><img src="img/C-front.jpg" alt="Proposal C, front quarter"><figcaption>Front quarter</figcaption></figure>
+      <figure><img src="img/C-back.jpg" alt="Proposal C, from behind"><figcaption>Chase view</figcaption></figure>
+    </div>
+    <div class="nums">panel seams 0 → 1 (new)</div>
+  </section>
+
+  <section>
+    <span class="tag">Proposal D</span>
+    <h2>Fuller nose</h2>
+    <p class="why">The nose keeps more of its width and fills out sooner, and the window gets longer with a wider frame. The cockpit then sits in the body rather than on it, which you asked for from the first sketch.</p>
+    <div class="pair">
+      <figure><img src="img/D-front.jpg" alt="Proposal D, front quarter"><figcaption>Front quarter</figcaption></figure>
+      <figure><img src="img/D-back.jpg" alt="Proposal D, from behind"><figcaption>Chase view</figcaption></figure>
+    </div>
+    <div class="nums">nose curve 1.7 → 2.3 · nose tip width 2.55 → 3.2 m · window length 4.2 → 5.0 m · window frame 0.12 → 0.2 m</div>
+  </section>
+
+  <section>
+    <span class="tag">My take</span>
+    <h2>What I would do</h2>
+    <p class="why">I'd take <b>A</b> and <b>C</b> together. A fixes what you see most (the back, from the chase camera), and C gives the big plates scale without busy detail.</p>
+    <ul>
+      <li>From <b>B</b>, I'd keep the lower nose and maybe the rim flare.</li>
+      <li><b>D</b> is the most subtle. Judge it from the front quarter, which matters for the title page.</li>
+    </ul>
+  </section>
+
+  <section>
+    <span class="tag">Sources</span>
+    <ul>
+      <li><a href="https://www.tripo3d.ai/uk/blog/explore/hd-model-hard-surface-greeble-design-principles">Hard surface greeble design: primary, secondary, tertiary forms</a></li>
+      <li><a href="https://www.creativebloq.com/art/digital-art/10-tips-for-designing-epic-ships-and-vehicles-in-concept-art">10 tips for designing ships and vehicles in concept art</a></li>
+      <li><a href="https://www.creativebloq.com/sci-fi/video-game-spaceship-design-21619331">How to design a spaceship (silhouette first)</a></li>
+      <li><a href="https://acapulco.artstation.com/blog/z6Br/design-analysis-moth-by-john-liberto">Design analysis: "Moth" (detail rhythm)</a></li>
+      <li><a href="https://www.cardesignnews.com/cars/car-design-essentials-part-1-bones/482965">Car design essentials: bones (stance, lines)</a></li>
+      <li><a href="https://hagerty.com/media/opinion/vellum-venom/vellum-venom-a-glossary-of-automotive-design-terms/comment-page-2">Glossary of automotive design terms (character line, tumblehome)</a></li>
+      <li><a href="https://starwars.com/news/designing-the-force-awakens-james-clyne-and-iain-mccaig-discuss-creating-concept-art">Designing The Force Awakens: simple shapes are memorable</a></li>
+      <li><a href="https://99percentinvisible.org/article/interstellar-illusions-greebles-lend-large-sci-fi-structures-a-sense-of-scale/">Greebles lend a sense of scale</a></li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>

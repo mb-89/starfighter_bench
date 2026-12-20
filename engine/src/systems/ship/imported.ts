@@ -76,7 +76,7 @@ export interface ShipModel {
 // finish → metalness, roughness, glow (the forge shader reads these per vertex; metal ≤ 0.45 counts as paint)
 const FINISH: Record<string, [number, number, number]> = {
   paint: [0.1, 0.62, 0], stripe: [0.1, 0.55, 0], metal: [0.8, 0.42, 0], dark: [0.6, 0.85, 0],
-  glass: [0.7, 0.12, 0], glow: [0, 1, 1], hot: [0.5, 0.7, 0.6], heat: [0.6, 0.5, 1], ready: [0.6, 0.5, 1],
+  glass: [0.7, 0.12, 0], glow: [0, 1, 1], hot: [0.5, 0.7, 0.6], heat: [0.6, 0.5, 1], ready: [0.6, 0.5, 1], charge: [0.5, 0.4, 1], shield: [0.5, 0.4, 1],
 };
 
 const bytes = (b64: string) => { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer; };

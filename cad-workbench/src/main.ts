@@ -141,6 +141,14 @@ function set(id: string, v: number, via: string, opt: { build?: "now" | "soon" |
   saveSoon();
 }
 
+/** Set a proposal's numbers (see the model's `proposals`). */
+function applyProposal(id: string) {
+  const q = (model.proposals ?? []).find((x: any) => x.id === id);
+  if (!q) return;
+  for (const [k, v] of Object.entries(q.values)) if (k in values) set(k, v as number, `proposal ${q.label}`, { build: "no" });
+  rebuild();
+}
+
 /** Move the poses to a mode's values so the change can be watched: one tween (0.9 s), or a mode's
  *  `steps` one after another (0.7 s each), e.g. doors open, then the guns come out, then the barrels. */
 let modeAnim = 0;
@@ -234,6 +242,7 @@ function layout() {
         <pre id="status">Starting…</pre>
       </header>
       <section id="sel"></section>
+      <section id="proposals"></section>
       <section id="pose"></section>
       <section id="params"></section>
       <section id="acts">
@@ -307,6 +316,10 @@ function panel() {
   const modes = (model.modes ?? []).map((m: any) => `<button data-mode="${esc(m.id)}" title="${esc(Object.entries(Object.assign({}, ...(m.steps ?? [m.pose]))).map(([k, v]) => `${label(k)}: ${v}`).join(", "))}">${esc(m.label)}</button>`).join("");
   $("#pose").innerHTML = (model.poses ?? []).length ? `<h2>Moving parts</h2>${modes ? `<div class="row modes">${modes}</div>` : ""}${model.poses.map((p: any) => row(p.id)).join("")}` : "";
   for (const b of document.querySelectorAll<HTMLButtonElement>("[data-mode]")) b.onclick = () => playMode(b.dataset.mode!);
+  // proposals: a few numbers each, set in one go (logged like any change, so they show what was tried)
+  const props = model.proposals ?? [];
+  $("#proposals").innerHTML = props.length ? `<h2>Proposals</h2><div class="row modes">${props.map((q: any) => `<button data-prop="${esc(q.id)}" title="${esc(q.note ?? "")} (${esc(Object.entries(q.values).map(([k, v]) => `${label(k)}: ${v}`).join(", "))})">${esc(q.label)}</button>`).join("")}</div>` : "";
+  for (const b of document.querySelectorAll<HTMLButtonElement>("[data-prop]")) b.onclick = () => applyProposal(b.dataset.prop!);
   const groups = new Map<string, string[]>();
   for (const p of model.params) { if (!groups.has(p.group ?? "Numbers")) groups.set(p.group ?? "Numbers", []); groups.get(p.group ?? "Numbers")!.push(p.id); }
   $("#params").innerHTML = [...groups].map(([g, ids]) => `<details open><summary>${esc(g)}</summary>${ids.map(row).join("")}</details>`).join("");
@@ -435,5 +448,6 @@ const api = {
   select: (id: string | null) => { selected = id; viewer.select(id); panelSelected(); },
   camera: (c: any) => viewer.setCamera(c),
   /** Jump to a mode's poses (no animation). */
+  proposal: (id: string) => applyProposal(id),
   mode: (id: string) => { const m = (model.modes ?? []).find((x: any) => x.id === id); if (m) for (const [k, v] of Object.entries(Object.assign({}, ...(m.steps ?? [m.pose])))) set(k, v as number, "tool"); },
 };

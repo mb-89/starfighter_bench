@@ -34,7 +34,7 @@ const DEG = Math.PI / 180;
 export const model = {
   name: "Starfighter: Draft C (owner's sketch)",
   units: "m",
-  note: "Revision 5: the drives' flames (blue main drive, yellow thrusters; Drives: energy, afterburner), and the warp switchover in order: guns in, doors shut, flaps up, iris open. Boosting no longer changes the shape. Revision 4: sliding bay doors, radiators that glow with heat (Heat slider, Overdrive), six rockets on top with ready lights (Launch, Rockets ready), six drones underneath (Drones out). Revision 3: four guns in the corner bays (Battle: doors, then receivers on gimbals, then barrels; Barrel change). Revision 2: smooth nose that keeps its width, window following the body's edges, spoilers at the back, a real iris, slimmer body; thrusters and intakes move with the body. Mode buttons: battle, overdrive, warp, barrel change.",
+  note: "Revision 6: the shield lance under the hull (Shield, Railgun, Lance in; it drops, slides forward and its mast telescopes far past the nose; the tip throws the shield, the coil bands glow as the railgun charges), and refinement proposals A–D as buttons (Current puts them back). Revision 5: the drives' flames (blue main drive, yellow thrusters; Drives: energy, afterburner), and the warp switchover in order: guns in, doors shut, flaps up, iris open. Boosting no longer changes the shape. Revision 4: sliding bay doors, radiators that glow with heat (Heat slider, Overdrive), six rockets on top with ready lights (Launch, Rockets ready), six drones underneath (Drones out). Revision 3: four guns in the corner bays (Battle: doors, then receivers on gimbals, then barrels; Barrel change). Revision 2: smooth nose that keeps its width, window following the body's edges, spoilers at the back, a real iris, slimmer body; thrusters and intakes move with the body. Mode buttons: battle, overdrive, warp, barrel change.",
   params: [
     // body (owner's values, then a bit slimmer)
     { id: "len", label: "Length", group: "Body", min: 16, max: 50, step: 0.1, def: 24.2, unit: "m" },
@@ -86,6 +86,15 @@ export const model = {
     { id: "rkGap", label: "Cell spacing", group: "Rockets and drones", min: 0.6, max: 3, step: 0.01, def: 1.25, unit: "m" },
     { id: "rkZ", label: "Cells fore / aft (from the gun bay's middle)", group: "Rockets and drones", min: -6, max: 6, step: 0.05, def: 0, unit: "m" },
     { id: "drSize", label: "Drone size", group: "Rockets and drones", min: 0.5, max: 2.5, step: 0.01, def: 1.6, unit: "m" },
+    // the shield lance: under the hull, like a big underslung cannon; antenna and railgun in one
+    { id: "lnLen", label: "Lance length (stowed)", group: "Shield lance", min: 6, max: 16, step: 0.1, def: 11, unit: "m" },
+    { id: "lnW", label: "Lance width", group: "Shield lance", min: 0.5, max: 2, step: 0.01, def: 1.0, unit: "m" },
+    { id: "lnH", label: "Lance height", group: "Shield lance", min: 0.4, max: 1.5, step: 0.01, def: 0.75, unit: "m" },
+    { id: "lnOut", label: "Lance: how far below the hull when stowed", group: "Shield lance", min: 0, max: 0.6, step: 0.01, def: 0.25, unit: "m" },
+    { id: "lnDrop", label: "Lance: drops down by", group: "Shield lance", min: 0.3, max: 2.5, step: 0.05, def: 1.0, unit: "m" },
+    { id: "lnRun", label: "Lance: slides forward by", group: "Shield lance", min: 2, max: 12, step: 0.1, def: 7, unit: "m" },
+    { id: "lnExt", label: "Lance: mast extends by (two telescoping stages)", group: "Shield lance", min: 2, max: 18, step: 0.1, def: 11, unit: "m" },
+    { id: "lnHead", label: "Lance tip size", group: "Shield lance", min: 0.4, max: 2, step: 0.01, def: 1.0, unit: "m" },
     // wings
     { id: "stubLen", label: "Stub wing length (always there)", group: "Side wings", min: 0.3, max: 5, step: 0.05, def: 1.4, unit: "m" },
     { id: "stubT", label: "Stub thickness", group: "Side wings", min: 0.3, max: 2, step: 0.01, def: 0.8, unit: "m" },
@@ -98,6 +107,10 @@ export const model = {
     // look
     { id: "tone", label: "Hull paint lightness", group: "Paint", min: 0.1, max: 1, step: 0.01, def: 0.72 },
     { id: "hue", label: "Stripe colour (hue)", group: "Paint", min: 0, max: 360, step: 1, def: 14, unit: "°" },
+    // refinements (the proposals switch these on; off, the design is as it was)
+    { id: "flare", label: "Back rim flares out by", group: "Refinements", min: 0, max: 0.8, step: 0.01, def: 0, unit: "m" },
+    { id: "flareRun", label: "Rim flare: starts ahead of the back", group: "Refinements", min: 0.4, max: 4, step: 0.05, def: 1.4, unit: "m" },
+    { id: "seams", label: "Panel seams (0 off · 1 on)", group: "Refinements", min: 0, max: 1, step: 1, def: 0 },
   ],
   poses: [
     { id: "wings", label: "Wing flaps: out (battle) ↔ up and down (speed)", def: 0 },
@@ -111,16 +124,31 @@ export const model = {
     { id: "ready", label: "Rockets ready (0 … 6)", def: 1 },
     { id: "launch", label: "Rockets: pop up, turn, go", def: 0 },
     { id: "drones", label: "Drones: docked ↔ out", def: 0 },
+    { id: "lance", label: "Shield lance: stowed ↔ out (drops, slides forward, extends)", def: 0 },
+    { id: "shield", label: "Shield lance: shield up (the tip glows)", def: 0 },
+    { id: "rail", label: "Shield lance: railgun charge", def: 0 },
     { id: "energy", label: "Drives: energy (below 1/3 the small thrusters go out; the game opens the iris with it)", def: 0.6 },
     { id: "boost", label: "Drives: afterburner (boost)", def: 0 },
   ],
+  /** Refinement proposals (2026-12-20): each sets a few numbers; "Current" puts them back. */
+  proposals: [
+    { id: "current", label: "Current", note: "the design as it is", values: { sideS: 1.7, endC: 1.8, noseY: -0.4, frontSlope: 1.6, humpH: 0.55, spoilUp: 0.5, flare: 0, seams: 0, noseCurve: 1.7, noseW: 2.55, canLen: 4.2, canIn: 0.12 } },
+    { id: "chine", label: "A · Sharper chine", note: "a thinner side edge and longer corner slopes: the flat slab becomes one crisp line along the side; slimmer from behind, the bays' faces grow", values: { sideS: 0.95, endC: 2.3 } },
+    { id: "lean", label: "B · Forward lean", note: "nose lower, longer front slopes, the ridge and spoilers a bit higher, the back rim flared: the silhouette leans into the direction of flight", values: { noseY: -0.75, frontSlope: 2.6, humpH: 0.75, spoilUp: 0.8, flare: 0.3 } },
+    { id: "rest", label: "C · Rest and detail", note: "panel seams split the big plates the way a builder would join them: calm areas stay calm, detail gathers at the bays and the back; the size reads better", values: { seams: 1 } },
+    { id: "nose", label: "D · Fuller nose", note: "the nose keeps more width and fills out sooner, the window is longer with a wider frame: the cockpit sits in the body instead of on it", values: { noseCurve: 2.3, noseW: 3.2, canLen: 5.0, canIn: 0.2 } },
+  ],
+
   /** The game's modes. `steps` play one after another. */
   modes: [
     { id: "battle", label: "Battle", steps: [{ wings: 0, iris: 0, doors: 1 }, { guns: 1 }, { barrel: 1 }] },
     { id: "overdrive", label: "Overdrive", steps: [{ wings: 0, iris: 0, doors: 1 }, { guns: 1 }, { barrel: 1 }, { heat: 1 }] },
     // the drives' configuration changes only for the warp: guns in, doors shut, flaps up, iris open, one
     // after another (the game plays them backward after the drop). Boosting only lights the afterburners.
-    { id: "warp", label: "Warp", steps: [{ barrel: 0, aimX: 0.5, aimY: 0.5, heat: 0 }, { guns: 0 }, { doors: 0 }, { wings: 1 }, { iris: 1 }] },
+    { id: "warp", label: "Warp", steps: [{ barrel: 0, aimX: 0.5, aimY: 0.5, heat: 0, shield: 0, rail: 0 }, { guns: 0, lance: 0 }, { doors: 0 }, { wings: 1 }, { iris: 1 }] },
+    { id: "shield", label: "Shield", steps: [{ lance: 1 }, { shield: 1 }] },
+    { id: "railgun", label: "Railgun", steps: [{ lance: 1 }, { shield: 1 }, { rail: 1 }] },
+    { id: "stowLance", label: "Lance in", steps: [{ rail: 0, shield: 0 }, { lance: 0 }] },
     { id: "swap", label: "Barrel change", steps: [{ barrel: 0 }, { barrel: 1 }] },
   ],
 
@@ -136,6 +164,8 @@ export const model = {
       hot: hsl(20, 0.8, 0.45),
       heat: hsl(14, 1, 0.45),
       ready: hsl(140, 0.95, 0.45),
+      charge: hsl(205, 1, 0.62),
+      shield: hsl(180, 0.9, 0.55),
     };
   },
 
@@ -164,10 +194,11 @@ export const model = {
     const parts = [], sketches = [];
 
     // ── cross-sections ──
+    const fl = p.flare, flRun = Math.min(p.flareRun, p.len * 0.3); // the back rim flares out over its last metre or so
     const bodySecs = (g = 0) => [
       { z: zS, pts: oct(wf + g, h * 0.72 + g, s * 0.72, c * 0.8) },
       ...(fs > 0.05 ? [{ z: zS + fs, pts: oct(w + g, h + g, s, c) }] : []),
-      { z: zT, pts: oct(w + g, h + g, s, c) },
+      ...(fl > 0.005 ? [{ z: zT - flRun, pts: oct(w + g, h + g, s, c) }, { z: zT, pts: oct(w + fl + g, h + fl * 0.8 + g, s + fl * 0.3, c + fl * 0.2) }] : [{ z: zT, pts: oct(w + g, h + g, s, c) }]),
     ];
     // the centre body, as a function of z: half width (bottom), bottom y, top y. One smooth nose curve,
     // full width from the cockpit back past the side blocks' front, then narrowing to the ridge at the back.
@@ -260,10 +291,23 @@ export const model = {
       return [[0, -1.0 * k - g], [0.62 * k + g, 0.35 * k], [0.35 * k + g, 0.7 * k + g], [-0.35 * k - g, 0.7 * k + g], [-0.62 * k - g, 0.35 * k]].map(([a, b]) => [x + a, z + b]);
     };
 
+    // ── the shield lance: stowed in a slot along the bottom centre, its underside showing (like an
+    // underslung cannon). Out: the carriage drops it, it slides forward through the carriage, and its
+    // inner section extends until the emitter is well past the nose; the emitter's petals open into a
+    // dish (the shield), and the rails along the inner section charge for the railgun.
+    const LANCE = ["lnLen", "lnW", "lnH", "lnOut", "lnDrop", "lnRun", "lnExt", "lnHead"];
+    const ln = (() => {
+      const zF = zS + 0.4, L = Math.max(4, Math.min(p.lnLen, zf - 3.2 - zF)); // stays clear of the iris
+      const yb = -h - p.lnOut, W = p.lnW / 2, H2 = p.lnH;
+      const yc = yb + H2 / 2, zc = zF + L / 2;
+      const mz0 = zF + 0.4, mz1 = zF + 0.4 + Math.min(3.2, L * 0.3); // the carriage, near the slot's front
+      return { zF, L, yb, W, H2, yc, zc, mz0, mz1, top: yb + H2 };
+    })();
+
     // ── the hull: body + centre body, the back set in, everything cut into it ──
     const BACK = ["rim", "recess", "driveR", "irisN", "smallR", "smallPos", "smallGap"];
     parts.push({
-      id: "hull", label: "Hull", uses: [...BODY, ...BACK, ...GUN, ...CELL, "radLen", "intakeR", "intakePos", "canLen"],
+      id: "hull", label: "Hull", uses: [...BODY, ...BACK, ...GUN, ...CELL, ...LANCE, "radLen", "intakeR", "intakePos", "canLen", "flare", "flareRun", "seams"],
       params: ["len", "bodyW", "bodyH", "sideS", "endC", "frontSlope", "noseOut", "noseW", "noseH", "noseY", "noseCurve", "fusW", "humpH", "spineW", "keelH"],
       drag: { x: { id: "bodyW", k: 2, side: true }, y: { id: "bodyH", k: 2, side: true }, z: { id: "noseOut", k: -1 } },
       make: () => {
@@ -280,11 +324,31 @@ export const model = {
         hull = cutAll(hull, bays.map((b) => b.place(box(b.bw, 0.5, p.radLen, 0, -0.1, radZ(b))))); // radiators
         hull = cutAll(hull, [...cells(1).map(([x, z]) => R.makeCylinder(p.rkR, p.rkLen + 0.5, [x, h - p.rkLen - 0.4, z], [0, 1, 0])),
           ...cells(-1).map(([x, z]) => topPlate(droneShape(x, z, 0.07), 0.6, -h))]); // rocket cells, drone docks
+        // the lance's slot, and above it the slit the carriage's web sits in
+        const sb = -h - 1.5, st = ln.top + 0.12;
+        const zs0 = ln.zF - 0.5 - p.lnHead * 2.6 - 0.2, zs1 = ln.zF + ln.L + 0.12; // the tip to the boom's end
+        hull = cutAll(hull, [box(2 * ln.W + 0.3, st - sb, zs1 - zs0, 0, (st + sb) / 2, (zs0 + zs1) / 2),
+          box(0.5, ln.top + 1.15 - sb, ln.mz1 - ln.mz0 + 0.2, 0, (ln.top + 1.15 + sb) / 2, (ln.mz0 + ln.mz1) / 2)]);
+        // panel seams: big calm plates, divided where a builder would join them (along the centre body,
+        // across the side blocks behind the rocket cells and ahead of the rim, along the side faces)
+        if (p.seams > 0.5) {
+          const g = 0.07, d = 0.06, xa = fw + 0.35, xb = w - c - 0.05, zA = zS + fs + 0.15, zB2 = zT - (fl > 0.005 ? flRun : 0) - 0.15;
+          const zCells = Math.max(...cells(1).map(([, z]) => z)) + p.rkR + 0.5, zBack = zB2 - 1.6;
+          const seam = [];
+          for (const sg of [-1, 1]) {
+            for (const up of [1, -1]) seam.push(box(g, 2 * d, zB2 - zA, sg * xa, up * h, (zA + zB2) / 2)); // along the centre body, top and bottom
+            for (const zq of [zCells, zBack]) for (const up of [1, -1]) seam.push(box(xb - xa, 2 * d, g, sg * (xa + xb) / 2, up * h, zq)); // across
+            for (const up of [1, -1]) seam.push(box(2 * d, g, zB2 - zA, sg * w, up * s * 0.55, (zA + zB2) / 2)); // along the side face
+            seam.push(box(2 * d, 2 * s * 0.55, g, sg * w, 0, zBack)); // down the side face
+          }
+          hull = cutAll(hull, seam);
+        }
         const out = [{ shape: hull, finish: "paint" }];
         for (const b of bays) out.push({ shape: b.place(box(b.bw - 0.02, 0.05, b.bl - 0.02, 0, -b.pd + 0.03, b.zc)), finish: "dark" });
         out.push({ shape: along(ngon(40, R0 * 0.98, 0, 0), zf - 2.6, zf - 2.5), finish: "glow" });
         for (const [x, y] of smallSpots()) out.push({ shape: along(ngon(14, p.smallR, x, y), zf - 0.45, zf - 0.35), finish: "glow" });
         for (const [x, y, r] of intakes()) out.push({ shape: along(ngon(18, r, x, y), zS + fs + 0.8, zS + fs + 0.9), finish: "dark" });
+        out.push({ shape: box(2 * ln.W + 0.28, 0.04, ln.L + 0.2, 0, ln.top + 0.1, ln.zc), finish: "dark" }); // the slot's roof
         // paint: a stripe along each side edge, twin stripes on the nose ahead of the window
         out.push({ shape: loft(bodySecs(0.04)).intersect(R.makeCompound([-1, 1].map((sg) => box(0.6, s * 1.1, p.len, sg * (w + 0.1), 0, 0)))), finish: "stripe" });
         const z1 = zc0 - p.canLen * 0.8 - 0.4;
@@ -538,6 +602,80 @@ export const model = {
         id: "wing", label: "Wing outline (right): stub and flap", view: "top", at: top + 1, closed: true,
         pts: [wp(0, 0), wp(dh, 0), wp(S + 0.3, 0), wp(S + 0.3, 1), wp(dh, 1), wp(0, 1)],
         handles: [{ i: 1, u: { id: "stubLen", k: 1 } }, { i: 2, u: { id: "wingSpan", k: 1 }, v: { id: "wingSweep", k: 1 } }, { i: 5, v: { id: "wingChord", k: 1 } }],
+      });
+    }
+
+    // ── the shield lance (see `ln` above) ──
+    {
+      const { zF, L, yb, W, H2, yc, zc, mz0, mz1 } = ln;
+      const LP = ["lnLen", "lnW", "lnH", "lnDrop", "lnRun", "lnExt", "lnHead"];
+      // carriage: a collar round the lance and a web up into the slit; it drops the lance
+      parts.push({
+        id: "lance.mount", label: "Shield lance carriage", finish: "metal", uses: [...BODY, ...BACK, ...LANCE], params: ["lnDrop"],
+        make: () => {
+          const zl = mz1 - mz0, zm = (mz0 + mz1) / 2;
+          return [chamfer(box(0.36, 1.25, zl, 0, ln.top + 0.6, zm), 0.04),
+            ...[-1, 1].map((sg) => chamfer(box(0.12, H2 + 0.16, zl, sg * (W + 0.07), yc, zm), 0.03)),
+            chamfer(box(2 * W + 0.26, 0.1, zl, 0, ln.top + 0.04, zm), 0.03)];
+        },
+        motions: [{ ...slide("lance", [0, -p.lnDrop, 0]), range: [0, 0.3] }],
+      });
+      // the boom: long, chamfered, rails along its sides, a row of antenna blades underneath
+      parts.push({
+        id: "lance.body", label: "Shield lance", parent: "lance.mount", uses: [...BODY, ...BACK, ...LANCE], params: LP,
+        drag: { z: { id: "lnLen", k: 1 } },
+        make: () => {
+          const out = [{ shape: chamfer(along(section(W * 0.82, W, H2 / 2, Math.min(0.18, H2 * 0.3), yc), zF, zF + L), 0.03), finish: "paint" }];
+          for (const sg of [-1, 1]) out.push({ shape: chamfer(box(0.1, 0.14, L - 0.6, sg * (W + 0.02), yc + H2 * 0.12, zc + 0.2), 0.02), finish: "metal" });
+          out.push({ shape: along(ngon(12, Math.min(0.2, H2 * 0.28) + 0.06, 0, yc), zF - 0.02, zF + 0.01), finish: "dark" }); // the bore the mast runs in
+          const nb = Math.max(3, Math.round(L / 1.6));
+          for (let k = 0; k < nb; k++) {
+            const z = zF + 1.2 + (k * (L - 2.2)) / Math.max(1, nb - 1);
+            out.push({ shape: chamfer(sidePlate([[z - 0.35, yb + 0.02], [z + 0.35, yb + 0.02], [z + 0.2, yb - 0.22], [z - 0.15, yb - 0.22]], 0.08), 0.015), finish: "metal" });
+          }
+          out.push({ shape: box(2 * W * 0.84, 0.03, 0.4, 0, ln.top + 0.005, zF + L - 0.6), finish: "stripe" });
+          return out;
+        },
+        motions: [{ ...slide("lance", [0, 0, -p.lnRun]), range: [0.3, 0.75] }],
+      });
+      // the mast: a plain, slender lance in two telescoping stages, so it reaches far past the nose.
+      // Not a two-rail railgun: the shot runs along the mast through coil bands (they glow as it
+      // charges), and the tip throws the shield. Stowed, all but the tip sits inside the boom.
+      const rm = Math.min(0.2, H2 * 0.28); // mast radius (the first stage, at its back)
+      const e = Math.min(p.lnExt / 2, L - 1.2); // each stage extends by this
+      const tipL = p.lnHead * 2.6;
+      const z0 = zF - 0.1, z1 = zF + e + 0.8; // both stages, stowed: from the boom's front backward
+      const stages = [{ r0: rm * 0.86, r1: rm, ra: rm * 0.86, range: [0.75, 0.88] }, { r0: rm * 0.6, r1: rm * 0.72, ra: rm * 0.6, range: [0.86, 1] }];
+      stages.forEach((st, i) => {
+        const id = i ? "lance.mast2" : "lance.mast";
+        parts.push({
+          id, label: i ? "Shield lance: mast, second stage" : "Shield lance: mast", parent: i ? "lance.mast" : "lance.body", uses: [...BODY, ...BACK, ...LANCE], params: LP,
+          glow: { pose: "rail", finish: "charge" },
+          make: () => {
+            const out = [{ shape: loft([{ z: z0, pts: ngon(12, st.r0, 0, yc) }, { z: z1, pts: ngon(12, st.r1, 0, yc) }]), finish: "metal" }];
+            // a collar at the front, and coil bands along what shows when it is out
+            out.push({ shape: chamfer(along(ngon(12, st.r0 + 0.04, 0, yc), z0, z0 + 0.25), 0.02), finish: "metal" });
+            const nb = Math.max(2, Math.round(e / 1.4));
+            for (let k = 0; k < nb; k++) {
+              const z = z0 + 0.6 + (k * (e - 0.9)) / Math.max(1, nb - 1);
+              out.push({ shape: along(ngon(12, lerp(st.r0, st.r1, (z - z0) / (z1 - z0)) + 0.02, 0, yc), z - 0.08, z + 0.08), finish: "charge" });
+            }
+            return out;
+          },
+          motions: [{ ...slide("lance", [0, 0, -e]), range: st.range }],
+        });
+      });
+      // the tip: a long needle with a glowing point (the shield comes from here, the railgun shot too)
+      const rt = rm * 0.6;
+      parts.push({
+        id: "lance.tip", label: "Shield lance: tip", parent: "lance.mast2", uses: [...BODY, ...BACK, ...LANCE], params: ["lnHead"],
+        glow: { pose: "shield", finish: "shield" },
+        make: () => [
+          { shape: chamfer(along(ngon(12, rt + 0.06, 0, yc), z0 - 0.3, z0 + 0.02), 0.025), finish: "metal" },
+          { shape: loft([{ z: z0 - 0.3, pts: ngon(12, rt, 0, yc) }, { z: z0 - 0.3 - tipL * 0.85, pts: ngon(12, 0.035, 0, yc) }]), finish: "paint" },
+          { shape: loft([{ z: z0 - 0.3 - tipL * 0.85, pts: ngon(12, 0.035, 0, yc) }, { z: z0 - 0.3 - tipL, pts: ngon(12, 0.005, 0, yc) }]), finish: "shield" },
+          { shape: along(ngon(12, rt + 0.07, 0, yc), z0 - 0.18, z0 - 0.13), finish: "shield" },
+        ],
       });
     }
 

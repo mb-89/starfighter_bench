@@ -396,3 +396,29 @@ dictated; a name the speech-to-text garbled is written here as meant.)
   - Above 1/3 the iris opens with energy, fully at 1.
   - In the workbench, poses "Drives: energy" and "Drives: afterburner" show the same thing.
 - **LATER:** lightning when boosting (seen in the reference; the owner is not sure they want it).
+
+## Shield lance (owner, 2026-12-20)
+
+- **What it is:**
+  - the idea is the Swordfish II's underslung cannon (lance-reference.png), "not that crass", not dominant;
+  - a lance under the hull that projects the shield and fires the railgun;
+  - it is not a two-rail railgun, has no antenna dish and no spikes: the owner tried a dish, spike rings and a fork and dropped them.
+- **Stowed:** it sits in a slot along the bottom centre, with its underside and fins showing.
+- **Out (pose `lance`):**
+  1. the carriage drops it;
+  2. it slides forward through the carriage;
+  3. the mast telescopes out in two stages ("mast extends by", default 11 m). The needle tip ends about half a ship length past the nose.
+- **Shield (`shield`):** the tip glows.
+- **Railgun (`rail`):** the coil bands along the mast glow, and the shot leaves from the tip.
+- **Modes:** Shield, Railgun and "Lance in". Warp stows the lance.
+- **The owner wants it long:** the length is configurable, so they can check it out.
+- **LATER:** in the game the lance stays stowed for now (no shield or railgun controls yet).
+
+## Refinement proposals (owner asked after the ship's first version)
+
+- **Where:** the "Draft C: refinement proposals" artifact (briefs/v2-design/refinement/). In the workbench they are buttons under Proposals.
+- **A · Sharper chine:** side edge 0.95, corner slope 2.3.
+- **B · Forward lean:** nose lower, front slopes longer, ridge and spoilers higher, back rim flared (new params `flare`, `flareRun`).
+- **C · Rest and detail:** panel seams (new param `seams`).
+- **D · Fuller nose:** fuller nose and a longer window.
+- **My pick:** A + C, plus the lower nose from B. Waiting for the owner.
