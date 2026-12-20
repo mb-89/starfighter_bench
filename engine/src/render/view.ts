@@ -17,7 +17,7 @@ export interface View {
   cam: { pos: V3; target: V3; roll: number; fov: number };
   ship: { pos: V3; pitch: number; yaw: number; roll: number; glow: number };
   /** Window of real space in the void: everything within `theta` of `dir` is real. π = all real. */
-  cap: { dir: V3; theta: number; rim: number; slit: number }; // slit 1 = a long jagged tear, 0 = round
+  cap: { dir: V3; theta: number; rim: number; seed: number };
   points: { front: number; behind: number }; // the two lights in the void
   voidLight: number; // 0 = sun lighting, 1 = the void's fluorescent light
   speed: number; // units/s for dust and streaks
@@ -32,7 +32,7 @@ export function base(): View {
     scene: "training", frame: 0, t: 0, phase: "",
     cam: { pos: [0, T.camHeight, T.camDistance], target: [0, 0, -40], roll: 0, fov: T.fovBase },
     ship: { pos: [0, 0, 0], pitch: 0, yaw: 0, roll: 0, glow: 1.6 },
-    cap: { dir: [0, 0, -1], theta: Math.PI, rim: 0, slit: 0 },
+    cap: { dir: [0, 0, -1], theta: Math.PI, rim: 0, seed: 0 },
     points: { front: 0, behind: 0 },
     voidLight: 0,
     speed: T.cruiseSpeed, travel: 0,

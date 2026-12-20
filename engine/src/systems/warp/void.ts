@@ -3,6 +3,11 @@
 // within theta of a direction). When theta passes 90° the window's edge sweeps
 // over the camera: "a border flicks over you". Two faint points hang in the
 // void, one ahead and one behind. The rest is a dark that is not quite black.
+//
+// Leaving and entering the warp are the same shape: whichever side is opening
+// (real space leaving it, the void entering it) grows from a point, with short
+// fingers reaching out round you. uSign says which side owns the fingers, and
+// each warp's seed moves the noise so no two openings are quite alike.
 
 import * as THREE from "three";
 import type { View } from "../../render/view.ts";
@@ -10,7 +15,7 @@ import { NOISE } from "../sky/band.ts";
 import { register, active } from "../../core/variants.ts";
 
 register("border", "Warp border", [
-  { id: "ragged", label: "Ragged", note: "wobbly, flimsy edge with short fingers; a circle only when closed or fully open" },
+  { id: "ragged", label: "Ragged", note: "a round hole with short fingers that wrap round you, ragged lips; a circle only when closed or fully open" },
   { id: "circle", label: "Circle", note: "a clean circle all the way" },
 ]);
 
@@ -25,7 +30,8 @@ uniform vec3 uCapDir; uniform float uTheta; uniform float uRim;
 uniform float uFront; uniform float uBehind;
 uniform float uT; uniform float uPix; uniform float uTick;
 uniform float uRagged; // 0 = perfect circle, 1 = ragged, flimsy edge with short fingers
-uniform float uSlit; // 1 = a long, thin, jagged tear; 0 = round
+uniform float uSign;   // +1: the window (real space) is opening; −1: the void is opening round it
+uniform vec3 uSeed;    // this warp's offset into the noise
 ${NOISE}
 float pointGlow(vec3 ray, vec3 dir, float b){
   float a = acos(clamp(dot(ray, dir), -1., 1.)) / uPix; // angle in pixels
@@ -41,14 +47,12 @@ void main(){
   vec3 ay = cross(ax, uCapDir);
   float phi = atan(dot(ray, ay), dot(ray, ax));
   vec2 c = vec2(cos(phi), sin(phi));
-  float wob = fbm(vec3(c * 1.7, uT * .9)) - .5;
-  float fing = pow(smoothstep(.55, .95, vnoise(vec3(c * 5.5, uT * 1.6 + 4.))), 2.);
-  float shape = wob * .55 + fing * .45 - .05;
+  float wob = fbm(vec3(c * 1.7, uT * .9) + uSeed) - .5;
+  // short fingers reaching out from the hole, the way it wraps round you; ragged lips
+  float fing = pow(smoothstep(.5, .95, vnoise(vec3(c * 6., uT * 1.6 + 4.) + uSeed * 1.3)), 1.6);
+  float lip = (vnoise(vec3(c * 22., uT * 2.) + uSeed * 2.1) - .5) * .12;
+  float shape = uSign * (wob * .45 + fing * .6 + lip - .05);
   float th = uTheta + uRagged * sin(clamp(uTheta, 0., 3.14159)) * shape;
-  // a tear is long and thin: stretch along a slanted axis, pinch across it, jag the lips
-  float across = abs(sin(phi - .5));
-  float jag = (vnoise(vec3(c * 14., 3.)) - .5) * .5;
-  th *= mix(1., (.18 + 1.9 * (1. - across) * (1. - across)) * (1. + jag), uSlit * uRagged);
   // inside the window: real space shows through
   float edge = uPix * 1.5;
   float inside = 1. - smoothstep(th - edge, th + edge, a);
@@ -88,7 +92,8 @@ export function createVoid(): Void {
     uPix: { value: 0.001 },
     uTick: { value: 0 },
     uRagged: { value: 1 },
-    uSlit: { value: 0 },
+    uSign: { value: 1 },
+    uSeed: { value: new THREE.Vector3() },
   };
   const mat = new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, uniforms: u,
@@ -113,7 +118,9 @@ export function createVoid(): Void {
       u.uPix.value = (cam.fov * Math.PI) / 180 / Math.max(1, heightPx);
       u.uTick.value = tick % 997;
       u.uRagged.value = active("border") === "circle" ? 0 : 1;
-      u.uSlit.value = v.cap.slit;
+      u.uSign.value = v.cap.dir[2] < 0 ? 1 : -1; // window ahead: real space opens; behind: the void does
+      const sd = v.cap.seed % 1000;
+      u.uSeed.value.set((sd * 0.618) % 17, (sd * 0.414) % 13, (sd * 0.732) % 11);
       // nothing to draw when all of space is real
       quad.visible = !(v.cap.theta >= Math.PI && v.cap.rim <= 0);
     },

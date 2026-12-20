@@ -5,7 +5,7 @@
 import { T } from "./tuning.ts";
 import { type Approach, settled, type Tear, noTear } from "./warp.ts";
 
-export const WORLD_V = 2;
+export const WORLD_V = 3;
 
 export type SceneId = "title" | "warpout" | "training" | "warpin";
 export const SCENES: SceneId[] = ["title", "warpout", "training", "warpin"];

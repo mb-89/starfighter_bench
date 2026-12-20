@@ -55,6 +55,8 @@ page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
 const q = new URLSearchParams({ scene: jobs[0][0], frame: String(jobs[0][1]), ui: opt.ui ?? "0", w: String(W), h: String(H) });
 if (opt.sky) q.set("sky", opt.sky);
 if (opt.warp) q.set("warp", opt.warp);
+if (opt.p) q.set("p", opt.p);
+if (opt.border) q.set("border", opt.border);
 await page.goto(`http://localhost:${port}/index.html?${q}`);
 await page.waitForFunction(() => window.__engine && window.__engine.draws > 2, null, { timeout: 60000 });
 

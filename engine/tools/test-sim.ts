@@ -55,7 +55,7 @@ rec.seek(rec.cursor - 300 < rec.oldest ? rec.oldest : rec.cursor - 300);
 rec.truncate();
 ok(rec.live, "take-over makes the cursor live");
 // a fresh warp out ends in training at its last tick
-const len = sceneLength("warpout");
+const len = sceneLength("warpout", worldAt("warpout", 0).tear.seed);
 const wo = worldAt("warpout", len);
 ok(wo.scene === "training" && wo.sceneTick === 0, `warp out hands over to training at ${len}: ` + wo.scene + " " + wo.sceneTick);
 // the approach lands on the orbit: L falls to ~0 and stays there
@@ -63,6 +63,18 @@ const tr = worldAt("warpout", len + 0);
 for (let i = 0; i < 240; i++) step(tr, [0, 0, 0, 0, 0]);
 ok(Math.abs(tr.ap.L) < 1e-3, "planet approach settles into orbit: L=" + tr.ap.L);
 const t0 = worldAt("warpout", 1);
-ok(t0.tear.r === 0, "no tear before the hold ends");
+ok(t0.tear.r === 0, "nothing open before the hold ends");
+// the opening is all of space when the drop comes
+const pre = worldAt("warpout", len - 1);
+ok(pre.tear.r === Math.PI, "real space fully open by the end of warp out: r=" + pre.tear.r);
+// warp in: the same opening, the void's, and it ends on the title
+const wi = worldAt("warpin", 0);
+const inLen = sceneLength("warpin", wi.tear.seed);
+for (let i = 0; i < inLen - 1; i++) step(wi, [0, 0, 0, 0, 0]);
+ok(wi.scene === "warpin" && wi.tear.r === Math.PI, "void fully open before warp in ends: r=" + wi.tear.r);
+step(wi, [0, 0, 0, 0, 0]);
+ok(wi.scene === "title", "warp in hands over to the title: " + wi.scene);
+// each warp varies a little
+ok(sceneLength("warpout", 1) !== sceneLength("warpout", 2) || sceneLength("warpout", 3) !== sceneLength("warpout", 4), "warps vary by seed");
 console.log(`checked ${checked} seeks; ${fails ? fails + " FAILED" : "all passed"}`);
 process.exit(fails ? 1 : 0);

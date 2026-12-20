@@ -71,6 +71,21 @@ chat). New default sky "Photo" (`src/systems/sky/photo.ts`): one distinct band f
 horizon, dark rifts, seeded red nebulae, overexposure curve. `WORLD_V` is 2 (old saved worlds
 reset to the title).
 
+**Round 3 (2026-12-20), done:** the opening is one simulated process for both directions
+(`openTimes` / `tearStep` in `src/sim/warp.ts`): leaving the warp, real space opens ahead;
+entering it, the void opens ahead and wraps round you; same shape, small seeded variation per
+warp (slider "Variation per warp", seed = the tick the warp started). The shape is a round hole
+with short fingers and ragged lips; the slit-shaped tear was tried and dropped (owner). The
+planet approach stays the round-2 one (owner liked it with their slider values; the two-stage
+"stop at ¾ screen, then tilt into orbit" was tried and taken out). Crisp, not mushy: the planet
+shader adds noise octaves down to the pixel with one-pixel edges; clouds are their own shell;
+air is computed per ray, a thin layer below the orbit (top 0.006 radii, orbit ≥ 0.01), so it
+shows as a thin line on the limb and never tints the sky (the old halo shell put the camera
+inside it: the "too blue" sky near the planet). The photo sky is black between the stars and
+the band is made of star layers (densest where the galaxy is), each star a pixel-sharp point;
+nebulae have torn, sharp-edged structure. The owner's slider values are now the defaults.
+`WORLD_V` is 3.
+
 **How to work with the owner:** they say "warpout 240: ..." or paste a shot. Read
 `state/current` (`db_get`) to see where they are and `shots` (`db_list`, then `read_asset`) for
 saved shots. Render the same frame headless: `npm run build && npm run frame -- warpout 240`

@@ -18,6 +18,18 @@ float vnoise(vec3 p){
              mix(mix(h13(i+vec3(0,0,1)), h13(i+vec3(1,0,1)), f.x), mix(h13(i+vec3(0,1,1)), h13(i+vec3(1,1,1)), f.x), f.y), f.z);
 }
 float fbm(vec3 p){ float a = .5, s = 0.; for (int i = 0; i < 5; i++){ s += a*vnoise(p); p = p*2.03 + vec3(1.7,9.2,3.1); a *= .5; } return s; }
+// fbm that keeps adding octaves down to the pixel: fw = size of one pixel in p's units.
+// Crisp at any distance, no shimmer: octaves finer than a pixel fade to their mean.
+float fbmL(vec3 p, float fw){
+  float a = .5, s = 0., f = 1.;
+  for (int i = 0; i < 18; i++){
+    float fade = clamp(1.6 - f*fw*2.5, 0., 1.);
+    if (fade <= 0.) { s += a; break; } // the rest of the series averages to about a
+    s += a*mix(.5, vnoise(p), fade);
+    p = p*2.03 + vec3(1.7,9.2,3.1); a *= .5; f *= 2.03;
+  }
+  return s;
+}
 `;
 
 const DOME_FRAG = /* glsl */ `

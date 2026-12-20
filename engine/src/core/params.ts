@@ -53,11 +53,11 @@ export function restore(map: Record<string, number> | undefined) {
 }
 
 // ── scene lengths that depend on params ──
-const lengths = new Map<string, () => number>();
+const lengths = new Map<string, (seed?: number) => number>();
 /** Seconds; registered by the system that owns the scene's timeline. */
-export const setSceneLength = (scene: string, f: () => number) => lengths.set(scene, f);
+export const setSceneLength = (scene: string, f: (seed?: number) => number) => lengths.set(scene, f);
 /** Ticks at 120 Hz, or Infinity for a scene with no end. */
-export const sceneLength = (scene: string) => {
+export const sceneLength = (scene: string, seed = 0) => {
   const f = lengths.get(scene);
-  return f ? Math.round(f() * 120) : Infinity;
+  return f ? Math.round(f(seed) * 120) : Infinity;
 };

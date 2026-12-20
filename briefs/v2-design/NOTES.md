@@ -73,6 +73,17 @@ Collected from the owner's brain dump on 2026-12-20, sorted into categories, not
 - No photos, textures or big assets where it can reasonably be avoided. Generate from
   parameterised source files and seeds, and play with the seeds and parameters.
 
+### Crisp, not mushy (2026-12-20)
+
+- Everything is calculated, so everything should be crisp: no blur, no smeared textures.
+  Edges (coasts, clouds, the warp border, stars) are one pixel wide at any distance; detail
+  goes down to the pixel. Clouds, coasts and oceans come from functions: design the rough
+  shape, a fixed seed computes the rest, never a million hand-placed points.
+- The planet may have air, but the orbit is above it: from orbit it is a thin line on the
+  limb and does not colour the sky. If we ever fly down into it, colours may change.
+- The galaxy is not a texture laid over the sky; it is a great many stars, very dense where
+  the band is. Where there are no stars the sky is black, so the stars pop.
+
 ### Sliders for what we are tuning (2026-12-20)
 
 - The workbench shows sliders for the parameters of whatever is being worked on right now
@@ -218,6 +229,11 @@ Open questions on the UI:
   completely. Its border is imperfect: flimsy, with short fingers that wrap around you; a
   perfect circle only when fully closed or fully open. The planet must not slide sideways
   after the drop: you fly straight at it (now simulated, see the rules above).
+- (2026-12-20, engine round 3) Entering and leaving the warp are the same: the way real space
+  wraps round you when you arrive is the way the void wraps round you when you leave, with a
+  little randomness each time but the same principal shape. The shape is roughly round: a hole
+  opens, short fingers come out and wrap round you, ragged edges. Not a slit-shaped tear. The
+  round-2 planet approach (straight at the orbit point, exponential braking) is good.
 
 ## 9. Title screen and start
 

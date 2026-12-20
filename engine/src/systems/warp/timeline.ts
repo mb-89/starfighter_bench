@@ -44,7 +44,8 @@ const phaseOf = (table: Record<string, [number, number]>, t: number) => {
   return name || "end";
 };
 
-/** Where the planet is, from the simulated approach. L = distance to the orbit point, in radii. */
+/** Where the planet is, L radii before the point where your orbit begins: its centre
+ *  is below you and a little right, and L ahead. */
 export function planetFrom(L: number, spin: number): View["planet"] {
   const r = 1 + P.get("planet.alt");
   const c: V3 = [Math.sin(ORBIT_SIDE) * r, -Math.cos(ORBIT_SIDE) * r, -L];
@@ -55,8 +56,7 @@ export function planetFrom(L: number, spin: number): View["planet"] {
 
 /** Planet and dust speed for any world, interpolated between ticks. */
 export function physics(v: View, w: World, a: number) {
-  const L = lerp(w.ap.pL, w.ap.L, a);
-  v.planet = planetFrom(L, lerp(w.pspin, w.spin, a));
+  v.planet = planetFrom(lerp(w.ap.pL, w.ap.L, a), lerp(w.pspin, w.spin, a));
   v.travel = lerp(w.pdist, w.dist, a);
   v.speed = w.speed + approachSpeed(w.ap as Approach);
   v.sky = { x: v.sky.x, y: v.sky.y, travel: v.travel };
@@ -83,7 +83,7 @@ export function titleView(v: View, t: number): View {
   v.phase = "title";
   v.cam = { pos: TITLE_CAM, target: TITLE_TARGET, roll: b.camRoll, fov: 50 };
   v.ship = { pos: [0, b.y, 0], pitch: b.pitch, yaw: 0, roll: b.roll, glow: 1.2 };
-  v.cap = { dir: BACK, theta: 0, rim: 0, slit: 0 };
+  v.cap = { dir: BACK, theta: 0, rim: 0, seed: 0 };
   v.points = { front: 0.35, behind: 1 };
   v.voidLight = 1;
   v.speed = 0;
@@ -92,7 +92,7 @@ export function titleView(v: View, t: number): View {
 }
 
 export function warpOutView(v: View, t: number, variant: string, w: World, a: number): View {
-  const O = outTimes();
+  const O = outTimes(w.tear.seed);
   const drop = O.drop;
   v.phase = phaseOf(O.phases, t);
   physics(v, w, a);
@@ -148,7 +148,7 @@ export function warpOutView(v: View, t: number, variant: string, w: World, a: nu
 
   // ── the void and the tear (simulated in sim/warp.ts) ──
   const open = t >= drop ? PI : lerp(w.tear.pr, w.tear.r, a);
-  v.cap = { dir: FWD, theta: open, rim: open > 0 && open < PI ? 1 - smooth(invLerp(2.3, PI, open)) : 0, slit: 1 - smooth(invLerp(0.02, 0.7, open)) };
+  v.cap = { dir: FWD, theta: open, rim: open > 0 && open < PI ? 1 - smooth(invLerp(2.3, PI, open)) : 0, seed: w.tear.seed };
   v.points = {
     behind: 1 - smooth(invLerp(0.4, 0.9, t)),
     front: (0.35 + 0.65 * smooth(invLerp(FLIP_END, O.openAt, t))) * (1 - smooth(open / 0.05)) * (0.9 + 0.1 * Math.sin(t * 23)),
@@ -158,7 +158,7 @@ export function warpOutView(v: View, t: number, variant: string, w: World, a: nu
 }
 
 export function warpInView(v: View, t: number, w: World, a: number): View {
-  const I = inTimes();
+  const I = inTimes(w.tear.seed);
   v.phase = phaseOf(I.phases, t);
   physics(v, w, a);
   const f = w.from;
@@ -170,7 +170,7 @@ export function warpInView(v: View, t: number, w: World, a: number): View {
     pitch: lerp(f.pitch, 0, c) + b.pitch * settle,
     yaw: 0,
     roll: lerp(f.roll, 0, c) + b.roll * settle,
-    glow: lerp(1.6, 4.2, easeIn(invLerp(0, I.c1, t), 2)) - 3 * smooth(invLerp(I.c1 + 0.2, I.turn1 + 0.5, t)),
+    glow: lerp(1.6, 4.2, easeIn(invLerp(0, I.full, t), 2)) - 3 * smooth(invLerp(I.full, I.turn1 + 0.5, t)),
   };
 
   // camera: training chase → void chase → orbit round to the front
@@ -188,21 +188,18 @@ export function warpInView(v: View, t: number, w: World, a: number): View {
     pos = [Math.sin(ang) * r, lerp(CHASE_CAM[1], TITLE_CAM[1], turn), Math.cos(ang) * r];
     target = vlerp(CHASE_TARGET, TITLE_TARGET, smoother(invLerp(I.turn0, I.turn1 - 0.2, t)));
   }
-  const roll = lerp(0, 0.16, smooth(invLerp(I.c0 + 0.1, I.c1 + 0.2, t))) * (1 - turn) + b.camRoll * turn;
-  const fov = lerp(T.fovBase, 100, easeIn(invLerp(0, I.c1, t), 2.2)) * (1 - turn) + 50 * turn;
+  const roll = lerp(0, 0.16, smooth(invLerp(I.c0 + 0.1, I.full, t))) * (1 - turn) + b.camRoll * turn;
+  const fov = lerp(T.fovBase, 100, easeIn(invLerp(0, I.full, t), 2.2)) * (1 - turn) + 50 * turn;
   v.cam = { pos, target, roll, fov };
 
-  // real space: a cap behind you. The void grows from a point ahead until its edge
-  // passes you (theta π → π/2), then real space shrinks into the point behind.
-  const k1 = Math.log((PI / 2) / 0.003) / (I.c1 - I.c0);
-  const k2 = Math.log((PI / 2) / 0.003) / (I.col - I.c1);
-  let theta = PI;
-  if (t >= I.c0 && t < I.c1) theta = PI - 0.003 * Math.exp(k1 * (t - I.c0));
-  else if (t >= I.c1) theta = (PI / 2) * Math.exp(-k2 * (t - I.c1));
-  if (theta < 0.0035) theta = 0;
-  v.cap = { dir: BACK, theta, rim: theta > 0 && theta < PI ? 1 : 0, slit: 0 };
-  v.points = { front: 0.35 * smooth(invLerp(I.c1 - 0.1, I.c1 + 0.5, t)), behind: smooth(invLerp(I.col - 0.3, I.col + 0.2, t)) };
-  v.voidLight = smooth(invLerp(I.c0 + 0.1, I.c1 + 0.05, t));
+  // The same opening as leaving the warp, the other way round: the void opens ahead,
+  // rips, pulls back, then runs away round you. What is left of real space is the cap
+  // behind you, theta = π − r (simulated in sim/warp.ts).
+  const r = t >= I.full ? PI : lerp(w.tear.pr, w.tear.r, a);
+  const theta = PI - r;
+  v.cap = { dir: BACK, theta, rim: r > 0 && r < PI ? 1 - smooth(invLerp(2.3, PI, r)) : 0, seed: w.tear.seed };
+  v.points = { front: 0.35 * smooth(invLerp(I.full - 0.2, I.full + 0.4, t)), behind: smooth(invLerp(I.full - 0.2, I.full + 0.3, t)) };
+  v.voidLight = smooth(invLerp(0.02, 1.6, r)); // the void's light rises as it opens
   v.title = smooth(invLerp(I.end - 0.8, I.end, t));
   return v;
 }
