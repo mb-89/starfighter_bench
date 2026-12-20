@@ -265,6 +265,11 @@ Cost by kind for the whole session: cache reads $16.90, output $10.18, cache wri
    series of system tasks looks like: which engine commit is frozen as the start, one brief per
    system, the same budget for each setup.
 
+4. **Budget or no budget (discuss at the next benchmark).** Series 1 had no cap: one run spent
+   $31, another $535. Run 3.1 has a $40 cap. Once its result is in, compare and decide whether
+   a cap belongs in the brief at all. Same discussion: the brief as baseline plus "make a cool
+   game" (`DESIGN-PRINCIPLES.md` §8), with no unbuilt design in it.
+
 ## Ideas for the next measurements
 
 - **Human-limited pilot owned by the benchmark.** Series 2 asks each entry for its own
