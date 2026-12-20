@@ -115,8 +115,8 @@ back where it was.
 
 **Not done / next:** no sound (the warp should be anechoic, the drums come later); no gamepad
 test on real hardware; the ship is still the seed's primitives (the tips' ship shapes come
-later); title wording is fine as it is (owner: just the title and "Enter"). Costs: below. After the warp is right: the triangle reticle and energy rules
-(`DESIGN.md` scope order 1).
+later); title wording is fine as it is (owner: just the title and "Enter"). Costs: below. **Next (owner, 2026-12-20): the ship design**
+(we look at it all the time); then the triangle reticle and energy rules (`DESIGN.md`).
 
 ## Cost of the 2026-12-20 session (engine track)
 
