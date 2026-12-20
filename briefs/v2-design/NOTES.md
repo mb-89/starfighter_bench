@@ -162,7 +162,36 @@ Open questions on the UI:
   in the Battlestar Galactica TV series). It may be a bit dissonant and trippy, so the player can
   get into a trance (reference: Infected Mushroom's psytrance).
 - **Bosses get their own theme.** A title theme: undecided.
-- Still to come from the owner: warp, and the title screen.
+
+## 8. Warp (between some levels)
+
+- **Going in:** the ship speeds up exponentially: slow at first, then very fast, so planets drop
+  away into the background almost at once. Briefly the stars stretch into lines (as in Star
+  Wars). Then real space wraps around the ship: a border flicks over it and collapses into a
+  single point behind, where you came from.
+- **Inside:** completely black, an endless void. One tiny point behind (where you came from),
+  one tiny point ahead (where you are going). It is meant to be liminal and uncomfortable, a
+  place you are not supposed to be: odd lighting, Dutch angles, sound as in an anechoic chamber
+  (no echo at all), the unease of the Backrooms, the fear of deep water where you cannot tell
+  how far the bottom is.
+- **Coming out:** the reverse. The void wraps up behind you, the place you enter wraps around
+  you from the front; stars are lines for a moment, then stars; the ship decelerates
+  exponentially, and a far-away planet grows to fill the screen within about half a second, so
+  you almost crash into it (as in Star Wars). Then the new level starts.
+- Details later.
+
+## 9. Title screen and start
+
+- **The title screen is the ship in warp:** seen from the front and a bit to the side, flying
+  through the void, barely moving relative to the camera. No other intro.
+- **Start game:** the ship flies past the camera, the camera flips behind it, about a second
+  later real space pops up, the ship drops out of warp, and the shooting starts right away.
+  Very much to the point.
+
+## References
+
+The owner's references are what the design orients by: keep them as named. (Notes are
+dictated; a name the speech-to-text garbled is written here as meant.)
 
 ## Open
 
