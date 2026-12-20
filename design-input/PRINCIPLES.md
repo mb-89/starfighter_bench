@@ -192,5 +192,16 @@ owner. Collected 2026-12-20.
   implemented yet stays out of the brief: the run shows what the built systems are worth, not
   how well an agent follows a spec. (Run 3.1, started 2026-12-20, still got the older, fuller
   level brief; it runs to the end as it is.)
+- **Functional and quality requirements.** A feature list alone gets ticked at the cheapest
+  level that passes (run 3.1). Qualities (fidelity, sound with heft, feel) are requirements too
+  and must be stated; a proper spec comes later. How much of that input an agent needs to do
+  something well is what the benchmark measures.
+- **Where the owner has no design yet, look online for inspiration** and build it with the
+  tools we have (enemies and structures in the CAD workbench, like the ship). Our own designs
+  replace those over time.
+- **No budget cap in the brief, and no more $10 runs** (owner, after run 3.1: it stopped at a
+  quarter of a $40 cap with a cheap result). Cost is measured, not capped. Next run: Fable 5.2.
+- **Difficulty later.** The current difficulty is trivial; it gets tuned once the game systems
+  work.
 - **Branches:** `main` holds the benchmark. Engine work stays on the development branch until the
   owner says otherwise.

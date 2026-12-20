@@ -265,7 +265,7 @@ Cost by kind for the whole session: cache reads $16.90, output $10.18, cache wri
    series of system tasks looks like: which engine commit is frozen as the start, one brief per
    system, the same budget for each setup.
 
-4. **Budget or no budget (discuss at the next benchmark).** Series 1 had no cap: one run spent
+4. **Budget or no budget: decided, no cap** (see "Owner's decisions" under run 3.1). Series 1 had no cap: one run spent
    $31, another $535. Run 3.1 has a $40 cap. Once its result is in, compare and decide whether
    a cap belongs in the brief at all. Same discussion: the brief as baseline plus "make a cool
    game" (`design-input/PRINCIPLES.md` §8), with no unbuilt design in it.
@@ -322,6 +322,17 @@ Lessons for the benchmark:
    run kept it in the mission. Decide engine behaviour on purpose and write it in the design input.
 6. **A run is a cheap way to test the design input.** The centred reticle looked right on paper
    and failed in play: that is the design input's fault, found for $10.
+7. **Functional requirements were met, quality requirements were not understood.** That is what
+   functional and non-functional requirements are for; the brief had only the first kind. A
+   proper spec comes later. The open question stays the benchmark's question: how much design
+   input does an agent need to do something well.
+
+**Owner's decisions (2026-12-20, after run 3.1):** no more $10 runs; no budget cap in the brief
+(cost is measured, not capped); the next run with Fable 5.2 (the $31 series 1 run was Fable);
+where the owner has no design, the run looks online for inspiration and builds with our tools
+(enemies and structures in the CAD workbench); difficulty is tuned once the systems work.
+Findings for series 3 are in `results/findings.json` and at the top of series 3 in
+`results/index.html`.
 
 ## Ideas for the next measurements
 

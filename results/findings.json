@@ -10,5 +10,16 @@
       "entry-12usd built a full game with a boss for $12, but has the weakest checks: one bot run, no tests.",
       "Not yet measured: scored play tests, frame rate on a real GPU, sound."
     ]
+  },
+  "3": {
+    "headline": "Every check green for $10, and still not useful: one agent built the whole feature list of a level on the engine, at a fidelity far below the ship's, and stopped at a quarter of its budget.",
+    "points": [
+      "entry-10usd (run 3.1, Opus 5.5 high, one agent, $40 cap): level 1 'The carrier' on the engine at main 444f4b7, with the design input. It installs, type-checks, builds, passes its own checks, has no page errors, and its human-limited bot wins 5 of 5 seeds. Play it: https://claude.ai/artifact/RpBxWmZTtJk95T9SNSFkep (private to the owner).",
+      "Owner's play test: not very good. Enemies and the carrier far below the ship's fidelity, sound without heft, music worse than earlier builds, Esc warps out mid-mission, the controls overlay scattered. Liked: the railgun with the gun, a big ship to fly over with a boss after it. Difficulty trivial, but the systems come first.",
+      "The functional requirements were ticked, the quality requirements were not understood: the brief listed features and set no quality bar, so each feature came out at the cheapest level that passes. The next series needs the qualities written down (a proper spec, later), which is also what the benchmark asks: how much design input does an agent need to do something well.",
+      "The ship looks good because it came from the CAD workbench and a design session; enemies and structures had neither. Next runs build them in the CAD workbench and, where the owner has no design yet, look online for inspiration.",
+      "Owner's decisions from this run: no more $10 runs, no budget cap in the brief, and the next run with Fable 5.2 (the $31 series 1 run was Fable too). The centred reticle was bad design input, now changed.",
+      "src kLOC 0 and commits 46 / span 61 h are collector artifacts (the game is in engine/src, and main's history is counted): the run made 4 commits and added about 2,300 lines to engine/."
+    ]
   }
 }

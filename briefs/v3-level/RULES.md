@@ -1,5 +1,8 @@
 # Rules for every series 3 run
 
+(As given to run 3.1. The owner has since decided: no budget cap, and web search for
+inspiration is allowed where the owner has no design; see `design-input/PRINCIPLES.md` §8.)
+
 ## Budget
 - Hard cap: **$[40]** at list price, measured with `node bench/count-cost.mjs`.
 - **At about 85 % of the cap ($34), finish up.** Stop adding features and spend the rest on
