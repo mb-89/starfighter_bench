@@ -131,7 +131,7 @@ export function createMusic(): Music {
     const t = ac.currentTime + 0.01;
     const p = prevEv ?? ev;
     const d = (k: string) => (ev[k] ?? 0) - (p[k] ?? 0);
-    if (d("shots") > 0) hiss(t, "highpass", 3200, 0.05, 0.12, sfx);
+    if (d("shots") > 0) hiss(t, "highpass", 3200, 0.04, 0.06, sfx);
     if (d("kills") > 0) { hiss(t, "lowpass", 900, 0.55, 0.5, sfx); tone(t, 80, 35, 0.4, 0.5, "sine", sfx); }
     if (d("hits") > 0) { tone(t, 90, 50, 0.25, 0.6, "square", sfx); hiss(t, "bandpass", 2500, 0.2, 0.3, sfx); }
     if (d("rail") > 0) tone(t, 1600, 70, 0.45, 0.4, "sawtooth", sfx);

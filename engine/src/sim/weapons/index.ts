@@ -97,7 +97,11 @@ export function weaponsStep(g: Game, c: WeaponsIn) {
     for (const f of g.foes) {
       const rel = f.a - g.d;
       if (!lockable(f) || rel < 20 || rel > RANGE || g.locks.length >= g.misN || g.locks.includes(f.id)) continue;
-      if (Math.hypot(f.x - c.sx, f.y - c.sy) < 3.5 + f.r + rel * 0.045) { g.locks.push(f.id); g.ev.locks++; }
+      const cone = (x: number, y: number, r2: number) => Math.hypot(x - c.sx, y - c.sy) < 3.5 + f.r + r2 * 0.045;
+      // on the mark, or on its trail (where it was, fixed in space)
+      let hit = cone(f.x, f.y, rel);
+      for (let i = 0; !hit && i < f.hist.length; i += 3) { const r2 = f.hist[i + 2] - g.d; hit = r2 > 20 && cone(f.hist[i], f.hist[i + 1], r2); }
+      if (hit) { g.locks.push(f.id); g.ev.locks++; }
     }
   }
   if (c.missileUp) {

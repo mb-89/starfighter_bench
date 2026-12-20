@@ -89,6 +89,11 @@ function carrier(l: Landmark) {
     light(W / 2 + 2, top + 1, z, i % 6 === 0 ? [1, 0.25, 0.2] : [0.9, 0.85, 0.7], i % 6 === 0 ? 5 : 2.5);
     light(-W / 2 - 2, top + 1, z, i % 6 === 0 ? [0.25, 1, 0.4] : [0.9, 0.85, 0.7], i % 6 === 0 ? 5 : 2.5);
   }
+  // rows of windows down both flanks: thousands of small lights are what make it read as huge
+  for (const sx of [-1, 1]) for (let row = 0; row < 7; row++) {
+    const y = top - 30 - row * (H * 0.5 / 7);
+    for (let z = -60; z > -L * 0.8; z -= 14) if (r() < 0.55) light(sx * (W / 2 + 1), y, z, r() < 0.1 ? [0.6, 0.8, 1] : [1, 0.82, 0.55], 2.2);
+  }
   // guide lights down the flight lane over the deck
   for (let z = -L * 0.05; z > -L * 0.95; z -= 45) for (const x of [-26, 26]) light(x, top + 7, z, [1, 0.62, 0.3], 3);
   for (let i = 0; i < 160; i++) light((r() * 2 - 1) * W * 0.45, top + 2 + r() * 6, -r() * L * 0.86, [1, 0.8, 0.55], 1.6);
@@ -108,7 +113,7 @@ function carrier(l: Landmark) {
     uniforms: { uScale: { value: 700 } },
     vertexShader: `attribute vec3 color; attribute float size; varying vec3 vC; uniform float uScale;
       void main(){ vC = color; vec4 mv = modelViewMatrix * vec4(position,1.0);
-        float px = size * uScale / -mv.z; vC *= clamp(px / 2.0, 0.35, 1.0);
+        float px = size * uScale / -mv.z; vC *= clamp(px / 2.0, 0.9, 1.0) * 1.3;
         gl_PointSize = clamp(px, 2.0, 220.0); gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `varying vec3 vC; void main(){ vec2 p = gl_PointCoord*2.0-1.0; float r = dot(p,p);
       if (r > 1.0) discard; gl_FragColor = vec4(vC * exp(-r*4.0), 1.0); }`,
@@ -138,6 +143,7 @@ export function createLandmarks(): Landmarks {
       for (const { l, g } of items) {
         const p = landmarkPath(l, d);
         g.position.set(p.x, p.y, d - l.stern);
+        g.rotation.y = p.yaw; // far off it lies at an angle; it swings into line as the track bends to it
       }
     },
   };

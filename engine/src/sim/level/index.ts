@@ -13,7 +13,7 @@ import { DRIVES, SHIELDS, WEAPONS } from "../energy/index.ts";
 export interface Wave { at: number; type: string; n: number; form: string; x: number; y: number; w: number; rel?: number; delay?: number; pol?: number }
 export interface Field { from: number; to: number; every: number; size: [number, number]; spread: [number, number]; drift: number }
 export interface TurretRow { from: number; to: number; every: number; xs: number[]; y: number }
-export interface PathPt { at: number; x: number; y: number }
+export interface PathPt { at: number; x: number; y: number; yaw?: number }
 export interface Landmark {
   kind: string; seed: number; stern: number; length: number; width: number; height: number; deck: number;
   path: PathPt[]; arch?: { at: number; depth: number; halfWidth: number; top: number };
@@ -113,16 +113,17 @@ export function progress(g: Game): number {
 export const sectionAt = (d: number) => LEVEL.sections.find((s) => d >= s.from && d < s.to) ?? LEVEL.sections[LEVEL.sections.length - 1];
 
 /** Where a landmark sits sideways at track distance d (the track bends toward it). */
-export function landmarkPath(l: Landmark, d: number): { x: number; y: number } {
+export function landmarkPath(l: Landmark, d: number): { x: number; y: number; yaw: number } {
   const p = l.path;
-  if (d <= p[0].at) return { x: p[0].x, y: p[0].y };
+  if (d <= p[0].at) return { x: p[0].x, y: p[0].y, yaw: p[0].yaw ?? 0 };
   for (let i = 1; i < p.length; i++) {
     if (d < p[i].at) {
       const k = (d - p[i - 1].at) / (p[i].at - p[i - 1].at), s = k * k * (3 - 2 * k);
-      return { x: p[i - 1].x + (p[i].x - p[i - 1].x) * s, y: p[i - 1].y + (p[i].y - p[i - 1].y) * s };
+      const y0 = p[i - 1].yaw ?? 0, y1 = p[i].yaw ?? 0;
+      return { x: p[i - 1].x + (p[i].x - p[i - 1].x) * s, y: p[i - 1].y + (p[i].y - p[i - 1].y) * s, yaw: y0 + (y1 - y0) * s };
     }
   }
-  return { x: p[p.length - 1].x, y: p[p.length - 1].y };
+  return { x: p[p.length - 1].x, y: p[p.length - 1].y, yaw: p[p.length - 1].yaw ?? 0 };
 }
 
 export { KINDS };

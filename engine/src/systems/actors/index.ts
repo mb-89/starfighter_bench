@@ -51,12 +51,12 @@ export function merge(gs: THREE.BufferGeometry[]) {
 /** Enemy shapes, built at radius ~1 and scaled by each foe's radius. Nose to +z (toward you). */
 function shapes(): Record<string, THREE.BufferGeometry> {
   const fighter = merge([
-    cone(0.42, 2.0, 5).rotateX(Math.PI), // nose toward the ship
-    box(2.2, 0.08, 0.6, 0, 0, -0.35),
-    box(0.08, 0.7, 0.5, 0.95, 0, -0.4), box(0.08, 0.7, 0.5, -0.95, 0, -0.4),
-    box(0.5, 0.3, 0.6, 0, 0.15, -0.6),
+    cone(0.6, 2.0, 5).rotateX(Math.PI), // nose toward the ship
+    box(2.3, 0.22, 0.8, 0, 0, -0.35),
+    box(0.2, 0.9, 0.7, 1.05, 0.1, -0.4), box(0.2, 0.9, 0.7, -1.05, 0.1, -0.4),
+    box(0.7, 0.45, 0.8, 0, 0.2, -0.6),
   ]);
-  const dart = merge([cone(0.3, 2.4, 3).rotateX(Math.PI), box(1.4, 0.05, 0.5, 0, 0, -0.6)]);
+  const dart = merge([cone(0.45, 2.4, 3).rotateX(Math.PI), box(1.6, 0.18, 0.6, 0, 0, -0.6)]);
   const gunboat = merge([
     box(1.1, 0.5, 1.8), box(1.9, 0.18, 0.9, 0, -0.05, -0.2), box(0.5, 0.45, 0.6, 0, 0.42, -0.3),
     box(0.12, 0.12, 0.9, 0.55, 0.2, 0.7), box(0.12, 0.12, 0.9, -0.55, 0.2, 0.7), box(0.12, 0.12, 0.9, 0, -0.3, 0.8),
@@ -142,7 +142,7 @@ export function createActors(): Actors {
 
   // foes: one instanced mesh per kind
   const S = shapes();
-  const hull = (c: number) => new THREE.MeshStandardMaterial({ color: c, metalness: 0.35, roughness: 0.55, flatShading: true, emissive: 0x2a1410 });
+  const hull = (c: number) => new THREE.MeshStandardMaterial({ color: c, metalness: 0.35, roughness: 0.55, flatShading: true, emissive: 0x3a1a12 });
   const meshes: Record<string, THREE.InstancedMesh> = {};
   const kindMat: Record<string, number> = { fighter: 0x9aa0aa, polar: 0x9a98b0, dart: 0xa8948a, gunboat: 0x8f988c, turret: 0x8d939c, boss: 0x7c8490, part: 0x9aa0aa };
   for (const [k, geo] of Object.entries(S)) {
@@ -228,9 +228,9 @@ export function createActors(): Actors {
         m.setColorAt(i, C);
         // engine glow at the back, a light on the nose
         const back = f.t === "turret" ? 0 : -f.r * 0.9;
-        if (f.t !== "turret") glow.add(f.x, f.y, z + back, 1, 0.45, 0.25, f.r * 1.1);
+        if (f.t !== "turret") glow.add(f.x, f.y, z + back, 1, 0.45, 0.25, f.r * 1.5);
         const pc = f.t === "polar" ? (f.pol === 1 ? HUE.blue : HUE.violet) : HUE.weapons;
-        glow.add(f.x, f.y + f.r * 0.25, z + f.r * 0.5, pc[0], pc[1], pc[2], f.r * 0.5 * (0.6 + 0.4 * Math.sin(t * 6 + f.ph)));
+        glow.add(f.x, f.y + f.r * 0.25, z + f.r * 0.5, pc[0], pc[1], pc[2], f.r * 0.8 * (0.6 + 0.4 * Math.sin(t * 6 + f.ph)));
       }
       for (const key in meshes) { meshes[key].count = Math.min(counts[key], meshes[key].instanceMatrix.count); meshes[key].instanceMatrix.needsUpdate = true; if (meshes[key].instanceColor) meshes[key].instanceColor!.needsUpdate = true; }
       rocks.forEach((m, i) => { m.count = rc[i]; m.instanceMatrix.needsUpdate = true; });
