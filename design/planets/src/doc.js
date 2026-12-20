@@ -49,6 +49,8 @@ export function md(src) {
   return out.join("\n");
 }
 
-fetch("./PROPOSAL.md").then((r) => (r.ok ? r.text() : "")).then((t) => {
-  if (t) document.getElementById("doc").innerHTML = md(t);
-}).catch(() => {});
+// the single-file build carries the text inline; the served page fetches it
+const inlineMd = document.getElementById("proposal-md");
+const show = (t) => { if (t) document.getElementById("doc").innerHTML = md(t); };
+if (inlineMd) show(inlineMd.textContent);
+else fetch("./PROPOSAL.md").then((r) => (r.ok ? r.text() : "")).then(show).catch(() => {});

@@ -130,6 +130,7 @@ const start = (data: Saved) => {
       changed();
     },
     ref,
+    passes: renderer.passes,
   };
 
   let open = true;
@@ -190,6 +191,7 @@ const start = (data: Saved) => {
       get view() { return view; },
       get world() { return world; },
       goto, set: variants.set, ref,
+      get passes() { return renderer.passes.costs(); },
       onClaude,
       neutral: NEUTRAL,
     },

@@ -14,11 +14,14 @@ import { setAspect } from "../sim/camera.ts";
 import { createDust } from "../systems/dust/index.ts";
 import { createVoid } from "../systems/warp/void.ts";
 import { createShip } from "../systems/ship/index.ts";
+import { createPassTimer, type PassTimer } from "../core/passes.ts";
 
 export interface Renderer {
   canvas: HTMLCanvasElement;
   draw(v: View, tick: number): void;
   resize(w?: number, h?: number): void;
+  /** what each pass costs (GPU and CPU ms), for the dev panel */
+  passes: PassTimer;
 }
 
 export function createRenderer(parent: HTMLElement): Renderer {
@@ -60,11 +63,13 @@ export function createRenderer(parent: HTMLElement): Renderer {
   resize();
   addEventListener("resize", () => resize());
 
+  const passes = createPassTimer(gl.getContext() as WebGL2RenderingContext);
   const up = new THREE.Vector3(0, 1, 0);
   const tgt = new THREE.Vector3();
   return {
     canvas: gl.domElement,
     resize,
+    passes,
     draw(v, tick) {
       cam.position.set(...v.cam.pos);
       cam.up.copy(up);
@@ -78,21 +83,30 @@ export function createRenderer(parent: HTMLElement): Renderer {
       skyCam.updateProjectionMatrix();
       skyCam.updateMatrixWorld();
 
+      const T = passes;
+      T.begin("update (CPU)");
       sky.update(v);
       planet.update(v);
       dust.update(v);
       vd.update(v, cam, gl.domElement.height, tick);
       ship.update(v);
+      T.end();
 
       gl.clear();
+      T.begin("sky");
       gl.render(skyScene, skyCam);
+      T.begin("planet");
       gl.clearDepth();
       gl.render(planet.scene, skyCam);
+      T.begin("dust");
       gl.clearDepth();
       gl.render(dustScene, cam);
+      T.begin("void");
       gl.render(vd.scene, cam);
+      T.begin("ship");
       gl.clearDepth();
       gl.render(ship.scene, cam);
+      T.frameDone();
     },
   };
 }

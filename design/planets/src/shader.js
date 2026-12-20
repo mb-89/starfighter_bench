@@ -128,6 +128,12 @@ precision highp float; precision highp int;
 out vec4 outColor;
 #define K ${K}
 #define NB ${NB}
+#if F_GROUND
+#define GRND(x) (x)
+#else
+#define GRND(x) 0.
+#endif
+uniform float uLod;                    // >1: coarser detail (fewer octaves), for cheap views
 uniform vec4 uRect;                    // tile x, y, w, h in device pixels
 uniform vec3 uCam, uCamF, uCamR, uCamU;
 uniform float uTanHalf;                // tan of half the horizontal field of view
@@ -217,7 +223,7 @@ float rockCont(int b, vec3 p, float fw, out vec3 q, out float edge, out vec3 g){
   vec3 w = vec3(gnoise(p*1.4, s+1u), gnoise(p*1.4 + 7.1, s+2u), gnoise(p*1.4 + 3.3, s+3u));
   q = p + w*k1.y*.5;
   float c = 0.; edge = 1.;
-  if (k0.w > 0.){                         // plates: continents sit on some of them
+  if (F_PLATES == 1 && k0.w > 0.){         // plates: continents sit on some of them
     vec3 w2 = vec3(gnoise(q*5., s+6u), gnoise(q*5. + 2.3, s+7u), gnoise(q*5. + 5.1, s+8u))*.09
             + vec3(gnoise(q*13., s+9u), gnoise(q*13. + 2.3, s+10u), gnoise(q*13. + 5.1, s+12u))*.035;
     vec4 v = voroB((q + w2)*k0.w, s+5u);
@@ -283,8 +289,12 @@ float rockLite(int b, vec3 p, float fw){
     float land = smoothstep(0., .1, c);
     float near = k0.w > 0. ? exp(-edge*2.6) : .5;
     float chain = .45 + .55*smoothstep(-.25, .3, gnoise(q*2.6, s+20u));
+#if F_RANGES
     c += k1.x*(.12 + .88*near*chain)*(.3 + .7*land)*ridged(q*4.5, s+21u, fw*4.5, 6).x*.55;
+#endif
+#if F_HILLS
     c += k1.x*land*.16*ridged(q*13., s+22u, fw*13., 4).x;
+#endif
   }
   return c;
 }
@@ -304,27 +314,33 @@ Surf rockSurf(int b, vec3 p, float fw){
     float near = k0.w > 0. ? exp(-edge*2.6) : .5;
     float chain = .45 + .55*smoothstep(-.25, .3, gnoise(q*2.6, s+20u));
     float m = k1.x*(.12 + .88*near*chain)*(.3 + .7*land);
+#if F_RANGES
     vec4 r = ridged(q*4.5, s+21u, fw*4.5, 10);
     h += m*r.x*.55; g += m*r.yzw*4.5*.55; o.ridge = m*r.x;
+#endif
     // hills everywhere on land: small eroded ridges and the valleys between them
+#if F_HILLS
     vec4 hl = ridged(q*13., s+22u, fw*13., 9);
     float hm = k1.x*land*.16;
     h += hm*hl.x; g += hm*hl.yzw*13.; o.ridge += hm*hl.x*.8;
+#endif
   }
   if (k4.z > 0. && k0.w > 0.){             // rifts: canyons cut along borders
     float rf = exp(-edge*edge*120.);
     h -= k4.z*.35*rf; o.ridge -= rf*k4.z;
   }
+#if F_DETAIL
   vec4 d = fbmd(p*22., s+31u, fw*22., 10);
   h += d.x*.04; g += d.yzw*22.*.04;
+#endif
   float mar = P(b,6).w;
   if (mar > 0.){                           // dark lava plains: low, smooth
     float mf = fbm(p*1.3 + 9., s+41u, fw*1.3, 4);
     o.maria = mar*aa(mf, .05, fw*3.);
     h -= o.maria*.08;
   }
-  if (k1.z > 0.) craters(p, s, k1.z, fw, o.maria, h, g, o.ray, o.crater);
-  if (k1.w > 0.){                          // lineae: cracks in an ice shell, two scales, curved by the warp
+  if (F_CRATERS == 1 && k1.z > 0.) craters(p, s, k1.z, fw, o.maria, h, g, o.ray, o.crater);
+  if (F_CRACKS == 1 && k1.w > 0.){         // lineae: cracks in an ice shell, two scales, curved by the warp
     vec3 qc = p + vec3(gnoise(p*2., s+61u), gnoise(p*2. + 3., s+62u), gnoise(p*2. + 6., s+63u))*.18;
     float cr = 0.;
     for (int k = 0; k < 3; k++){
@@ -338,7 +354,7 @@ Surf rockSurf(int b, vec3 p, float fw){
     h += o.crack*.015;
   }
   float du = k2.z;
-  if (du > 0.){                            // dunes: gentle windward slope, steep slip face
+  if (F_DUNES == 1 && du > 0.){           // dunes: gentle windward slope, steep slip face
     float erg = aa(fbm(p*1.8 + 2., s+81u, fw*1.8, 5), -.05, fw*4.);
     vec3 D = normalize(vec3(.8, .25, .55));
     float F = 140.;
@@ -442,8 +458,8 @@ vec3 shadeRock(int b, vec3 wp, vec3 N, vec3 rd, float t, float pix, out vec3 emi
   if (k4.w > .5) T = k2.x*1.6 - 1.25 + 1.1*dot(p, sunL);
   T -= max(f.h, 0.)*.9;
   T += gnoise(p*3., s+91u)*.12;
-  float M = k2.y + .45*fbm(p*2.4 + 5., s+92u, fw*2.4, 9) - .45*exp(-pow((abs(lat) - .45)/.14, 2.)) - .3*smoothstep(.05, .5, f.base);
-  M += .5*f.ridge*(fbm(p*18., s+96u, fw*18., 6) + .1) - .25*smoothstep(.2, .7, f.h);   // plants follow the valleys
+  float M = k2.y + .45*GRND(fbm(p*2.4 + 5., s+92u, fw*2.4, 9)) - .45*exp(-pow((abs(lat) - .45)/.14, 2.)) - .3*smoothstep(.05, .5, f.base);
+  M += .5*f.ridge*(GRND(fbm(p*18., s+96u, fw*18., 6)) + .1) - .25*smoothstep(.2, .7, f.h);   // plants follow the valleys
   float wH = max(length(f.g)*fw, fw)*.8;
   float isLand = aa(f.h, 0., wH);
   float lk = k5.w;
@@ -454,7 +470,7 @@ vec3 shadeRock(int b, vec3 wp, vec3 N, vec3 rd, float t, float pix, out vec3 emi
   vec3 sea = mix(shallow, deep, aa(depth, .07, wH));
   sea *= 1. - .3*smoothstep(.07, .5, depth);
   float spec = 1.;
-  if (lk > .5 && lk < 1.5){               // lava: crust plates drifting on a glowing sea, seams bright
+  if (F_LAVA == 1 && lk > .5 && lk < 1.5){ // lava: crust plates drifting on a glowing sea, seams bright
     vec3 pl = p + vec3(gnoise(p*3., s+100u), gnoise(p*3. + 4., s+99u), 0.)*.12 + vec3(uT*.001, 0., 0.);
     vec4 v1 = voroB(pl*5., s+101u);
     vec4 v2 = voroB(pl*16., s+102u);
@@ -478,7 +494,7 @@ vec3 shadeRock(int b, vec3 wp, vec3 N, vec3 rd, float t, float pix, out vec3 emi
   land = mix(land, high, aa(f.h + f.ridge*.6 + gnoise(p*30., s+93u)*.04, .62, wH*2.));
   land = mix(land, mix(high, acc, .5)*.75, aa(-f.ridge, .25, fw*4.));      // rift floors
   if (f.maria < 0.) land = mix(land, acc*1.12, -f.maria);                  // sand seas
-  land *= .92 + .16*fbm(p*40., s+94u, fw*40., 6);
+  land *= .92 + .16*GRND(fbm(p*40., s+94u, fw*40., 6));
   float snowT = -T + .05*f.ridge;
   land = mix(land, vec3(.9,.92,.95), aa(snowT, 0., fw*3.));
   // airless bodies and ice shells: albedo from craters, maria, cracks
@@ -487,7 +503,7 @@ vec3 shadeRock(int b, vec3 wp, vec3 N, vec3 rd, float t, float pix, out vec3 emi
   land = mix(land, vec3(.92,.92,.9), f.ray*.4);
   land = mix(land, acc, f.crack);
   float vol = k2.w;
-  if (vol > 0.){                           // volcanoes: black vents, red deposit rings, glowing cores
+  if (F_VOLCANO == 1 && vol > 0.){        // volcanoes: black vents, red deposit rings, glowing cores
     for (int k = 0; k < 2; k++){
       float F = k == 0 ? 5. : 11.;
       vec3 x = p*F; ivec3 ip = ivec3(floor(x)); vec3 fx = fract(x);
@@ -526,7 +542,7 @@ vec3 shadeRock(int b, vec3 wp, vec3 N, vec3 rd, float t, float pix, out vec3 emi
   // cast shadows: walk toward the star over the large shapes; the terrain
   // stands up as relief when the sun is low
   float mu0 = dot(N, SUN);
-  if (P(b,1).x > 0. && isLand > 0. && mu0 > -.05 && mu0 < .6){
+  if (F_SHADOWS == 1 && P(b,1).x > 0. && isLand > 0. && mu0 > -.05 && mu0 < .6){
     vec3 st = sunL - p*dot(sunL, p);
     float sl = length(st);
     vec3 sT = st/max(sl, 1e-4);
@@ -544,14 +560,18 @@ vec3 shadeRock(int b, vec3 wp, vec3 N, vec3 rd, float t, float pix, out vec3 emi
   // clouds and their shadows
   float cov = k3.x;
   float ca = 0.; vec3 ccol = vec3(0);
-  if (cov > 0.){
+  if (F_CLOUDS == 1 && cov > 0.){
     vec4 cc = clouds(b, p, fw, lat);
     float c = cc.x;
     float cw = fw*3.5;
     ca = aa(c, 0., cw)*.5 + aa(c, .06, cw)*.48;
     vec3 ps = normalize(p + sunL*.012);
+#if F_CLOUDSHADOW
     float cs = clouds(b, ps, fw*2., asin(clamp(ps.y, -1., 1.))).x;
     float shadow = aa(cs, 0., cw*2.)*.6;
+#else
+    float shadow = 0.;
+#endif
     dif *= 1. - shadow*(1. - ca);
     vec3 cbase = k3.y > .5 ? mix(acc, vec3(1.,.9,.85), .4) : vec3(.96,.97,1.);
     // the tops have relief: their gradient tilts the normal; thick cores are brighter
@@ -569,7 +589,7 @@ vec3 shadeRock(int b, vec3 wp, vec3 N, vec3 rd, float t, float pix, out vec3 emi
   // the night side: cities light up at dusk, one by one
   float night = smoothstep(.04, -.12, dot(N, SUN));
   float cities = k3.w;
-  if (cities > 0. && isLand > .5){
+  if (F_CITIES == 1 && cities > 0. && isLand > .5){
     float hab = smoothstep(-.2, .1, T)*(1. - smoothstep(.55, .9, f.h))*smoothstep(.2, .6, M + .2);
     hab *= .4 + .6*exp(-max(f.h, 0.)*10.);
     // a town is a cell; it lights up a while after sunset; up close it is a
@@ -596,7 +616,7 @@ vec3 shadeRock(int b, vec3 wp, vec3 N, vec3 rd, float t, float pix, out vec3 emi
   }
   // aurora: a ring round the magnetic pole, curtains that drift
   float aur = P(b,7).w;
-  if (aur > 0.){
+  if (F_AURORA == 1 && aur > 0.){
     vec3 m = normalize(vec3(.12, 1., .05));
     float hemi = sign(p.y);
     float cl2 = acos(clamp(dot(p, m*hemi), -1., 1.));
@@ -640,6 +660,7 @@ vec3 shadeStar(int b, vec3 wp, vec3 N, vec3 rd, float t, float pix){
   // granulation: two generations of cells crossfaded
   float Tp = .35, fr = fract(uT/Tp);
   float F = 70.*gran;
+#if F_GRANULES
   vec4 ga = voroB(q*F + vec3(0., floor(uT/Tp)*7.3, 0.), s+400u);
   vec4 gb = voroB(q*F + vec3(0., floor(uT/Tp + .5)*7.3 + 3.1, 0.), s+401u);
   float wB = abs(2.*fr - 1.);
@@ -649,10 +670,13 @@ vec3 shadeStar(int b, vec3 wp, vec3 N, vec3 rd, float t, float pix){
   // the supergranulation network: bright faculae, strongest toward the limb
   vec4 sg = voroB(q*F*.18, s+402u);
   float fac = (1. - aa(sg.x, .05, fw*F*.18*1.5))*(1. - mu)*.5;
+#else
+  float g = .86, fac = 0.;
+#endif
   float I = .7 + .3*g + fac;
   // spots: umbra, penumbra with radial filaments, in belts either side of the equator
   float spot = 0., pen = 0.;
-  if (spots > 0.){
+  if (F_SPOTS == 1 && spots > 0.){
     for (int k = 0; k < 2; k++){
       float SF = k == 0 ? 5. : 9.;
       vec3 x = q*SF; ivec3 ip = ivec3(floor(x));
@@ -686,6 +710,7 @@ vec3 shadeStar(int b, vec3 wp, vec3 N, vec3 rd, float t, float pix){
   vec3 col = blackbody(T*(.78 + .22*mu)*(1. - .25*spot - .1*pen))*I*limb;
   // flares: brief bright ribbons near the spots
   float fl = 0.;
+#if F_FLARES
   {
     float FF = 7.; vec3 x = q*FF; ivec3 ip = ivec3(floor(x));
     vec3 hh = h3(ip, s + 430u);
@@ -697,6 +722,7 @@ vec3 shadeStar(int b, vec3 wp, vec3 N, vec3 rd, float t, float pix){
     float rib = 1. - aa(abs(gnoise(q*40., s+432u)), .06, fw*40.);
     fl = on*exp(-age*6.)*(1. - smoothstep(.05, .25, d))*(.4 + rib);
   }
+#endif
   return col*(.95 + fl*3.) + vec3(.9,.95,1.)*fl*1.5;
 }
 // the corona and prominences, seen round the limb (h = height above it in radii)
@@ -747,9 +773,19 @@ float gasPattern(int b, vec3 q, float fw, float wake, uint s, out float tone, ou
   float bw = PI/n;                                  // one band's width (rad)
   float lat = asin(clamp(q.y, -1., 1.));
   float shear = abs(sin(n*lat));
-  float st = fbm(q*vec3(3., 18., 3.), s+201u, fw*18., 8);              // streaks along the bands
+#if F_STREAKS
+  float st = fbm(q*vec3(3., 18., 3.), s+201u, fw*18., 8);
+#else
+  float st = 0.;
+#endif
+               // streaks along the bands
+#if F_EDDIES
   vec3 w = vec3(gnoise(q*4., s+202u), gnoise(q*4. + 3., s+203u), gnoise(q*4. + 6., s+206u));
-  float ed = fbm(q*vec3(9., 13., 9.) + w*1.8, s+204u, fw*13., 8);        // eddies where the jets shear
+  float ed = fbm(q*vec3(9., 13., 9.) + w*1.8, s+204u, fw*13., 8);
+#else
+  float ed = 0.;
+#endif
+         // eddies where the jets shear
   float latw = lat + (turb*(.25 + .75*shear) + wake*2.)*bw*1.6*ed + bw*.25*st;
   float x = latw/bw + 1.1*gnoise(vec3(latw*1.4, 1.7, 0.), s+205u);       // bands of uneven width
   band = floor(x + .5);
@@ -776,6 +812,7 @@ vec3 gasFlow(int b, vec3 p, float lat, float lon, float tau, float n, float wind
   q = rotY(uSpin[b] + jets(lat, n, wind)*.01*tau)*q;
   // small vortices all over (disjoint: centres jittered inside their cells,
   // radius under a quarter cell), each spinning its own way
+#if F_VORTICES
   float F = 11.;
   vec3 x = q*F; ivec3 ip = ivec3(floor(x));
   for (int k = 0; k < 27; k++){
@@ -791,6 +828,7 @@ vec3 gasFlow(int b, vec3 p, float lat, float lon, float tau, float n, float wind
       break;
     }
   }
+#endif
   return q;
 }
 vec3 shadeGas(int b, vec3 wp, vec3 N, vec3 rd, float t, float pix, out vec3 emit){
@@ -870,7 +908,7 @@ vec3 shadeGas(int b, vec3 wp, vec3 N, vec3 rd, float t, float pix, out vec3 emit
   col *= dif*Ls*(.6 + .4*pow(mu, .4));
   // lightning in the turbulent belts on the night side
   float night = smoothstep(.02, -.15, ndl);
-  if (night > 0.){
+  if (F_LIGHTNING == 1 && night > 0.){
     float F = 42.;
     vec3 x = p*F; ivec3 ip = ivec3(floor(x));
     vec3 hh = h3(ip, s + 230u);
@@ -884,7 +922,7 @@ vec3 shadeGas(int b, vec3 wp, vec3 N, vec3 rd, float t, float pix, out vec3 emit
     emit += vec3(.75,.85,1.)*fl*((1. - aa(d, .05, fw*F)) * 3. + exp(-d*d*20.)*.6);
   }
   float aur = P(b,7).w;
-  if (aur > 0.){
+  if (F_AURORA == 1 && aur > 0.){
     float hemi = sign(p.y);
     float cl2 = acos(clamp(dot(p, normalize(vec3(.15, 1., 0.))*hemi), -1., 1.));
     float along = atan(p.z, p.x);
@@ -1030,7 +1068,12 @@ void main(){
   vec3 ro = uCam;
   vec3 rd = normalize(uCamF + uTanHalf*(uv.x*uCamR + uv.y*uCamU));
   SUN = uSun;
+#if F_STARFIELD
   vec3 bg = stars(rd, pix);
+#else
+  vec3 bg = vec3(0);
+#endif
+  float pixD = pix*max(uLod, 1.);       // the footprint the surface detail is cut at
   Layer L[7]; int nL = 0;
   float tPlanet = -1.;
   for (int b = 0; b < NB; b++){
@@ -1075,23 +1118,32 @@ void main(){
       if (cov > 0.){
         if (inside) col = shadeInside(b, wp, N, rd, em);
 #if STAR
-        else if (b == 0) col = shadeStar(b, wp, N, rd, t, pix);
+        else if (b == 0) col = shadeStar(b, wp, N, rd, t, pixD);
 #endif
 #if GAS
-        else if (b == 0) col = shadeGas(b, wp, N, rd, t, pix, em);
+        else if (b == 0) col = shadeGas(b, wp, N, rd, t, pixD, em);
 #endif
-        else col = shadeRock(b, wp, N, rd, t, pix, em);
+        else col = shadeRock(b, wp, N, rd, t, pixD, em);
       }
       covOut = cov;
     }
     vec4 lc = vec4(col*covOut, covOut);
 #if STAR
-    if (b == 0){ lc.rgb += corona(b, ro, rd, pix)*(1. - covOut); if (covOut < .5) t = tc; }
+    if (b == 0){
+#if F_CORONA
+      lc.rgb += corona(b, ro, rd, pix)*(1. - covOut);
+#endif
+      if (covOut < .5) t = tc;
+    }
 #endif
     if (b == 0 && uStarSys == 0){
       tPlanet = covOut > .5 ? t : -1.;
       vec3 tr;
+#if F_AIR
       vec4 a = air(ro, rd, cov > .99 ? t : -1., tr);
+#else
+      vec4 a = vec4(0); tr = vec3(1);
+#endif
       lc.rgb = lc.rgb*tr + a.rgb;
     }
     if (lc.a > 0. || dot(lc.rgb, vec3(1)) > 0.){ L[nL] = Layer(t, lc); nL++; }
@@ -1116,8 +1168,44 @@ void main(){
 #endif
 `;
 
-export function fragSource({ gas = false, star = false, measure = false } = {}) {
-  return `#version 300 es\n#define GAS ${gas ? 1 : 0}\n#define STAR ${star ? 1 : 0}\n#define MEASURE ${measure ? 1 : 0}\n` + BODY;
+// The parts of a body, each behind a switch: off, the shader is compiled without
+// it (not skipped at run time), so what it costs is what switching it off saves.
+// "run" parts are switched by uniforms and the CPU, with no recompile.
+export const PARTS = [
+  { id: "PLATES", label: "Plates", kind: "rock", note: "continent outlines; ranges follow their borders" },
+  { id: "RANGES", label: "Mountain ranges", kind: "rock", note: "ridged noise, 10 octaves" },
+  { id: "HILLS", label: "Hills", kind: "rock", note: "ridged noise, 9 octaves" },
+  { id: "DETAIL", label: "Fine relief", kind: "rock", note: "gradient noise, 10 octaves" },
+  { id: "CRATERS", label: "Craters", kind: "rock", note: "6 scales of cells" },
+  { id: "CRACKS", label: "Ice cracks", kind: "rock", note: "3 scales of cells" },
+  { id: "DUNES", label: "Dunes", kind: "rock" },
+  { id: "GROUND", label: "Ground colour detail", kind: "rock", note: "moisture and texture noise" },
+  { id: "LAVA", label: "Lava seas", kind: "rock" },
+  { id: "VOLCANO", label: "Volcanoes", kind: "rock" },
+  { id: "SHADOWS", label: "Cast shadows", kind: "rock", note: "4 height samples toward the sun" },
+  { id: "CLOUDS", label: "Clouds", kind: "rock", note: "two phases of warped noise" },
+  { id: "CLOUDSHADOW", label: "Cloud shadows", kind: "rock", note: "the clouds again, offset toward the sun" },
+  { id: "CITIES", label: "City lights", kind: "rock" },
+  { id: "AURORA", label: "Aurora", kind: "rock gas" },
+  { id: "AIR", label: "Air", kind: "rock", note: "12-step scattering through the shell" },
+  { id: "STREAKS", label: "Band streaks", kind: "gas" },
+  { id: "EDDIES", label: "Eddies", kind: "gas" },
+  { id: "VORTICES", label: "Small vortices", kind: "gas", note: "27 cells per phase" },
+  { id: "LIGHTNING", label: "Lightning", kind: "gas" },
+  { id: "GRANULES", label: "Granulation", kind: "star", note: "3 cell fields" },
+  { id: "SPOTS", label: "Sunspots", kind: "star" },
+  { id: "FLARES", label: "Flares", kind: "star" },
+  { id: "CORONA", label: "Corona and prominences", kind: "star" },
+  { id: "STARFIELD", label: "Background stars", kind: "rock gas star" },
+  { id: "STORMS", label: "Storms", kind: "rock gas", run: true, note: "hurricanes and ovals" },
+  { id: "MOONS", label: "Moons", kind: "rock gas star", run: true },
+  { id: "RINGS", label: "Rings", kind: "rock gas star", run: true },
+  { id: "BELTS", label: "Belts and debris", kind: "rock gas star", run: true },
+];
+
+export function fragSource({ gas = false, star = false, measure = false, off = [] } = {}) {
+  const defs = PARTS.filter((p) => !p.run).map((p) => `#define F_${p.id} ${off.includes(p.id) ? 0 : 1}`).join("\n");
+  return `#version 300 es\n#define GAS ${gas ? 1 : 0}\n#define STAR ${star ? 1 : 0}\n#define MEASURE ${measure ? 1 : 0}\n${defs}\n` + BODY;
 }
 
 export const VERT = `#version 300 es

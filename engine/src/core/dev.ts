@@ -5,6 +5,7 @@ import * as variants from "./variants.ts";
 import * as params from "./params.ts";
 import * as host from "./host.ts";
 import type { SceneId } from "../sim/world.ts";
+import type { PassTimer } from "./passes.ts";
 
 export interface Ctl {
   scenes: readonly SceneId[];
@@ -16,6 +17,7 @@ export interface Ctl {
   goto(scene: SceneId, frame: number): void;
   shot(note: string): void;
   ref(): string;
+  passes: PassTimer;
 }
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -100,6 +102,7 @@ export function createDev(ctl: Ctl, open: boolean) {
       navigator.clipboard?.writeText(ctl.ref()).then(() => say("frame ref copied"), () => say("clipboard refused"));
     },
     hide: () => setOpen(false),
+    measure: () => { ctl.passes.measure(60); say("timing 60 frames with a sync after each pass"); },
   };
   panel.addEventListener("click", (e) => {
     const b = (e.target as HTMLElement).closest("button[data-a]") as HTMLButtonElement | null;
@@ -145,6 +148,24 @@ export function createDev(ctl: Ctl, open: boolean) {
   function say(s: string) { status.textContent = s; }
 
   let lastLabel = "";
+
+  // ── what each pass of the frame costs ──
+  let costAt = 0;
+  const costEl = $("dv-cost"), costNote = $("dv-costnote");
+  function drawCost() {
+    const rows = ctl.passes.costs();
+    const gpu = rows.some((r) => r.gpu != null);
+    // render passes show GPU time when there is a figure; the update row is CPU only
+    const cpuRow = (r: { name: string }) => r.name.endsWith("(CPU)");
+    const val = (r: { name: string; gpu: number | null; cpu: number }) => (cpuRow(r) || !gpu ? r.cpu : r.gpu ?? 0);
+    const total = rows.filter((r) => !cpuRow(r)).reduce((a, r) => a + val(r), 0);
+    const max = Math.max(...rows.map(val), 0.01);
+    costEl.innerHTML = rows.map((r) => `<div class="cr"><span>${r.name}</span><i style="width:${(val(r) / max) * 100}%"></i><b>${val(r).toFixed(2)}</b></div>`).join("")
+      + (rows.length ? `<div class="cr tot"><span>passes</span><i></i><b>${total.toFixed(2)}</b></div>` : "");
+    costNote.textContent = ctl.passes.measuring() ? "measuring: sync after each pass…"
+      : gpu ? `ms of GPU per frame (${ctl.passes.gpuTimer ? "timer queries" : "wall clock, from the last Measure"})`
+      : ctl.passes.gpuTimer ? "waiting for the GPU timer…" : "ms of CPU per pass; this browser has no GPU timer: press Measure for GPU (wall clock) times";
+  }
   return {
     get open() { return open; },
     say,
@@ -154,6 +175,7 @@ export function createDev(ctl: Ctl, open: boolean) {
     /** called every frame */
     update(now: number) {
       if (scrub && now >= scrubAt) ctl.step(scrub * (scrubBig ? 10 : 1));
+      if (now - costAt > 500) { costAt = now; drawCost(); }
       const t = ctl.tape();
       const state = ctl.paused() ? "paused" : ctl.live() ? "live" : "replay";
       const label = `${ctl.scene()}|${ctl.frame()}|${ctl.phase()}|${ctl.tick()}|${state}|${ctl.scale()}|${t.seconds.toFixed(1)}`;

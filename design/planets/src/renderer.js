@@ -1,45 +1,89 @@
 // WebGL2 renderer for planet systems: one full-tile triangle per view (the
 // shader ray-traces everything), plus point sprites for belts.
 
-import { fragSource, VERT, BELT_VERT, BELT_FRAG, K, NB } from "./shader.js";
+import { fragSource, VERT, BELT_VERT, BELT_FRAG, K, NB, PARTS } from "./shader.js";
+const RUN = new Set(PARTS.filter((p) => p.run).map((p) => p.id));
 import { packBody, stateAt, starColor, rng, mulT, tiltMatrix } from "./planet.js";
 
-function compile(gl, vs, fs) {
-  const mk = (type, src) => {
-    const s = gl.createShader(type);
-    gl.shaderSource(s, src);
-    gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
-      const log = gl.getShaderInfoLog(s);
-      const lines = src.split("\n");
-      const m = /ERROR: \d+:(\d+)/.exec(log);
-      const at = m ? lines.slice(Math.max(0, +m[1] - 3), +m[1] + 2).join("\n") : "";
-      throw new Error(log + "\n" + at);
-    }
-    return s;
-  };
+// Shaders compile in the background where the browser can (KHR_parallel_shader_compile):
+// a big fragment shader can take seconds on some drivers (D3D's compiler above all),
+// and asking for its status at once would freeze the page for that long.
+function startCompile(gl, vs, fs) {
+  const mk = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
   const p = gl.createProgram();
-  gl.attachShader(p, mk(gl.VERTEX_SHADER, vs));
-  gl.attachShader(p, mk(gl.FRAGMENT_SHADER, fs));
+  const v = mk(gl.VERTEX_SHADER, vs), f = mk(gl.FRAGMENT_SHADER, fs);
+  gl.attachShader(p, v);
+  gl.attachShader(p, f);
   gl.bindAttribLocation(p, 0, "aPos");
   gl.bindAttribLocation(p, 0, "aOrb");
   gl.bindAttribLocation(p, 1, "aMisc");
   gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
-  const loc = {};
-  const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
-  for (let i = 0; i < n; i++) {
-    const u = gl.getActiveUniform(p, i);
-    const name = u.name.replace(/\[0\]$/, "");
-    loc[name] = gl.getUniformLocation(p, u.name);
+  return { p, v, f, fs, t0: performance.now(), state: "compiling" };
+}
+function finishCompile(gl, e) {
+  if (!gl.getProgramParameter(e.p, gl.LINK_STATUS)) {
+    const log = gl.getShaderInfoLog(e.f) || gl.getProgramInfoLog(e.p) || "link failed";
+    const lines = e.fs.split("\n");
+    const m = /ERROR: \d+:(\d+)/.exec(log);
+    const at = m ? lines.slice(Math.max(0, +m[1] - 3), +m[1] + 2).join("\n") : "";
+    e.state = "error";
+    e.err = log + (at ? "\n" + at : "");
+    return;
   }
-  return { p, loc };
+  const loc = {};
+  const n = gl.getProgramParameter(e.p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) {
+    const u = gl.getActiveUniform(e.p, i);
+    loc[u.name.replace(/\[0\]$/, "")] = gl.getUniformLocation(e.p, u.name);
+  }
+  e.loc = loc;
+  e.state = "ready";
+  e.ms = performance.now() - e.t0;
+}
+
+// GPU time of a stretch of draws (EXT_disjoint_timer_query_webgl2); results come
+// back a frame or two later. Where the browser does not offer it, null.
+class GpuTimer {
+  constructor(gl) {
+    this.gl = gl;
+    this.ext = gl.getExtension("EXT_disjoint_timer_query_webgl2");
+    this.open = [];
+  }
+  begin(tag) {
+    if (!this.ext || this.cur) return;
+    const q = this.gl.createQuery();
+    this.gl.beginQuery(this.ext.TIME_ELAPSED_EXT, q);
+    this.cur = { q, tag };
+  }
+  end() {
+    if (!this.cur) return;
+    this.gl.endQuery(this.ext.TIME_ELAPSED_EXT);
+    this.open.push(this.cur);
+    this.cur = null;
+  }
+  // finished queries: [{tag, ms}]
+  poll() {
+    const gl = this.gl, out = [];
+    if (!this.ext) return out;
+    const lost = gl.getParameter(this.ext.GPU_DISJOINT_EXT);
+    while (this.open.length) {
+      const { q, tag } = this.open[0];
+      if (!gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) break;
+      const ns = gl.getQueryParameter(q, gl.QUERY_RESULT);
+      gl.deleteQuery(q);
+      this.open.shift();
+      out.push({ tag, ms: lost ? null : ns / 1e6 });
+    }
+    return out;
+  }
 }
 
 export class PlanetRenderer {
   constructor(gl) {
     this.gl = gl;
     this.progs = {};
+    this.par = gl.getExtension("KHR_parallel_shader_compile");
+    this.timer = new GpuTimer(gl);
     this.tri = gl.createVertexArray();
     gl.bindVertexArray(this.tri);
     const b = gl.createBuffer();
@@ -49,13 +93,48 @@ export class PlanetRenderer {
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     gl.bindVertexArray(null);
   }
-  prog(key) {
-    if (!this.progs[key]) {
-      const gl = this.gl;
-      if (key === "belt") this.progs[key] = compile(gl, BELT_VERT, BELT_FRAG);
-      else this.progs[key] = compile(gl, VERT, fragSource({ gas: key === "gas", star: key === "star", measure: key === "measure" }));
+  // a program: kind (rock, gas, star, measure, belt) and the parts switched off
+  static key(kind, off = []) { return off.length ? `${kind}/${[...off].sort().join(",")}` : kind; }
+  request(key) {
+    if (this.progs[key]) return this.progs[key];
+    const gl = this.gl;
+    const [kind, offs] = key.split("/");
+    const off = offs ? offs.split(",") : [];
+    const e = kind === "belt" ? startCompile(gl, BELT_VERT, BELT_FRAG)
+      : startCompile(gl, VERT, fragSource({ gas: kind === "gas", star: kind === "star", measure: kind === "measure", off }));
+    e.key = key;
+    this.progs[key] = e;
+    if (!this.par) finishCompile(gl, e); // no background compile here: this blocks once
+    return e;
+  }
+  // call once a frame: finishes the programs the driver is done with
+  poll() {
+    const gl = this.gl;
+    for (const e of Object.values(this.progs)) {
+      if (e.state !== "compiling") continue;
+      if (this.par && !gl.getProgramParameter(e.p, this.par.COMPLETION_STATUS_KHR)) continue;
+      finishCompile(gl, e);
     }
-    return this.progs[key];
+  }
+  pending() { return Object.values(this.progs).filter((e) => e.state === "compiling").map((e) => e.key); }
+  // resolves when the program is ready (or rejects with the compile log)
+  ready(key) {
+    const e = this.request(key);
+    return new Promise((res, rej) => {
+      const tick = () => {
+        this.poll();
+        if (e.state === "ready") res(e);
+        else if (e.state === "error") rej(new Error(e.err));
+        else setTimeout(tick, 30);
+      };
+      tick();
+    });
+  }
+  prog(key) {
+    const e = this.request(key);
+    if (e.state === "compiling") this.poll();
+    if (e.state === "error") throw new Error(e.err);
+    return e.state === "ready" ? e : null;
   }
 
   // turn a resolved system into GPU state: body parameters (with the sea level
@@ -69,6 +148,7 @@ export class PlanetRenderer {
     // (the measuring shader is the rock one; the planet's own kind does not matter for it)
     if (rockIdx.length) {
       const m = this.prog("measure");
+      if (!m) throw new Error("prepare() before the measuring shader is ready");
       if (!this.fbo) {
         this.fbo = gl.createFramebuffer();
         this.fboTex = gl.createTexture();
@@ -144,15 +224,21 @@ export class PlanetRenderer {
   }
 
   // rect: [x, y, w, h] in device pixels, y from the bottom; cam: {pos, fwd, right, up, tanHalf}
+  // opt: off (parts switched off), lod (>1 coarser), clip ([x, y, w, h]: draw only
+  // these pixels of rect, for drawing a view in strips), exposure, stars.
+  // Returns false while the program is still compiling.
   draw(g, rect, t, cam, opt = {}) {
     const gl = this.gl;
     const { sys } = g;
+    const off = opt.off || [];
+    const run = (id) => !off.includes(id);
+    const pr = this.prog(PlanetRenderer.key(g.kind, off.filter((id) => !RUN.has(id))));
+    if (!pr) return false;
     const st = stateAt(sys, t);
-    const pr = this.prog(g.kind);
     const L = pr.loc;
     gl.viewport(...rect);
     gl.enable(gl.SCISSOR_TEST);
-    gl.scissor(...rect);
+    gl.scissor(...(opt.clip || rect));
     gl.disable(gl.BLEND);
     gl.useProgram(pr.p);
     gl.uniform4f(L.uRect, ...rect);
@@ -165,6 +251,7 @@ export class PlanetRenderer {
     gl.uniform3f(L.uSunCol, ...g.sun);
     gl.uniform1f(L.uSunAng, sys.star.size);
     gl.uniform1f(L.uT, t);
+    gl.uniform1f(L.uLod, opt.lod ?? 1);
     gl.uniform1f(L.uExposure, opt.exposure ?? sys.view.exposure);
     gl.uniform1f(L.uStars, opt.stars ?? sys.view.stars ?? 1);
     gl.uniform1i(L.uStarSys, sys.star.system ? 1 : 0);
@@ -176,8 +263,8 @@ export class PlanetRenderer {
     const spin = new Float32Array(NB);
     st.spin.forEach((s, i) => (spin[i] = s));
     gl.uniform1fv(L.uSpin, spin);
-    gl.uniform1i(L.uN, g.n);
-    const R = sys.ring;
+    gl.uniform1i(L.uN, run("MOONS") ? g.n : 1);
+    const R = run("RINGS") ? sys.ring : null;
     gl.uniform4f(L.uRing, R ? R.inner : 0, R ? R.outer : 0, R ? R.opacity : 0, R ? R.seed : 0);
     gl.uniform4f(L.uRingCol, ...(R ? R.rgb : [0, 0, 0]), R ? R.spokes : 0);
     const gaps = new Float32Array(24);
@@ -188,11 +275,11 @@ export class PlanetRenderer {
     sys.storms.forEach((s, i) => { s1.set([s.lat, s.lon, s.size, s.spin], i * 4); s2.set([...s.rgb, s.kind], i * 4); });
     gl.uniform4fv(L.uStorm, s1);
     gl.uniform4fv(L.uStormCol, s2);
-    gl.uniform1i(L.uStormN, sys.storms.length);
+    gl.uniform1i(L.uStormN, run("STORMS") ? sys.storms.length : 0);
     gl.bindVertexArray(this.tri);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    if (g.belts.length) {
-      const bp = this.prog("belt");
+    const bp = g.belts.length && run("BELTS") ? this.prog("belt") : null;
+    if (bp) {
       const B = bp.loc;
       gl.useProgram(bp.p);
       gl.enable(gl.BLEND);
@@ -218,6 +305,7 @@ export class PlanetRenderer {
       gl.disable(gl.BLEND);
     }
     gl.bindVertexArray(null);
+    return true;
   }
 }
 

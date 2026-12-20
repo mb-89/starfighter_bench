@@ -67,6 +67,12 @@
       #dev .p span { color: var(--dim); }
       #dev .p output { font-variant-numeric: tabular-nums; }
       #dev .p input { grid-column: 1 / -1; }
+      #dev .cr { display: grid; grid-template-columns: 92px 1fr 46px; gap: 6px; align-items: center; font-size: 12px; }
+      #dev .cr span { color: var(--dim); }
+      #dev .cr i { height: 6px; border-radius: 3px; background: var(--accent); min-width: 1px; }
+      #dev .cr b { text-align: right; font-weight: 400; font-variant-numeric: tabular-nums; }
+      #dev .cr.tot { border-top: 1px solid var(--line); margin-top: 3px; padding-top: 3px; }
+      #dev .cr.tot i { background: none; }
       body.noui #frame, body.noui #dev, body.noui #dev-open { display: none; }
 
     </style>
@@ -103,6 +109,12 @@
       </section>
       <section id="dv-params"></section>
       <section id="dv-variants" class="fl"></section>
+      <section>
+        <label class="h">Frame cost</label>
+        <div id="dv-cost"></div>
+        <div class="row"><button data-a="measure" class="wide" title="Times 60 frames with a sync after each pass">Measure passes</button></div>
+        <small id="dv-costnote"></small>
+      </section>
       <section>
         <label class="h" for="dv-note">Screenshot</label>
         <input id="dv-note" type="text" placeholder="Note for Claude (optional)" />

@@ -31,10 +31,18 @@ page.on("console", (m) => logs.push(m.text()));
 page.on("pageerror", (e) => logs.push("pageerror: " + e.message));
 await page.addStyleTag?.({ content: "" }).catch(() => {});
 await page.goto(`http://localhost:${port}/index.html?still&t=${t}`);
-await page.waitForFunction(() => window.__planets, null, { timeout: 120000 }).catch(() => {});
+await page.waitForFunction(() => window.__planets, null, { timeout: 300000 }).catch(() => {});
+console.log("status:", await page.evaluate(() => document.getElementById("status").textContent + " " + (document.getElementById("fail").hidden ? "" : document.getElementById("fail").textContent)));
 if (logs.length) console.log(logs.join("\n"));
 const only = opt.only ? String(opt.only).split(",") : null;
-if (opt.focus) {
+if (opt.measure) {
+  // node shoot.mjs --measure="Name|Name" --w=800 --h=500: what each part costs in that view
+  for (const name of String(opt.measure).split("|")) {
+    const i = await page.evaluate((n) => window.__planets.items.findIndex((x) => x.spec.name === n), name);
+    const res = await page.evaluate(([i, t, w, h]) => { window.__planets.clock.t = t; return window.__planets.measure(i, w, h); }, [i, t, +(opt.w ?? 800), +(opt.h ?? 500)]);
+    console.log(JSON.stringify(res));
+  }
+} else if (opt.focus) {
   await page.setViewportSize({ width: +(opt.w ?? 1280) + 380, height: +(opt.h ?? 800) });
   const i = await page.evaluate((n) => window.__planets.items.findIndex((x) => x.spec.name === n), opt.focus);
   const t0 = Date.now();
