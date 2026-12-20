@@ -13,15 +13,21 @@ const groups = new Map<string, Group>();
 const values = new Map<string, number>();
 const listeners = new Set<() => void>();
 const LS = "sf-engine.params";
+const LS_DEF = "sf-engine.defaults";
 
 let saved: Record<string, number> = {};
 try { saved = JSON.parse(localStorage.getItem(LS) || "{}"); } catch { /* no storage */ }
+// Defaults the owner set from the panel ("Keep"): they win over the code's until the
+// code catches up (they are also written to the db, doc params/defaults, to bake in).
+let kept: Record<string, number> = {};
+try { kept = JSON.parse(localStorage.getItem(LS_DEF) || "{}"); } catch { /* no storage */ }
+const defOf = (p: Param) => (typeof kept[p.id] === "number" && kept[p.id] >= p.min && kept[p.id] <= p.max ? kept[p.id] : p.def);
 
 export function group(id: string, label: string, params: Param[]) {
   groups.set(id, { label, params });
   for (const p of params) {
     const v = saved[p.id];
-    values.set(p.id, typeof v === "number" && v >= p.min && v <= p.max ? v : p.def);
+    values.set(p.id, typeof v === "number" && v >= p.min && v <= p.max ? v : defOf(p));
   }
 }
 
@@ -42,8 +48,15 @@ export function set(id: string, v: number, quiet = false) {
 }
 
 export function reset(groupId: string) {
-  for (const p of groups.get(groupId)?.params ?? []) values.set(p.id, p.def);
+  for (const p of groups.get(groupId)?.params ?? []) values.set(p.id, defOf(p));
   persist();
+}
+
+/** The group's current values become its defaults (Reset goes back to them). */
+export function keep(groupId: string) {
+  for (const p of groups.get(groupId)?.params ?? []) kept[p.id] = get(p.id);
+  try { localStorage.setItem(LS_DEF, JSON.stringify(kept)); } catch { /* ignore */ }
+  return { ...kept };
 }
 
 export function restore(map: Record<string, number> | undefined) {

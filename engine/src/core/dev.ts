@@ -3,6 +3,7 @@
 
 import * as variants from "./variants.ts";
 import * as params from "./params.ts";
+import * as host from "./host.ts";
 import type { SceneId } from "../sim/world.ts";
 
 export interface Ctl {
@@ -46,7 +47,7 @@ export function createDev(ctl: Ctl, open: boolean) {
   function drawParams() {
     $("dv-params").innerHTML = params.all().map((g) => `
       <details class="pg" data-g="${g.id}" open>
-        <summary class="pg-h"><b>${g.label}</b><button data-pa="reset" title="Back to the defaults">Reset</button><button data-pa="copy" title="Copy these values to paste in the chat">Copy</button></summary>
+        <summary class="pg-h"><b>${g.label}</b><button data-pa="reset" title="Back to the defaults">Reset</button><button data-pa="keep" title="Make these values the defaults (Claude bakes them into the code)">Keep</button><button data-pa="copy" title="Copy these values to paste in the chat">Copy</button></summary>
         ${g.params.map((p, i) => `
           <label class="p" title="${p.note ?? ""}"><span>${p.label}</span><output id="po-${p.id}">${fmt(g.values[i], p.step)}${p.unit ? " " + p.unit : ""}</output>
             <input type="range" data-p="${p.id}" min="${p.min}" max="${p.max}" step="${p.step}" value="${g.values[i]}"></label>`).join("")}
@@ -67,7 +68,12 @@ export function createDev(ctl: Ctl, open: boolean) {
     e.preventDefault(); // a button in a summary must not fold the group
     const gid = (b.closest(".pg") as HTMLElement).dataset.g!;
     if (b.dataset.pa === "reset") { params.reset(gid); drawParams(); }
-    else {
+    else if (b.dataset.pa === "keep") {
+      const kept = params.keep(gid);
+      host.put("params/defaults", { at: Date.now(), params: kept }).then(
+        (ok) => say(ok ? "kept as defaults" : "kept as defaults (this browser)"),
+        () => say("kept as defaults (this browser)"));
+    } else {
       const g = params.all().find((x) => x.id === gid)!;
       const text = `${g.label}: ` + g.params.map((p, i) => `${p.label} ${fmt(g.values[i], p.step)}${p.unit ? " " + p.unit : ""}`).join(", ");
       navigator.clipboard?.writeText(text).then(() => say("values copied"), () => say("clipboard refused"));

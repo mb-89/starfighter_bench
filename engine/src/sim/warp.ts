@@ -16,7 +16,7 @@ import * as P from "../core/params.ts";
 P.group("warp", "Warp timing", [
   { id: "warp.hold", label: "Point ahead, before it opens", min: 0.2, max: 2, step: 0.05, def: 0.6, unit: "s" },
   { id: "warp.rip1", label: "First rip: size", min: 0.01, max: 0.5, step: 0.005, def: 0.09, unit: "rad" },
-  { id: "warp.contract", label: "First rip: pulls back by", min: 0, max: 0.9, step: 0.05, def: 0.1 },
+  { id: "warp.contract", label: "First rip: pulls back by", min: 0, max: 0.9, step: 0.05, def: 0.05 },
   { id: "warp.gap", label: "First rip → full opening", min: 0.1, max: 2, step: 0.05, def: 0.6, unit: "s" },
   { id: "warp.open", label: "Opens fully, wraps round you", min: 0.2, max: 2.5, step: 0.05, def: 1.1, unit: "s" },
   { id: "warp.vary", label: "Variation per warp", min: 0, max: 0.5, step: 0.05, def: 0.15 },

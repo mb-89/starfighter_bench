@@ -27,11 +27,11 @@ P.group("sky", "Sky", [
   { id: "sky.tilt", label: "Band angle", min: -1.4, max: 1.4, step: 0.02, def: -0.04, unit: "rad" },
   { id: "sky.stars", label: "Stars (how many, everywhere)", min: 0, max: 4, step: 0.1, def: 1.3 },
   { id: "sky.dense", label: "Milky Way: how dense its stars", min: 0, max: 3, step: 0.1, def: 1.5 },
-  { id: "sky.glow", label: "Milky Way: glow between its stars", min: 0, max: 2, step: 0.05, def: 0.4 },
-  { id: "sky.twinkle", label: "Twinkle: how many stars", min: 0, max: 1, step: 0.05, def: 0.25 },
-  { id: "sky.twAmp", label: "Twinkle: how strong", min: 0, max: 1, step: 0.05, def: 0.6 },
-  { id: "sky.twOften", label: "Twinkle: how often (each star)", min: 0, max: 1, step: 0.05, def: 0.35 },
-  { id: "sky.parallax", label: "Parallax of the near stars", min: 0, max: 5, step: 0.1, def: 1 },
+  { id: "sky.glow", label: "Milky Way: glow between its stars", min: 0, max: 2, step: 0.05, def: 0.35 },
+  { id: "sky.twinkle", label: "Twinkle: how many stars", min: 0, max: 1, step: 0.05, def: 0.4 },
+  { id: "sky.twAmp", label: "Twinkle: how strong", min: 0, max: 1, step: 0.05, def: 0.4 },
+  { id: "sky.twOften", label: "Twinkle: how often (each star)", min: 0, max: 1, step: 0.05, def: 0.3 },
+  { id: "sky.parallax", label: "Parallax of the near stars", min: 0, max: 5, step: 0.1, def: 0.9 },
 ]);
 
 const MAXN = 8;

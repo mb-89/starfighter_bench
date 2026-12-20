@@ -99,8 +99,15 @@ and clouds (clouds are opaque now; the owner asked whether they are transparent)
 so paused frames stay still) and "Parallax of the near stars" (scales the two drifting point
 layers). Owner's values: stars 1.3, width 0.03.
 
+**Round 3d:** each slider group has a **Keep** button: the group's current values become the
+defaults in that browser (Reset goes back to them) and are written to the db doc
+`params/defaults`. To bake them into the code, `db_get params/defaults` and change the `def:`
+values. Owner's values of 2026-12-20 12:07 are baked in (sky glow 0.35, parallax 0.9, twinkle
+0.4 / strength 0.4 / often 0.3, warp contract 0.05).
+
 **How to work with the owner:** they say "warpout 240: ..." or paste a shot. Read
-`state/current` (`db_get`) to see where they are and `shots` (`db_list`, then `read_asset`) for
+`state/current` (`db_get`; it holds the current slider values too) and `params/defaults`
+(what they kept) to see where they are and `shots` (`db_list`, then `read_asset`) for
 saved shots. Render the same frame headless: `npm run build && npm run frame -- warpout 240`
 (PNG in `engine/out/`). Change, build, then republish only the changed files with
 `publish_files` (patch mode, `base_version` = last version). The open page reloads and comes
