@@ -40,8 +40,8 @@ export const model = {
     { id: "len", label: "Length", group: "Body", min: 16, max: 50, step: 0.1, def: 24.2, unit: "m" },
     { id: "bodyW", label: "Width (the whole body)", group: "Body", min: 8, max: 24, step: 0.1, def: 13.6, unit: "m" },
     { id: "bodyH", label: "Height", group: "Body", min: 2, max: 7, step: 0.05, def: 3.8, unit: "m" },
-    { id: "sideS", label: "Side edge height", group: "Body", min: 0.1, max: 5, step: 0.05, def: 1.7, unit: "m" },
-    { id: "endC", label: "Corner slope (how far in the corners run)", group: "Body", min: 0.2, max: 6, step: 0.05, def: 1.8, unit: "m" },
+    { id: "sideS", label: "Side edge height", group: "Body", min: 0.1, max: 5, step: 0.05, def: 0.95, unit: "m" },
+    { id: "endC", label: "Corner slope (how far in the corners run)", group: "Body", min: 0.2, max: 6, step: 0.05, def: 2.3, unit: "m" },
     { id: "frontSlope", label: "Side block front slope", group: "Body", min: 0, max: 5, step: 0.05, def: 1.6, unit: "m" },
     // nose and cockpit
     { id: "noseOut", label: "Nose ahead of the side blocks", group: "Nose and cockpit", min: 0, max: 18, step: 0.1, def: 8.7, unit: "m" },
@@ -76,7 +76,7 @@ export const model = {
     { id: "gunH", label: "Receiver height", group: "Guns", min: 0.3, max: 1.2, step: 0.01, def: 0.52, unit: "m" },
     { id: "barrelLen", label: "Barrel length (out of the receiver)", group: "Guns", min: 1, max: 16, step: 0.05, def: 6.5, unit: "m" },
     { id: "barrelR", label: "Barrel size", group: "Guns", min: 0.05, max: 0.4, step: 0.005, def: 0.12, unit: "m" },
-    { id: "aimMax", label: "Follows the reticle by up to", group: "Guns", min: 0, max: 20, step: 0.5, def: 6, unit: "°" },
+    { id: "aimMax", label: "Follows the reticle by up to", group: "Guns", min: 0, max: 20, step: 0.5, def: 10, unit: "°" },
     { id: "radLen", label: "Radiators behind the guns: length", group: "Guns", min: 0.5, max: 8, step: 0.05, def: 3.2, unit: "m" },
     { id: "radFins", label: "Radiator fins", group: "Guns", min: 2, max: 14, step: 1, def: 7 },
     // rockets (top) and drones (bottom), three a side, in line with the gun bays
@@ -110,7 +110,7 @@ export const model = {
     // refinements (the proposals switch these on; off, the design is as it was)
     { id: "flare", label: "Back rim flares out by", group: "Refinements", min: 0, max: 0.8, step: 0.01, def: 0, unit: "m" },
     { id: "flareRun", label: "Rim flare: starts ahead of the back", group: "Refinements", min: 0.4, max: 4, step: 0.05, def: 1.4, unit: "m" },
-    { id: "seams", label: "Panel seams (0 off · 1 on)", group: "Refinements", min: 0, max: 1, step: 1, def: 0 },
+    { id: "seams", label: "Panel seams (0 off · 1 on)", group: "Refinements", min: 0, max: 1, step: 1, def: 1 },
   ],
   poses: [
     { id: "wings", label: "Wing flaps: out (battle) ↔ up and down (speed)", def: 0 },
@@ -130,15 +130,6 @@ export const model = {
     { id: "energy", label: "Drives: energy (below 1/3 the small thrusters go out; the game opens the iris with it)", def: 0.6 },
     { id: "boost", label: "Drives: afterburner (boost)", def: 0 },
   ],
-  /** Refinement proposals (2026-12-20): each sets a few numbers; "Current" puts them back. */
-  proposals: [
-    { id: "current", label: "Current", note: "the design as it is", values: { sideS: 1.7, endC: 1.8, noseY: -0.4, frontSlope: 1.6, humpH: 0.55, spoilUp: 0.5, flare: 0, seams: 0, noseCurve: 1.7, noseW: 2.55, canLen: 4.2, canIn: 0.12 } },
-    { id: "chine", label: "A · Sharper chine", note: "a thinner side edge and longer corner slopes: the flat slab becomes one crisp line along the side; slimmer from behind, the bays' faces grow", values: { sideS: 0.95, endC: 2.3 } },
-    { id: "lean", label: "B · Forward lean", note: "nose lower, longer front slopes, the ridge and spoilers a bit higher, the back rim flared: the silhouette leans into the direction of flight", values: { noseY: -0.75, frontSlope: 2.6, humpH: 0.75, spoilUp: 0.8, flare: 0.3 } },
-    { id: "rest", label: "C · Rest and detail", note: "panel seams split the big plates the way a builder would join them: calm areas stay calm, detail gathers at the bays and the back; the size reads better", values: { seams: 1 } },
-    { id: "nose", label: "D · Fuller nose", note: "the nose keeps more width and fills out sooner, the window is longer with a wider frame: the cockpit sits in the body instead of on it", values: { noseCurve: 2.3, noseW: 3.2, canLen: 5.0, canIn: 0.2 } },
-  ],
-
   /** The game's modes. `steps` play one after another. */
   modes: [
     { id: "battle", label: "Battle", steps: [{ wings: 0, iris: 0, doors: 1 }, { guns: 1 }, { barrel: 1 }] },
@@ -332,7 +323,7 @@ export const model = {
         // panel seams: big calm plates, divided where a builder would join them (along the centre body,
         // across the side blocks behind the rocket cells and ahead of the rim, along the side faces)
         if (p.seams > 0.5) {
-          const g = 0.07, d = 0.06, xa = fw + 0.35, xb = w - c - 0.05, zA = zS + fs + 0.15, zB2 = zT - (fl > 0.005 ? flRun : 0) - 0.15;
+          const g = 0.1, d = 0.08, xa = fw + 0.35, xb = w - c - 0.05, zA = zS + fs + 0.15, zB2 = zT - (fl > 0.005 ? flRun : 0) - 0.15;
           const zCells = Math.max(...cells(1).map(([, z]) => z)) + p.rkR + 0.5, zBack = zB2 - 1.6;
           const seam = [];
           for (const sg of [-1, 1]) {
@@ -440,29 +431,40 @@ export const model = {
           motions: [{ ...slide("doors", dir([0, -0.1, 0])), range: [0, 0.3] }, { ...slide("doors", dir([(side * bw) / 2 + 0.02, 0, 0])), range: [0.3, 1] }],
         });
       }
-      // gimbal: the turntable sits on the bay floor; the fork holds the receiver on its side bearings.
-      // Stowed, the receiver lies in the bay; it rises out along the face's normal.
+      // gimbal (owner: the turntable stays down in the bay, the arms are long): the turntable turns on
+      // the bay floor; long fork arms rise through it and lift the receiver well clear of the hull, so it
+      // can tilt freely. Stowed, the receiver lies in the bay and the arms reach down into the hull.
       const yp = -pd / 2 + 0.05; // the receiver's pivot (stowed), in the frame
-      const rise = pd / 2 + gh / 2 + 0.35;
-      const pivot = pt([0, yp, zc]);
-      const ARM = 0.1, fx = gw / 2 + 0.03 + ARM / 2;
+      const rise = pd / 2 + gh / 2 + 0.6;
+      const z0 = zc + gl * 0.1, floor = -pd + 0.06;
+      const pivot = pt([0, yp, z0]);
+      const ARM = 0.11, fx = gw / 2 + 0.03 + ARM / 2;
       const aimAz = (pose, k) => turn(pose, n.concat(0), pivot, -A * k, A * k); // about the face's normal
       parts.push({
-        id: `gun.${b.id}.mount`, label: `Gun gimbal (${b.name})`, finish: "metal", uses: [...BODY, ...GUN], params: GP,
+        id: `gun.${b.id}.mount`, label: `Gun turntable (${b.name})`, finish: "metal", uses: [...BODY, ...GUN], params: GP,
         make: () => {
-          const z0 = zc + gl * 0.1, floor = -pd + 0.06;
-          const disk = along(ngon(16, Math.min(bw / 2 - 0.05, gw / 2 + 0.2)), -0.08, 0.08).rotate(-90, [0, 0, 0], [1, 0, 0]).translate(0, floor + 0.08, z0);
-          const fork = [-1, 1].map((sx) => box(ARM, yp - floor + 0.1, 0.5, sx * fx, (yp + floor) / 2 + 0.05, z0));
-          const bear = [-1, 1].map((sx) => along(ngon(12, 0.16), -0.07, 0.07).rotate(90, [0, 0, 0], [0, 1, 0]).translate(sx * (fx + ARM / 2 + 0.02), yp, z0));
-          return [place(chamfer(disk, 0.02)), ...fork.map((f) => place(chamfer(f, 0.02))), ...bear.map(place)];
+          const rd = Math.min(bw / 2 - 0.05, gw / 2 + 0.22);
+          const disk = along(ngon(18, rd), -0.07, 0.07).rotate(-90, [0, 0, 0], [1, 0, 0]).translate(0, floor + 0.07, z0);
+          const sleeves = [-1, 1].map((sx) => box(ARM + 0.08, 0.22, 0.42, sx * fx, floor + 0.2, z0)); // the arms slide in these
+          return [place(chamfer(disk, 0.02)), ...sleeves.map((f) => place(chamfer(f, 0.02)))];
         },
-        motions: [slide("guns", n.concat(0).map((v) => v * rise)), aimAz("aimX", u[0]), aimAz("aimY", u[1])],
+        motions: [aimAz("aimX", u[0]), aimAz("aimY", u[1])],
+      });
+      parts.push({
+        id: `gun.${b.id}.fork`, label: `Gun gimbal arms (${b.name})`, parent: `gun.${b.id}.mount`, finish: "metal", uses: [...BODY, ...GUN], params: GP,
+        make: () => {
+          const bot = floor - rise + 0.1; // stowed, the arms reach this far down (inside the hull)
+          const fork = [-1, 1].map((sx) => box(ARM, yp - bot + 0.12, 0.36, sx * fx, (yp + bot) / 2 + 0.06, z0));
+          const bear = [-1, 1].map((sx) => along(ngon(12, 0.17), -0.08, 0.08).rotate(90, [0, 0, 0], [0, 1, 0]).translate(sx * (fx + ARM / 2 + 0.03), yp, z0));
+          return [...fork.map((f) => place(chamfer(f, 0.02))), ...bear.map(place)];
+        },
+        motions: [slide("guns", n.concat(0).map((v) => v * rise))],
       });
       // receiver and chamber: the long part that points (it tilts in the fork: about the face's long axis)
       const pivR = pt([0, yp, zc + gl * 0.1]);
       const tilt = (pose, k) => turn(pose, u.concat(0), pivR, A * k, -A * k);
       parts.push({
-        id: `gun.${b.id}.receiver`, label: `Gun receiver (${b.name})`, parent: `gun.${b.id}.mount`, uses: [...BODY, ...GUN], params: GP,
+        id: `gun.${b.id}.receiver`, label: `Gun receiver (${b.name})`, parent: `gun.${b.id}.fork`, uses: [...BODY, ...GUN], params: GP,
         make: () => {
           const zf = zc - gl / 2, zr = zc + gl / 2;
           const body = loft([

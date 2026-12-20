@@ -5,6 +5,11 @@
     "rev": 6
   },
   {
+    "file": "draftc-base",
+    "name": "Starfighter: Draft C baseline (A + C)",
+    "rev": 1
+  },
+  {
     "file": "draftb",
     "name": "Starfighter: Draft B",
     "rev": 2
