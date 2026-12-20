@@ -10,6 +10,11 @@ export const BTN = {
   rollR: 2, // edge
   start: 4, // edge: title → launch
   back: 8, // edge: training → warp in → title
+  // held (not edges): the sim sees them every tick and finds presses and releases itself
+  fire: 16,
+  shield: 32,
+  missile: 64,
+  power: 128,
 } as const;
 const EDGES = BTN.rollL | BTN.rollR | BTN.start | BTN.back;
 
@@ -23,7 +28,7 @@ export const has = (p: Packed, b: number) => (p[4] & b) !== 0;
 /** The same input without its one-shot presses (for the 2nd+ tick of a frame). */
 export const held = (p: Packed): Packed => [p[0], p[1], p[2], p[3], p[4] & ~EDGES];
 /** Anything a pilot did on purpose? Used to take over from a replay. */
-export const active = (p: Packed) => p[0] !== 0 || p[1] !== 0 || p[2] !== 0 || p[3] !== 0 || (p[4] & EDGES) !== 0;
+export const active = (p: Packed) => p[0] !== 0 || p[1] !== 0 || p[2] !== 0 || p[3] !== 0 || p[4] !== 0;
 
 const keys = new Set<string>();
 const pressed = new Set<string>(); // keydowns since the last sample
@@ -58,13 +63,18 @@ export function sampleInput(): Packed {
 
   let x = (k("KeyD", "ArrowRight") ? 1 : 0) - (k("KeyA", "ArrowLeft") ? 1 : 0);
   let y = (k("KeyS", "ArrowDown") ? 1 : 0) - (k("KeyW", "ArrowUp") ? 1 : 0);
-  let b = k("ShiftLeft", "ShiftRight") ? 1 : 0;
+  let b = k("ShiftLeft", "ShiftRight", "KeyK") ? 1 : 0;
   let r = k("ControlLeft", "ControlRight") ? 1 : 0;
   let btn = 0;
   if (p("KeyQ")) btn |= BTN.rollL;
   if (p("KeyE")) btn |= BTN.rollR;
   if (p("Enter", "Space")) btn |= BTN.start;
   if (p("Escape", "Backspace")) btn |= BTN.back;
+  // layout: left hand steers (WASD), right hand J fire · K boost · L shield · I missile, thumb Space power
+  if (k("KeyJ")) btn |= BTN.fire;
+  if (k("KeyL")) btn |= BTN.shield;
+  if (k("KeyI")) btn |= BTN.missile;
+  if (k("Space")) btn |= BTN.power;
   pressed.clear();
 
   const pad = (navigator.getGamepads?.() ?? []).find((g) => g && g.connected) ?? null;

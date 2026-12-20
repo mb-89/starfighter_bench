@@ -10,6 +10,8 @@ import { T } from "../sim/tuning.ts";
 import { chaseRest } from "../sim/camera.ts";
 import * as P from "../core/params.ts";
 import { titleView, warpOutView, warpInView, physics, planetFrom } from "../systems/warp/timeline.ts";
+import type { Game } from "../sim/game/types.ts";
+import { sectionAt } from "../sim/level/index.ts";
 
 export interface View {
   scene: SceneId;
@@ -31,6 +33,12 @@ export interface View {
   burn: number; // afterburner 0…1 (boost; leaving for the warp)
   throttle: number; // how hard the drives push, 0…1
   wake: [number, number, number]; // where the exhaust goes in the world: back (+z), slanted by sideways speed
+  /** The level in play: the renderer, the reticle and the music read it (never write). */
+  level: { g: Game; d: number; alpha: number; scene: SceneId } | null;
+  /** Ship poses on top of its mode (guns stowed, heat, shield, rail, rockets, drones), or null. */
+  pose: Record<string, number> | null;
+  /** The drives' share of the power (opens the iris); −1: the "Drives" slider. */
+  drive: number;
 }
 
 export function base(): View {
@@ -46,6 +54,7 @@ export function base(): View {
     sky: { x: 0, y: 0, travel: 0 },
     title: 0,
     warp: 0, burn: 0, throttle: 0.8, wake: [0, 0, 1],
+    level: null, pose: null, drive: -1,
   };
 }
 
@@ -57,8 +66,10 @@ export function viewOf(w: World, alpha: number, warpVariant: string): View {
     case "title": v = titleView(base(), t); break;
     case "warpout": v = warpOutView(base(), t, warpVariant, w, alpha); break;
     case "warpin": v = warpInView(base(), t, warpVariant, w, alpha); break;
+    case "level": v = levelView(trainingView(base(), w, alpha), w, alpha); break;
     default: v = trainingView(base(), w, alpha);
   }
+  if (w.game && w.scene === "warpin") v.level = { g: w.game, d: w.game.d, alpha, scene: w.scene };
   v.scene = w.scene;
   v.frame = w.sceneTick;
   v.t = w.sceneTick === 0 ? 0 : t;
@@ -84,5 +95,31 @@ function trainingView(v: View, w: World, a: number): View {
   v.warp = lerp(w.pfold, w.fold, a);
   v.sky = { x: v.cam.pos[0], y: v.cam.pos[1] - P.get("cam.height"), travel: 0 };
   physics(v, w, a);
+  return v;
+}
+
+/** The level on top of free flight: the ship's shape shows the power split. */
+function levelView(v: View, w: World, a: number): View {
+  const g = w.game!, e = g.e;
+  v.level = { g, d: lerp(g.pd, g.d, a), alpha: a, scene: w.scene };
+  v.phase = g.won ? "won" : g.lost ? "lost" : sectionAt(g.d).name;
+  v.drive = e.pt[0];
+  const pose: Record<string, number> = {
+    heat: e.bar[2], shield: e.pt[1] > 0 ? 0.25 + 0.75 * e.bar[1] : 0, rail: g.rail,
+    ready: g.misN / 6, drones: g.drones.length ? 1 : 0,
+  };
+  // weapons off (a tip elsewhere): the guns go into the bay; full shields: it hunkers down
+  if (e.pt[2] === 0) Object.assign(pose, { guns: 0, barrel: 0, doors: 0 });
+  if (e.tip === 1) Object.assign(pose, { wings: 1, shield: 1 });
+  if (e.tip === 0) { v.burn = 1; v.ship.glow = 4.6; }
+  v.pose = pose;
+  if (g.lost) {
+    const t = g.endT / 120;
+    v.ship.roll += t * 2.2;
+    v.ship.pitch -= t * 0.4;
+    v.ship.pos = [v.ship.pos[0], v.ship.pos[1] - t * t * 3, v.ship.pos[2]];
+    v.ship.glow = Math.max(0, 1.6 - t);
+    v.throttle = 0.2;
+  }
   return v;
 }

@@ -16,6 +16,11 @@ import { type World, type SceneId, SCENES, WORLD_V, newWorld } from "./sim/world
 import { step, worldAt } from "./sim/step.ts";
 import { createRenderer } from "./render/renderer.ts";
 import { viewOf, type View } from "./render/view.ts";
+import { createReticle } from "./systems/reticle/index.ts";
+import { createMusic } from "./systems/music/index.ts";
+import { Pilot, observe } from "./sim/pilot/index.ts";
+import { progress, sectionAt } from "./sim/level/index.ts";
+import { BTN } from "./core/input.ts";
 
 const SPEEDS = [0.05, 0.1, 0.25, 0.5, 1, 2];
 const EDGE_BITS = 0xff;
@@ -37,7 +42,9 @@ function parseGo(s: string): { scene: SceneId; frame: number } | null {
 
 const start = (data: Saved) => {
   const qs = new URLSearchParams(location.search);
-  const ui = qs.get("ui") !== "0";
+  // the workbench (frame counter, panel) is for development: ?dev shows it
+  const ui = qs.has("dev") || qs.get("ui") === "1";
+  const bot = qs.has("bot") ? new Pilot(+(qs.get("seed") ?? 1)) : null;
   initInput();
   variants.restore(data.variants);
   params.restore(data.params);
@@ -52,6 +59,7 @@ const start = (data: Saved) => {
 
   const fresh = !data.world || data.world.v !== WORLD_V;
   let world: World = fresh ? newWorld("title") : data.world!;
+  if (qs.get("seed")) world.seed = +qs.get("seed")! | 0;
   const rec = new Recorder<World>(step, world, fresh ? null : data.rec);
   const clock = { paused: !!data.clock?.paused, scale: data.clock?.scale ?? 1 };
 
@@ -60,6 +68,13 @@ const start = (data: Saved) => {
   if (W && H) renderer.resize(W, H);
 
   let view: View = viewOf(world, 1, variants.active("warp"));
+  const reticle = createReticle(document.body);
+  const music = createMusic();
+  /** The bot plays: it launches from the title and flies the level with human limits. */
+  function botInput(): Packed {
+    if (world.scene === "title") return world.sceneTick === 150 ? [0, 0, 0, 0, BTN.start] : NEUTRAL;
+    return world.scene === "level" ? bot!.act(observe(world)) : NEUTRAL;
+  }
   let draws = 0;
 
   // ── controller ──
@@ -167,7 +182,7 @@ const start = (data: Saved) => {
           if (active(input)) rec.truncate(); // take over from the replay
           else { world = rec.forward(world) ?? world; continue; }
         }
-        liveTick(first ? input : held(input));
+        liveTick(bot ? botInput() : first ? input : held(input));
         first = false;
       }
       if (n >= 30) acc = 0;
@@ -177,6 +192,13 @@ const start = (data: Saved) => {
     dev?.update(now);
     view = viewOf(world, alpha, variants.active("warp"));
     renderer.draw(view, world.tick);
+    reticle.update(view, renderer.project);
+    const g = world.game;
+    music.update({
+      mode: world.scene !== "level" || !g ? "off" : g.won || g.lost ? "end" : g.boss > 0 ? "boss" : sectionAt(g.d).kind === "calm" ? "calm" : "pressure",
+      over: g ? [g.e.pt[0] > 0.7, g.e.pt[1] > 0.7, g.e.pt[2] > 0.7] : [false, false, false],
+      ev: g && world.scene === "level" ? g.ev : null,
+    });
     titleEl.style.opacity = String(view.title);
     draws++;
     requestAnimationFrame(frame);
@@ -185,6 +207,16 @@ const start = (data: Saved) => {
 
   // handle for the headless frame tool and for poking from the console
   Object.assign(window, {
+    __bench: {
+      state() {
+        const g = world.game;
+        const mode = world.scene === "level" && g ? (g.won ? "won" : g.lost ? "lost" : g.boss > 0 ? "boss" : "play") : world.scene;
+        return {
+          mode, missionTime: g ? g.tick / 120 : 0, score: g ? g.score : 0, health: g ? g.hull / 100 : 1,
+          progress: g ? progress(g) : 0, won: !!g?.won, lost: !!g?.lost,
+        };
+      },
+    },
     __engine: {
       get draws() { return draws; },
       get view() { return view; },

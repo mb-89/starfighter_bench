@@ -19,7 +19,7 @@ const { chromium } = require("playwright");
 const args = process.argv.slice(2);
 const opt = Object.fromEntries(args.filter((a) => a.startsWith("--")).map((a) => { const i = a.indexOf("="); return i < 0 ? [a.slice(2), ""] : [a.slice(2, i), a.slice(i + 1)]; }));
 const items = args.filter((a) => !a.startsWith("--"));
-const SCENES = ["title", "warpout", "training", "warpin"];
+const SCENES = ["title", "warpout", "level", "training", "warpin"];
 const jobs = [];
 let scene = "warpout";
 for (const a of items) {

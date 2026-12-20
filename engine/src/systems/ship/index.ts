@@ -141,8 +141,8 @@ export function createShip(renderer?: THREE.WebGLRenderer): Ship {
         w.rotation.set(-v.ship.pitch, v.ship.yaw, v.ship.roll);
         // battle in real space, warp round a warp (sim/warp.ts times the switchover); boosting only
         // lights the afterburners; the energy in the drives opens the iris and keeps the thrusters lit
-        const energy = params.get("drive.energy");
-        latest.place({ warp: v.warp, iris: irisFor(energy), t: v.t, throttle: v.throttle, burn: v.burn, energy, wake: v.wake });
+        const energy = v.drive >= 0 ? v.drive : params.get("drive.energy");
+        latest.place({ warp: v.warp, iris: irisFor(energy), t: v.t, throttle: v.throttle, burn: v.burn, energy, wake: v.wake, extra: v.pose ?? undefined });
         wearU.uWear.value = params.get("a.wear");
         wearU.uDirt.value = params.get("a.dirt");
         wearU.uPanel.value = params.get("a.panel");

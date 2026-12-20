@@ -1,0 +1,59 @@
+{
+  "id": "level1",
+  "name": "The carrier",
+  "about": "Space, in a low orbit. You drop out of warp into a debris field mid-fight; far ahead a carrier, lit by its drives, is the only big thing in the sky. Debris field (pressure), open space with the carrier and the planet (calm), the carrier's flak screen (pressure: shields above 70 % get you through), its flank (calm), over the deck between its turrets (pressure), through the arch at the bridge, sealed by a barrier only a full shield (the tip) gets through, along the bow (calm), and its guardian (boss).",
+  "seconds": [180, 300],
+  "sections": [
+    { "from": 0, "to": 3600, "kind": "pressure", "name": "debris field" },
+    { "from": 3600, "to": 5000, "kind": "calm", "name": "open orbit" },
+    { "from": 5000, "to": 8200, "kind": "pressure", "name": "flak screen" },
+    { "from": 8200, "to": 9600, "kind": "calm", "name": "the flank" },
+    { "from": 9600, "to": 12000, "kind": "pressure", "name": "over the deck" },
+    { "from": 12000, "to": 12450, "kind": "tip", "name": "the arch" },
+    { "from": 12450, "to": 13000, "kind": "calm", "name": "the bow" },
+    { "from": 13000, "to": 13000, "kind": "boss", "name": "the warden" }
+  ],
+  "landmarks": [
+    {
+      "kind": "carrier", "seed": 11, "stern": 10000, "length": 3200, "width": 2000, "height": 700, "deck": -42,
+      "path": [ { "at": 0, "x": -1500, "y": 760 }, { "at": 4500, "x": -1000, "y": 480 }, { "at": 9300, "x": 0, "y": 0 } ],
+      "arch": { "at": 12300, "depth": 120, "halfWidth": 100, "top": 72 }
+    }
+  ],
+  "fields": [
+    { "from": 0, "to": 3600, "every": 26, "size": [1.2, 5.5], "spread": [80, 46], "drift": 4 },
+    { "from": 3600, "to": 5000, "every": 110, "size": [2, 7], "spread": [80, 46], "drift": 2 },
+    { "from": 8200, "to": 9500, "every": 90, "size": [1.5, 4], "spread": [80, 46], "drift": 3 }
+  ],
+  "turrets": [
+    { "from": 9800, "to": 11900, "every": 170, "xs": [-46, 46], "y": -33 }
+  ],
+  "waves": [
+    { "at": 0, "type": "fighter", "n": 4, "form": "line", "x": 0, "y": 6, "w": 70, "rel": 170, "delay": 1.8 },
+    { "at": 450, "type": "fighter", "n": 3, "form": "vee", "x": -20, "y": 12, "w": 40 },
+    { "at": 950, "type": "dart", "n": 4, "form": "line", "x": 10, "y": 0, "w": 90 },
+    { "at": 1350, "type": "fighter", "n": 4, "form": "wide", "x": 0, "y": 5, "w": 100 },
+    { "at": 1900, "type": "fighter", "n": 3, "form": "vee", "x": 25, "y": 15, "w": 40 },
+    { "at": 2050, "type": "dart", "n": 3, "form": "line", "x": -20, "y": 5, "w": 70 },
+    { "at": 2600, "type": "fighter", "n": 5, "form": "wide", "x": 0, "y": 8, "w": 110 },
+    { "at": 3150, "type": "dart", "n": 5, "form": "line", "x": 0, "y": -5, "w": 100 },
+    { "at": 4300, "type": "fighter", "n": 2, "form": "line", "x": 0, "y": 10, "w": 50 },
+    { "at": 5100, "type": "gunboat", "n": 1, "form": "line", "x": 0, "y": 14, "w": 0 },
+    { "at": 5150, "type": "fighter", "n": 2, "form": "line", "x": 0, "y": 0, "w": 90 },
+    { "at": 5750, "type": "gunboat", "n": 2, "form": "line", "x": 0, "y": 10, "w": 70 },
+    { "at": 6350, "type": "polar", "n": 3, "form": "vee", "x": 0, "y": 10, "w": 50, "pol": 1 },
+    { "at": 6850, "type": "gunboat", "n": 1, "form": "line", "x": 20, "y": 16, "w": 0 },
+    { "at": 6900, "type": "polar", "n": 2, "form": "line", "x": -10, "y": 4, "w": 70, "pol": 2 },
+    { "at": 7350, "type": "dart", "n": 6, "form": "wide", "x": 0, "y": 5, "w": 110 },
+    { "at": 7750, "type": "gunboat", "n": 2, "form": "line", "x": 0, "y": 12, "w": 80 },
+    { "at": 7800, "type": "fighter", "n": 2, "form": "line", "x": 0, "y": 0, "w": 50 },
+    { "at": 9750, "type": "fighter", "n": 4, "form": "wide", "x": 0, "y": 10, "w": 100 },
+    { "at": 10350, "type": "polar", "n": 3, "form": "line", "x": 0, "y": 12, "w": 80, "pol": 0 },
+    { "at": 10950, "type": "gunboat", "n": 1, "form": "line", "x": 0, "y": 18, "w": 0 },
+    { "at": 11000, "type": "dart", "n": 3, "form": "line", "x": 0, "y": 0, "w": 80 },
+    { "at": 11450, "type": "fighter", "n": 4, "form": "vee", "x": 0, "y": 8, "w": 60 },
+    { "at": 12000, "type": "wall", "n": 1, "form": "line", "x": 0, "y": 0, "w": 0, "rel": 350 }
+  ],
+  "tips": [ { "axis": "shields", "from": 12000, "to": 12460 } ],
+  "boss": { "at": 13000, "type": "warden", "core": 120, "parts": 4, "partHp": 24 }
+}

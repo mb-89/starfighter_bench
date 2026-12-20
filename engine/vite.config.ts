@@ -1,8 +1,7 @@
 import { defineConfig } from "vite";
 
 // Stable, readable output: one file per system, no hashes, no minifying.
-// three.js is not bundled: index.html maps "three" to jsdelivr (pinned), so a
-// publish only carries this project's own files.
+// three.js is bundled (js/three.js) so the game runs with no network at all.
 export default defineConfig({
   base: "./",
   server: { host: true },
@@ -12,13 +11,13 @@ export default defineConfig({
     minify: false,
     modulePreload: { polyfill: false },
     rollupOptions: {
-      external: ["three"],
       output: {
         entryFileNames: "js/[name].js",
         chunkFileNames: "js/[name].js",
         assetFileNames: "js/[name][extname]",
         minifyInternalExports: false,
         manualChunks(id) {
+          if (id.includes("node_modules/three")) return "three";
           const sys = /src\/systems\/([^/]+)\//.exec(id);
           if (sys) return `sys-${sys[1]}`;
           if (id.includes("/src/forge/")) return "forge";

@@ -7,6 +7,7 @@ import { T, DT } from "./tuning.ts";
 import { type World, type SceneId, newShip, newCam, newWorld } from "./world.ts";
 import { sceneLength } from "../core/params.ts";
 import { chaseRest, screenBox } from "./camera.ts";
+import { newGame, gameControl, gameStep, ended } from "./game/index.ts";
 import { approachStep, approachStart, approachSpeed, tearStep, noTear, outTimes, inTimes, foldStep, PLANET_R, WARP_VIS, WARP_ACCEL_TAU } from "./warp.ts";
 
 const TAU = Math.PI * 2;
@@ -31,8 +32,20 @@ export function step(w: World, p: Packed) {
       approachStep(w.ap, sceneT, DT, w.tear.seed);
       tearStep(w.tear, sceneT, DT, outTimes(w.tear.seed).openAt);
       w.dist += (T.cruiseSpeed + approachSpeed(w.ap)) * DT;
-      if (w.sceneTick >= sceneLength("warpout", w.tear.seed)) enter(w, "training");
+      if (w.sceneTick >= sceneLength("warpout", w.tear.seed)) enter(w, "level");
       break;
+    case "level": {
+      const g = w.game!;
+      approachStep(w.ap, Infinity, DT); // still braking into orbit
+      w.dist += approachSpeed(w.ap) * DT;
+      const c = gameControl(g, p);
+      flight(w, c.p, c.accel, c.top);
+      w.spin += w.speed * DT / PLANET_R;
+      chaseCam(w);
+      gameStep(g, p, w.ship.x, w.ship.y, w.speed);
+      if (ended(g) || has(p, BTN.back)) enter(w, "warpin");
+      break;
+    }
     case "training":
       approachStep(w.ap, Infinity, DT); // still braking into orbit
       w.dist += approachSpeed(w.ap) * DT;
@@ -66,7 +79,9 @@ export function enter(w: World, scene: SceneId) {
     w.ap.v = 0; // whatever braking was left is done
     w.tear = noTear(w.tick);
   }
-  if (scene === "training") {
+  if (scene === "title") w.game = null;
+  if (scene === "level") w.game = newGame(w.seed);
+  if (scene === "training" || scene === "level") {
     w.ship = newShip();
     w.cam = newCam();
     w.speed = T.cruiseSpeed;
@@ -88,7 +103,7 @@ export function worldAt(scene: SceneId, frame: number): World {
 
 // ── flight: the seed's model, unchanged in feel ─────────────────────────────
 
-function flight(w: World, p: Packed) {
+function flight(w: World, p: Packed, accel = 1, top = 1) {
   const s = w.ship;
   const dt = DT;
   let target = T.cruiseSpeed;
@@ -98,15 +113,16 @@ function flight(w: World, p: Packed) {
   w.speed += Math.sign(ds) * Math.min(Math.abs(ds), T.throttleAccel * dt);
   w.dist += w.speed * dt;
 
-  s.vx += mx(p) * T.lateralAccel * dt;
-  s.vy += -my(p) * T.lateralAccel * dt;
+  s.vx += mx(p) * T.lateralAccel * accel * dt;
+  s.vy += -my(p) * T.lateralAccel * accel * dt;
   const damp = Math.exp(-T.lateralDamping * dt);
   s.vx *= damp;
   s.vy *= damp;
   const sp = Math.hypot(s.vx, s.vy);
-  if (sp > T.lateralMaxSpeed) {
-    s.vx *= T.lateralMaxSpeed / sp;
-    s.vy *= T.lateralMaxSpeed / sp;
+  const maxSp = T.lateralMaxSpeed * top;
+  if (sp > maxSp) {
+    s.vx *= maxSp / sp;
+    s.vy *= maxSp / sp;
   }
   s.x += s.vx * dt;
   s.y += s.vy * dt;
