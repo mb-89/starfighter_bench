@@ -133,8 +133,15 @@ All from `engine/`:
 - `npm run test:sim`: passes (331 seeks: the engine's 195-ish checks plus a minute of the level
   flown by the pilot, seeked back at 100+ points and rebuilt bit-identical).
 - `npm run test:level`: the whole level, headless, flown by the human-limited pilot over 5
-  seeds, one `BENCH_RESULT` line each (results below). Also run over seeds 11–20: 10 of 10 won,
-  lowest hull 49–96 %, 4:15–4:41, boss 32–59 s.
+  seeds, one `BENCH_RESULT` line each: **5 of 5 won**, 4:06–4:25 per run, the warden in
+  23–43 s, lowest hull 48–100 %, score 49–56, railgun used 10–12 times and ~45 missiles per run,
+  the barrier passed on the tip every time. Seeds 11–20: 10 of 10 won. A clumsier pilot
+  (`-- react=500 aim=0.08`: 500 ms, 8 % aim error) also won 10 of 10, so the level is not tuned
+  to the edge of the brief's pilot. There is no timer anywhere in the level.
+- In headless Chromium, real key presses (not the sim): Space + K / J flick to the drives /
+  weapons corner, a tap goes to the centre and back to the last point, J fires and heats,
+  a tap on L flips polarity, I held / released / pressed locks and fires missiles, Space held
+  long + D moves the point. No page errors.
 - Rendered frames headless (`tools/frame.mjs`) of the drop, the flak screen, the flank, the
   deck and the arch, and watched the `?bot` demo in headless Chromium (software WebGL) with
   screenshots, checking for page errors and failed requests (none; no external request).
@@ -145,7 +152,22 @@ here); the sound was never heard (headless).
 
 ## Cost and time
 
-(filled in at the end)
+Counted with `node bench/count-cost.mjs` (list prices, `bench/prices.json`) at 2026-12-20T19:35:24.935Z:
+
+| | |
+| --- | ---: |
+| **Total** | **$10.28** |
+| Main thread | $10.28 (92 API calls) |
+| Sub-agents | $0.00 (none used) |
+| Output | $3.15 (157,566 tokens) |
+| Cache write | $2.32 (290,246 tokens) |
+| Cache read | $4.81 (24,035,792 tokens) |
+| Input (uncached) | $0.00 |
+
+Wall time: 37 minutes (18:58 to 19:35 UTC), building and checking.
+
+Not in the count: the turns after it (pushing, the benchmark run on the pushed branch and the
+final message), roughly $1–2 more; and any request that leaves no usage line in the transcript.
 
 ## Known open points
 
@@ -167,4 +189,22 @@ here); the sound was never heard (headless).
 
 ## Field report
 
-(filled in at the end)
+- The engine made this cheap: the deterministic sim, the recorder, the frame tool and the
+  warp were all there, so the level could go in as one more scene with its state in the world.
+  The recorder's exact-replay test caught nothing because everything new is plain JSON from
+  the start (one rule kept: no `Math.random` in the sim; the level has its own seeded RNG in
+  the world).
+- The headless level run (the pilot driving the sim directly, no browser) takes under a second
+  for five full runs, so balance could be tuned in seconds. Watching the game in headless
+  Chromium is slow (software WebGL, ~6 fps): a full browser run of the level took 5 minutes of
+  wall time, so I looked at single frames (`tools/frame.mjs` with `--eval` to jump along the
+  track) and only one full browser run.
+- Two bugs found by looking, not by tests: instanced meshes that had once been empty never
+  came back (enemies invisible), and the carrier sat exactly behind the reticle at the start.
+- What I would do differently with the same budget: build a "jump to distance d" control in
+  the dev panel first (I used `--eval` pokes instead), and spend more on the enemies' and the
+  carrier's shapes, which are the weakest part visually. The rest of the budget was not
+  needed: the entry stopped well under the cap because every listed feature was in and checked.
+- Did not open any other entry, `.bench-work/`, `ratings/` or earlier `results/`. The
+  benchmark's own summary table (`results/summary.md`, after my run) lists the other entries'
+  branch names in its header row; I read only my entry's section and screenshots.
