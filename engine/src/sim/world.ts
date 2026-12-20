@@ -1,0 +1,52 @@
+// world.ts — the whole simulation state as plain JSON. The recorder clones it,
+// claude.hot carries it across a republish. Bump WORLD_V when its shape changes
+// (an old saved world is then dropped instead of misread).
+
+import { T } from "./tuning.ts";
+
+export const WORLD_V = 1;
+
+export type SceneId = "title" | "warpout" | "training" | "warpin";
+export const SCENES: SceneId[] = ["title", "warpout", "training", "warpin"];
+
+export interface Ship {
+  x: number; y: number; vx: number; vy: number;
+  roll: number; pitch: number;
+  rolling: boolean; rollT: number; rollDir: number; rollCd: number;
+  // previous tick, for render interpolation
+  px: number; py: number; proll: number; ppitch: number;
+}
+
+export interface Cam { x: number; y: number; z: number; fov: number; px: number; py: number; pz: number; pfov: number }
+
+export interface World {
+  v: number;
+  tick: number; // timeline index (the recorder's clock)
+  scene: SceneId;
+  sceneTick: number; // ticks since this scene began: the "frame" you talk about
+  speed: number;
+  dist: number; // distance flown in training
+  pdist: number;
+  ship: Ship;
+  cam: Cam;
+  /** Pose handed from one scene to the next (warp in starts where you were). */
+  from: { x: number; y: number; roll: number; pitch: number; speed: number; titleT: number };
+}
+
+export function newShip(): Ship {
+  return { x: 0, y: 0, vx: 0, vy: 0, roll: 0, pitch: 0, rolling: false, rollT: 0, rollDir: 1, rollCd: 0, px: 0, py: 0, proll: 0, ppitch: 0 };
+}
+
+export function newCam(): Cam {
+  const c = { x: 0, y: T.camHeight, z: T.camDistance, fov: T.fovBase };
+  return { ...c, px: c.x, py: c.y, pz: c.z, pfov: c.fov };
+}
+
+export function newWorld(scene: SceneId = "title", tick = 0): World {
+  return {
+    v: WORLD_V, tick, scene, sceneTick: 0,
+    speed: T.cruiseSpeed, dist: 0, pdist: 0,
+    ship: newShip(), cam: newCam(),
+    from: { x: 0, y: 0, roll: 0, pitch: 0, speed: T.cruiseSpeed, titleT: 0 },
+  };
+}

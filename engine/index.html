@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Starfighter engine</title>
+    <meta name="claude:search" content="A workbench for a 3D space-shooter: a title screen inside a warp, the drop out of warp, and a training ground where you fly freely above a planet. A side panel steps the frames back and forward, scrubs the last minute, switches between variants of the sky and the warp camera, and takes screenshots. Dark, cinematic, three.js." />
+    <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.168.0/build/three.module.min.js" } }</script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@300;500&display=swap" />
+    <style>
+      :root { color-scheme: dark; --ink: #e8edf2; --dim: #8d97a3; --line: #262c33; --panel: rgba(11, 13, 16, 0.9); --accent: #7fd4ff; }
+      * { box-sizing: border-box; min-width: 0; }
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: var(--ink); font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+      #app { position: fixed; inset: 0; }
+      #app canvas { display: block; }
+
+      #title { position: fixed; left: 6vw; bottom: 11vh; pointer-events: none; opacity: 0; }
+      #title h1 { margin: 0; font: 300 clamp(28px, 4.4vw, 52px)/1.05 Saira, system-ui, sans-serif; letter-spacing: 0.32em; color: #cfd6c8; }
+      #title p { margin: 14px 0 0; font: 500 13px Saira, system-ui, sans-serif; letter-spacing: 0.2em; color: #6e776b; }
+
+      #frame { position: fixed; left: 14px; top: 12px; pointer-events: none; font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px #000; }
+      #frame b { font-weight: 600; color: var(--dim); }
+      #frame .n { font-size: 26px; font-weight: 600; margin-left: 4px; }
+      #frame .ph { color: var(--accent); margin-left: 6px; }
+      #frame small { display: block; color: var(--dim); }
+      #frame[data-state="paused"] .n { color: #ffd27a; }
+      #frame[data-state="replay"] .n { color: #b6a2ff; }
+
+      #dev { position: fixed; right: 10px; top: 10px; width: 290px; max-height: calc(100% - 20px); overflow: auto; background: var(--panel);
+        border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+      #dev[hidden] { display: none; }
+      #dev header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+      #dev header b { font-size: 14px; }
+      #dev section { padding: 8px 0; border-top: 1px solid var(--line); }
+      #dev .row { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+      #dev label.h { display: block; color: var(--dim); margin-bottom: 4px; }
+      #dev button { font: inherit; color: var(--ink); background: #1a1f25; border: 1px solid #323a43; border-radius: 5px; padding: 5px 9px; cursor: pointer; min-height: 30px; }
+      #dev button:hover { background: #232a32; }
+      #dev button:focus-visible, #dev input:focus-visible, #dev select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+      #dev button.wide { flex: 1; }
+      #dev input[type="range"] { width: 100%; accent-color: var(--accent); }
+      #dev input[type="number"], #dev input[type="text"], #dev select { font: inherit; color: var(--ink); background: #12161a; border: 1px solid #323a43; border-radius: 5px; padding: 5px 7px; min-height: 30px; }
+      #dev input[type="number"] { width: 70px; }
+      #dev input[type="text"] { width: 100%; margin-bottom: 5px; }
+      #dev small { color: var(--dim); display: block; margin-top: 4px; }
+      #dev fieldset { border: 0; padding: 0; margin: 0 0 6px; }
+      #dev legend { color: var(--dim); padding: 0; margin-bottom: 2px; }
+      #dev fieldset label { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; cursor: pointer; }
+      #dev details { color: var(--dim); }
+      #dev details summary { cursor: pointer; }
+      #dev kbd { font: 12px ui-monospace, Menlo, monospace; color: var(--ink); background: #1a1f25; border: 1px solid #323a43; border-radius: 3px; padding: 0 4px; }
+      #dev dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 8px; margin: 6px 0 0; }
+      #dev dd { margin: 0; }
+      body.noui #frame, body.noui #dev { display: none; }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="title"><h1>STARFIGHTER</h1><p>ENTER · Ⓐ</p></div>
+    <div id="frame"></div>
+    <div id="dev" hidden>
+      <header><b>Workbench</b><button data-a="hide" title="Hide (`)">Hide</button></header>
+      <section>
+        <div class="row">
+          <button data-a="back10" title="Shift+,">−10</button>
+          <button data-a="back" title=", (hold to scrub)">−1</button>
+          <button data-a="pause" id="dv-pause" class="wide" title="P">Pause</button>
+          <button data-a="fwd" title=". (hold to scrub)">+1</button>
+          <button data-a="fwd10" title="Shift+.">+10</button>
+        </div>
+        <div class="row" style="margin-top: 6px">
+          <span style="color: var(--dim)">Speed</span>
+          <button data-a="slower" title="[">−</button><span id="dv-speed">1×</span><button data-a="faster" title="]">+</button>
+          <button data-a="real" title="1">Realtime</button>
+        </div>
+      </section>
+      <section>
+        <label class="h" for="dv-tape">Last minute</label>
+        <input type="range" id="dv-tape" min="0" max="0" step="1" />
+        <small id="dv-tapeinfo"></small>
+      </section>
+      <section>
+        <label class="h" for="dv-scene">Go to frame</label>
+        <div class="row"><select id="dv-scene"></select><input id="dv-frame" type="number" min="0" step="1" /><button data-a="go">Go</button></div>
+      </section>
+      <section id="dv-variants"></section>
+      <section>
+        <label class="h" for="dv-note">Screenshot</label>
+        <input id="dv-note" type="text" placeholder="Note for Claude (optional)" />
+        <div class="row"><button data-a="shot" class="wide" title="C">Take shot</button><button data-a="copy">Copy frame ref</button></div>
+        <small id="dv-status"></small>
+      </section>
+      <details>
+        <summary>Keys</summary>
+        <dl>
+          <dt><kbd>WASD</kbd></dt><dd>fly · <kbd>Shift</kbd> boost · <kbd>Ctrl</kbd> brake · <kbd>Q</kbd><kbd>E</kbd> roll</dd>
+          <dt><kbd>Enter</kbd></dt><dd>launch from the title</dd>
+          <dt><kbd>Esc</kbd></dt><dd>warp back to the title</dd>
+          <dt><kbd>P</kbd></dt><dd>pause</dd>
+          <dt><kbd>,</kbd> <kbd>.</kbd></dt><dd>one frame back / forward, hold to scrub, Shift ×10</dd>
+          <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>slower / faster · <kbd>1</kbd> realtime</dd>
+          <dt><kbd>C</kbd></dt><dd>screenshot</dd>
+          <dt><kbd>V</kbd></dt><dd>next sky</dd>
+          <dt><kbd>`</kbd></dt><dd>show / hide this panel</dd>
+        </dl>
+      </details>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

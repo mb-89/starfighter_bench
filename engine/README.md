@@ -1,0 +1,58 @@
+# Starfighter engine
+
+The workbench for series 2 (see `../briefs/v2-design/DESIGN.md`).
+It grew from the seed: the flight model and the ship are the seed's; the
+rest is new. Today it holds the title, the warp out, a training ground
+where you only fly, and the warp back in.
+
+## Run it
+
+```bash
+npm install
+npm run dev          # local, http://localhost:5173
+npm run build        # dist/, stable file names, unminified
+npm run test:sim     # the recorder rebuilds exactly what was played
+npm run frame -- warpout 0 120 240    # render frames headless to out/
+```
+
+The owner plays it as a private claude.ai artifact, published from `dist/`.
+
+## Keys
+
+| Key | Does |
+| --- | --- |
+| WASD / arrows | fly · Shift boost · Ctrl brake · Q/E barrel roll |
+| Enter / Space / A | launch from the title |
+| Esc / Backspace | warp back to the title |
+| P | pause |
+| , and . | one frame back / forward · hold to scrub · Shift = 10 frames |
+| [ and ] | slower / faster · 1 = realtime |
+| C | screenshot (clipboard, plus assets + db on claude.ai) |
+| V | next sky variant |
+| ` | show / hide the workbench panel |
+
+## How it is built
+
+- **Deterministic sim** (`src/sim/`): a fixed 120 Hz tick, a plain-JSON world,
+  packed integer inputs. Same inputs in, same world out.
+- **Recorder** (`src/core/recorder.ts`): the last 60 s as one input per tick
+  plus a keyframe every second. Stepping back restores a keyframe and
+  re-simulates. Unpausing in the past replays; touching the controls takes over.
+- **Frames**: a frame is `sceneTick`, ticks since the scene began, shown top
+  left with the timeline phase. `#warpout-17` (claude.ai) or
+  `?scene=warpout&frame=17` (local) opens that frame paused.
+- **Views** (`src/render/view.ts`): each frame the scene produces a View, plain
+  numbers for camera, ship, the void's window, planet, dust. The renderer only
+  draws Views, so a paused frame always looks the same.
+- **Warp timeline** (`src/systems/warp/timeline.ts`): the title, warp out and
+  warp in as pure functions of time, with named phases in seconds (`OUT`, `IN`).
+- **Systems** (`src/systems/*`): sky, planet, dust, warp, ship. Each builds to
+  its own file (`dist/js/sys-<name>.js`).
+- **Variants** (`src/core/variants.ts`): a system registers variants; the
+  panel flips them while you play. Today: sky (galaxy band / seed stars),
+  warp camera (swing / cut), ship (seed). Presentation only; a variant that
+  changes the sim must live in the world so replays stay exact.
+- **Host** (`src/core/host.ts`): on claude.ai, `claude.hot` keeps world,
+  recorder, clock and variants across a republish; `db` gets `state/current`
+  (where the owner is, written on pause and steps) and `shots/<id>`; `assets`
+  holds the screenshots. Locally, sessionStorage stands in for hot.

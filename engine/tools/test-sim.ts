@@ -1,0 +1,60 @@
+// test-sim.ts — the recorder rebuilds exactly what was played.
+// Run: npm run test:sim
+import { step, worldAt } from "../src/sim/step.ts";
+import { newWorld, type World } from "../src/sim/world.ts";
+import { Recorder, KEEP } from "../src/core/recorder.ts";
+import { BTN, type Packed } from "../src/core/input.ts";
+import { rng } from "../src/core/math.ts";
+
+let fails = 0;
+const ok = (c: boolean, m: string) => { if (!c) { fails++; console.log("FAIL", m); } };
+const J = (w: World) => JSON.stringify(w);
+
+const r = rng(42);
+let w = newWorld("title");
+const rec = new Recorder<World>(step, w);
+const seen = new Map<number, string>();
+for (let i = 0; i < 9000; i++) {
+  let b = 0;
+  if (i === 10) b |= BTN.start;
+  if (r() < 0.01) b |= BTN.rollL;
+  if (r() < 0.01) b |= BTN.rollR;
+  if (i === 4000) b |= BTN.back;
+  if (i === 4500) b |= BTN.start;
+  const p: Packed = [Math.round((r() * 2 - 1) * 127), Math.round((r() * 2 - 1) * 127), r() < 0.3 ? 255 : 0, r() < 0.1 ? 255 : 0, b];
+  rec.record(w, p);
+  step(w, p);
+  if (i % 37 === 0) seen.set(w.tick, J(w));
+}
+ok(w.scene === "training", "back in training after warp in + relaunch: " + w.scene);
+ok(rec.head - rec.oldest <= KEEP + 120 && rec.head - rec.oldest >= KEEP, `keeps about a minute: ${(rec.head - rec.oldest) / 120}s`);
+let checked = 0;
+for (const [tick, s] of seen) {
+  if (tick < rec.oldest) continue;
+  ok(J(rec.seek(tick)) === s, `seek ${tick} rebuilds the same world`);
+  checked++;
+}
+// step forward through the recording from an old tick, compare with the live run
+const startT = rec.oldest + 500;
+let x = rec.seek(startT);
+for (let i = 0; i < 2000; i++) x = rec.forward(x)!;
+ok(J(x) === J(rec.seek(startT + 2000)), "forward steps = seek");
+// a jump: cut in a new world, step back across it and forward again
+rec.seek(rec.head);
+const before = J(rec.seek(rec.head));
+const j = worldAt("warpout", 17);
+rec.cut(j);
+ok(j.scene === "warpout" && j.sceneTick === 17, "goto warpout 17");
+const back = rec.seek(rec.cursor - 1);
+ok(J(back) === before, "one back from a jump is where you were");
+const fwd = rec.forward(back)!;
+ok(fwd.scene === "warpout" && fwd.sceneTick === 17, "one forward lands on the jump again");
+// truncate on take-over
+rec.seek(rec.cursor - 300 < rec.oldest ? rec.oldest : rec.cursor - 300);
+rec.truncate();
+ok(rec.live, "take-over makes the cursor live");
+// a fresh warp out ends in training at its last tick
+const wo = worldAt("warpout", 420);
+ok(wo.scene === "training" && wo.sceneTick === 0, "warp out hands over to training at 420: " + wo.scene + " " + wo.sceneTick);
+console.log(`checked ${checked} seeks; ${fails ? fails + " FAILED" : "all passed"}`);
+process.exit(fails ? 1 : 0);
