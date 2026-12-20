@@ -52,45 +52,56 @@ The whole on-screen UI is one reticle. Everything else is shown on the ship itse
   middle. The three axes are the ship's power split: **drives**, **shields**, **weapons**.
 - **The power point:** where the ship's power is split. Default: the centre (a third each).
   Hidden normally; it appears only while the power button is held.
-- **Power button (one reserved button):**
-  - tap: the point flicks back to the centre; tap again: back to where it was before;
-  - power + fire: full weapons; power + boost: full drives; the shield button: full shields
-    (the shield button also has another job, to be defined); the same again shortly after:
-    back to the previous point;
-  - hold: the point appears and can be moved freely to any split.
+- **Power button (one reserved button), three depths:**
+  - tap: the point flicks between the centre and the last point;
+  - press and hold, then press fire / boost / shield: the point flicks to full weapons / drives /
+    shields; the same again flicks back to where it was (how quickly: decide in play tests);
+  - hold longer: the point appears and **steering moves it**. The ship does not steer meanwhile,
+    so free setting is for calm moments, or for when you want a specific split; in a fight you
+    use the flicks.
 - **Cap at 80 %:** the triangle's corners are cut off. No axis goes above 80 %; the remaining 20 %
   is shared by the other two, split by where the point sits (half and half on the centre line).
 - **Thresholds change behaviour, not just numbers:** above about 70 % an axis is qualitatively
   different. Weapons hit substantially harder than at 60 %; drives make the ship much more
   nimble; shields make it immune to small-arms fire. The other two get weaker accordingly
   (70 % weapons: slower and less shield).
-- **The tips (100 %) are special modes,** allowed only in particular places of a level:
+- **The tips (100 %) are special modes,** allowed only in particular places of a level, and only
+  one tip at a time (at a tip the other two are off, so two tips can never be open at once):
   - 100 % drives: shields and weapons off, a pure racing mode (like F-Zero GX);
   - 100 % shields: a defensive mode, e.g. an invincible shell or a defence platform;
   - 100 % weapons: to be decided, e.g. a turret mode.
-- **Bars on the triangle's sides:** the drives side shows the boost bar, the shields side the
-  shield bar, the weapons side the weapons bar.
+- **Bars on the triangle's sides, read like a ternary plot:** the drives side shows the boost
+  bar, the shields side the shield bar, the weapons side the **heat** bar. From the point, a
+  line of equal share runs to each bar and marks that bar's maximum: in the centre each bar
+  can fill to a third; flick to full shields and the boost and heat bars are cut down to 10 %.
+  That is how the split limits the bars. These lines show while the point shows.
+- **Colours, always on:** weapons orange, overload (above 70 %) red; shields blue, overload
+  violet; drives green, overload yellow (drives colours were Claude's pick, owner to confirm).
+- **Overload is shown by colour only:** no change to the reticle itself; the side's icon (and
+  its bar) light up in the overload colour. The icon sits on its bar's side.
 - **Weapon state sits on the weapons side:** e.g. missiles show as pips beside the weapons bar,
   in the reticle. (Artillery will be replaced by something else; the owner will define it later.)
-- **Hull:** must always be visible somewhere; perhaps a ring around the whole reticle that
-  empties.
+- **Hull:** a segmented ring around the aim point that empties (draft C's centre, made bigger).
+  Play tests must check that a reticle in the middle of the screen does not hide what the player
+  needs to see; that is usually why games keep this out of the middle.
+- **Off the reticle:** the score goes top right. Lock-on is drawn on the enemy in the world and
+  shows that enemy's health. A boss is always locked on with one large lock-on that shows its
+  health; parts of a boss can get their own lock-ons (e.g. for missiles).
 - **Teaching the controls follows rule 1 (show, don't tell):** nothing is explained in text.
   An interaction is either shown in action (other ships use it), or the level forces it: e.g.
   a field of flak so dense that the player only gets through above 70 % shields. Only then
   may a small on-screen hint show which button does it. The same for the other modes.
-- **Drafts:** three interactive drafts of this reticle (hairline, phosphor gauges, glass and
-  arcs) are on the design canvas "Power triangle reticle — 3 drafts" (the owner's claude.ai
-  artifacts).
+- **Drafts:** interactive drafts are on the design canvas "Power triangle reticle — 3 drafts"
+  (the owner's claude.ai artifacts): A hairline, B phosphor gauges, C glass and arcs, and
+  **D, the current direction**: ternary bars with read-out lines, C's centre, the colours above.
 - **Existing parts:** the three axes and their bars exist in some form already (owner: "the third
   version already has this"); new are the power point, the cap, the thresholds and the modes.
 
 Open questions on the UI:
-- While the power button is held, what moves the point: the steering input (so the ship does
-  not steer meanwhile), or something else?
-- What does the weapons bar show next to the missile pips: gatling heat, or charge?
-- What does the shield button do on its own?
-- Where do score, lock-on and the boss's health go, if nothing else is on screen?
-- How long is "shortly" for the second press that flicks back?
+- What does the shield button do on its own? (Parked by the owner.)
+- What replaces the artillery? (The owner will define it.)
+- Lock-on details (to be discussed).
+- Timing of the flick-back and of "hold longer": decide in play tests.
 
 ## Open
 
