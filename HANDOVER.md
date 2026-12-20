@@ -1,6 +1,6 @@
 # Handover: starfighter_bench
 
-For the next agent (or person) who works on the benchmark. Last updated 2026-12-20 (design input session).
+For the next agent (or person) who works on the benchmark. Last updated 2026-12-20 (engine v1 started).
 
 ## State
 
@@ -21,51 +21,51 @@ For the next agent (or person) who works on the benchmark. Last updated 2026-12-
   been started; the owner wants to start runs later, not in the session that wrote the input.**
 - Reticle drafts (the power triangle) are on the owner's claude.ai design canvas; their source
   and status are in `design/reticle-drafts/` (draft D is the current direction).
+- The engine workbench (owner-directed, not an entry) is in `engine/`, playable as a private
+  artifact; see "The engine track" below.
 
-## Next: the engine track (owner's plan, 2026-12-20)
+## The engine track (owner's plan, 2026-12-20): started
 
 Before more benchmark runs, the owner wants the engine built and tuned with them, system by
 system (`briefs/README.md`, "Where this is going"). This is owner-directed development, not a
-benchmark entry: its own branch (proposal: `engine`, started from `seed`), costs still counted
-with `bench/count-cost.mjs`.
+benchmark entry. It lives in **`engine/`** on this branch (the session may push only here; a
+separate `engine` branch would need the owner's go-ahead). Its own `engine/README.md` explains
+the build, keys and architecture.
 
-1. **Engine skeleton = the workbench** from `briefs/v2-design/DESIGN.md`: systems as drop-in
-   modules, a variant toggle while playing (`?dev`), hot reload.
-2. **Title screen in warp**, then **start → drop out of warp → a training ground**: free flight
-   under the sky, nothing else (no enemies, no score) for now.
-3. **Get the warp animation right with the owner, frame by frame.** The warp in and out is a
-   timeline on a fixed clock, so it can be paused and stepped one frame back or forward, with
-   the frame number on screen and a URL to open at a frame (e.g. `?warp&frame=17`). The owner
-   says "frame 17: do this" (or sends a screenshot) and the change appears on hot reload. A
-   headless script renders chosen frames to images so the agent sees the same frame.
-   Reference: `entry-530usd` has comma / period for one tick back / forward and hold-to-scrub
-   (`src/hud/card-help.ts`, rewind via its flight tape `src/tape.ts`); `entry-31usd` has
-   forward stepping only (`.`, `src/store.ts`). For a scripted timeline, stepping back is just
-   evaluating the timeline at an earlier frame: no tape needed.
+**Artifact (private to the owner):** "Starfighter engine",
+https://claude.ai/artifact/7BhVHAM2KHYX3kvdp1mqqA, slug `32153893-ea8c-467a-8170-956b94d99569`.
+Capabilities `db` and `assets` (no `ui` claim, so the owner keeps the Comment button: a comment
+wakes the chat). three.js loads from jsdelivr (pinned 0.168.0, import map), so a publish carries
+only our files.
 
-4. **Recorder (owner wants it; useful far beyond the warp).** A ring buffer of the last ~60 s:
-   inputs every tick plus a state keyframe every second, on a deterministic sim (fixed tick,
-   seeded random). Step back and forward a frame anywhere, scrub, and replay. Older than a
-   minute is dropped.
-5. **Screenshot button:** saves the frame as an image together with its frame number and the
-   active variants, where the agent can read it (see the work model).
+**Done in engine v1 (2026-12-20):**
+1. Workbench: deterministic 120 Hz sim with packed inputs; systems as modules with their own
+   build file (`dist/js/sys-<name>.js`); variant switchboard + panel (sky: galaxy band / seed
+   stars; warp camera: swing / cut; ship: seed); state kept across a republish via `claude.hot`.
+2. Title in the warp (void, Dutch angle, fluorescent light, a point behind) → warp out (pass,
+   flip, hold, open, loom, settle: 3.5 s) → training ground (seed flight model above a planet,
+   galaxy band, three nebulae, parallax star layers, dust) → Esc warps back in to the title.
+3. Frames: `sceneTick` shown top left with the phase name; `,` `.` step (hold scrubs, Shift ×10);
+   "Go to frame" in the panel; `#warpout-17` opens a frame paused (the page writes the hash on
+   pause). The timeline numbers are the `OUT` / `IN` tables in `src/systems/warp/timeline.ts`.
+4. Recorder: last 60 s, inputs + 1 s keyframes; seek, step, scrub slider, replay, take over.
+   `npm run test:sim` checks exact rebuilds (195 seeks).
+5. Screenshot (`C`): PNG with the frame written on it, to the clipboard; on claude.ai also to
+   assets + db doc `shots/<scene>-<frame>-<id>`. On pause and steps the page writes db doc
+   `state/current` (scene, frame, phase, tick, variants, a copyable `ref`).
 
-**Work model (the aim; owner: artifact or any private claude.ai page is fine, and it must
-work from a cloud session):** the game lives as a private claude.ai artifact built from files; the
-owner plays the current state there; the agent builds a module or a new variant and uploads only
-that file; the open page reloads with it and, through `claude.hot` (snapshot/ready), comes back
-where it was (frame, recorder, chosen variants), so the swap feels live. The owner refers to
-frames by number ("frame 17: ..."); the agent renders the same frame headless (deterministic
-replay) to see it. Checked against the artifacts server on 2026-12-20:
-- a new version reloads the open page; `claude.hot.snapshot` / `ready` carry state across it;
-  `localStorage` also survives a republish (good for the recorder buffer);
-- the `assets` capability lets the page upload a screenshot, the `db` capability store
-  `{frame, variants, note, asset id}`; the agent reads them with `db_list` / `db_get` and
-  `read_asset`. Saving does not notify the agent: the owner says so in chat, or comments on the
-  page (a comment wakes the chat);
-- the agent cannot watch the page live;
-- the build (Vite) must emit stable, unhashed file names per system, so one system can be
-  swapped by uploading one file.
+**How to work with the owner:** they say "warpout 240: ..." or paste a shot. Read
+`state/current` (`db_get`) to see where they are and `shots` (`db_list`, then `read_asset`) for
+saved shots. Render the same frame headless: `npm run build && npm run frame -- warpout 240`
+(PNG in `engine/out/`). Change, build, then republish only the changed files with
+`publish_files` (patch mode, `base_version` = last version). The open page reloads and comes
+back where it was.
+
+**Not done / next:** no sound (the warp should be anechoic, the drums come later); no gamepad
+test on real hardware; the ship is still the seed's primitives (the tips' ship shapes come
+later); title wording is a placeholder; costs of this session not yet recorded with
+`bench/count-cost.mjs`. After the warp is right: the triangle reticle and energy rules
+(`DESIGN.md` scope order 1).
 
 ## Rules
 
