@@ -27,7 +27,9 @@
 // in the same places: they pop out to the left and right like flares and come back by themselves.
 // Revision 7 (second design session): the baseline (sharper chine, panel seams, gimbal fix) is kept
 // as draftc-base.js. Here: a grille at the nose tip, winglets on the flap tips, the fuller nose,
-// and silhouette proposals (params under "Silhouette", all off by default; see `proposals`).
+// and silhouette proposals (params under "Silhouette": nacelle pods, fin and tail blades off by default).
+// Revision 8: the owner chose the interceptor (dart proportions, wings down) without the fin;
+// the proposal buttons are gone, their numbers stay as sliders.
 // Metres; x right, y up, nose to −z.
 
 import { helpers, turn, slide, stretch } from "./lib.js";
@@ -37,19 +39,19 @@ const DEG = Math.PI / 180;
 export const model = {
   name: "Starfighter: Draft C (owner's sketch)",
   units: "m",
-  note: "Revision 7: silhouette proposals as buttons (1 twin nacelles, 2 arrowhead, 3 shark fin, 4 wings down, 5 tail blades, 6 dart, and two picks that combine them; Current puts them back; their numbers are under Silhouette). Also: the nose tip set in as a grille, winglets with a forward spike on the flap tips (they fold with the flaps), the gun turntables down in the bay with long arms, the fuller nose you saved (curve 2.3, tip 3.2 m, window 5 m), panel seams and the sharper chine (the baseline, kept as its own model). Revision 6: the shield lance under the hull (Shield, Railgun, Lance in; it drops, slides forward and its mast telescopes far past the nose; the tip throws the shield, the coil bands glow as the railgun charges), and refinement proposals A–D as buttons (Current puts them back). Revision 5: the drives' flames (blue main drive, yellow thrusters; Drives: energy, afterburner), and the warp switchover in order: guns in, doors shut, flaps up, iris open. Boosting no longer changes the shape. Revision 4: sliding bay doors, radiators that glow with heat (Heat slider, Overdrive), six rockets on top with ready lights (Launch, Rockets ready), six drones underneath (Drones out). Revision 3: four guns in the corner bays (Battle: doors, then receivers on gimbals, then barrels; Barrel change). Revision 2: smooth nose that keeps its width, window following the body's edges, spoilers at the back, a real iris, slimmer body; thrusters and intakes move with the body. Mode buttons: battle, overdrive, warp, barrel change.",
+  note: "Revision 8: the interceptor (your choice from the silhouette proposals, without the fin): 30 m long, 11 m wide, the nose far ahead, bigger swept wings tilted 16° down. The other proposals stay as sliders under Silhouette (nacelle pods, arrowhead via Side block front, fin, tail blades). Revision 7: silhouette proposals as buttons (1 twin nacelles, 2 arrowhead, 3 shark fin, 4 wings down, 5 tail blades, 6 dart, and two picks that combine them; Current puts them back; their numbers are under Silhouette). Also: the nose tip set in as a grille, winglets with a forward spike on the flap tips (they fold with the flaps), the gun turntables down in the bay with long arms, the fuller nose you saved (curve 2.3, tip 3.2 m, window 5 m), panel seams and the sharper chine (the baseline, kept as its own model). Revision 6: the shield lance under the hull (Shield, Railgun, Lance in; it drops, slides forward and its mast telescopes far past the nose; the tip throws the shield, the coil bands glow as the railgun charges), and refinement proposals A–D as buttons (Current puts them back). Revision 5: the drives' flames (blue main drive, yellow thrusters; Drives: energy, afterburner), and the warp switchover in order: guns in, doors shut, flaps up, iris open. Boosting no longer changes the shape. Revision 4: sliding bay doors, radiators that glow with heat (Heat slider, Overdrive), six rockets on top with ready lights (Launch, Rockets ready), six drones underneath (Drones out). Revision 3: four guns in the corner bays (Battle: doors, then receivers on gimbals, then barrels; Barrel change). Revision 2: smooth nose that keeps its width, window following the body's edges, spoilers at the back, a real iris, slimmer body; thrusters and intakes move with the body. Mode buttons: battle, overdrive, warp, barrel change.",
   params: [
     // body (owner's values, then a bit slimmer)
-    { id: "len", label: "Length", group: "Body", min: 16, max: 50, step: 0.1, def: 24.2, unit: "m" },
-    { id: "bodyW", label: "Width (the whole body)", group: "Body", min: 8, max: 24, step: 0.1, def: 13.6, unit: "m" },
+    { id: "len", label: "Length", group: "Body", min: 16, max: 50, step: 0.1, def: 30, unit: "m" },
+    { id: "bodyW", label: "Width (the whole body)", group: "Body", min: 8, max: 24, step: 0.1, def: 11, unit: "m" },
     { id: "bodyH", label: "Height", group: "Body", min: 2, max: 7, step: 0.05, def: 3.8, unit: "m" },
     { id: "sideS", label: "Side edge height", group: "Body", min: 0.1, max: 5, step: 0.05, def: 0.95, unit: "m" },
     { id: "endC", label: "Corner slope (how far in the corners run)", group: "Body", min: 0.2, max: 6, step: 0.05, def: 2.3, unit: "m" },
     { id: "frontSlope", label: "Side block front slope", group: "Body", min: 0, max: 10, step: 0.05, def: 1.6, unit: "m" },
     { id: "frontNarrow", label: "Side block front: narrower by (of the slope)", group: "Body", min: 0, max: 1, step: 0.01, def: 0.4 },
     // nose and cockpit
-    { id: "noseOut", label: "Nose ahead of the side blocks", group: "Nose and cockpit", min: 0, max: 18, step: 0.1, def: 8.7, unit: "m" },
-    { id: "noseW", label: "Nose tip width", group: "Nose and cockpit", min: 0.6, max: 7, step: 0.05, def: 3.2, unit: "m" },
+    { id: "noseOut", label: "Nose ahead of the side blocks", group: "Nose and cockpit", min: 0, max: 18, step: 0.1, def: 12, unit: "m" },
+    { id: "noseW", label: "Nose tip width", group: "Nose and cockpit", min: 0.6, max: 7, step: 0.05, def: 1.9, unit: "m" },
     { id: "noseH", label: "Nose tip height", group: "Nose and cockpit", min: 0.3, max: 3, step: 0.05, def: 1.0, unit: "m" },
     { id: "noseY", label: "Nose tip up / down", group: "Nose and cockpit", min: -1.5, max: 1, step: 0.05, def: -0.4, unit: "m" },
     { id: "noseCurve", label: "Nose curve: straight ↔ full", group: "Nose and cockpit", min: 1, max: 3, step: 0.05, def: 2.3 },
@@ -57,7 +59,7 @@ export const model = {
     { id: "humpH", label: "Centre ridge above the body", group: "Nose and cockpit", min: 0, max: 1.6, step: 0.05, def: 0.55, unit: "m" },
     { id: "spineW", label: "Centre ridge width at the back", group: "Nose and cockpit", min: 0.6, max: 12, step: 0.05, def: 2.6, unit: "m" },
     { id: "keelH", label: "Keel below the body", group: "Nose and cockpit", min: 0, max: 1.2, step: 0.05, def: 0.45, unit: "m" },
-    { id: "canZ", label: "Cockpit: where the nose reaches full height (back from the tip)", group: "Nose and cockpit", min: 1, max: 18, step: 0.1, def: 5.5, unit: "m" },
+    { id: "canZ", label: "Cockpit: where the nose reaches full height (back from the tip)", group: "Nose and cockpit", min: 1, max: 18, step: 0.1, def: 7.5, unit: "m" },
     { id: "canLen", label: "Window length", group: "Nose and cockpit", min: 1, max: 9, step: 0.05, def: 5, unit: "m" },
     { id: "canIn", label: "Window: frame width at the edges", group: "Nose and cockpit", min: 0, max: 1, step: 0.01, def: 0.12, unit: "m" },
     { id: "grille", label: "Nose tip set in (a grille, like the back): depth", group: "Nose and cockpit", min: 0, max: 1.2, step: 0.01, def: 0.45, unit: "m" },
@@ -105,11 +107,11 @@ export const model = {
     // wings
     { id: "stubLen", label: "Stub wing length (always there)", group: "Side wings", min: 0.3, max: 5, step: 0.05, def: 1.4, unit: "m" },
     { id: "stubT", label: "Stub thickness", group: "Side wings", min: 0.3, max: 2, step: 0.01, def: 0.8, unit: "m" },
-    { id: "wingSpan", label: "Flap length", group: "Side wings", min: 1, max: 10, step: 0.05, def: 5, unit: "m" },
+    { id: "wingSpan", label: "Flap length", group: "Side wings", min: 1, max: 10, step: 0.05, def: 6, unit: "m" },
     { id: "wingT", label: "Flap thickness", group: "Side wings", min: 0.08, max: 0.6, step: 0.01, def: 0.22, unit: "m" },
-    { id: "wingChord", label: "Wing root length", group: "Side wings", min: 3, max: 20, step: 0.1, def: 9, unit: "m" },
+    { id: "wingChord", label: "Wing root length", group: "Side wings", min: 3, max: 20, step: 0.1, def: 10.5, unit: "m" },
     { id: "wingTip", label: "Wing tip length (of the root)", group: "Side wings", min: 0.2, max: 1, step: 0.01, def: 0.55 },
-    { id: "wingSweep", label: "Wing sweep", group: "Side wings", min: -3, max: 10, step: 0.05, def: 3, unit: "m" },
+    { id: "wingSweep", label: "Wing sweep", group: "Side wings", min: -3, max: 10, step: 0.05, def: 5, unit: "m" },
     { id: "wingBack", label: "Wing: distance from the back", group: "Side wings", min: 0, max: 16, step: 0.1, def: 1.8, unit: "m" },
     { id: "wlH", label: "Winglets: height (0 = none)", group: "Side wings", min: 0, max: 4, step: 0.05, def: 1.3, unit: "m" },
     { id: "wlSpike", label: "Winglets: spike ahead of the wing", group: "Side wings", min: 0, max: 4, step: 0.05, def: 1.2, unit: "m" },
@@ -121,12 +123,12 @@ export const model = {
     { id: "flare", label: "Back rim flares out by", group: "Refinements", min: 0, max: 0.8, step: 0.01, def: 0, unit: "m" },
     { id: "flareRun", label: "Rim flare: starts ahead of the back", group: "Refinements", min: 0.4, max: 4, step: 0.05, def: 1.4, unit: "m" },
     { id: "seams", label: "Panel seams (0 off · 1 on)", group: "Refinements", min: 0, max: 1, step: 1, def: 1 },
-    // silhouette proposals: each is off at 0; the proposal buttons set them
+    // silhouette: from the proposals of rev 7 (the wings-down tilt is in use; the rest are off at 0)
     { id: "nacGap", label: "Nacelles: open gap between fuselage and pods (0 = one body)", group: "Silhouette", min: 0, max: 2.5, step: 0.05, def: 0, unit: "m" },
     { id: "nacWeb", label: "Nacelles: pylon thickness", group: "Silhouette", min: 0.2, max: 2, step: 0.05, def: 0.5, unit: "m" },
     { id: "dorsal", label: "Dorsal fin height (0 = none)", group: "Silhouette", min: 0, max: 4, step: 0.05, def: 0, unit: "m" },
     { id: "dorsalRun", label: "Dorsal fin: starts behind the window", group: "Silhouette", min: 0, max: 10, step: 0.1, def: 1.5, unit: "m" },
-    { id: "wingDih", label: "Wings tilt: tips down ↔ up", group: "Silhouette", min: -35, max: 35, step: 1, def: 0, unit: "°" },
+    { id: "wingDih", label: "Wings tilt: tips down ↔ up", group: "Silhouette", min: -35, max: 35, step: 1, def: -16, unit: "°" },
     { id: "tailOut", label: "Tail blades: reach behind the back (0 = none)", group: "Silhouette", min: 0, max: 7, step: 0.05, def: 0, unit: "m" },
     { id: "tailW", label: "Tail blades: width at the root", group: "Silhouette", min: 0.6, max: 3, step: 0.05, def: 1.6, unit: "m" },
   ],
@@ -148,18 +150,6 @@ export const model = {
     { id: "energy", label: "Drives: energy (below 1/3 the small thrusters go out; the game opens the iris with it)", def: 0.6 },
     { id: "boost", label: "Drives: afterburner (boost)", def: 0 },
   ],
-  /** Silhouette proposals (round 2): bold changes to the shape, each a few numbers. "Current" puts them back. */
-  proposals: [
-    { id: "nacelles", label: "1 · Twin nacelles", note: "the side blocks come off the body as two pods of their own (closed octagon tubes, their own intake and set-in back with a column of thrusters), open air between them and the fuselage, joined by one swept pylon each; a little wider so the pods keep their size. From above two gaps, from behind three engines", values: { nacGap: 1.4, nacWeb: 0.4, bodyW: 16, fusW: 6, endC: 1.5, smallR: 0.34, smallGap: 0.95, wingSpan: 4.4 } },
-    { id: "arrow", label: "2 · Arrowhead", note: "the side blocks' fronts sweep back over 7 m: from above the rectangle becomes an arrow that continues the nose's taper", values: { frontSlope: 7, frontNarrow: 0.6 } },
-    { id: "fin", label: "3 · Shark fin", note: "one tall swept fin on the spine, raked back over the top spoiler: the side view gets a signature, from behind it is a cross with the flaps", values: { dorsal: 2.4, dorsalRun: 1.5 } },
-    { id: "gull", label: "4 · Wings down", note: "the wings tilt 20° down from the root: from the front and back an M, a hunting stance; the flaps still fold upright for the warp", values: { wingDih: -20 } },
-    { id: "tail", label: "5 · Tail blades", note: "the side edges run on 5 m past the back as two splayed blades; the flames burn between them: from above a fork, a tail you remember", values: { tailOut: 5, tailW: 2.2 } },
-    { id: "dart", label: "6 · Dart", note: "new proportions: longer (30 m), narrower (11 m), the nose far ahead, bigger swept wings: a needle, closer to an interceptor", values: { len: 30, bodyW: 11, noseOut: 12, noseW: 1.9, canZ: 7.5, wingChord: 10.5, wingSweep: 5, wingSpan: 6 } },
-    { id: "pick", label: "★ Pick: arrow + pods", note: "my pick, 1 + 2 + 4 + 5 together: an arrowhead of two pods round the fuselage, wings down, tail blades. From above a trident, from behind three engines and an M", values: { nacGap: 1.4, nacWeb: 0.4, bodyW: 16, fusW: 6, endC: 1.5, smallR: 0.34, smallGap: 0.95, wingSpan: 4.4, frontSlope: 5.5, frontNarrow: 0.55, wingDih: -14, tailOut: 4, tailW: 1.8 } },
-    { id: "interceptor", label: "★ Pick: interceptor", note: "the second pick, 6 + 3 + 4: the dart with a shark fin and wings down; lean and fast, one big readable side view", values: { len: 30, bodyW: 11, noseOut: 12, noseW: 1.9, canZ: 7.5, wingChord: 10.5, wingSweep: 5, wingSpan: 6, dorsal: 1.8, wingDih: -16 } },
-  ],
-
   /** The game's modes. `steps` play one after another. */
   modes: [
     { id: "battle", label: "Battle", steps: [{ wings: 0, iris: 0, doors: 1 }, { guns: 1 }, { barrel: 1 }] },
@@ -840,9 +830,3 @@ export const model = {
     return { parts, sketches, exhausts };
   },
 };
-
-// "Current" sets every number a proposal touches back to its default
-{
-  const keys = [...new Set(model.proposals.flatMap((q) => Object.keys(q.values)))];
-  model.proposals.unshift({ id: "current", label: "Current", note: "the design as it is", values: Object.fromEntries(keys.map((k) => [k, model.params.find((x) => x.id === k).def])) });
-}

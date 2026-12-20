@@ -444,3 +444,7 @@ dictated; a name the speech-to-text garbled is written here as meant.)
   back (a column of three thrusters), open air to the fuselage, one swept pylon each. Their outer
   faces stay where the side blocks were, so bays, rockets, drones and wings are unchanged.
 - Waiting for the owner's choice; the game flies Draft C with no proposal on.
+- Owner's choice (end of the ship design session): the interceptor without the fin ("why
+  have that?"); the arrow + pods pick was "way too busy". Draft C rev 8 has the dart's proportions
+  and wings 16° down; the proposal buttons are gone, their numbers stay as sliders. "We can always
+  change it later." Session cost: HANDOVER.md, "Cost of the ship design session".

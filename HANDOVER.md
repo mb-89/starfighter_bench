@@ -1,6 +1,6 @@
 # Handover: starfighter_bench
 
-For the next agent (or person) who works on the benchmark. Last updated 2026-12-20 (engine session 2: the garage and ship draft A).
+For the next agent (or person) who works on the benchmark. Last updated 2026-12-20 (end of the ship design session: Draft C rev 8, the interceptor).
 
 ## State
 
@@ -311,4 +311,32 @@ is generated from the params' defaults at the end of draftc.js. `draftc-base.js`
 baseline. The render tool has `top`, `side` and `back` cameras for silhouette checks
 (`node tools/render.mjs draftc "3d@:top" "3d@:side" "3d@:back" --p=…`). Before bumping a model's
 rev, copy the owner's saved values (db `work/<model>`) into the file.
+
+## Cost of the ship design session (2026-12-20, 12:31–16:16 UTC)
+
+The same cloud session continued after the engine and warp design session (costed above,
+$35.61). Counted with `node bench/count-cost.mjs <transcript> --since … --until …` at list
+prices (`bench/prices.json`), Opus 5.5, no sub-agents. The parts are split at the commit times.
+Not counted: the requests that compacted the context (they leave no usage line), and this
+closing turn, so the real total is a little higher.
+
+| Part | Time (UTC) | API calls | Output tokens | Cost |
+| --- | --- | ---: | ---: | ---: |
+| Garage, ship draft A, title camera, CAD workbench (replicad) as its own artifact | 12:31–13:42 | 207 | 279k | $19.67 |
+| Drafts B and C (owner's sketch), revisions 1–4: iris, guns on gimbals, doors, radiators, rockets, drones; the game flies the latest ship | 13:42–15:10 | 162 | 216k | $15.36 |
+| Drive flames and trails, warp switchover (fold up before, unfold after), title distance | 15:10–15:27 | 68 | 65k | $5.27 |
+| Shield lance, refinement proposals A–D, baseline (A + C), gimbal fix | 15:27–15:55 | 57 | 81k | $5.99 |
+| Silhouette research and proposals, real nacelle pods, the interceptor chosen | 15:55–16:16 | 72 | 73k | $6.17 |
+| **Whole ship design session** | 12:31–16:16 (220 min) | 563 | 711k | **$52.21** |
+
+(The parts add up to a little more than the whole because a call at a boundary falls in both
+windows.) Cost by kind: cache reads $26.93, output $14.21, cache writes $11.06. The drives and
+warp switchover row ($5.27) is engine and warp work done during the ship session. With it the
+engine and warp work comes to about $40.9, and the ship design alone to about $46.9.
+Both design sessions together (engine and warp, then ship): **about $87.8**.
+
+The result: Draft C rev 8, "the interceptor" (owner's choice from the silhouette proposals,
+without the fin). It is 30 m long and 11 m wide, the nose sits far ahead, and the bigger swept
+wings tilt 16° down. Behind it are the owner's sketch, revisions 1–7, the lance, the grille and
+the winglets. The baseline before the silhouette round is kept as `draftc-base.js`.
 
