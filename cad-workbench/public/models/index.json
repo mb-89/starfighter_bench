@@ -1,5 +1,22 @@
 [
-  { "file": "draftb", "name": "Starfighter: Draft B", "rev": 2 },
-  { "file": "drafta", "name": "Starfighter: Draft A", "rev": 1 },
-  { "file": "bracket", "name": "Sample: angle bracket", "rev": 1 }
+  {
+    "file": "draftc",
+    "name": "Starfighter: Draft C (your sketch)",
+    "rev": 1
+  },
+  {
+    "file": "draftb",
+    "name": "Starfighter: Draft B",
+    "rev": 2
+  },
+  {
+    "file": "drafta",
+    "name": "Starfighter: Draft A",
+    "rev": 1
+  },
+  {
+    "file": "bracket",
+    "name": "Sample: angle bracket",
+    "rev": 1
+  }
 ]

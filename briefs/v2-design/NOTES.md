@@ -332,3 +332,12 @@ dictated; a name the speech-to-text garbled is written here as meant.)
 - Guns dropped for now. Later: they sit inside the hull and come out.
 - Wings: a stub wing that is always there; flaps hinge on its tip. Battle: flaps fold out flat → a longer wing. Out of battle: the upper flap folds up, the lower flap folds down (speed configuration).
 - The owner had not seen Draft B: the page reopened Draft A (its saved state counted every model as seen). Models now carry a `rev` in models/index.json; a higher rev opens that model once.
+
+### Draft C, from the owner's pencil sketch (owner-sketch-draft-c.png)
+- Draft B was too boxy and too busy. The owner draws the shape; we build from the drawings.
+- Shorter (30 m), wide flat body with a long-octagon section; blunt nose, not pointy; cockpit worked into the shape (window in the rising front of the centre body, small fin on top).
+- The back is set in, with a rim around it. Calm and symmetrical: one oval main drive, three small thrusters in a triangle on each side. Bump on top (centre ridge), keel tab below.
+- Round intakes in the side blocks' fronts (the circles in the front view).
+- Stub wing on each side point, flaps on its tip (as in rev 2 of B).
+- Main drive: petals hinged on its edge fold into the bore (closed / half / open by mode).
+- The owner will play with the sliders next.
