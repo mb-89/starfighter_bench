@@ -35,15 +35,15 @@ let selected: string | null = null;
 let log: Entry[] = [];
 const cache = new Map();
 let building = false, again = false, buildTimer = 0;
-let seenModels: string[] = [];
+let seenRevs: Record<string, number> = {};
 
 boot(async (hot: any) => {
-  // reopen the model from last time, unless a new model was added since: then show that
-  const list: { file: string }[] = await fetch("./models/index.json").then((r) => r.json()).catch(() => []);
-  const seen: string[] = hot?.seen ?? list.map((m) => m.file);
-  const fresh = list.find((m) => !seen.includes(m.file));
+  // reopen the model from last time, unless a model is new or got a new revision since: then show that (once)
+  const list: { file: string; rev?: number }[] = await fetch("./models/index.json").then((r) => r.json()).catch(() => []);
+  const had: Record<string, number> = hot?.revs ?? {};
+  const fresh = list.find((m) => (m.rev ?? 1) > (had[m.file] ?? 0));
   if (!q.get("model")) file = fresh?.file ?? hot?.model ?? list[0]?.file ?? file;
-  seenModels = list.map((m) => m.file);
+  seenRevs = Object.fromEntries(list.map((m) => [m.file, m.rev ?? 1]));
   layout();
   viewer = createViewer($("#view"), {
     hover(id, x, y) {
@@ -74,7 +74,7 @@ boot(async (hot: any) => {
   if (hot?.camera) viewer.setCamera(hot.camera);
   if (hot?.selected) { selected = hot.selected; viewer.select(selected); panelSelected(); }
   if (q.get("ui") === "0") document.body.classList.add("bare");
-  keepState(() => ({ model: file, values, view: viewer.view, camera: viewer.camera(), selected, seen: seenModels }));
+  keepState(() => ({ model: file, values, view: viewer.view, camera: viewer.camera(), selected, revs: seenRevs }));
   (window as any).__wb = api;
   api.ready = true;
 });

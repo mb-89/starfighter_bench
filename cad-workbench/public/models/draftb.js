@@ -1,17 +1,16 @@
-// draftb.js — the Starfighter ship, Draft B (owner's direction, 2026-12-20).
+// draftb.js — the Starfighter ship, Draft B (owner's direction, 2026-12-20), revision 2.
 //
 // We see the ship's back most of the time, so the back carries the detail:
-//   - a thick, wide rear block, straight from the tail to just behind the cockpit,
-//     then the hull narrows to the nose;
-//   - many small thrusters on the rear face, left and right (always lit in play);
-//   - the main thruster in the middle is an iris: closed in battle, half open at
-//     high speed, fully open in warp;
-//   - two boosters on the rear deck, and between them a centre structure ending
-//     in a short tail, on the top and (mirrored) on the bottom;
-//   - no engine pods: on each side a wing made of two halves. In battle it is one
-//     wing; at high speed and in warp the upper half flips up and the lower half
-//     flips down, the same height each way.
-// Guns sit on the hull's shoulders for now (next topic with the owner).
+//   - a wide, flat rear block, straight from the tail to just behind the cockpit,
+//     then the hull narrows to the nose (revision 2: lower, less bulky);
+//   - ONE main drive in the middle, an iris: closed in battle, half open at high
+//     speed, fully open in warp (revision 2: the two deck boosters are gone);
+//   - many small thrusters on the rear face, left and right of it (always lit in play);
+//   - a centre structure ending in a short tail, on the top and (mirrored) on the bottom;
+//   - on each side a stub wing that is always there; flaps hang on its tip. In battle
+//     the flaps fold out flat: a longer wing. Out of battle the upper flap folds up and
+//     the lower flap folds down: the speed configuration.
+// No guns yet: they will sit inside the hull and come out (after the shape is right).
 // Form language from an F-Zero machine's back, our own design. Metres; nose to −z.
 
 import { helpers, turn } from "./lib.js";
@@ -22,17 +21,17 @@ const LEN = 46;
 export const model = {
   name: "Starfighter: Draft B",
   units: "m",
-  note: "46 m long. Mode buttons: battle (wings out, iris closed), high speed (wings split, iris half open), warp (iris fully open).",
+  note: "Revision 2: one main drive, lower back, stub wings with flaps, no guns. 46 m long. Mode buttons: battle (flaps out: long wing, iris closed), high speed (flaps up and down, iris half open), warp (iris fully open).",
   params: [
     // hull
     { id: "noseLen", label: "Nose length", group: "Hull", min: 5, max: 22, step: 0.1, def: 12, unit: "m" },
     { id: "noseW", label: "Nose tip width", group: "Hull", min: 0.4, max: 4, step: 0.05, def: 1.4, unit: "m" },
     { id: "noseDrop", label: "Nose tip height", group: "Hull", min: -2.5, max: 1.5, step: 0.05, def: -0.9, unit: "m" },
     { id: "frontW", label: "Width at the cockpit", group: "Hull", min: 4, max: 16, step: 0.1, def: 9.4, unit: "m" },
-    { id: "frontH", label: "Height at the cockpit", group: "Hull", min: 1.5, max: 7, step: 0.05, def: 3.2, unit: "m" },
+    { id: "frontH", label: "Height at the cockpit", group: "Hull", min: 1.5, max: 7, step: 0.05, def: 2.6, unit: "m" },
     { id: "wideZ", label: "Wide part starts (− forward)", group: "Hull", min: -12, max: 12, step: 0.1, def: -2, unit: "m" },
     { id: "rearW", label: "Back width", group: "Hull", min: 6, max: 20, step: 0.1, def: 12.4, unit: "m" },
-    { id: "rearH", label: "Back height", group: "Hull", min: 2.5, max: 9, step: 0.05, def: 4.8, unit: "m" },
+    { id: "rearH", label: "Back height", group: "Hull", min: 2, max: 9, step: 0.05, def: 3.6, unit: "m" },
     { id: "topK", label: "Top narrower than bottom", group: "Hull", min: 0.5, max: 1, step: 0.01, def: 0.86 },
     { id: "cham", label: "Chamfer", group: "Hull", min: 0.08, max: 1.2, step: 0.01, def: 0.45, unit: "m" },
     { id: "vents", label: "Flank vents", group: "Hull", min: 0, max: 10, step: 1, def: 5 },
@@ -43,40 +42,28 @@ export const model = {
     { id: "canH", label: "Canopy height", group: "Cockpit", min: 0.4, max: 3, step: 0.05, def: 0.95, unit: "m" },
     // the back
     { id: "thrR", label: "Iris size (main thruster)", group: "Back", min: 0.6, max: 3, step: 0.05, def: 1.7, unit: "m" },
-    { id: "irisN", label: "Iris blades", group: "Back", min: 5, max: 16, step: 1, def: 9 },
-    { id: "smallR", label: "Small thruster size", group: "Back", min: 0.15, max: 0.8, step: 0.01, def: 0.36, unit: "m" },
-    { id: "smallCols", label: "Small thrusters across (each side)", group: "Back", min: 1, max: 6, step: 1, def: 3 },
-    { id: "smallRows", label: "Small thrusters rows", group: "Back", min: 1, max: 4, step: 1, def: 2 },
-    { id: "topX", label: "Deck boosters out from centre", group: "Back", min: 1.5, max: 8, step: 0.05, def: 3.5, unit: "m" },
-    { id: "topLen", label: "Deck booster length", group: "Back", min: 3, max: 18, step: 0.1, def: 9, unit: "m" },
-    { id: "topW", label: "Deck booster width", group: "Back", min: 0.8, max: 4, step: 0.05, def: 2.3, unit: "m" },
-    { id: "topH", label: "Deck booster height", group: "Back", min: 0.6, max: 3, step: 0.05, def: 1.4, unit: "m" },
-    { id: "tailH", label: "Centre tail height (top and bottom)", group: "Back", min: 0, max: 5, step: 0.05, def: 1.6, unit: "m" },
+    { id: "irisN", label: "Iris blades", group: "Back", min: 10, max: 18, step: 1, def: 12 },
+    { id: "smallR", label: "Small thruster size", group: "Back", min: 0.15, max: 0.8, step: 0.01, def: 0.26, unit: "m" },
+    { id: "smallCols", label: "Small thrusters across (each side)", group: "Back", min: 1, max: 8, step: 1, def: 5 },
+    { id: "smallRows", label: "Small thrusters rows", group: "Back", min: 1, max: 4, step: 1, def: 3 },
+    { id: "tailH", label: "Centre tail height (top and bottom)", group: "Back", min: 0, max: 4, step: 0.05, def: 1.0, unit: "m" },
     { id: "tailLen", label: "Centre structure length", group: "Back", min: 2, max: 16, step: 0.1, def: 8, unit: "m" },
     // wings
-    { id: "wingSpan", label: "Wing span (each side)", group: "Side wings", min: 2, max: 12, step: 0.05, def: 6.2, unit: "m" },
+    { id: "wingStub", label: "Stub wing length (always there)", group: "Side wings", min: 0.6, max: 6, step: 0.05, def: 2.2, unit: "m" },
+    { id: "wingSpan", label: "Flap length", group: "Side wings", min: 1, max: 9, step: 0.05, def: 3.6, unit: "m" },
     { id: "wingChord", label: "Wing root length", group: "Side wings", min: 3, max: 20, step: 0.1, def: 10, unit: "m" },
     { id: "wingTip", label: "Wing tip length (of the root)", group: "Side wings", min: 0.2, max: 1, step: 0.01, def: 0.55 },
     { id: "wingSweep", label: "Wing sweep", group: "Side wings", min: -3, max: 10, step: 0.05, def: 3.2, unit: "m" },
     { id: "wingZ", label: "Wing position (− forward)", group: "Side wings", min: -6, max: 18, step: 0.1, def: 13, unit: "m" },
     { id: "wingY", label: "Wing height on the flank", group: "Side wings", min: -2, max: 2, step: 0.05, def: 0, unit: "m" },
-    { id: "wingT", label: "Wing half thickness", group: "Side wings", min: 0.1, max: 1, step: 0.01, def: 0.3, unit: "m" },
-    // guns
-    { id: "gunLen", label: "Barrel length", group: "Guns (for now)", min: 3, max: 24, step: 0.1, def: 13, unit: "m" },
-    { id: "gunBore", label: "Barrel size", group: "Guns (for now)", min: 0.15, max: 1.2, step: 0.01, def: 0.42, unit: "m" },
-    { id: "gunBox", label: "Housing size", group: "Guns (for now)", min: 0.6, max: 3.5, step: 0.05, def: 1.6, unit: "m" },
-    { id: "gunZ", label: "Mount fore / aft", group: "Guns (for now)", min: -10, max: 12, step: 0.1, def: 0, unit: "m" },
-    { id: "gunX", label: "Mount out from centre", group: "Guns (for now)", min: 1, max: 9, step: 0.05, def: 4.4, unit: "m" },
-    { id: "gunFins", label: "Heat-sink fins", group: "Guns (for now)", min: 0, max: 14, step: 1, def: 6 },
-    { id: "gunAmmo", label: "Ammo box size", group: "Guns (for now)", min: 0, max: 3.5, step: 0.05, def: 1.6, unit: "m" },
+    { id: "wingT", label: "Flap thickness (the stub is two flaps thick)", group: "Side wings", min: 0.1, max: 1, step: 0.01, def: 0.26, unit: "m" },
     // look
     { id: "tone", label: "Hull paint lightness", group: "Paint", min: 0.1, max: 1, step: 0.01, def: 0.72 },
     { id: "hue", label: "Stripe colour (hue)", group: "Paint", min: 0, max: 360, step: 1, def: 14, unit: "°" },
   ],
   poses: [
-    { id: "wings", label: "Side wings: wing ↔ split", def: 0 },
-    { id: "iris", label: "Main thruster iris: closed ↔ open", def: 0 },
-    { id: "guns", label: "Guns: stowed ↔ deployed", def: 1 },
+    { id: "wings", label: "Wing flaps: out (battle) ↔ up and down (speed)", def: 0 },
+    { id: "iris", label: "Main drive iris: closed ↔ open", def: 0 },
   ],
   /** The game's modes, as poses. */
   modes: [
@@ -125,7 +112,7 @@ export const model = {
     };
     const hullTop = (z) => { const s = at(z); return { y: s[1] + s[3], w: s[2] * topK }; };
     const deckY = Y + rh, keelY = Y - rh;
-    const R0 = Math.min(p.thrR, rh * 0.78); // iris radius: fits the back
+    const R0 = Math.min(p.thrR, (rh - 0.15) / 1.45); // iris radius: the open blades (out to 1.45·R0) stay inside the back
     const sideAt = (y) => rw - (rw - rw * topK) * ((y - keelY) / (2 * rh)); // half-width of the back at height y
 
     const HULL = ["noseLen", "noseW", "noseDrop", "frontW", "frontH", "wideZ", "rearW", "rearH", "topK", "cham", "canZ", "canLen"];
@@ -134,9 +121,10 @@ export const model = {
     // the hull, with everything cut into it: flank vents, the iris chamber, the small thrusters' bores
     const smallSpots = () => {
       const r = p.smallR, out = [];
-      const x0 = R0 * 1.45 + r * 1.3, rows = Math.round(p.smallRows), cols = Math.round(p.smallCols);
+      const x0 = R0 * 1.4 + r * 1.6, rows = Math.round(p.smallRows), cols = Math.round(p.smallCols);
       for (let j = 0; j < rows; j++) {
-        const y = keelY + rh * 0.42 + j * r * 2.7;
+        const y = irisY + (j - (rows - 1) / 2) * r * 2.6;
+        if (y - r < keelY + cham || y + r > deckY - cham) continue;
         const x1 = sideAt(y) - cham - r * 1.5;
         if (x1 < x0) continue;
         for (let i = 0; i < cols; i++) {
@@ -147,7 +135,7 @@ export const model = {
       }
       return out;
     };
-    const irisY = Y - rh * 0.08;
+    const irisY = Y;
     const hullPieces = () => {
       let body = loft(secs.map((s) => ring(s)));
       const cuts = [], pieces = [];
@@ -162,7 +150,7 @@ export const model = {
       // iris: a lip hole in the back, a wider chamber behind it (the blades hide there), a deep glowing bore
       // (one solid: overlapping tools in one compound cut do not cut reliably)
       const irisCut = along(ngon(16, R0, 0, irisY), zT - 0.5, zT + 0.2)
-        .fuse(along(ngon(16, R0 * 1.85, 0, irisY), zT - 0.95, zT - 0.45))
+        .fuse(along(ngon(16, Math.min(R0 * 1.5, rh - 0.1), 0, irisY), zT - 0.95, zT - 0.45))
         .fuse(along(ngon(16, R0 * 0.98, 0, irisY), zT - 2.4, zT - 0.9));
       pieces.push({ shape: along(ngon(16, R0, 0, irisY), zT - 2.4, zT - 2.3), finish: "glow" });
       // small thrusters: bores in the back
@@ -213,11 +201,11 @@ export const model = {
         ...[0, 1, 2, 3].map((k) => box(0.3, 0.3, 0.7, Math.cos(k * Math.PI / 2 + Math.PI / 4) * R0 * 1.33, irisY + Math.sin(k * Math.PI / 2 + Math.PI / 4) * R0 * 1.33, zT + 0.25))],
     });
     // iris blades: closed they cover the hole; each turns about a pin near the rim and tucks into the chamber
-    const N = Math.round(p.irisN), Rp = R0 * 1.12, open = 80 * DEG;
+    const N = Math.round(p.irisN), Rp = R0, open = 75 * DEG;
     for (let k = 0; k < N; k++) {
-      const a0 = (k / N) * 2 * Math.PI, a1 = ((k + 1.25) / N) * 2 * Math.PI;
+      const a0 = (k / N) * 2 * Math.PI, a1 = ((k + 1.05) / N) * 2 * Math.PI;
       const pin = [Math.cos(a1) * Rp, irisY + Math.sin(a1) * Rp];
-      const zb = zT - 0.78 + k * 0.012; // shingled, so they do not fight
+      const zb = zT - 0.8 + k * 0.01; // shingled, so they do not fight
       parts.push({
         id: `iris.${k}`, label: "Iris blade", finish: "metal", uses: [...HULL, "thrR", "irisN"], params: ["thrR", "irisN"],
         make: () => [H.poly([[Math.cos(a0) * 0.12, irisY + Math.sin(a0) * 0.12], [Math.cos(a0) * Rp, irisY + Math.sin(a0) * Rp], [Math.cos((a0 + a1) / 2) * Rp * 1.04, irisY + Math.sin((a0 + a1) / 2) * Rp * 1.04], pin]).sketchOnPlane("XY", zb).extrude(0.08)],
@@ -225,24 +213,7 @@ export const model = {
       });
     }
 
-    // ── deck boosters and the centre structure (top, and mirrored below) ──
-    const tz0 = zT - p.topLen, tw = p.topW / 2, th = p.topH / 2;
-    for (const sg of [-1, 1]) {
-      const S = sg < 0 ? "L" : "R";
-      parts.push({
-        id: `booster.${S}`, label: `Deck booster (${sg < 0 ? "left" : "right"})`, uses: [...HULL, "topX", "topLen", "topW", "topH"],
-        params: ["topX", "topLen", "topW", "topH"],
-        drag: { x: { id: "topX", k: sg }, z: { id: "topLen", k: -1 } },
-        make: () => {
-          const x = sg * p.topX, y = deckY + th - 0.15;
-          const sec = (k) => section(tw * 0.8 * k, tw * k, th * k, Math.min(0.25, th * 0.4), y, x);
-          let b = loft([{ z: tz0, pts: sec(0.55) }, { z: tz0 + p.topLen * 0.3, pts: sec(1) }, { z: zT + 0.5, pts: sec(1) }]);
-          b = b.cut(along(sec(0.72), zT - 0.9, zT + 0.7));
-          return [{ shape: b, finish: "paint" }, { shape: along(sec(0.72), zT - 0.9, zT - 0.8), finish: "glow" },
-            { shape: chamfer(along(sec(1.06).map(([u, v]) => [u, v]), zT + 0.2, zT + 0.55).cut(along(sec(0.74), zT, zT + 0.8)), 0.04), finish: "metal" }];
-        },
-      });
-    }
+    // ── the centre structure, on the top and (mirrored) on the bottom ──
     for (const up of [1, -1]) {
       const yb = up > 0 ? deckY : keelY; // where it sits
       parts.push({
@@ -250,7 +221,7 @@ export const model = {
         uses: [...HULL, "tailH", "tailLen"], params: ["tailH", "tailLen"],
         drag: { y: { id: "tailH", k: up }, z: { id: "tailLen", k: -1 } },
         make: () => {
-          const z0 = zT - p.tailLen, hh = 0.45;
+          const z0 = zT - p.tailLen, hh = 0.32;
           const block = loft([
             { z: z0, pts: section(0.45, 0.6, hh * 0.6, 0.12, yb + up * hh * 0.5) },
             { z: z0 + p.tailLen * 0.35, pts: section(0.8, 1.05, hh, 0.15, yb + up * hh * 0.85) },
@@ -269,35 +240,56 @@ export const model = {
     }
     sketches.push({
       id: "tail", label: "Centre tail", view: "side", at: -rw - 2, closed: true,
-      pts: [[zT - p.tailLen * 0.55, deckY + 0.72], [zT + 0.4, deckY + 0.72], [zT + 0.9, deckY + 0.72 + p.tailH], [zT - p.tailLen * 0.2, deckY + 0.72 + p.tailH]],
+      pts: [[zT - p.tailLen * 0.55, deckY + 0.512], [zT + 0.4, deckY + 0.512], [zT + 0.9, deckY + 0.512 + p.tailH], [zT - p.tailLen * 0.2, deckY + 0.512 + p.tailH]],
       handles: [{ i: 2, v: { id: "tailH", k: 1 } }, { i: 0, u: { id: "tailLen", k: -1 / 0.55 } }],
     });
 
-    // ── side wings: two halves; split, the upper flips up and the lower down ──
+    // ── side wings: a stub that is always there, and two flaps hinged on its tip ──
+    // battle: the flaps lie flat, stacked, and make the wing longer;
+    // speed: the upper flap folds up, the lower flap folds down, the same height each way.
     const wy = Y + p.wingY, wx = sideAt(wy) - 0.12; // root on the flank
-    const span = p.wingSpan, c0 = p.wingZ - p.wingChord / 2, tipC = p.wingChord * p.wingTip;
-    const WING = [...HULL, "wingSpan", "wingChord", "wingTip", "wingSweep", "wingZ", "wingY", "wingT"];
+    const t = p.wingT, S = p.wingStub + p.wingSpan, c0 = p.wingZ - p.wingChord / 2;
+    const le = (d) => c0 + (p.wingSweep * d) / S; // leading edge, d out from the root
+    const chord = (d) => p.wingChord * (1 + (p.wingTip - 1) * (d / S)); // chord
+    const xh = wx + p.wingStub; // the hinge line
+    const WING = [...HULL, "wingStub", "wingSpan", "wingChord", "wingTip", "wingSweep", "wingZ", "wingY", "wingT"];
+    const WP = ["wingStub", "wingSpan", "wingChord", "wingTip", "wingSweep", "wingZ", "wingY", "wingT"];
     for (const sg of [-1, 1]) {
-      const S = sg < 0 ? "L" : "R", side = sg < 0 ? "left" : "right";
-      const outline = [[sg * wx, c0], [sg * (wx + span), c0 + p.wingSweep], [sg * (wx + span), c0 + p.wingSweep + tipC], [sg * wx, c0 + p.wingChord]];
-      const lerpP = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-      const stripe = [lerpP(outline[0], outline[1], 0.74), lerpP(outline[0], outline[1], 0.86), lerpP(outline[3], outline[2], 0.86), lerpP(outline[3], outline[2], 0.74)];
+      const W = sg < 0 ? "L" : "R", side = sg < 0 ? "left" : "right";
+      const wp = (d, k) => [sg * (wx + d), le(d) + chord(d) * k]; // a point d out, k of the chord back
+      const stub = [wp(0, 0), wp(p.wingStub, 0), wp(p.wingStub, 1), wp(0, 1)];
+      parts.push({
+        id: `wing.${W}`, label: `Stub wing (${side})`, uses: WING, params: WP,
+        drag: { x: { id: "wingStub", k: sg }, z: { id: "wingZ", k: 1 }, y: { id: "wingY", k: 1 } },
+        make: () => {
+          const z0 = le(p.wingStub) + 0.25, z1 = le(p.wingStub) + chord(p.wingStub) - 0.25;
+          return [
+            { shape: chamfer(topPlate(stub, 2 * t, wy), Math.min(0.08, t * 0.3)), finish: "paint" },
+            // the hinge: a knuckle along the stub's tip
+            { shape: along(ngon(10, t * 1.15, sg * xh, wy), z0, z1), finish: "metal" },
+            { shape: topPlate([wp(p.wingStub * 0.25, 0.62), wp(p.wingStub * 0.85, 0.62), wp(p.wingStub * 0.85, 0.74), wp(p.wingStub * 0.25, 0.74)], 2 * t + 0.04, wy), finish: "dark" },
+          ];
+        },
+      });
+      const d0 = p.wingStub + t * 1.15; // the flaps start just past the knuckle
+      const flap = [wp(d0, 0.04), wp(S, 0), wp(S, 1), wp(d0, 0.96)];
+      const stripe = [wp(S - p.wingSpan * 0.32, 0), wp(S - p.wingSpan * 0.2, 0), wp(S - p.wingSpan * 0.2, 1), wp(S - p.wingSpan * 0.32, 1)];
       for (const up of [1, -1]) {
-        const yc = wy + (up * p.wingT) / 2;
+        const yc = wy + (up * t) / 2;
         parts.push({
-          id: `wing.${S}.${up > 0 ? "upper" : "lower"}`, label: `Wing, ${up > 0 ? "upper" : "lower"} half (${side})`, uses: WING,
-          params: ["wingSpan", "wingChord", "wingTip", "wingSweep", "wingZ", "wingY", "wingT"],
-          drag: { x: { id: "wingSpan", k: sg }, z: { id: "wingZ", k: 1 }, y: { id: "wingY", k: 1 } },
+          id: `flap.${W}.${up > 0 ? "upper" : "lower"}`, label: `Wing flap, ${up > 0 ? "upper" : "lower"} (${side})`, uses: WING, params: WP,
+          drag: { x: { id: "wingSpan", k: sg }, z: { id: "wingZ", k: 1 } },
           make: () => [
-            { shape: chamfer(topPlate(outline, p.wingT, yc), Math.min(0.08, p.wingT * 0.25)), finish: "paint" },
-            { shape: topPlate(stripe, p.wingT + 0.04, yc), finish: "stripe" },
+            { shape: chamfer(topPlate(flap, t, yc), Math.min(0.06, t * 0.25)), finish: "paint" },
+            { shape: topPlate(stripe, t + 0.04, yc), finish: "stripe" },
           ],
-          motions: [turn("wings", [0, 0, 1], [sg * wx, wy, 0], 0, (up * sg * Math.PI) / 2)],
+          motions: [turn("wings", [0, 0, 1], [sg * xh, wy, 0], 0, (up * sg * Math.PI) / 2)],
         });
       }
       if (sg > 0) sketches.push({
-        id: "wing", label: "Wing outline (right)", view: "top", at: deckY + 1, closed: true, pts: outline,
-        handles: [{ i: 1, u: { id: "wingSpan", k: 1 }, v: { id: "wingSweep", k: 1 } }, { i: 3, v: { id: "wingChord", k: 1 } }],
+        id: "wing", label: "Wing outline (right): stub and flap", view: "top", at: deckY + 1, closed: true,
+        pts: [wp(0, 0), wp(p.wingStub, 0), wp(S, 0), wp(S, 1), wp(p.wingStub, 1), wp(0, 1)],
+        handles: [{ i: 1, u: { id: "wingStub", k: 1 } }, { i: 2, u: { id: "wingSpan", k: 1 }, v: { id: "wingSweep", k: 1 } }, { i: 5, v: { id: "wingChord", k: 1 } }],
       });
     }
 
@@ -314,63 +306,6 @@ export const model = {
       make: () => [{ shape: loft(K.map(([t, w, h]) => canAt(t, w, h))), finish: "glass" },
         ...[1, 2].map((i) => { const r = canAt(...K[i], 0.06); return { shape: along(r.pts, r.z - 0.12, r.z + 0.12), finish: "metal" }; })],
     });
-
-    // ── heavy guns on the shoulders (for now) ──
-    const len = p.gunLen, bore = p.gunBore, hb = p.gunBox, nF = Math.round(p.gunFins), ammo = p.gunAmmo;
-    const cy = hb * 0.5 + 0.35, rz0 = 1.6, rz1 = -hb * 3.2, gz = p.gunZ;
-    const GUN = [...HULL, "gunBox", "gunZ", "gunX"];
-    for (const sg of [-1, 1]) {
-      const S = sg < 0 ? "L" : "R", side = sg < 0 ? "left" : "right";
-      const gx = sg * p.gunX, deck = hullTop(gz + rz0 - 0.8).y, hingeY = deck + 0.42;
-      const g = (s) => s.translate(gx, hingeY, gz);
-      parts.push({
-        id: `gun.mount.${S}`, label: `Gun mount (${side})`, finish: "metal", uses: GUN, params: ["gunZ", "gunX"],
-        drag: { z: { id: "gunZ", k: 1 }, x: { id: "gunX", k: sg } },
-        make: () => [loft([{ z: 0, pts: ngon(8, hb * 0.75) }, { z: 0.5, pts: ngon(8, hb * 0.62) }]).rotate(-90, [0, 0, 0], [1, 0, 0]).translate(gx, deck - 0.05, gz + rz0 - 0.8),
-          ...[-1, 1].map((s) => box(0.22, hb * 0.6, 1.1, gx + s * hb * 0.62, deck + 0.45 + hb * 0.2, gz + rz0 - 0.2))],
-      });
-      parts.push({
-        id: `gun.${S}`, label: `Heavy gun (${side})`, uses: [...GUN, "gunAmmo"], params: ["gunBox", "gunZ", "gunX", "gunAmmo"],
-        drag: { z: { id: "gunZ", k: 1 }, x: { id: "gunX", k: sg } },
-        motions: [turn("guns", [1, 0, 0], [gx, hingeY, gz + rz0], Math.PI * 0.985, 0)],
-        make: () => {
-          const rec = loft([
-            { z: rz1, pts: section(hb * 0.38, hb * 0.46, hb * 0.5, hb * 0.14, cy) },
-            { z: rz1 + 0.5, pts: section(hb * 0.48, hb * 0.55, hb * 0.6, hb * 0.14, cy + 0.08) },
-            { z: rz0 - 0.6, pts: section(hb * 0.48, hb * 0.55, hb * 0.6, hb * 0.14, cy + 0.08) },
-            { z: rz0, pts: section(hb * 0.42, hb * 0.5, hb * 0.5, hb * 0.14, cy) },
-          ]);
-          const bp = [{ shape: g(rec), finish: "metal" }, { shape: g(box(hb * 0.3, hb * 0.18, (rz0 - rz1) * 0.7, 0, cy + hb * 0.68 + 0.05, (rz0 + rz1) / 2)), finish: "metal" }];
-          if (ammo > 0.05) {
-            const ax = sg * (hb * 0.55 + ammo * 0.3);
-            bp.push({ shape: g(chamfer(box(ammo * 0.6, ammo * 0.75, ammo * 1.3, ax, cy - hb * 0.1, (rz0 + rz1) / 2 + 0.4), ammo * 0.06)), finish: "stripe" });
-            bp.push({ shape: g(box(Math.max(0.05, Math.abs(ax) - hb * 0.4), ammo * 0.22, ammo * 0.4, (ax + sg * hb * 0.4) / 2, cy + ammo * 0.1, (rz0 + rz1) / 2 + 0.4)), finish: "metal" });
-          }
-          return bp;
-        },
-      });
-      const z0 = rz1, z1 = rz1 - len, zsh = z0 - len * 0.45;
-      parts.push({
-        id: `gun.barrel.${S}`, label: `Gun barrel (${side})`, parent: `gun.${S}`,
-        uses: [...GUN, "gunLen", "gunBore", "gunFins"], params: ["gunLen", "gunBore", "gunFins"],
-        drag: { z: { id: "gunLen", k: -1 } },
-        make: () => {
-          const bar = [];
-          bar.push({ shape: g(along(ngon(8, bore, 0, cy), z1, z0).cut(along(ngon(8, bore * 0.6, 0, cy), z1 - 0.1, z1 + 1.2))), finish: "metal" });
-          bar.push({ shape: g(loft([{ z: zsh, pts: section(bore * 1.45, bore * 1.45, bore * 1.35, bore * 0.4, cy) }, { z: z0, pts: section(bore * 1.55, bore * 1.55, bore * 1.45, bore * 0.4, cy) }])), finish: "metal" });
-          for (let i = 0; i < nF; i++) {
-            const z = z0 - 0.5 - (i + 0.5) * ((len * 0.45 - 0.6) / Math.max(1, nF));
-            bar.push({ shape: g(box(bore * 4.4, bore * 4.0, 0.09, 0, cy, z)), finish: "metal" });
-          }
-          const muzzle = (d, zc) => box(bore * 3.4, bore * 2.4, d, 0, cy, zc).cut(along(ngon(8, bore * 0.6, 0, cy), zc - d, zc + d));
-          bar.push({ shape: g(muzzle(0.7, z1 - 0.35)), finish: "metal" });
-          bar.push({ shape: g(muzzle(0.5, z1 - 1.15)), finish: "metal" });
-          bar.push({ shape: g(along(ngon(8, bore * 0.6, 0, cy), z1 + 0.9, z1 + 1.0)), finish: "hot" });
-          for (const s of [-1, 1]) bar.push({ shape: g(along(ngon(6, bore * 0.3, s * bore * 0.95, cy - bore * 1.55), z0 - len * 0.32, z0)), finish: "metal" });
-          return bar;
-        },
-      });
-    }
 
     // ── sketches of the hull ──
     sketches.push({

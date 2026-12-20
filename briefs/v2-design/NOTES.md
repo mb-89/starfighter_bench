@@ -325,3 +325,10 @@ dictated; a name the speech-to-text garbled is written here as meant.)
   runs of the whole mission; entry-530usd has 155 tests. None failed the benchmark's checks.
   A way to measure it: give each entry the same follow-up change and see what breaks and what it
   costs (HANDOVER.md, "Maintainability").
+
+### Draft B, revision 2 (owner, same day)
+- Only ONE central drive (the iris). The two deck boosters are gone. Many small thrusters to the sides are fine (now 5 × 3 each side).
+- Too bulky vertically: back height 4.8 → 3.6 m, cockpit height 3.2 → 2.6 m, centre tails 1.6 → 1.0 m.
+- Guns dropped for now. Later: they sit inside the hull and come out.
+- Wings: a stub wing that is always there; flaps hinge on its tip. Battle: flaps fold out flat → a longer wing. Out of battle: the upper flap folds up, the lower flap folds down (speed configuration).
+- The owner had not seen Draft B: the page reopened Draft A (its saved state counted every model as seen). Models now carry a `rev` in models/index.json; a higher rev opens that model once.
