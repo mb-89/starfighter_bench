@@ -22,6 +22,7 @@ export default defineConfig({
           const sys = /src\/systems\/([^/]+)\//.exec(id);
           if (sys) return `sys-${sys[1]}`;
           if (id.includes("/src/forge/")) return "forge";
+          if (id.includes("/src/cad/")) return "cad";
           if (id.includes("/src/sim/")) return "sim";
           if (id.includes("/src/render/")) return "render";
           if (id.includes("/src/core/")) return "core";

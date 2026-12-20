@@ -12,11 +12,13 @@
     "frame": "node tools/frame.mjs"
   },
   "devDependencies": {
+    "replicad": "^1.2.2",
+    "replicad-opencascadejs": "^1.2.1",
     "typescript": "^5.5.4",
     "vite": "^5.4.2"
   },
   "dependencies": {
-    "three": "^0.168.0",
-    "@types/three": "^0.168.0"
+    "@types/three": "^0.168.0",
+    "three": "^0.168.0"
   }
 }

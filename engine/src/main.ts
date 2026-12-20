@@ -37,7 +37,7 @@ function parseGo(s: string): { scene: SceneId; frame: number } | null {
   return { scene: m[1] as SceneId, frame: +(m[2] ?? 0) };
 }
 
-boot((data: Saved) => {
+const start = (data: Saved) => {
   const qs = new URLSearchParams(location.search);
   const ui = qs.get("ui") !== "0";
   initInput();
@@ -232,4 +232,9 @@ boot((data: Saved) => {
       neutral: NEUTRAL,
     },
   });
-});
+};
+
+// #cadtest: the CAD test page instead of the game (loads the CAD only there)
+if (location.hash === "#cadtest" || new URLSearchParams(location.search).get("tool") === "cadtest") {
+  import("./cad/page.ts").then((m) => m.runCadTest());
+} else boot(start);

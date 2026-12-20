@@ -141,6 +141,22 @@ muzzle brake, recoil cylinders, ammo box). Poses: guns stowed/deployed, main thr
 (what they kept; bake into the `def:` values in `draftA.ts`), shots as before. Render the same
 views headless: `npm run build && npm run frame -- garage 34 front side top --p=a.podX:9`.
 
+**Decided with the owner (2026-12-20, later):** real CAD (replicad on OpenCascade, WebAssembly)
+as the design tool, kept out of the game. The garage loads the CAD only when it is open; ships are
+data, not code: an export per ship (JSON, the asset store takes no binary 3D files) uploaded to
+the artifact's assets, its id in db doc `ships/<name>`. The game loads that file and can swap
+the model while flying ("Load new model", or on a db `onSnapshot`), with no republish.
+
+**CAD test** (`engine/src/cad/`, page `#cadtest`; the same `test.js` runs in Node via
+`replicad` in devDependencies): sketch → extrude, loft through sections, boolean cuts and
+fuse, chamfers (all edges; with an edge filter), mesh and edge lines, and a ship file through
+assets → db → fetch back. All pass in Node and in headless Chromium (CDN blocked → falls back
+to the artifact's own `cad/replicad_single.wasm`, 22.9 MB, published as a file). Results on
+claude.ai land in db doc `cadtest/result`. Learned: (1) the loader has no `wasmBinary` option;
+pass `instantiateWasm`; (2) a CAD mesh has vertices only on face borders, so worn edges must
+be computed per pixel (distance to the face's border edges via barycentrics), not per vertex;
+(3) six vent cuts one by one 835 ms, as one sketch and one cut 436 ms (Node).
+
 **Next (proposals for the owner):**
 1. Sketch mode: show each part's 2D sections and outlines in the blueprint views and let the
    owner drag their points (the hull's side profile and top outline first). The loft already
