@@ -146,7 +146,7 @@ export function createViewer(host: HTMLElement, hooks: Hooks) {
     for (const p of built.parts) (groups.get(p.parent) ?? root).add(groups.get(p.id)!);
     // the drives' flames, as the game draws them (poses "energy" and "boost" drive them here)
     flames = built.exhausts?.length ? createFlames(built.exhausts) : null;
-    if (flames) root.add(flames.root);
+    if (flames) { root.add(flames.root); flames.follow((id) => groups.get(id)); }
     sketches = built.sketches ?? [];
     applyPose();
     // frame: the model at rest

@@ -14,17 +14,27 @@
 
 import * as THREE from "three";
 
-export interface Exhaust { id: string; kind: string; at: number[]; dir: number[]; r: number; open?: string; rank?: number }
+export interface Exhaust {
+  id: string; kind: string; at: number[]; dir: number[]; r: number; open?: string; rank?: number;
+  /** It moves with this part (the wing-tip trails ride on the flaps): see `follow`. */
+  part?: string;
+}
 export interface DriveState {
   t: number; throttle: number; burn: number; energy: number; open: (pose: string) => number;
   /** Where the gas goes, in the world: straight back is (0, 0, 1); flying sideways slants it (default: the ship's own axis). */
   wake?: [number, number, number];
 }
-export interface Flames { root: THREE.Group; update(s: DriveState): void; dispose(): void }
+export interface Flames {
+  root: THREE.Group; update(s: DriveState): void; dispose(): void;
+  /** Hang the exhausts that name a part on that part's group (`at` is in the ship's frame, as the part's own geometry is). */
+  follow(find: (part: string) => THREE.Object3D | undefined): void;
+}
 
 const COLORS: Record<string, { outer: number[]; core: number[]; hot: number[] }> = {
   main: { outer: [0.06, 0.16, 1.0], core: [0.22, 0.55, 1.0], hot: [0.75, 0.9, 1.0] },
   small: { outer: [1.0, 0.38, 0.03], core: [1.0, 0.72, 0.18], hot: [1.0, 0.93, 0.7] },
+  // wing-tip trails: thin white streaks off the winglets (no sense in space, but they look fast)
+  tip: { outer: [0.55, 0.6, 0.7], core: [1.0, 1.0, 1.0], hot: [1.0, 1.0, 1.0] },
 };
 
 /** A soft round glow, for the light round a nozzle (there is no bloom). */
@@ -154,6 +164,17 @@ export function createFlames(list: Exhaust[]): Flames {
       if (s.wake) wake.set(...s.wake); else wake.set(0, 0, 1);
       for (const it of items) {
         const { e } = it;
+        if (e.kind === "tip") { // a trail only: thin and white, longer with speed and much longer boosting
+          for (const sp of it.puffs) sp.visible = false;
+          const tu = it.tm.uniforms;
+          it.trail.position.set(0, 0, 0);
+          tu.uLen.value = 22 + 30 * thr + 110 * burn;
+          tu.uW0.value = e.r * 0.8;
+          tu.uW1.value = e.r * (4 + 2 * burn);
+          tu.uPower.value = (0.6 + 0.25 * thr + 0.35 * burn) * (0.85 + 0.15 * Math.sin(s.t * 9 + it.i * 2.1));
+          tu.uT.value = s.t + it.i * 0.37;
+          continue;
+        }
         let power: number, width = e.r, len: number;
         if (e.kind === "main") {
           const open = e.open ? clamp01(s.open(e.open)) : 1;
@@ -208,6 +229,9 @@ export function createFlames(list: Exhaust[]): Flames {
         wide.material.color.setRGB(...(it.col.outer as [number, number, number]));
         wide.material.opacity = clamp01(power * (0.22 + 0.18 * burn));
       }
+    },
+    follow(find) {
+      for (const it of items) { const p = it.e.part && find(it.e.part); if (p) p.add(it.g); }
     },
     dispose() {
       halo.dispose();

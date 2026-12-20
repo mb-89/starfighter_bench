@@ -448,3 +448,8 @@ dictated; a name the speech-to-text garbled is written here as meant.)
   have that?"); the arrow + pods pick was "way too busy". Draft C rev 8 has the dart's proportions
   and wings 16° down; the proposal buttons are gone, their numbers stay as sliders. "We can always
   change it later." Session cost: HANDOVER.md, "Cost of the ship design session".
+- After the session (owner): the shield lance comes out whenever the guns do (battle and
+  overdrive, the shield up as the barrels click in; the warp stows it). Later: switching the shield
+  off keeps it in. Thin white trails off the top of each of the four winglets ("no sense in space,
+  but it's cool"); they ride on the flaps (exhausts of kind "tip" with a `part`), longer with
+  speed, much longer boosting.

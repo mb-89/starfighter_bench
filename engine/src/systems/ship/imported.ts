@@ -171,6 +171,7 @@ export function buildShip(file: MeshFile): ShipModel {
   for (const p of file.parts) (groups.get(p.parent ?? "") ?? root).add(groups.get(p.id)!);
   const flames = createFlames(file.exhausts ?? []);
   root.add(flames.root);
+  flames.follow((id) => groups.get(id)); // wing-tip trails ride on their flaps
 
   const defs: Pose = Object.fromEntries(file.poses.map((p) => [p.id, p.def]));
   const mode = (id: string) => file.modes.find((m) => m.id === id);

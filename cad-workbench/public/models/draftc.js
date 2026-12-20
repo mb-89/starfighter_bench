@@ -39,7 +39,7 @@ const DEG = Math.PI / 180;
 export const model = {
   name: "Starfighter: Draft C (owner's sketch)",
   units: "m",
-  note: "Revision 8: the interceptor (your choice from the silhouette proposals, without the fin): 30 m long, 11 m wide, the nose far ahead, bigger swept wings tilted 16° down. The other proposals stay as sliders under Silhouette (nacelle pods, arrowhead via Side block front, fin, tail blades). Revision 7: silhouette proposals as buttons (1 twin nacelles, 2 arrowhead, 3 shark fin, 4 wings down, 5 tail blades, 6 dart, and two picks that combine them; Current puts them back; their numbers are under Silhouette). Also: the nose tip set in as a grille, winglets with a forward spike on the flap tips (they fold with the flaps), the gun turntables down in the bay with long arms, the fuller nose you saved (curve 2.3, tip 3.2 m, window 5 m), panel seams and the sharper chine (the baseline, kept as its own model). Revision 6: the shield lance under the hull (Shield, Railgun, Lance in; it drops, slides forward and its mast telescopes far past the nose; the tip throws the shield, the coil bands glow as the railgun charges), and refinement proposals A–D as buttons (Current puts them back). Revision 5: the drives' flames (blue main drive, yellow thrusters; Drives: energy, afterburner), and the warp switchover in order: guns in, doors shut, flaps up, iris open. Boosting no longer changes the shape. Revision 4: sliding bay doors, radiators that glow with heat (Heat slider, Overdrive), six rockets on top with ready lights (Launch, Rockets ready), six drones underneath (Drones out). Revision 3: four guns in the corner bays (Battle: doors, then receivers on gimbals, then barrels; Barrel change). Revision 2: smooth nose that keeps its width, window following the body's edges, spoilers at the back, a real iris, slimmer body; thrusters and intakes move with the body. Mode buttons: battle, overdrive, warp, barrel change.",
+  note: "Battle now also brings the shield lance out with the guns and raises the shield; the warp stows it. Revision 8: the interceptor (your choice from the silhouette proposals, without the fin): 30 m long, 11 m wide, the nose far ahead, bigger swept wings tilted 16° down. The other proposals stay as sliders under Silhouette (nacelle pods, arrowhead via Side block front, fin, tail blades). Revision 7: silhouette proposals as buttons (1 twin nacelles, 2 arrowhead, 3 shark fin, 4 wings down, 5 tail blades, 6 dart, and two picks that combine them; Current puts them back; their numbers are under Silhouette). Also: the nose tip set in as a grille, winglets with a forward spike on the flap tips (they fold with the flaps), the gun turntables down in the bay with long arms, the fuller nose you saved (curve 2.3, tip 3.2 m, window 5 m), panel seams and the sharper chine (the baseline, kept as its own model). Revision 6: the shield lance under the hull (Shield, Railgun, Lance in; it drops, slides forward and its mast telescopes far past the nose; the tip throws the shield, the coil bands glow as the railgun charges), and refinement proposals A–D as buttons (Current puts them back). Revision 5: the drives' flames (blue main drive, yellow thrusters; Drives: energy, afterburner), and the warp switchover in order: guns in, doors shut, flaps up, iris open. Boosting no longer changes the shape. Revision 4: sliding bay doors, radiators that glow with heat (Heat slider, Overdrive), six rockets on top with ready lights (Launch, Rockets ready), six drones underneath (Drones out). Revision 3: four guns in the corner bays (Battle: doors, then receivers on gimbals, then barrels; Barrel change). Revision 2: smooth nose that keeps its width, window following the body's edges, spoilers at the back, a real iris, slimmer body; thrusters and intakes move with the body. Mode buttons: battle, overdrive, warp, barrel change.",
   params: [
     // body (owner's values, then a bit slimmer)
     { id: "len", label: "Length", group: "Body", min: 16, max: 50, step: 0.1, def: 30, unit: "m" },
@@ -150,10 +150,11 @@ export const model = {
     { id: "energy", label: "Drives: energy (below 1/3 the small thrusters go out; the game opens the iris with it)", def: 0.6 },
     { id: "boost", label: "Drives: afterburner (boost)", def: 0 },
   ],
-  /** The game's modes. `steps` play one after another. */
+  /** The game's modes. `steps` play one after another. The shield lance comes out with the guns
+   * (owner: for now the shield is always on in battle; later, switching the shield off keeps it in). */
   modes: [
-    { id: "battle", label: "Battle", steps: [{ wings: 0, iris: 0, doors: 1 }, { guns: 1 }, { barrel: 1 }] },
-    { id: "overdrive", label: "Overdrive", steps: [{ wings: 0, iris: 0, doors: 1 }, { guns: 1 }, { barrel: 1 }, { heat: 1 }] },
+    { id: "battle", label: "Battle", steps: [{ wings: 0, iris: 0, doors: 1 }, { guns: 1, lance: 1 }, { barrel: 1, shield: 1 }] },
+    { id: "overdrive", label: "Overdrive", steps: [{ wings: 0, iris: 0, doors: 1 }, { guns: 1, lance: 1 }, { barrel: 1, shield: 1 }, { heat: 1 }] },
     // the drives' configuration changes only for the warp: guns in, doors shut, flaps up, iris open, one
     // after another (the game plays them backward after the drop). Boosting only lights the afterburners.
     { id: "warp", label: "Warp", steps: [{ barrel: 0, aimX: 0.5, aimY: 0.5, heat: 0, shield: 0, rail: 0 }, { guns: 0, lance: 0 }, { doors: 0 }, { wings: 1 }, { iris: 1 }] },
@@ -661,7 +662,7 @@ export const model = {
     const chord = (d) => p.wingChord * (1 + (p.wingTip - 1) * (d / S));
     const xh = w + p.stubLen; // hinge line
     const WING = ["len", "bodyW", "stubLen", "stubT", "wingSpan", "wingT", "wingChord", "wingTip", "wingSweep", "wingBack", "wlH", "wlSpike", "wlRake", "wingDih"];
-    const WP = WING.slice(2);
+    const WP = WING.slice(2), tips = [];
     for (const sg of [-1, 1]) {
       const W = sg < 0 ? "L" : "R", side = sg < 0 ? "left" : "right";
       // the whole wing tilts about its root (a proposal: tips down, or up); the flaps still fold to upright
@@ -685,6 +686,12 @@ export const model = {
       const flap = [wp(d0, 0.04), wp(S + 0.3, 0), wp(S + 0.3, 1), wp(d0, 0.96)];
       const stripe = [wp(S + 0.3 - p.wingSpan * 0.32, 0), wp(S + 0.3 - p.wingSpan * 0.2, 0), wp(S + 0.3 - p.wingSpan * 0.2, 1), wp(S + 0.3 - p.wingSpan * 0.32, 1)];
       for (const up of [1, -1]) {
+        // a thin white trail off the winglet's top back corner (owner: no sense in space, but cool);
+        // it rides on the flap, so it follows it when the flaps fold
+        if (p.wlH > 0.05) {
+          const dT = S + 0.3, zTe = le(dT) + chord(dT), x0 = sg * (wx + dT - 0.07), y0 = up * (t + p.wlH), dx = x0 - sg * wx;
+          tips.push({ id: `tip.${W}.${up > 0 ? "upper" : "lower"}`, kind: "tip", at: [sg * wx + dx * Math.cos(th) - y0 * Math.sin(th), dx * Math.sin(th) + y0 * Math.cos(th), zTe + 0.05 + p.wlRake], dir: [0, 0, 1], r: 0.12, part: `flap.${W}.${up > 0 ? "upper" : "lower"}` });
+        }
         parts.push({
           id: `flap.${W}.${up > 0 ? "upper" : "lower"}`, label: `Wing flap, ${up > 0 ? "upper" : "lower"} (${side})`, uses: WING, params: WP,
           drag: { x: { id: "wingSpan", k: sg }, z: { id: "wingBack", k: -1 } },
@@ -827,6 +834,7 @@ export const model = {
     // by rank when the drives are short of energy (rank 2 first).
     const exhausts = [{ id: "main", kind: "main", at: [0, 0, zf - 0.55], dir: [0, 0, 1], r: R0 * 0.96, open: "iris" }];
     smallSpots().forEach(([x, y], i) => exhausts.push({ id: `small.${i}`, kind: "small", at: [x, y, zf - 0.4], dir: [0, 0, 1], r: p.smallR, rank: i % 3 === 2 ? 2 : y > 0 ? 0 : 1 }));
+    exhausts.push(...tips);
     return { parts, sketches, exhausts };
   },
 };
