@@ -25,7 +25,10 @@ worktrees under `.bench-work/`.
      branch, run again. That is the only change you make on an entry branch.
 4. Look at the screenshots of new entries (`results/<entry>/shots/`). A black or frozen picture
    with `page errors: 0` usually means wrong `probe.startKeys`; fix the entry's `bench.json`.
-5. Commit `results/` and any bench changes on the benchmark branch, push, and report: which
+5. Update `results/findings.json` for the series that changed: one headline and three to five
+   points, each checked against the table (cost, checks, errors, play-test notes). Run
+   `node bench/report.mjs` again so `results/index.html` shows them.
+6. Commit `results/` and any bench changes on the benchmark branch, push, and report: which
    entries are new, the summary table rows that matter for them (cost, checks, errors), what
    failed and why, and anything the table cannot show (feel, real-GPU frame rate, sound: those
    need a play test, `ratings/README.md`).

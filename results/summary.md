@@ -1,6 +1,6 @@
 # Benchmark summary
 
-Generated 2026-12-20 08:13 UTC by `node bench/report.mjs`. Entries are sorted by cost. A dash means not measured. What each row means: `bench/README.md`.
+Generated 2026-12-20 08:20 UTC by `node bench/report.mjs`. Entries are sorted by cost. A dash means not measured. What each row means: `bench/README.md`.
 
 | | `entry-12usd` | `entry-31usd` | `entry-530usd` |
 |---|---|---|---|

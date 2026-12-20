@@ -3,7 +3,8 @@
 ```
 bench/
   run.mjs          runner: entries x collectors -> results/<entry>/result.json, then the report
-  report.mjs       results/*/result.json -> results/summary.md and summary.csv
+  report.mjs       results/*/result.json -> results/index.html, summary.md and summary.csv
+  html.mjs         the HTML page (one self-contained file, screenshots inlined, grouped by series)
   count-cost.mjs   tokens and list-price cost of a Claude Code session, from its transcripts
   prices.json      list prices per model, used by count-cost.mjs
   config.json      which branches are entries, default commands, browser timings
@@ -30,7 +31,9 @@ Options:
 | `--no-fetch` | use the local refs |
 | `--no-report` | do not rebuild the summary |
 
-`node bench/report.mjs` rebuilds the summary alone.
+`node bench/report.mjs` rebuilds the summary alone. `results/index.html` is the page to look at;
+`results/findings.json` holds the headline and points shown at the top of each series, written
+by whoever reads the results (the `bench-run` skill updates it).
 
 ## The collectors and their rows
 

@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { readJson } from "./lib/util.mjs";
+import { renderHtml } from "./html.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const config = readJson(path.join(ROOT, "bench/config.json"));
@@ -79,4 +80,6 @@ const csvCell = (v) => (/[",\n]/.test(String(v ?? "")) ? `"${String(v).replace(/
 const csv = [["metric", ...names], ["commit", ...results.map((r) => r.sha)], ...rowNames.map((k) => [k, ...table.map((r) => r[k])])]
   .map((row) => row.map(csvCell).join(",")).join("\n") + "\n";
 fs.writeFileSync(path.join(resultsDir, "summary.csv"), csv);
-console.log(`\n[bench] wrote ${path.relative(ROOT, path.join(resultsDir, "summary.md"))} and summary.csv (${results.length} entries)`);
+const findings = readJson(path.join(resultsDir, "findings.json"), {});
+fs.writeFileSync(path.join(resultsDir, "index.html"), renderHtml({ results, table, rowNames, resultsDir, findings }));
+console.log(`\n[bench] wrote results/index.html, summary.md and summary.csv (${results.length} entries)`);

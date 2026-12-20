@@ -6,7 +6,7 @@ benchmark: the runner, the brief for each series, the ratings from play tests an
 
 | Where | What |
 |---|---|
-| [`results/summary.md`](results/summary.md) | the comparison table and screenshots, generated |
+| `results/index.html` | the report page: download and open it in a browser (generated; [`summary.md`](results/summary.md) is the same as text) |
 | [`bench/`](bench/README.md) | the runner and its collectors: how it works, how to add a measurement |
 | [`ENTRY.md`](ENTRY.md) | what an entry branch must contain (the contract for agents that build one) |
 | [`briefs/`](briefs/README.md) | what each series of runs was given; the prompt template for a new run |

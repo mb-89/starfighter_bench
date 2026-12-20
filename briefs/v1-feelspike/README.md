@@ -9,12 +9,12 @@ prototype's code are not in this repository; the entries' REPORT.md files are th
   and octahedron enemies, no terrain, no boss. Its README asks whether "one mission feels right
   for about 90 seconds" and keeps the war/consequence layer out.
 - **Design input:** the prototype's README only. No design document.
-- **Differences between the runs** (why series 1 is not a controlled comparison):
+- **Differences between the runs.** All three started from the same prototype; what differed was the prompt, the person's involvement, the model, effort and harness:
 
 | | `entry-12usd` | `entry-31usd` | `entry-530usd` |
 |---|---|---|---|
 | Prompt | "spend about an hour making it cool", then keyboard and launcher requests | rework into a complete game | build from the README |
-| Started from | prototype code and README | prototype (README the only design input) | README; history starts empty |
+| Started from | the feel-spike prototype (owner: the same starting point for all three) | same | same (its branch history starts empty) |
 | Person during the run | short prompts | none | spending cap, review afterwards |
 | Model, effort | Opus 5.5, high | Fable 5.2, high | Fable 5.2, max |
 | Agents | one | one | multi-agent workflows (ultracode), SE plugin present but inactive |
