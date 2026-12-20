@@ -2,7 +2,10 @@
 
 ## Budget
 - Hard cap: **$[40]** at list price, measured with `node bench/count-cost.mjs`.
-- Stop building at about 85 % of the cap and finish the entry (bench.json, REPORT.md, push).
+- **At about 85 % of the cap ($34), finish up.** Stop adding features and spend the rest on
+  delivering: clean install and build, the checks passing, bench.json, REPORT.md, push, and the
+  benchmark run on your branch. An entry that is pushed with a working build is worth more
+  than one more feature: plan for it from the start, and check the cost now and then.
 - A run that exceeds the cap is still submitted, and its REPORT.md says why.
 
 ## What the run may not look at
