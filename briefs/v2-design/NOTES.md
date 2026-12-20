@@ -75,13 +75,30 @@ The whole on-screen UI is one reticle. Everything else is shown on the ship itse
   line of equal share runs to each bar and marks that bar's maximum: in the centre each bar
   can fill to a third; flick to full shields and the boost and heat bars are cut down to 10 %.
   That is how the split limits the bars. These lines show while the point shows.
+- **Energy: flicking is rewarded (like weapon switching in the new Dooms).** Players should
+  flick the point often, so:
+  - each bar keeps its *relative* charge when the split changes: 100 % shield flicked to full
+    weapons is 100 % weapons;
+  - recharge is a fixed *absolute* rate per bar, slow on its own. A bar with a small share
+    therefore refills fast relative to its size; flick back and the relative charge stays. Example:
+    shield empty, boost unused: take power off shields for a moment and back, and the shield
+    refills faster than by waiting. This "free energy" is intended; tune it in play tests.
+- **Salvage drones:** when something is destroyed, small drones from the ship fly to it and
+  salvage it. Each drone brings back a little energy, split by the point *at the moment it
+  launched* (launched at full weapons: it pays weapons energy, even if the player has flicked to
+  shields since). Timing flicks around drones is another way to game recharge; also intended.
+- **Score:** one hit is one point (no big numbers); some hits will be special and count more.
+- **Placement:** the reticle stays in the middle for now. If it is too distracting it can move
+  elsewhere; what must stay is the ternary principle (100 % power, split it, re-split it fast,
+  never with three separate buttons).
 - **Colours, always on:** weapons orange, overload (above 70 %) red; shields blue, overload
   violet; drives green, overload yellow (drives colours were Claude's pick, owner to confirm).
 - **Overload is shown by colour only:** no change to the reticle itself; the side's icon (and
   its bar) light up in the overload colour. The icon sits on its bar's side.
 - **Weapon state sits on the weapons side:** e.g. missiles show as pips beside the weapons bar,
   in the reticle. (Artillery will be replaced by something else; the owner will define it later.)
-- **Hull:** a segmented ring around the aim point that empties (draft C's centre, made bigger).
+- **Hull:** a segmented ring around the aim point that empties (draft C's centre, made bigger,
+  without the glass fills: just lines).
   Play tests must check that a reticle in the middle of the screen does not hide what the player
   needs to see; that is usually why games keep this out of the middle.
 - **Off the reticle:** the score goes top right. Lock-on is drawn on the enemy in the world and
@@ -91,6 +108,12 @@ The whole on-screen UI is one reticle. Everything else is shown on the ship itse
   An interaction is either shown in action (other ships use it), or the level forces it: e.g.
   a field of flak so dense that the player only gets through above 70 % shields. Only then
   may a small on-screen hint show which button does it. The same for the other modes.
+- **Missiles and lock-on: a radar ping.** Hold the missile button: a ping goes out across the
+  screen and marks everything that can be locked on to; sweep the reticle over a marked thing
+  to lock it. The ping also reveals **trails**: where things were. Trails stay fixed in space,
+  and sweeping over an enemy's trail locks that enemy too, so even enemies too fast to catch
+  with the reticle can be locked. Later the same trails reveal hidden paths ("a ship went this
+  way two hours ago"). Never taught or explained: players find it while playing.
 - **Drafts:** interactive drafts are on the design canvas "Power triangle reticle — 3 drafts"
   (the owner's claude.ai artifacts): A hairline, B phosphor gauges, C glass and arcs, and
   **D, the current direction**: ternary bars with read-out lines, C's centre, the colours above.
@@ -100,7 +123,9 @@ The whole on-screen UI is one reticle. Everything else is shown on the ship itse
 Open questions on the UI:
 - What does the shield button do on its own? (Parked by the owner.)
 - What replaces the artillery? (The owner will define it.)
-- Lock-on details (to be discussed).
+- Missiles: what fires them (releasing the button?), how long trails and marks last, does the
+  ping cost energy (from which bar), and do the missile pips limit the locks?
+- Shields: a special mechanism (the owner's next topic).
 - Timing of the flick-back and of "hold longer": decide in play tests.
 
 ## Open
