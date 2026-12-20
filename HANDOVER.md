@@ -115,9 +115,24 @@ back where it was.
 
 **Not done / next:** no sound (the warp should be anechoic, the drums come later); no gamepad
 test on real hardware; the ship is still the seed's primitives (the tips' ship shapes come
-later); title wording is a placeholder; costs of this session not yet recorded with
-`bench/count-cost.mjs`. After the warp is right: the triangle reticle and energy rules
+later); title wording is fine as it is (owner: just the title and "Enter"). Costs: below. After the warp is right: the triangle reticle and energy rules
 (`DESIGN.md` scope order 1).
+
+## Cost of the 2026-12-20 session (engine track)
+
+Counted with `node bench/count-cost.mjs <transcript> --since … --until …` at list prices
+(`bench/prices.json`), one session, no sub-agents, Opus 5.5. Not counted: the request that
+compacted the context (it leaves no usage line), so the real total is a little higher.
+
+| Part | Time (UTC) | API calls | Output tokens | Cost |
+| --- | --- | ---: | ---: | ---: |
+| Before the engine: judging the entries, benchmark, design input, `DESIGN.md` | 07:43–10:59 | 188 | 231k | $17.84 |
+| Engine v1: workbench, title, warp out/in, training ground, recorder, artifact | 10:59–11:21 | 54 | 128k | $6.63 |
+| Warp, planet approach and sky, rounds 1–3d (with the owner playing) | 11:21–12:30 | 124 | 148k | $10.81 |
+| **Whole session** | 07:43–12:31 (288 min) | 371 | 509k | **$35.61** |
+
+So the warp system as it stands (engine v1 plus the tuning rounds) cost about **$17.4**.
+Cost by kind for the whole session: cache reads $16.90, output $10.18, cache writes $8.53.
 
 ## Rules
 
