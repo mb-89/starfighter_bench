@@ -358,3 +358,12 @@ dictated; a name the speech-to-text garbled is written here as meant.)
 - Overheating: the hot barrel is taken out and a fresh one comes in: that is the cooldown animation ("Barrel change" mode).
 - The gimbals follow the reticle a little when flying (poses aimX / aimY, up to 6°).
 - Modes now have `steps` that play in order. Battle: doors + wings + iris → receivers → barrels. Speed/warp: barrels in → receivers in → doors close + wings + iris.
+
+### Draft C, revision 4: doors, heat, rockets, drones (owner; marks 11–12)
+- Bay doors slide in under the skin so they are not in the gimbals' way. Barrel: work on it later.
+- Guns make heat. Radiators behind each gun glow hotter the hotter the guns are (pose `heat`). Top and bottom radiators exist; for gameplay the top ones speak for both.
+- Firing rule: normally ONE gun fires at a time; over 70 % heat, TWO at a time; OVERDRIVE: all FOUR fire all the time and the radiators glow full all the time (preventively).
+- Rockets: 6 in all, 3 a side on top, in line with the gun bays (mark 11: "make them align a bit better"). Use is limited by how fast they respawn. Each cell shows when its rocket is ready (pose `ready`, 0…6 lights). Launch: pop out of the ship, small thrusters turn them to the target, then straight at high speed (not slow homing).
+- Drones: 6, 3 a side underneath, in the same places (mark 12). Fully automatic: they pop out to the left and right like flares, fly off-screen (not to crowd the screen), collect their thing, come back off-screen and re-attach underneath.
+- Workbench: motions can have `range: [a, b]` (one pose runs several motions in turn); parts can `glow` with a pose (heat, ready lights).
+- The game should always take the latest model.

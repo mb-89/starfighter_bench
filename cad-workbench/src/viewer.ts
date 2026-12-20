@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { motionMatrix } from "./pipeline.js";
+import { poseT, motionMatrix } from "./pipeline.js";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type ViewName = "3d" | "side" | "top" | "front" | "back";
@@ -97,7 +97,7 @@ export function createViewer(host: HTMLElement, hooks: Hooks) {
   }
 
   function setPalette(pal: Record<string, Hsl>) {
-    const look: Record<string, [number, number]> = { paint: [0.15, 0.62], stripe: [0.15, 0.55], metal: [0.7, 0.42], dark: [0.3, 0.85], glass: [0.25, 0.2], glow: [0, 1], hot: [0.2, 0.8] };
+    const look: Record<string, [number, number]> = { paint: [0.15, 0.62], stripe: [0.15, 0.55], metal: [0.7, 0.42], dark: [0.3, 0.85], glass: [0.25, 0.2], glow: [0, 1], hot: [0.2, 0.8], heat: [0.4, 0.5], ready: [0.1, 0.5] };
     for (const [finish, c] of Object.entries(pal)) {
       const m = material(finish);
       m.color.setHSL(c.h, c.s, c.l);
@@ -105,7 +105,9 @@ export function createViewer(host: HTMLElement, hooks: Hooks) {
       m.metalness = metal;
       m.roughness = rough;
       m.emissive.setHSL(c.h, c.s, finish === "glow" ? c.l * 0.9 : finish === "hot" ? c.l * 0.35 : 0);
+      if (finish === "heat" || finish === "ready") { m.color.setHSL(c.h, c.s * 0.2, 0.03); m.emissive.setHSL(c.h, c.s, c.l); m.emissiveIntensity = 1; }
     }
+    applyPose();
   }
 
   function setModel(built: any) {
@@ -127,7 +129,8 @@ export function createViewer(host: HTMLElement, hooks: Hooks) {
         geo.addGroup(gr.start, gr.count, finishes.length);
         finishes.push(gr.finish);
       }
-      const mesh = new THREE.Mesh(geo, finishes.map(material));
+      // a glowing finish (driven by a pose) gets the part's own copy of its material
+      const mesh = new THREE.Mesh(geo, finishes.map((f) => (p.glow && f === p.glow.finish ? Object.assign(material(f).clone(), { userData: { glow: true } }) : material(f))));
       mesh.userData.partId = p.id;
       const eg = new THREE.BufferGeometry();
       eg.setAttribute("position", new THREE.BufferAttribute(p.mesh.edges, 3));
@@ -157,6 +160,13 @@ export function createViewer(host: HTMLElement, hooks: Hooks) {
       if (o) m.premultiply(new THREE.Matrix4().makeTranslation(o.x, o.y, o.z));
       g.matrix.copy(m);
       g.matrixWorldNeedsUpdate = true;
+      const gl = defs.get(id).glow;
+      if (gl) for (const c of g.children) if ((c as THREE.Mesh).isMesh) for (const mm of [(c as THREE.Mesh).material].flat() as THREE.MeshStandardMaterial[]) {
+        if (!mm.userData.glow || !mats.has(gl.finish)) continue;
+        mm.copy(mats.get(gl.finish)!);
+        mm.userData.glow = true;
+        mm.emissiveIntensity = 0.04 + 0.96 * poseT(gl, pose) ** 1.5;
+      }
     }
   }
 
@@ -374,6 +384,13 @@ export function createViewer(host: HTMLElement, hooks: Hooks) {
     setEdges(on: boolean) { edgesOn = on; for (const g of groups.values()) for (const c of g.children) if ((c as any).userData.edges) c.visible = on; },
     get edges() { return edgesOn; },
     setSketches(on: boolean) { showSketches = on; },
+    /** For checks: each glowing part's glow level and colours. */
+    glows() {
+      const out: any[] = [];
+      for (const [id, g] of groups) if (defs.get(id).glow) for (const c of g.children) if ((c as THREE.Mesh).isMesh)
+        for (const mm of [(c as THREE.Mesh).material].flat() as THREE.MeshStandardMaterial[]) if (mm.userData.glow) out.push({ id, level: +mm.emissiveIntensity.toFixed(2), emissive: mm.emissive.getHexString(), color: mm.color.getHexString() });
+      return out;
+    },
     get sketchesOn() { return showSketches; },
     /** Metres per pixel in a flat view (for the scale bar), or 0 in 3D. */
     scale: () => (view === "3d" ? 0 : mpp()),

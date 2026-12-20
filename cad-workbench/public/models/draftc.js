@@ -20,6 +20,11 @@
 // then the barrels are pushed out through the receivers and click in. The barrels are longer
 // than the hull they sit on. Overheating: the hot barrel goes back in and a fresh one comes out.
 // The gimbals follow the reticle a little (the two aim poses).
+// Revision 4: the bay doors slide in under the skin (out of the gimbals' way). Radiators behind
+// each gun glow with the guns' heat (overdrive: all of them, all the time). Six rocket cells on
+// top, three a side, in line with the gun bays: a light ring shows each one ready; a rocket pops
+// up, its thrusters turn it to the target, then it goes. Six drones underneath, three a side,
+// in the same places: they pop out to the left and right like flares and come back by themselves.
 // Metres; x right, y up, nose to −z.
 
 import { helpers, turn, slide, stretch } from "./lib.js";
@@ -29,7 +34,7 @@ const DEG = Math.PI / 180;
 export const model = {
   name: "Starfighter: Draft C (owner's sketch)",
   units: "m",
-  note: "Revision 3: four guns in the corner bays (Battle: doors, then receivers on gimbals, then barrels; Barrel change). Revision 2: smooth nose that keeps its width, window following the body's edges, spoilers at the back, a real iris, slimmer body; thrusters and intakes move with the body. Mode buttons: battle, high speed, warp.",
+  note: "Revision 4: sliding bay doors, radiators that glow with heat (Heat slider, Overdrive), six rockets on top with ready lights (Launch, Rockets ready), six drones underneath (Drones out). Revision 3: four guns in the corner bays (Battle: doors, then receivers on gimbals, then barrels; Barrel change). Revision 2: smooth nose that keeps its width, window following the body's edges, spoilers at the back, a real iris, slimmer body; thrusters and intakes move with the body. Mode buttons: battle, high speed, warp.",
   params: [
     // body (owner's values, then a bit slimmer)
     { id: "len", label: "Length", group: "Body", min: 16, max: 50, step: 0.1, def: 24.2, unit: "m" },
@@ -72,6 +77,15 @@ export const model = {
     { id: "barrelLen", label: "Barrel length (out of the receiver)", group: "Guns", min: 1, max: 16, step: 0.05, def: 6.5, unit: "m" },
     { id: "barrelR", label: "Barrel size", group: "Guns", min: 0.05, max: 0.4, step: 0.005, def: 0.12, unit: "m" },
     { id: "aimMax", label: "Follows the reticle by up to", group: "Guns", min: 0, max: 20, step: 0.5, def: 6, unit: "°" },
+    { id: "radLen", label: "Radiators behind the guns: length", group: "Guns", min: 0.5, max: 8, step: 0.05, def: 3.2, unit: "m" },
+    { id: "radFins", label: "Radiator fins", group: "Guns", min: 2, max: 14, step: 1, def: 7 },
+    // rockets (top) and drones (bottom), three a side, in line with the gun bays
+    { id: "rkR", label: "Rocket cell size", group: "Rockets and drones", min: 0.2, max: 0.7, step: 0.01, def: 0.36, unit: "m" },
+    { id: "rkLen", label: "Rocket length", group: "Rockets and drones", min: 0.8, max: 3, step: 0.05, def: 1.6, unit: "m" },
+    { id: "rkPos", label: "Cells: centre ↔ side", group: "Rockets and drones", min: 0, max: 1, step: 0.01, def: 0.5 },
+    { id: "rkGap", label: "Cell spacing", group: "Rockets and drones", min: 0.6, max: 3, step: 0.01, def: 1.25, unit: "m" },
+    { id: "rkZ", label: "Cells fore / aft (from the gun bay's middle)", group: "Rockets and drones", min: -6, max: 6, step: 0.05, def: 0, unit: "m" },
+    { id: "drSize", label: "Drone size", group: "Rockets and drones", min: 0.5, max: 2.5, step: 0.01, def: 1.6, unit: "m" },
     // wings
     { id: "stubLen", label: "Stub wing length (always there)", group: "Side wings", min: 0.3, max: 5, step: 0.05, def: 1.4, unit: "m" },
     { id: "stubT", label: "Stub thickness", group: "Side wings", min: 0.3, max: 2, step: 0.01, def: 0.8, unit: "m" },
@@ -93,12 +107,17 @@ export const model = {
     { id: "barrel", label: "Barrels: in ↔ out", def: 0 },
     { id: "aimX", label: "Aim: left ↔ right (follows the reticle)", def: 0.5 },
     { id: "aimY", label: "Aim: down ↔ up (follows the reticle)", def: 0.5 },
+    { id: "heat", label: "Gun heat (radiators glow)", def: 0 },
+    { id: "ready", label: "Rockets ready (0 … 6)", def: 1 },
+    { id: "launch", label: "Rockets: pop up, turn, go", def: 0 },
+    { id: "drones", label: "Drones: docked ↔ out", def: 0 },
   ],
   /** The game's modes. `steps` play one after another. */
   modes: [
     { id: "battle", label: "Battle", steps: [{ wings: 0, iris: 0, doors: 1 }, { guns: 1 }, { barrel: 1 }] },
-    { id: "speed", label: "High speed", steps: [{ barrel: 0, aimX: 0.5, aimY: 0.5 }, { guns: 0 }, { doors: 0, wings: 1, iris: 0.5 }] },
-    { id: "warp", label: "Warp", steps: [{ barrel: 0, aimX: 0.5, aimY: 0.5 }, { guns: 0 }, { doors: 0, wings: 1, iris: 1 }] },
+    { id: "overdrive", label: "Overdrive", steps: [{ wings: 0, iris: 0, doors: 1 }, { guns: 1 }, { barrel: 1 }, { heat: 1 }] },
+    { id: "speed", label: "High speed", steps: [{ barrel: 0, aimX: 0.5, aimY: 0.5, heat: 0 }, { guns: 0 }, { doors: 0, wings: 1, iris: 0.5 }] },
+    { id: "warp", label: "Warp", steps: [{ barrel: 0, aimX: 0.5, aimY: 0.5, heat: 0 }, { guns: 0 }, { doors: 0, wings: 1, iris: 1 }] },
     { id: "swap", label: "Barrel change", steps: [{ barrel: 0 }, { barrel: 1 }] },
   ],
 
@@ -112,6 +131,8 @@ export const model = {
       glass: hsl(215, 0.3, 0.05),
       glow: hsl(200, 1, 0.75),
       hot: hsl(20, 0.8, 0.45),
+      heat: hsl(14, 1, 0.45),
+      ready: hsl(140, 0.95, 0.45),
     };
   },
 
@@ -221,10 +242,25 @@ export const model = {
       bays.push({ sg, up, n, u, M, bw, bl, pd, zc, gw, gh, gl, pt, dir, place, name: `${up > 0 ? "top" : "bottom"} ${sg > 0 ? "right" : "left"}`, id: `${up > 0 ? "T" : "B"}${sg > 0 ? "R" : "L"}` });
     }
 
+    const radZ = (b) => b.zc + b.bl / 2 + 0.3 + p.radLen / 2; // radiators sit right behind the bay
+    // rocket cells (top, up = 1) and drone docks (bottom, up = −1): three a side, in a line along the gun bay
+    const CELL = ["rkR", "rkPos", "rkGap", "rkZ", "drSize", "rkLen"];
+    const cells = (up) => {
+      const zc = bays[0].zc + p.rkZ, out = [];
+      const x = lerp(fw + p.rkR + 0.2, w - c - p.rkR - 0.15, p.rkPos);
+      for (const sg of [-1, 1]) for (let k = 0; k < 3; k++) out.push([sg * x, zc + (k - 1) * p.rkGap * (up > 0 ? 1 : Math.max(1, p.drSize * 1.15))]);
+      return out;
+    };
+    /** A drone's outline seen from above (x, z): an arrowhead pointing forward. */
+    const droneShape = (x, z, g = 0) => {
+      const k = p.drSize * 0.5;
+      return [[0, -1.0 * k - g], [0.62 * k + g, 0.35 * k], [0.35 * k + g, 0.7 * k + g], [-0.35 * k - g, 0.7 * k + g], [-0.62 * k - g, 0.35 * k]].map(([a, b]) => [x + a, z + b]);
+    };
+
     // ── the hull: body + centre body, the back set in, everything cut into it ──
     const BACK = ["rim", "recess", "driveR", "irisN", "smallR", "smallPos", "smallGap"];
     parts.push({
-      id: "hull", label: "Hull", uses: [...BODY, ...BACK, ...GUN, "intakeR", "intakePos", "canLen"],
+      id: "hull", label: "Hull", uses: [...BODY, ...BACK, ...GUN, ...CELL, "radLen", "intakeR", "intakePos", "canLen"],
       params: ["len", "bodyW", "bodyH", "sideS", "endC", "frontSlope", "noseOut", "noseW", "noseH", "noseY", "noseCurve", "fusW", "humpH", "spineW", "keelH"],
       drag: { x: { id: "bodyW", k: 2, side: true }, y: { id: "bodyH", k: 2, side: true }, z: { id: "noseOut", k: -1 } },
       make: () => {
@@ -238,6 +274,9 @@ export const model = {
         for (const [x, y, r] of intakes()) cuts.push(along(ngon(18, r, x, y), zS - 2, zS + fs + 0.9));
         hull = cutAll(hull, cuts);
         hull = cutAll(hull, bays.map((b) => b.place(box(b.bw, b.pd + 0.3, b.bl, 0, -b.pd / 2 + 0.15, b.zc)))); // the gun bays
+        hull = cutAll(hull, bays.map((b) => b.place(box(b.bw, 0.5, p.radLen, 0, -0.1, radZ(b))))); // radiators
+        hull = cutAll(hull, [...cells(1).map(([x, z]) => R.makeCylinder(p.rkR, p.rkLen + 0.5, [x, h - p.rkLen - 0.4, z], [0, 1, 0])),
+          ...cells(-1).map(([x, z]) => topPlate(droneShape(x, z, 0.07), 0.6, -h))]); // rocket cells, drone docks
         const out = [{ shape: hull, finish: "paint" }];
         for (const b of bays) out.push({ shape: b.place(box(b.bw - 0.02, 0.05, b.bl - 0.02, 0, -b.pd + 0.03, b.zc)), finish: "dark" });
         out.push({ shape: along(ngon(40, R0 * 0.98, 0, 0), zf - 2.6, zf - 2.5), finish: "glow" });
@@ -330,7 +369,8 @@ export const model = {
           id: `door.${b.id}.${side > 0 ? "a" : "b"}`, label: `Gun bay door (${b.name})`, uses: [...BODY, ...GUN], params: GP,
           make: () => [{ shape: chamfer(place(box(bw / 2 - 0.02, 0.07, bl - 0.04, (side * bw) / 4, -0.04, zc)), 0.02), finish: "paint" },
             { shape: place(box(bw / 2 - 0.3, 0.075, 0.18, (side * bw) / 4, -0.04, zc - bl / 2 + 0.4)), finish: "stripe" }],
-          motions: [turn("doors", dir([0, 0, 1]), pt([(side * bw) / 2, 0, 0]), 0, -side * 105 * DEG)],
+          // drop under the skin, then slide sideways under it: out of the gimbal's way
+          motions: [{ ...slide("doors", dir([0, -0.1, 0])), range: [0, 0.3] }, { ...slide("doors", dir([(side * bw) / 2 + 0.02, 0, 0])), range: [0.3, 1] }],
         });
       }
       // gimbal: the turntable sits on the bay floor; the fork holds the receiver on its side bearings.
@@ -389,6 +429,70 @@ export const model = {
         motions: [slide("barrel", [0, 0, -bl2])],
       });
     }
+
+    // ── radiators behind each gun: fins over a plate that glows with the guns' heat ──
+    for (const b of bays) {
+      parts.push({
+        id: `radiator.${b.id}`, label: `Radiator (${b.name})`, uses: [...BODY, ...GUN, "radLen", "radFins"], params: ["radLen", "radFins"],
+        glow: { pose: "heat", finish: "heat" },
+        make: () => {
+          // the fins themselves glow (seen from any angle); a dark plate below, a metal frame round it
+          const z = radZ(b), nF = Math.round(p.radFins), pitch = (b.bw - 0.16) / nF, out = [{ shape: b.place(box(b.bw - 0.04, 0.05, p.radLen - 0.04, 0, -0.3, z)), finish: "dark" }];
+          for (let i = 0; i < nF; i++) out.push({ shape: b.place(box(pitch * 0.45, 0.24, p.radLen - 0.3, -b.bw / 2 + 0.08 + pitch * (i + 0.5), -0.15, z)), finish: "heat" });
+          const fr = b.place(box(b.bw + 0.12, 0.1, p.radLen + 0.12, 0, -0.03, z)).cut(b.place(box(b.bw - 0.14, 0.4, p.radLen - 0.2, 0, -0.03, z)));
+          out.push({ shape: fr, finish: "metal" });
+          return out;
+        },
+      });
+    }
+
+    // ── rockets on top: a cell with a sliding hatch and a ready light; the rocket pops up, turns to the front, goes ──
+    cells(1).forEach(([x, z], k) => {
+      const sg = Math.sign(x), r = p.rkR, rl = p.rkLen, idx = k % 3 * 2 + (sg > 0 ? 1 : 0); // ready lights fill left, right, left …
+      parts.push({
+        id: `rocket.${k}.cell`, label: "Rocket cell", uses: [...BODY, ...CELL], params: ["rkR", "rkPos", "rkGap", "rkZ"],
+        glow: { pose: "ready", finish: "ready", range: [idx / 6, (idx + 1) / 6] },
+        make: () => [{ shape: R.makeCylinder(r * 1.5, 0.06, [x, h - 0.03, z], [0, 1, 0]).cut(R.makeCylinder(r * 1.05, 0.2, [x, h - 0.1, z], [0, 1, 0])), finish: "metal" },
+          { shape: R.makeCylinder(r * 1.34, 0.08, [x, h - 0.03, z], [0, 1, 0]).cut(R.makeCylinder(r * 1.12, 0.2, [x, h - 0.1, z], [0, 1, 0])), finish: "ready" }],
+      });
+      parts.push({
+        id: `rocket.${k}.hatch`, label: "Rocket hatch", finish: "paint", uses: [...BODY, ...CELL], params: ["rkR"],
+        make: () => [R.makeCylinder(r * 1.02, 0.06, [x, h - 0.075, z], [0, 1, 0])],
+        motions: [{ ...slide("launch", [0, -0.1, 0]), range: [0, 0.1] }, { ...slide("launch", [sg * r * 2.3, 0, 0]), range: [0.1, 0.3] }],
+      });
+      const y0 = h - rl - 0.15, rise = rl + 0.8;
+      parts.push({
+        id: `rocket.${k}`, label: "Rocket", finish: "metal", uses: [...BODY, ...CELL], params: ["rkLen", "rkR"],
+        make: () => {
+          const rr = r * 0.62, up = (s) => s.rotate(-90, [0, 0, 0], [1, 0, 0]).translate(x, y0, z);
+          const body = loft([{ z: 0, pts: ngon(10, rr * 0.85) }, { z: 0.15, pts: ngon(10, rr) }, { z: rl * 0.72, pts: ngon(10, rr) }, { z: rl, pts: ngon(10, rr * 0.18) }]);
+          const fins = [0, 1, 2, 3].map((i) => box(0.04, rr * 1.4, rl * 0.25, 0, 0, rl * 0.16).translate(0, rr * 0.9, 0).rotate(45 + i * 90, [0, 0, 0], [0, 0, 1]));
+          return [{ shape: up(body), finish: "metal" }, { shape: up(R.makeCompound(fins)), finish: "paint" },
+            { shape: up(along(ngon(10, rr * 1.01), rl * 0.6, rl * 0.68)), finish: "stripe" },
+            { shape: up(along(ngon(8, rr * 0.5), -0.05, 0.01)), finish: "hot" }];
+        },
+        motions: [{ ...slide("launch", [0, rise, 0]), range: [0.3, 0.6] },
+          { ...turn("launch", [1, 0, 0], [x, y0 + rise + rl / 2, z], 0, -Math.PI / 2), range: [0.6, 0.85] },
+          { ...slide("launch", [0, 0, -14]), range: [0.85, 1] }],
+      });
+    });
+
+    // ── drones underneath: they sit in docks and pop out to the left and right like flares ──
+    cells(-1).forEach(([x, z], k) => {
+      const sg = Math.sign(x), j = k % 3, th = 0.24;
+      parts.push({
+        id: `drone.${k}`, label: "Drone", uses: [...BODY, ...CELL], params: ["drSize", "rkPos", "rkGap", "rkZ"],
+        make: () => {
+          const yb = -h + 0.06 + th / 2; // its underside flush with the hull
+          return [{ shape: chamfer(topPlate(droneShape(x, z), th, yb), 0.05), finish: "metal" },
+            { shape: topPlate(droneShape(x, z, -0.12 * p.drSize), th + 0.03, yb), finish: "paint" },
+            { shape: along(ngon(8, 0.07 * p.drSize, x, yb), z + 0.33 * p.drSize, z + 0.36 * p.drSize), finish: "glow" }];
+        },
+        motions: [{ ...slide("drones", [0, -0.5, 0]), range: [0, 0.2] },
+          { ...turn("drones", [0, 0, 1], [x, -h - 0.5, z], 0, -sg * (35 + j * 12) * DEG), range: [0.2, 1] },
+          { ...slide("drones", [sg * (6 + j * 2.5), -1.5 - j * 0.8, -2 + j * 2]), range: [0.2, 1] }],
+      });
+    });
 
     // ── side wings: a box-like stub on each side point, flaps hinged on its tip ──
     const t = p.wingT, S = p.stubLen + p.wingSpan, wx = w - 0.3;

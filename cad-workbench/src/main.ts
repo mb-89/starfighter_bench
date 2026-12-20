@@ -429,6 +429,7 @@ const api = {
   get values() { return { ...values }; },
   get built() { return built && { ms: built.ms, parts: built.parts.map((p: any) => p.id), triangles: built.triangles, errors: built.errors }; },
   set(id: string, v: number) { set(id, v, "tool", { build: "no" }); },
+  glows: () => viewer.glows(),
   rebuild: () => rebuild(),
   view: (v: ViewName) => viewer.setView(v),
   select: (id: string | null) => { selected = id; viewer.select(id); panelSelected(); },

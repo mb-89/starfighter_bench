@@ -8,7 +8,8 @@
 //     build(R, p) → { parts: [Part], sketches?: [Sketch] } }
 // Part:   { id, label, shape | shapes, finish?, color?, parent?, motions?, params?, drag? }
 //   finish: "paint" | "stripe" | "metal" | "dark" | "glass" | "glow"
-//   motions: [{ pose, rotate: { axis, pivot, from, to } } | { pose, move: [x,y,z] }
+//   glow: { pose, finish, range? }: that finish of the part glows as much as the pose says (heat, ready lights)
+//   motions: [{ pose, range?, rotate: { axis, pivot, from, to } } | { pose, range?, move: [x,y,z] }
 //            | { pose, scale: { pivot, from: [x,y,z], to: [x,y,z] } }]   (radians, metres)
 //   drag: { x | y | z: { id, k, side? } }   dragging the part along an axis moves slider id
 // Sketch: { id, label, view: "side" | "top" | "front", at?, pts: [[u, v]], closed?,
@@ -138,10 +139,17 @@ function Rot(axis, a) {
 const lerp = (a, b, t) => a + (b - a) * t;
 
 /** A part's own transform for pose values q (its parent's comes on top). */
+/** How far along a motion (or a glow) is: its pose's value, or, with `range: [a, b]`, that value
+ *  read from a to b, so one pose can run several motions one after another. */
+export function poseT(m, q) {
+  const v = q[m.pose] ?? 0, [a, b] = m.range ?? [0, 1];
+  return Math.min(1, Math.max(0, (v - a) / (b - a || 1)));
+}
+
 export function motionMatrix(motions, q) {
   let M = I4();
   for (const m of motions ?? []) {
-    const t = Math.min(1, Math.max(0, q[m.pose] ?? 0));
+    const t = poseT(m, q);
     let X;
     if (m.rotate) {
       const p = m.rotate.pivot ?? [0, 0, 0];
@@ -167,7 +175,7 @@ export function exportJSON(model, file, built, values) {
     modes: model.modes ?? [],
     parts: built.parts.map((p) => ({
       id: p.id, label: p.label, parent: p.parent ?? null, finish: p.finish ?? "paint", color: p.color ?? null,
-      motions: p.motions ?? [],
+      motions: p.motions ?? [], glow: p.glow ?? null,
       position: b64(p.mesh.position), normal: b64(p.mesh.normal), index: b64(p.mesh.index),
       edges: b64(p.mesh.edges), groups: p.mesh.groups,
     })),
