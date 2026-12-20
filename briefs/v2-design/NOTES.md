@@ -43,6 +43,14 @@ Collected from the owner's brain dump on 2026-12-20, sorted into categories, not
 
 - Everything is intentional, or it goes. Each element must add something that is not already
   there.
+- **Reward active play; build risk and reward into every system** (like the new Dooms'
+  "combat chess"): you give something up to gain something else, and done at the right moment
+  it pays off. The best choice should always be to do something, never to sit still. Later,
+  perhaps: the longer the player is passive, the better enemies aim (as in Doom), without
+  overdoing it.
+- **Few buttons, deep switching:** easy to start, the switching takes time to learn, and getting
+  better at it must pay. Each system gets a situation that forces its use, so players learn it
+  (rule 1), and then incentives to master it.
 
 ## 6. UI: the power triangle is the reticle
 
@@ -87,7 +95,8 @@ The whole on-screen UI is one reticle. Everything else is shown on the ship itse
   salvage it. Each drone brings back a little energy, split by the point *at the moment it
   launched* (launched at full weapons: it pays weapons energy, even if the player has flicked to
   shields since). Timing flicks around drones is another way to game recharge; also intended.
-- **Score:** one hit is one point (no big numbers); some hits will be special and count more.
+- **Score:** destroying something is one point (no big numbers); some kills will be special and
+  count more. Hits, shots and missiles score nothing by themselves.
 - **Placement:** the reticle stays in the middle for now. If it is too distracting it can move
   elsewhere; what must stay is the ternary principle (100 % power, split it, re-split it fast,
   never with three separate buttons).
@@ -108,12 +117,26 @@ The whole on-screen UI is one reticle. Everything else is shown on the ship itse
   An interaction is either shown in action (other ships use it), or the level forces it: e.g.
   a field of flak so dense that the player only gets through above 70 % shields. Only then
   may a small on-screen hint show which button does it. The same for the other modes.
-- **Missiles and lock-on: a radar ping.** Hold the missile button: a ping goes out across the
-  screen and marks everything that can be locked on to; sweep the reticle over a marked thing
-  to lock it. The ping also reveals **trails**: where things were. Trails stay fixed in space,
-  and sweeping over an enemy's trail locks that enemy too, so even enemies too fast to catch
-  with the reticle can be locked. Later the same trails reveal hidden paths ("a ship went this
-  way two hours ago"). Never taught or explained: players find it while playing.
+- **Missiles and lock-on: a radar ping.**
+  - Hold the missile button: a ping goes out and marks everything that can be locked on to.
+    While holding, sweep the reticle over a marked thing to lock it.
+  - Locks are capped by the missiles you have (the pips): one lock per missile.
+  - Release the button, then press again to fire. Locks not fired for a while fade away.
+  - The ping also reveals **trails**: where things were. Trails are fixed in space; sweeping
+    over an enemy's trail locks that enemy too, so even enemies too fast for the reticle can be
+    locked. Trails last only while pinging and fade quickly after (normal enemies' trails are
+    behind the player soon anyway; enemies that follow the player keep only their recent trail).
+  - **Discovery trails** stay for good: later the same ping reveals hidden paths ("a ship went
+    this way two hours ago"). Never taught or explained: players find it while playing.
+- **Shield button: the railgun (replaces the artillery).** Hold the shield button: a second
+  marker climbs up the shield bar. Release: that much shield is emptied into a hit-scan
+  discharge; the more shield spent, the harder it hits. Risk and reward: shield turned into
+  damage is shield you no longer have.
+- **Maybe: shield polarity** (as in Ikaruga). Most enemy shots are neutral; some are charged.
+  With the matching polarity a charged shot recharges the shield, with the wrong one it does
+  double damage. The two polarities would be blue and violet, more saturated the fuller the
+  shield. Play-test whether it is one system too many. (Clash to settle: violet is currently
+  the shields' overload colour.)
 - **Drafts:** interactive drafts are on the design canvas "Power triangle reticle — 3 drafts"
   (the owner's claude.ai artifacts): A hairline, B phosphor gauges, C glass and arcs, and
   **D, the current direction**: ternary bars with read-out lines, C's centre, the colours above.
@@ -121,11 +144,9 @@ The whole on-screen UI is one reticle. Everything else is shown on the ship itse
   version already has this"); new are the power point, the cap, the thresholds and the modes.
 
 Open questions on the UI:
-- What does the shield button do on its own? (Parked by the owner.)
-- What replaces the artillery? (The owner will define it.)
-- Missiles: what fires them (releasing the button?), how long trails and marks last, does the
-  ping cost energy (from which bar), and do the missile pips limit the locks?
-- Shields: a special mechanism (the owner's next topic).
+- Does the ping cost energy, and from which bar? How long do unfired locks last?
+- How is the polarity flipped, if polarity goes in (there is no spare button)?
+- Shields overload colour, if blue and violet become the two polarities.
 - Timing of the flick-back and of "hold longer": decide in play tests.
 
 ## Open
