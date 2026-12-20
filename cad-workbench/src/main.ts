@@ -35,9 +35,15 @@ let selected: string | null = null;
 let log: Entry[] = [];
 const cache = new Map();
 let building = false, again = false, buildTimer = 0;
+let seenModels: string[] = [];
 
 boot(async (hot: any) => {
-  if (hot?.model && !q.get("model")) file = hot.model;
+  // reopen the model from last time, unless a new model was added since: then show that
+  const list: { file: string }[] = await fetch("./models/index.json").then((r) => r.json()).catch(() => []);
+  const seen: string[] = hot?.seen ?? list.map((m) => m.file);
+  const fresh = list.find((m) => !seen.includes(m.file));
+  if (!q.get("model")) file = fresh?.file ?? hot?.model ?? list[0]?.file ?? file;
+  seenModels = list.map((m) => m.file);
   layout();
   viewer = createViewer($("#view"), {
     hover(id, x, y) {
@@ -62,12 +68,13 @@ boot(async (hot: any) => {
     return;
   }
   await openModel(file, hot?.model === file ? hot : null);
-  const v = (q.get("view") as ViewName) ?? hot?.view ?? "3d";
+  const want = q.get("view") ?? hot?.view;
+  const v: ViewName = VIEWS.some((x) => x.id === want) ? (want as ViewName) : "3d";
   viewer.setView(v);
   if (hot?.camera) viewer.setCamera(hot.camera);
   if (hot?.selected) { selected = hot.selected; viewer.select(selected); panelSelected(); }
   if (q.get("ui") === "0") document.body.classList.add("bare");
-  keepState(() => ({ model: file, values, view: viewer.view, camera: viewer.camera(), selected }));
+  keepState(() => ({ model: file, values, view: viewer.view, camera: viewer.camera(), selected, seen: seenModels }));
   (window as any).__wb = api;
   api.ready = true;
 });
@@ -128,6 +135,24 @@ function set(id: string, v: number, via: string, opt: { build?: "now" | "soon" |
   if (opt.build === "now") rebuild();
   else if (opt.build !== "no") rebuildSoon();
   saveSoon();
+}
+
+/** Move the poses to a mode's values over 0.9 s, so the change can be watched. */
+let modeAnim = 0;
+function playMode(id: string) {
+  const m = (model.modes ?? []).find((x: any) => x.id === id);
+  if (!m) return;
+  const from: Record<string, number> = {}, to: Record<string, number> = m.pose;
+  for (const k of Object.keys(to)) from[k] = values[k];
+  const t0 = performance.now(), run = ++modeAnim;
+  const tick = () => {
+    if (run !== modeAnim) return;
+    const t = Math.min(1, (performance.now() - t0) / 900), e = t * t * (3 - 2 * t);
+    for (const k of Object.keys(to)) set(k, from[k] + (to[k] - from[k]) * e, `mode ${m.label}`);
+    if (t < 1) requestAnimationFrame(tick);
+  };
+  tick();
+  for (const b of document.querySelectorAll<HTMLButtonElement>("[data-mode]")) b.classList.toggle("on", b.dataset.mode === id);
 }
 
 // ── dragging ──
@@ -267,7 +292,9 @@ function panel() {
   $("#note").textContent = model.note ?? "";
   const s = $<HTMLSelectElement>("#model");
   if (s) s.value = file;
-  $("#pose").innerHTML = (model.poses ?? []).length ? `<h2>Moving parts</h2>${model.poses.map((p: any) => row(p.id)).join("")}` : "";
+  const modes = (model.modes ?? []).map((m: any) => `<button data-mode="${esc(m.id)}" title="${esc(Object.entries(m.pose).map(([k, v]) => `${label(k)}: ${v}`).join(", "))}">${esc(m.label)}</button>`).join("");
+  $("#pose").innerHTML = (model.poses ?? []).length ? `<h2>Moving parts</h2>${modes ? `<div class="row modes">${modes}</div>` : ""}${model.poses.map((p: any) => row(p.id)).join("")}` : "";
+  for (const b of document.querySelectorAll<HTMLButtonElement>("[data-mode]")) b.onclick = () => playMode(b.dataset.mode!);
   const groups = new Map<string, string[]>();
   for (const p of model.params) { if (!groups.has(p.group ?? "Numbers")) groups.set(p.group ?? "Numbers", []); groups.get(p.group ?? "Numbers")!.push(p.id); }
   $("#params").innerHTML = [...groups].map(([g, ids]) => `<details open><summary>${esc(g)}</summary>${ids.map(row).join("")}</details>`).join("");
@@ -392,4 +419,7 @@ const api = {
   rebuild: () => rebuild(),
   view: (v: ViewName) => viewer.setView(v),
   select: (id: string | null) => { selected = id; viewer.select(id); panelSelected(); },
+  camera: (c: any) => viewer.setCamera(c),
+  /** Jump to a mode's poses (no animation). */
+  mode: (id: string) => { const m = (model.modes ?? []).find((x: any) => x.id === id); if (m) for (const [k, v] of Object.entries(m.pose)) set(k, v as number, "tool"); },
 };

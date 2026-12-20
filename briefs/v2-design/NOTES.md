@@ -286,6 +286,23 @@ Open questions on the UI:
     mid-screen when flying up. Now its centre may reach each edge of the window, and it stops
     there.
 
+### The ship, second round: the back (2026-12-20, from two F-Zero screenshots)
+
+- Draft A has too little detail at the back, and the back is what we see most. We can't copy
+  F-Zero, but the owner likes how its back looks.
+- **Thrusters:** many small thrusters on the sides of the back, active in normal play. The big
+  thruster in the middle is an **iris**: closed; opens somewhat at high speed; opens fully in warp.
+- **Centre structure:** keep F-Zero's structure in the middle with a tail that shows a bit;
+  for us on the top **and** on the bottom.
+- **Drop the nacelles (engine pods).** Instead, side wings in two halves, the same height up
+  as down: in battle / close quarters they are one wing to the side; at high speed and in warp
+  the upper half flips up and the lower half flips down (like the screenshot's side plates).
+- **Thick back:** straight out from the back to just before the cockpit, then narrowing; back
+  thrusters on the top (deck boosters), which is how it narrows. Keep the colours.
+- Guns are the next topic.
+- **Warp target:** the small point in the warp is our next target and the centre of the rift;
+  it must show as soon as the rift opens, not some time later.
+
 ### Side tool: parametric CAD with an agent (2026-12-20)
 
 - The garage should end up outside the game's artifact. The CAD does not go into the game;

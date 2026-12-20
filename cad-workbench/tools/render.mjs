@@ -48,7 +48,7 @@ const errors = [];
 page.on("requestfailed", (r) => errors.push(`request failed: ${r.url()} ${r.failure()?.errorText}`));
 page.on("pageerror", (e) => errors.push(String(e)));
 page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
-const q = new URLSearchParams({ model: file, view: views[0], ui: opt.ui ?? "1" });
+const q = new URLSearchParams({ model: file, view: views[0].split("@")[0], ui: opt.ui ?? "1" });
 if (opt.p) q.set("p", opt.p);
 await page.goto(`http://localhost:${port}/?${q}`);
 try {
@@ -63,10 +63,16 @@ if (opt.sel) await page.evaluate((s) => window.__wb.select(s), opt.sel);
 const info = await page.evaluate(() => window.__wb.built);
 console.log(`built in ${info.ms} ms; ${info.parts.length} parts; ${info.triangles} triangles; errors ${info.errors.length}`);
 for (const e of info.errors) console.log("  ERROR", e.part, e.error);
-for (const v of views) {
+for (const v0 of views) {
+  // a view can carry a mode and a camera: 3d@warp, 3d@speed:rear
+  const [v, extra] = v0.split("@");
+  const [mode, cam] = (extra ?? "").split(":");
   await page.evaluate((v) => window.__wb.view(v), v);
+  if (mode) await page.evaluate((m) => window.__wb.mode(m), mode);
+  const CAMS = { rear: { pos: [26, 14, 52], target: [0, 0, 8] }, low: { pos: [-20, -6, 48], target: [0, 0, 10] }, front: { pos: [-38, 22, -44], target: [0, 0, 0] } };
+  if (cam) await page.evaluate((c) => window.__wb.camera(c), CAMS[cam]);
   await page.waitForTimeout(400);
-  const path = resolve(out, `${file}-${v}${opt.tag ? "-" + opt.tag : ""}.png`);
+  const path = resolve(out, `${file}-${v0.replace(/[@:]/g, "-")}${opt.tag ? "-" + opt.tag : ""}.png`);
   await page.screenshot({ path });
   console.log("wrote", path);
 }

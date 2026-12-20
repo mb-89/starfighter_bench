@@ -192,6 +192,13 @@ Lylat Wars style, and it follows the ship so the ship stays on screen. `WORLD_V`
   `WORLD_V` 5) until the void is all round you; then it cuts or swings to the title view.
   `tools/warpin-check.ts` prints the ship's place on screen through the jump.
 
+- **Draft B** (`cad-workbench/public/models/draftb.js`, the owner's second round, NOTES.md
+  "The ship, second round"): thick straight back, iris main thruster (9 blades on pins, tucked
+  into a chamber behind the lip), small thrusters on the back, deck boosters, centre structure
+  top and bottom, split side wings, guns on the shoulders for now. Model `modes` (battle,
+  high speed, warp) are buttons in the workbench and go into the export for the game.
+- **Warp target** shows as soon as the rift opens (warp in).
+
 **Next (proposals for the owner):**
 1. The game loads the workbench's exported mesh (`exports/drafta` → copy the file into the
    game artifact's assets), with "Load new model" in flight; worn paint per pixel from the

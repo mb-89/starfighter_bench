@@ -1,4 +1,5 @@
 [
+  { "file": "draftb", "name": "Starfighter: Draft B" },
   { "file": "drafta", "name": "Starfighter: Draft A" },
   { "file": "bracket", "name": "Sample: angle bracket" }
 ]

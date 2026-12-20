@@ -196,7 +196,8 @@ export function warpInView(v: View, t: number, variant: string, w: World, a: num
   const r = t >= I.full ? PI : lerp(w.tear.pr, w.tear.r, a);
   const theta = PI - r;
   v.cap = { dir: BACK, theta, rim: r > 0 && r < PI ? 1 - smooth(invLerp(2.3, PI, r)) : 0, seed: w.tear.seed };
-  v.points = { front: smooth(invLerp(I.full - 0.2, I.full + 0.4, t)), behind: 0.3 * smooth(invLerp(I.full - 0.2, I.full + 0.3, t)) };
+  // the target (the bright point ahead) is the centre of the rift: it shows as soon as the rift opens
+  v.points = { front: smooth(invLerp(0, 0.12, r)), behind: 0.3 * smooth(invLerp(I.full - 0.2, I.full + 0.3, t)) };
   v.voidLight = smooth(invLerp(0.02, 1.6, r)); // the void's light rises as it opens
   v.title = smooth(invLerp(I.end - 0.8, I.end, t));
   return v;
