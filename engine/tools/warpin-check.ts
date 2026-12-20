@@ -10,7 +10,8 @@ const X = +(process.argv[2] ?? 40), Y = +(process.argv[3] ?? 20), variant = proc
 const w = worldAt("training", 10);
 for (let i = 0; i < 2000 && (Math.abs(w.ship.x - X) > 1 || Math.abs(w.ship.y - Y) > 1); i++)
   step(w, [Math.sign(X - w.ship.x) * 127 * Math.min(1, Math.abs(X - w.ship.x) / 8), -Math.sign(Y - w.ship.y) * 127 * Math.min(1, Math.abs(Y - w.ship.y) / 8), 0, 0, 0] as Packed);
-for (let i = 0; i < 240; i++) step(w, [0, 0, 0, 0, 0]);
+// then swerve hard and boost, and jump in the middle of it (the hardest case)
+for (let i = 0; i < 30; i++) step(w, [-127, 127, 255, 0, 0]);
 function screen() {
   const v = viewOf(w, 1, variant), c = v.cam, s = v.ship.pos;
   // camera basis (roll ignored: it is small)
@@ -19,10 +20,11 @@ function screen() {
   return { x: dot(d, r) / z / (t * 16 / 9), y: dot(d, u) / z / t, scene: w.scene, phase: v.phase };
 }
 const rows: string[] = [];
-const log = (tag: string) => { const s = screen(); rows.push(`${tag.padEnd(10)} ${s.scene.padEnd(8)} ${String(s.phase).padEnd(12)} ship on screen x ${s.x.toFixed(2)} y ${s.y.toFixed(2)}`); };
+const log = (tag: string) => { const s = screen(); rows.push(`${tag.padEnd(10)} ${s.scene.padEnd(8)} ${String(s.phase).padEnd(12)} ship on screen x ${s.x.toFixed(3)} y ${s.y.toFixed(3)}`); };
+for (let i = 0; i < 3; i++) { log(`flying ${i}`); step(w, [-127, 127, 255, 0, 0]); }
 log("flying");
-step(w, [0, 0, 0, 0, BTN.back]);
-for (let k = 0; k < 600 && w.scene === "warpin"; k++) { if (k % 24 === 0) log(`+${(k / 120).toFixed(2)} s`); step(w, [0, 0, 0, 0, 0]); }
+step(w, [-127, 127, 255, 0, BTN.back]);
+for (let k = 0; k < 600 && w.scene === "warpin"; k++) { if (k < 4 || k % 24 === 0) log(`+${(k / 120).toFixed(3)} s`); step(w, [0, 0, 0, 0, 0]); }
 log("after");
 console.log(`ship at x ${X}, y ${Y}, warp ${variant}\n` + rows.join("\n"));
 type V = number[];

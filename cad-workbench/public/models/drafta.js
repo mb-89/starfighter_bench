@@ -312,7 +312,7 @@ export const model = {
         motions: [turn("hunker", rotY([0, 0, 1]), at(root), 0, -sg * (Math.PI / 2 - 0.12 - cant * DEG))],
       });
       const cl = Math.cos(cant * DEG);
-      sketches.push({
+      if (sg < 0) sketches.push({ // the side view looks at the left side
         id: `fin.${S}`, label: `Fin outline (${side})`, view: "side", at: px + sg * (w + 1),
         pts: finPts.map(([z, y]) => [pz + z, py + h * 0.9 + y * cl]), closed: true,
         handles: [{ i: 3, u: { id: "finSweep", k: 1 }, v: { id: "finH", k: 1 / cl } }],
@@ -376,7 +376,7 @@ export const model = {
         params: ["gunLen", "gunBore", "gunFins"],
         drag: { z: { id: "gunLen", k: -1 } },
       });
-      sketches.push({
+      if (sg < 0) sketches.push({
         id: `gun.${S}`, label: `Gun side (${side})`, view: "side", at: px + sg * (w + 2),
         pts: [[rz0, -0.2], [rz1, -0.2], [z1 - 1.4, cy - bore], [z1 - 1.4, cy + bore], [rz1, cy + hb * 0.68], [rz0, cy + hb * 0.5]].map(([z, y]) => [pz + gz + z, py + hingeY + y]),
         closed: true,

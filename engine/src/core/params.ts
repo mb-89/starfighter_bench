@@ -23,7 +23,7 @@ let kept: Record<string, number> = {};
 try { kept = JSON.parse(localStorage.getItem(LS_DEF) || "{}"); } catch { /* no storage */ }
 const defOf = (p: Param) => (typeof kept[p.id] === "number" && kept[p.id] >= p.min && kept[p.id] <= p.max ? kept[p.id] : p.def);
 
-/** scope: where the group shows ("game" in flight, "garage" in the garage). */
+/** scope: where the group shows ("game" in the panel; anything else is not shown). */
 export function group(id: string, label: string, params: Param[], scope = "game") {
   groups.set(id, { label, params, scope });
   for (const p of params) {

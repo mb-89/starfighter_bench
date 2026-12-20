@@ -6,7 +6,7 @@ import { T } from "./tuning.ts";
 import { chaseRest } from "./camera.ts";
 import { type Approach, settled, type Tear, noTear } from "./warp.ts";
 
-export const WORLD_V = 4;
+export const WORLD_V = 5;
 
 export type SceneId = "title" | "warpout" | "training" | "warpin";
 export const SCENES: SceneId[] = ["title", "warpout", "training", "warpin"];
@@ -36,7 +36,11 @@ export interface World {
   ship: Ship;
   cam: Cam;
   /** Pose handed from one scene to the next (warp in starts where you were). */
-  from: { x: number; y: number; roll: number; pitch: number; speed: number; titleT: number };
+  from: {
+    x: number; y: number; vx: number; vy: number; roll: number; pitch: number; speed: number; titleT: number;
+    /** the camera relative to the ship, and its field of view, when the warp in began */
+    cx: number; cy: number; cz: number; fov: number;
+  };
 }
 
 export function newShip(): Ship {
@@ -54,6 +58,6 @@ export function newWorld(scene: SceneId = "title", tick = 0): World {
     v: WORLD_V, tick, scene, sceneTick: 0,
     speed: T.cruiseSpeed, dist: 0, pdist: 0, spin: 0, pspin: 0, tear: noTear(), ap: settled(),
     ship: newShip(), cam: newCam(),
-    from: { x: 0, y: 0, roll: 0, pitch: 0, speed: T.cruiseSpeed, titleT: 0 },
+    from: { x: 0, y: 0, vx: 0, vy: 0, roll: 0, pitch: 0, speed: T.cruiseSpeed, titleT: 0, cx: 0, cy: 0, cz: 0, fov: T.fovBase },
   };
 }

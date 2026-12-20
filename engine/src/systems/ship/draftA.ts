@@ -17,7 +17,8 @@ import { type Builder, type Ring, type Style, chamferRect, ngon, shrink, xf } fr
 import type { PartDef, Pose } from "../../forge/model.ts";
 
 const DEG = Math.PI / 180;
-const G = "garage";
+// Not shown in the game's panel: the ship is shaped in the CAD workbench (cad-workbench/).
+const G = "ship";
 
 params.group("a-hull", "Hull", [
   { id: "a.len", label: "Length (scales all)", min: 25, max: 90, step: 1, def: 46, unit: "m" },

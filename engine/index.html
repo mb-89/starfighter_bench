@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Starfighter engine</title>
-    <meta name="claude:search" content="A workbench for a 3D space-shooter: a title screen inside a warp, the drop out of warp, and a training ground where you fly freely above a planet. A side panel steps the frames back and forward, scrubs the last minute, switches between variants of the sky and the warp camera, and takes screenshots. A garage shows the ship as a parametric model: sliders, blueprint views and parts you drag. Dark, cinematic, three.js." />
+    <meta name="claude:search" content="A workbench for a 3D space-shooter: a title screen inside a warp, the drop out of warp, and a training ground where you fly freely above a planet. A side panel steps the frames back and forward, scrubs the last minute, switches between variants of the sky and the warp camera, and takes screenshots. Dark, cinematic, three.js." />
     <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.168.0/build/three.module.min.js" } }</script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@300;500&display=swap" />
@@ -68,26 +68,7 @@
       #dev .p output { font-variant-numeric: tabular-nums; }
       #dev .p input { grid-column: 1 / -1; }
       body.noui #frame, body.noui #dev, body.noui #dev-open { display: none; }
-      body.garage #frame, body.garage #title, body.garage #dev .fl { display: none; }
-      #dev #dv-garage { width: 100%; background: #1d2a33; border-color: #35576b; }
 
-      #garage { position: fixed; inset: 0; }
-      #garage[hidden] { display: none; }
-      #garage canvas { display: block; touch-action: none; }
-      #garage .gr-bar { position: fixed; left: 12px; top: 12px; display: flex; flex-wrap: wrap; gap: 4px; max-width: calc(100% - 330px); }
-      #garage button { font: inherit; color: var(--ink); background: rgba(16, 19, 23, 0.88); border: 1px solid #323a43; border-radius: 5px; padding: 5px 10px; min-height: 32px; cursor: pointer; }
-      #garage button:hover { background: #232a32; }
-      #garage button.on { border-color: var(--accent); color: var(--accent); }
-      #garage button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-      #garage .gr-sep { width: 10px; }
-      #garage .gr-tip { position: fixed; left: 12px; top: 56px; max-width: min(520px, calc(100% - 330px)); background: rgba(11, 13, 16, 0.9); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; pointer-events: none; }
-      #garage .gr-tip code { color: var(--dim); font-size: 12px; margin-left: 4px; }
-      #garage .gr-tip small { color: var(--accent); }
-      #garage .gr-scale { position: fixed; left: 14px; bottom: 34px; color: var(--dim); font-variant-numeric: tabular-nums; pointer-events: none; }
-      #garage .gr-scale i { display: block; height: 6px; border: 1px solid #aab4bf; border-top: 0; margin-bottom: 4px; }
-      #garage .gr-scale[hidden] { display: none; }
-      #garage .gr-help { position: fixed; left: 14px; bottom: 10px; color: #6c7681; pointer-events: none; font-size: 12px; }
-      body.noui #garage .gr-bar, body.noui #garage .gr-help, body.noui #garage .gr-tip { display: none; }
     </style>
   </head>
   <body>
@@ -97,7 +78,6 @@
     <button id="dev-open" hidden title="Show the workbench (`)">Workbench</button>
     <div id="dev" hidden>
       <header><b>Workbench</b><button data-a="hide" title="Hide (`)">Hide</button></header>
-      <section><button data-a="garage" id="dv-garage" title="G">Garage: the ship</button></section>
       <section class="fl">
         <div class="row">
           <button data-a="back10" title="Shift+,">−10</button>
@@ -140,7 +120,6 @@
           <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>slower / faster · <kbd>1</kbd> realtime</dd>
           <dt><kbd>C</kbd></dt><dd>screenshot</dd>
           <dt><kbd>V</kbd></dt><dd>next sky</dd>
-          <dt><kbd>G</kbd></dt><dd>garage (the ship) · <kbd>Esc</kbd> back</dd>
           <dt><kbd>`</kbd></dt><dd>show / hide this panel</dd>
         </dl>
       </details>

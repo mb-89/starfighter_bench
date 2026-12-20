@@ -12,7 +12,7 @@ import { wearU, studioEnv } from "../../forge/material.ts";
 import { design, POSE_IDS, PAINT_IDS, DESIGN_LEN } from "./draftA.ts";
 
 register("ship", "Ship", [
-  { id: "a", label: "Draft A", note: "the forge's first ship: big, worn, heavy guns (shape it in the garage)" },
+  { id: "a", label: "Draft A", note: "the forge's first ship: big, worn, heavy guns (shaped in the CAD workbench)" },
   { id: "seed", label: "Seed", note: "the seed's cone-and-wings ship" },
 ]);
 
@@ -49,7 +49,7 @@ export function createShip(renderer?: THREE.WebGLRenderer): Ship {
   g.rotation.order = "YXZ";
   scene.add(g);
 
-  // draft A, built by the forge from the garage's sliders
+  // draft A, built by the forge from its numbers
   const a = new THREE.Group();
   a.rotation.order = "YXZ";
   scene.add(a);

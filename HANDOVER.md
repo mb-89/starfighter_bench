@@ -169,20 +169,40 @@ camera cuts ("cut") or swings in 0.75 s ("swing") behind the ship after the drop
 in `src/sim/camera.ts` with sliders (height 1.5, distance 12, follow 0.82, look 0.9): low,
 Lylat Wars style, and it follows the ship so the ship stays on screen. `WORLD_V` is 4.
 
+**Later the same session:**
+- **The garage is gone from the game** (owner: "we don't need it there anymore"). Its job is
+  now the **CAD workbench** (`cad-workbench/`, own README, own artifact "CAD workbench", slug
+  `daf67497-daa7-4f22-b119-8d5e6bf94427`, db + assets). Draft A is rebuilt there in real CAD
+  (`public/models/drafta.js`: lofts, real cuts for vents, intakes, exhausts and muzzles, 2D
+  outlines extruded for fins, plates and wings, paint bands as a thin skin cut to shape).
+  Sliders, drag parts in the flat views, drag sketch handles; everything the owner does is in
+  its db (`state/current`, `log/drafta`, `params/drafta`, `marks/*`, `exports/drafta`).
+  A full build is about 1.5 s (Node) / 1.9 s (headless Chromium); each part is cached by the
+  numbers it `uses`, so one change rebuilds 15–800 ms. The game still flies the forge's Draft A
+  (`engine/src/systems/ship/draftA.ts`, its sliders no longer shown); next is loading the
+  exported mesh instead.
+- **Title camera** set by the owner and kept ("how I imagined it"): camera 4.9 m left, 4.15 m
+  up, 8.65 m behind, aim −1.05 / +0.7, tilt −0.02. Chase camera height 1.65, follow 0.8.
+  Draft A body 11.6 × 3.95 m, canopy 3.1 wide, 0.95 high (owner's values, in both models).
+- **Screen edge:** no spring box any more. The ship stops where its centre meets the window's
+  edge (half the ship may leave), from the chase camera's numbers and the window's shape
+  (`screenBox()` in `sim/camera.ts`; `setAspect` from the renderer). `tools/edge-check.ts`.
+- **Warp in:** the ship keeps its course and the camera its place relative to the ship (the
+  real, lagging camera and its field of view, stored in `w.from` when the jump starts;
+  `WORLD_V` 5) until the void is all round you; then it cuts or swings to the title view.
+  `tools/warpin-check.ts` prints the ship's place on screen through the jump.
+
 **Next (proposals for the owner):**
-0. The parametric CAD side tool (separate from Starfighter, see NOTES.md, "Side tool").
-1. Sketch mode: show each part's 2D sections and outlines in the blueprint views and let the
-   owner drag their points (the hull's side profile and top outline first). The loft already
-   works from those sections, so this is an editor on top, no new geometry code.
-2. Concept-art render from the model: a camera and lights preset with a stronger look (rim
+1. The game loads the workbench's exported mesh (`exports/drafta` → copy the file into the
+   game artifact's assets), with "Load new model" in flight; worn paint per pixel from the
+   edge lines (CAD meshes have vertices only on face borders).
+2. More sketches as the source of shapes (hull side profile and plan drawn as outlines, not
+   only sections), and a sketch editor that adds points.
+3. Concept-art render from the model: a camera and lights preset with a stronger look (rim
    light, depth, grain), saved as a shot.
-3. Booleans (cut-ins, recessed bays, vents cut into faces): Manifold (`manifold-3d`, wasm) is
-   the robust choice per the research; check that wasm runs under the artifact's CSP first.
-   `three-bvh-csg` is pure JS but less robust.
 4. Weapon bay doors (the stowed guns now sink into the pod top) and landing gear.
 5. Offline / install: three.js still loads from jsdelivr; ship it as one of the artifact's own
-   files if the installed app must work offline. A single-file HTML build is possible
-   (inline all modules) but loses the one-file-per-system hot swap; keep it as an export.
+   files if the installed app must work offline.
 
 ## Cost of the 2026-12-20 session (engine track)
 

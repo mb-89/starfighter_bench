@@ -60,7 +60,8 @@ export function enter(w: World, scene: SceneId) {
     w.speed = T.cruiseSpeed;
   }
   if (scene === "warpin") {
-    Object.assign(w.from, { x: s.x, y: s.y, roll: s.roll, pitch: s.pitch, speed: w.speed });
+    const c = w.cam;
+    Object.assign(w.from, { x: s.x, y: s.y, vx: s.vx, vy: s.vy, roll: s.roll, pitch: s.pitch, speed: w.speed, cx: c.x - s.x, cy: c.y - s.y, cz: c.z, fov: c.fov });
     w.ap.v = 0; // whatever braking was left is done
     w.tear = noTear(w.tick);
   }

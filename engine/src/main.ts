@@ -16,7 +16,6 @@ import { type World, type SceneId, SCENES, WORLD_V, newWorld } from "./sim/world
 import { step, worldAt } from "./sim/step.ts";
 import { createRenderer } from "./render/renderer.ts";
 import { viewOf, type View } from "./render/view.ts";
-import { createGarage, GARAGE_VIEWS, type Garage, type GarageView } from "./forge/garage.ts";
 
 const SPEEDS = [0.05, 0.1, 0.25, 0.5, 1, 2];
 const EDGE_BITS = 0xff;
@@ -28,7 +27,6 @@ interface Saved {
   variants?: Record<string, string>;
   params?: Record<string, number>;
   panel?: boolean;
-  garage?: { open: boolean; view?: GarageView };
 }
 
 function parseGo(s: string): { scene: SceneId; frame: number } | null {
@@ -93,7 +91,6 @@ const start = (data: Saved) => {
   // where the owner is: a db doc Claude can read, and the page's hash
   let changeTimer = 0;
   function changed() {
-    if (garage?.isOpen) return; // the garage writes its own state
     clearTimeout(changeTimer);
     changeTimer = window.setTimeout(() => {
       const doc = {
@@ -127,41 +124,13 @@ const start = (data: Saved) => {
     realtime: () => { clock.scale = 1; clock.paused = false; changed(); },
     goto,
     shot: (note) => {
-      if (garage?.isOpen) {
-        const st = garage.state();
-        takeShot(garage.canvas, { scene: "garage", frame: 0, phase: `view ${st.view}`, tick: 0, variants: { design: "draft A" }, note }, (s) => dev?.say(s));
-        return;
-      }
       takeShot(renderer.canvas, {
         scene: world.scene, frame: world.sceneTick, phase: view.phase, tick: world.tick, variants: variants.summary(), note,
       }, (s) => dev?.say(s));
       changed();
     },
     ref,
-    garage: (o) => setGarage(o),
-    inGarage: () => !!garage?.isOpen,
   };
-
-  // ── the garage: the ship as a parametric model (no flight, no warp) ──
-  let garage: Garage | null = null;
-  let garageView: GarageView = "34";
-  let pausedBefore = false;
-  function setGarage(o: boolean, v?: GarageView) {
-    if (o) {
-      garage ??= createGarage(document.body, () => setGarage(false), (s) => dev?.say(s));
-      if (!garage.isOpen) pausedBefore = clock.paused;
-      clock.paused = true;
-      garage.open();
-      if (v) garage.view(v);
-      try { history.replaceState(null, "", "#garage"); } catch { /* sandboxed */ }
-    } else if (garage?.isOpen) {
-      garage.close();
-      clock.paused = pausedBefore;
-      try { history.replaceState(null, "", location.pathname + location.search); } catch { /* sandboxed */ }
-      changed();
-    }
-    dev?.redraw();
-  }
 
   let open = true;
   try { open = (localStorage.getItem("sf-engine.panel") ?? "1") === "1"; } catch { /* ignore */ }
@@ -172,14 +141,10 @@ const start = (data: Saved) => {
   const qScene = qs.get("scene");
   const go = qScene ? parseGo(`${qScene}-${qs.get("frame") ?? 0}`) : fresh ? parseGo(location.hash) : null;
   if (go) goto(go.scene, go.frame);
-  const qTool = qs.get("tool"), qView = qs.get("view") as GarageView | null;
-  const vOk = qView && GARAGE_VIEWS.includes(qView) ? qView : undefined;
-  if (qTool === "garage" || location.hash === "#garage" || data.garage?.open) setGarage(true, vOk ?? data.garage?.view);
 
   keepState(() => ({
-    world, rec: rec.toJSON(), clock: garage?.isOpen ? { ...clock, paused: pausedBefore } : clock,
+    world, rec: rec.toJSON(), clock,
     variants: variants.summary(), params: params.summary(), panel: dev?.open,
-    garage: { open: !!garage?.isOpen, view: (garage?.state().view as GarageView | undefined) ?? garageView },
   }));
 
   // ── loop ──
@@ -189,7 +154,6 @@ const start = (data: Saved) => {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     const input = sampleInput();
-    if (garage?.isOpen) { requestAnimationFrame(frame); return; } // presses in the garage are dropped
     input[4] |= carry;
     carry = 0;
     let alpha = 1;
@@ -226,8 +190,6 @@ const start = (data: Saved) => {
       get view() { return view; },
       get world() { return world; },
       goto, set: variants.set, ref,
-      garage: (v?: GarageView) => setGarage(true, v),
-      get garageDraws() { return garage?.draws ?? 0; },
       onClaude,
       neutral: NEUTRAL,
     },

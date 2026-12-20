@@ -13,7 +13,6 @@ npm run dev          # local, http://localhost:5173
 npm run build        # dist/, stable file names, unminified
 npm run test:sim     # the recorder rebuilds exactly what was played
 npm run frame -- warpout 0 120 240    # render frames headless to out/
-npm run frame -- garage 34 front side top back --p=a.pGuns:0   # the garage's views
 ```
 
 The owner plays it as a private claude.ai artifact, published from `dist/`.
@@ -30,7 +29,6 @@ The owner plays it as a private claude.ai artifact, published from `dist/`.
 | [ and ] | slower / faster · 1 = realtime |
 | C | screenshot (clipboard, plus assets + db on claude.ai) |
 | V | next sky variant |
-| G | the garage (the ship); Esc goes back |
 | ` | show / hide the workbench panel |
 
 ## How it is built
@@ -59,7 +57,7 @@ The owner plays it as a private claude.ai artifact, published from `dist/`.
   (where the owner is, written on pause and steps) and `shots/<id>`; `assets`
   holds the screenshots. Locally, sessionStorage stands in for hot.
 
-## The forge and the garage
+## The forge
 
 The ship is a parametric model, not a drawing or a file. `src/forge/`:
 
@@ -74,12 +72,7 @@ The ship is a parametric model, not a drawing or a file. `src/forge/`:
 - **material.ts**: worn paint in the shader, from the part's own coordinates: panel seams
   (one pixel wide at any distance), paint chips, grime streaks blown backwards, scratched
   edges. No textures.
-- **garage.ts**: the tool. 3/4 view (drag orbits), and Front / Side / Top / Back blueprints with
-  a metre scale, where dragging a part moves its sliders. Hover names a part and its sliders;
-  click selects it. A 1.8 m person for scale. Light: studio, or the training ground's sun.
-  Every change goes into db doc `garage/log` (last 60, slider or drag, from → to); where the
-  owner is goes into `state/current` (view, selected part, all ship values).
-
-The design itself is `src/systems/ship/draftA.ts`: its sliders (groups in the garage's panel)
-and the parts built from them. In flight, the ship variant "Draft A" uses the same model,
+The design itself is `src/systems/ship/draftA.ts`: its numbers and the parts built from them.
+The ship is now shaped in the CAD workbench (`../cad-workbench/`); the game will load its
+exported mesh in place of this. In flight, the ship variant "Draft A" uses the same model,
 scaled to the seed ship's size on screen; boosting opens the main thruster.

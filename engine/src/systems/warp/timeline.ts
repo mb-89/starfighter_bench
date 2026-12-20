@@ -158,7 +158,9 @@ export function warpInView(v: View, t: number, variant: string, w: World, a: num
   const settle = smoother(invLerp(I.turn1, I.end, t));
   const b = bob(t - I.end); // lands on the title's drift at the end
   const level = smoother(invLerp(0, 0.7, t)); // the bank and pitch from flying level out
-  const sx = inside ? 0 : f.x, sy = inside ? 0 : f.y;
+  // the ship coasts on its sideways speed, which fades (it does not stop dead)
+  const drift = 0.35 * (1 - Math.exp(-Math.min(t, I.full) / 0.35));
+  const sx = inside ? 0 : f.x + f.vx * drift, sy = inside ? 0 : f.y + f.vy * drift;
   v.ship = {
     pos: [sx, sy + b.y * settle, 0],
     pitch: lerp(f.pitch, 0, level) + b.pitch * settle,
@@ -167,14 +169,14 @@ export function warpInView(v: View, t: number, variant: string, w: World, a: num
     glow: lerp(1.6, 4.2, easeIn(invLerp(0, I.full, t), 2)) - 3 * smooth(invLerp(I.full, I.turn1 + 0.5, t)),
   };
 
-  // the chase camera's place relative to the ship, as it was when you jumped
+  // the camera keeps its place relative to the ship, exactly as it was when you jumped
   const rest = chaseRest(f.x, f.y);
-  const off: V3 = [rest.pos[0] - f.x, rest.pos[1] - f.y, rest.pos[2]];
+  const off: V3 = [f.cx, f.cy, f.cz];
   const tOff: V3 = [rest.target[0] - f.x, rest.target[1] - f.y, rest.target[2]];
   let pos: V3 = [sx + off[0], sy + off[1], off[2]];
   let target: V3 = [sx + tOff[0], sy + tOff[1], tOff[2]];
   let roll = lerp(0, 0.16, smooth(invLerp(I.c0 + 0.1, I.full, t)));
-  let fov = lerp(T.fovBase, 100, easeIn(invLerp(0, I.full, t), 2.2));
+  let fov = lerp(f.fov, 100, easeIn(invLerp(0, I.full, t), 2.2));
   if (inside) {
     const tc = titleCam();
     const s = variant === "cut" ? 1 : smoother(invLerp(I.turn0, I.turn1, t));

@@ -16,8 +16,6 @@ export interface Ctl {
   goto(scene: SceneId, frame: number): void;
   shot(note: string): void;
   ref(): string;
-  garage(open: boolean): void;
-  inGarage(): boolean;
 }
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -47,7 +45,7 @@ export function createDev(ctl: Ctl, open: boolean) {
   // ── sliders for what we are tuning now ──
   const fmt = (v: number, step: number) => (step >= 1 ? String(Math.round(v)) : v.toFixed(Math.min(3, Math.max(0, -Math.floor(Math.log10(step))))));
   function drawParams() {
-    $("dv-params").innerHTML = params.all(ctl.inGarage() ? "garage" : "game").map((g) => `
+    $("dv-params").innerHTML = params.all("game").map((g) => `
       <details class="pg" data-g="${g.id}" open>
         <summary class="pg-h"><b>${g.label}</b><button data-pa="reset" title="Back to the defaults">Reset</button><button data-pa="keep" title="Make these values the defaults (Claude bakes them into the code)">Keep</button><button data-pa="copy" title="Copy these values to paste in the chat">Copy</button></summary>
         ${g.params.map((p, i) => `
@@ -76,7 +74,7 @@ export function createDev(ctl: Ctl, open: boolean) {
         (ok) => say(ok ? "kept as defaults" : "kept as defaults (this browser)"),
         () => say("kept as defaults (this browser)"));
     } else {
-      const g = params.all(ctl.inGarage() ? "garage" : "game").find((x) => x.id === gid)!;
+      const g = params.all("game").find((x) => x.id === gid)!;
       const text = `${g.label}: ` + g.params.map((p, i) => `${p.label} ${fmt(g.values[i], p.step)}${p.unit ? " " + p.unit : ""}`).join(", ");
       navigator.clipboard?.writeText(text).then(() => say("values copied"), () => say("clipboard refused"));
     }
@@ -102,7 +100,6 @@ export function createDev(ctl: Ctl, open: boolean) {
       navigator.clipboard?.writeText(ctl.ref()).then(() => say("frame ref copied"), () => say("clipboard refused"));
     },
     hide: () => setOpen(false),
-    garage: () => ctl.garage(!ctl.inGarage()),
   };
   panel.addEventListener("click", (e) => {
     const b = (e.target as HTMLElement).closest("button[data-a]") as HTMLButtonElement | null;
@@ -123,18 +120,7 @@ export function createDev(ctl: Ctl, open: boolean) {
   addEventListener("keydown", (e) => {
     if (typing(e)) return;
     const n = e.shiftKey ? 10 : 1;
-    if (ctl.inGarage()) {
-      // in the garage only the panel, the shot and leaving work
-      if (e.code === "Backquote") setOpen(!open);
-      else if (e.code === "KeyC" && !e.repeat) ctl.shot(note.value.trim());
-      else if (e.code === "Escape" || e.code === "KeyG") ctl.garage(false);
-      else return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      return;
-    }
     switch (e.code) {
-      case "KeyG": ctl.garage(true); break;
       case "Backquote": setOpen(!open); break;
       case "KeyP": ctl.togglePause(); break;
       case "Comma": case "Period":
@@ -164,7 +150,6 @@ export function createDev(ctl: Ctl, open: boolean) {
     say,
     redraw() {
       drawParams();
-      $("dv-garage").textContent = ctl.inGarage() ? "Back to flight" : "Garage: the ship";
     },
     /** called every frame */
     update(now: number) {

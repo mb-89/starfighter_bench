@@ -5,8 +5,8 @@
   "type": "module",
   "description": "Parametric CAD in the browser that a person and an agent work on together.",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build && node tools/copy-occ.mjs",
+    "dev": "node tools/copy-occ.mjs && vite",
+    "build": "node tools/copy-occ.mjs && tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "render": "node tools/render.mjs",
     "export": "node tools/export.mjs"
