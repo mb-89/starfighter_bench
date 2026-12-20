@@ -1,0 +1,245 @@
+{
+  "entry": "entry-31usd",
+  "sha": "1b9505b870161883dca5881a0860cabee09976dd",
+  "collectors": {
+    "meta": {
+      "version": 1,
+      "status": "ok",
+      "ms": 0,
+      "at": "2026-12-20T08:07:29.558Z",
+      "data": {
+        "hasBench": true,
+        "hasReport": true,
+        "missing": [],
+        "bench": {
+          "schema": 1,
+          "series": 1,
+          "title": "Starfighter: Operation Nightglass",
+          "summary": "Three sectors linked by slipgates, four-phase boss, checkpoints, bot-flown attract mode, touch controls, adaptive quality.",
+          "brief": "v1-feelspike",
+          "started_from": "the feel-spike prototype; its README was the only design input",
+          "human_input": "none during the build",
+          "harness": {
+            "tool": "claude-code",
+            "surface": "cloud session (desktop app)",
+            "model": "claude-fable-5-2",
+            "effort": "high",
+            "multi_agent": false,
+            "plugins": []
+          },
+          "sessions": [
+            "https://claude.ai/code/session_01HPuFoHaN4PmP6f5cxLe2yW"
+          ],
+          "cost": {
+            "usd": 31,
+            "method": "self-estimate",
+            "source": "REPORT.md: $29.68 counted from the session transcript (140 requests) plus an allowance for the last requests and compactions",
+            "breakdown_usd": {
+              "output": 12.6,
+              "cache_write": 10.81,
+              "cache_read": 6.27
+            },
+            "platform_reported_usd": 33.49,
+            "platform_note": "session usage as reported by the platform on 2026-12-20, whole session including turns after submission"
+          },
+          "tokens": {
+            "output": 315000,
+            "cache_write": 676000,
+            "cache_read": 31400000,
+            "platform": {
+              "input": 5557,
+              "cache_write": 791393,
+              "cache_read": 34874341,
+              "output": 346997
+            }
+          },
+          "wall_minutes": 75,
+          "commands": {},
+          "checks": {
+            "sim-5-campaigns": "npm run sim"
+          },
+          "probe": {
+            "startKeys": [
+              "Enter"
+            ],
+            "demoPath": "?bot",
+            "demoStartKeys": [
+              "Enter"
+            ]
+          },
+          "retrofitted": "bench.json written after the fact (2026-12-20) from REPORT.md, the commit trailers and the platform's session record"
+        }
+      }
+    },
+    "git": {
+      "version": 2,
+      "status": "ok",
+      "ms": 12,
+      "at": "2026-12-20T08:11:02.314Z",
+      "data": {
+        "commits": 2,
+        "recordCommits": 1,
+        "first": "2026-12-18T09:06:11+00:00",
+        "last": "2026-12-18T09:07:06+00:00",
+        "spanHours": 0.02,
+        "sessions": [
+          "https://claude.ai/code/session_01HPuFoJaCv1Ns6UryKM29uL",
+          "https://claude.ai/code/session_01HPuFoL6v9faaJ4v46A14NS",
+          "https://claude.ai/code/session_01HPuFoHaN4PmP6f5cxLe2yW"
+        ],
+        "coAuthors": [
+          "Claude Opus 5.5",
+          "Claude Fable 5.2"
+        ]
+      }
+    },
+    "size": {
+      "version": 1,
+      "status": "ok",
+      "ms": 1,
+      "at": "2026-12-20T08:07:29.569Z",
+      "data": {
+        "loc": {
+          "src": 7110,
+          "tests": 0,
+          "tools": 64,
+          "other": 8
+        },
+        "files": {
+          "src": 28,
+          "tests": 0,
+          "tools": 1,
+          "other": 1
+        },
+        "deps": [
+          "three",
+          "@types/three"
+        ],
+        "devDeps": [
+          "typescript",
+          "vite"
+        ],
+        "scripts": [
+          "dev",
+          "build",
+          "preview",
+          "typecheck",
+          "sim"
+        ],
+        "launchers": [
+          "install.sh",
+          "install.bat"
+        ],
+        "docs": [
+          "README.md",
+          "REPORT.md",
+          "bench.json"
+        ]
+      }
+    },
+    "install": {
+      "version": 1,
+      "status": "ok",
+      "ms": 1408,
+      "at": "2026-12-20T08:07:30.977Z",
+      "data": {
+        "command": "npm ci --no-audit --no-fund",
+        "code": 0,
+        "seconds": 1.4,
+        "tail": ""
+      }
+    },
+    "typecheck": {
+      "version": 1,
+      "status": "ok",
+      "ms": 1764,
+      "at": "2026-12-20T08:07:32.741Z",
+      "data": {
+        "command": "npx tsc --noEmit",
+        "code": 0,
+        "errors": 0,
+        "seconds": 1.8,
+        "tail": ""
+      }
+    },
+    "build": {
+      "version": 1,
+      "status": "ok",
+      "ms": 3033,
+      "at": "2026-12-20T08:07:35.774Z",
+      "data": {
+        "command": "npm run build",
+        "code": 0,
+        "seconds": 3,
+        "distKB": 658,
+        "jsKB": 631,
+        "jsGzipKB": 173,
+        "tail": ""
+      }
+    },
+    "selfcheck": {
+      "version": 1,
+      "status": "ok",
+      "ms": 1265,
+      "at": "2026-12-20T08:11:03.579Z",
+      "data": {
+        "results": {
+          "sim-5-campaigns": {
+            "command": "npm run sim",
+            "code": 0,
+            "seconds": 1.3,
+            "tail": "\n> starfighter@1.0.0 sim\n> esbuild scripts/sim-test.ts --bundle --platform=node --format=esm --outfile=.sim-test.mjs --log-level=warning && node .sim-test.mjs\n\nseed 1 skill 0.9: VICTORY in 217s, deaths 0, score 174210, kills 273, acc 81%, maxCombo 144, peak enemies 34, peak bolts 23\nseed 2 skill 0.9: VICTORY in 213s, deaths 0, score 178040, kills 273, acc 82%, maxCombo 136, peak enemies 34, peak bolts 23\nseed 3 skill 0.6: VICTORY in 227s, deaths 0, score 202205, kills 341, acc 80%, maxCombo 179, peak enemies 33, peak bolts 23\nseed 4 skill 0.6: VICTORY in 210s, deaths 0, score 185870, kills 274, acc 83%, maxCombo 132, peak enemies 30, peak bolts 23\nseed 5 skill 0.3: VICTORY in 338s, deaths 2, score 195740, kills 27, acc 95%, maxCombo 16, peak enemies 41, peak bolts 23",
+            "structured": []
+          }
+        }
+      }
+    },
+    "browser": {
+      "version": 1,
+      "status": "ok",
+      "ms": 83248,
+      "at": "2026-12-20T08:09:00.182Z",
+      "data": {
+        "url": "",
+        "errors": [],
+        "shots": [
+          "shots/1-title.jpg",
+          "shots/2-started.jpg",
+          "shots/3-steer-fire.jpg",
+          "shots/4-demo.jpg"
+        ],
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "canvas": 1,
+        "startChangedPct": 16.07,
+        "steerChangedPct": 8.55,
+        "fps": 11.5,
+        "software": true
+      }
+    },
+    "ratings": {
+      "version": 1,
+      "status": "ok",
+      "ms": 0,
+      "at": "2026-12-20T08:13:09.570Z",
+      "data": {
+        "count": 1,
+        "mean": {
+          "fun": null,
+          "feel": null,
+          "clarity": null,
+          "visuals": null,
+          "audio": null,
+          "difficulty_fit": null
+        },
+        "overall": null,
+        "notes": [
+          {
+            "rater": "owner",
+            "date": "2026-12-20",
+            "notes": "Best of the three: a reasonable amount of content, not just 100 seconds, and well playable."
+          }
+        ]
+      }
+    }
+  }
+}

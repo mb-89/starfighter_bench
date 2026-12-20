@@ -1,0 +1,25 @@
+# Series 1: "feel spike" (December 2026)
+
+What the three series 1 runs were given, as far as the records show. The exact prompts and the
+prototype's code are not in this repository; the entries' REPORT.md files are the source.
+
+- **Starting point:** "starfighter — feel spike", a small three.js rail-shooter prototype:
+  controller-first flight and shooting loop, gatling with heat, artillery, lock-on rockets,
+  barrel roll, 120 Hz fixed-step simulation, hot reload that keeps game state, one grey ship
+  and octahedron enemies, no terrain, no boss. Its README asks whether "one mission feels right
+  for about 90 seconds" and keeps the war/consequence layer out.
+- **Design input:** the prototype's README only. No design document.
+- **Differences between the runs** (why series 1 is not a controlled comparison):
+
+| | `entry-12usd` | `entry-31usd` | `entry-530usd` |
+|---|---|---|---|
+| Prompt | "spend about an hour making it cool", then keyboard and launcher requests | rework into a complete game | build from the README |
+| Started from | prototype code and README | prototype (README the only design input) | README; history starts empty |
+| Person during the run | short prompts | none | spending cap, review afterwards |
+| Model, effort | Opus 5.5, high | Fable 5.2, high | Fable 5.2, max |
+| Agents | one | one | multi-agent workflows (ultracode), SE plugin present but inactive |
+| Cost measured how | Claude Code tally, self-reported | transcript count + allowance, self-reported | transcript count incl. sub-agents |
+
+Owner's verdict after playing (2026-12-20): `entry-31usd` is the best: enough content and well
+playable. `entry-530usd` is very hard to beat on a keyboard; its frigate timeout (48 s) was tuned
+against an autopilot with perfect aim that needs 26 s.

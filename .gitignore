@@ -1,6 +1,2 @@
-node_modules
-dist
-.runtime
-shots
-*.log
-public/third-party-licenses.txt
+.bench-work/
+node_modules/

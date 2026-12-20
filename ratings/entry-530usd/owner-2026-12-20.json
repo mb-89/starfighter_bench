@@ -1,0 +1,8 @@
+{
+  "rater": "owner",
+  "date": "2026-12-20",
+  "source": "owner's remarks in a chat session, recorded without scores",
+  "input": "keyboard",
+  "scores": { "fun": null, "feel": null, "clarity": null, "visuals": null, "audio": null, "difficulty_fit": null },
+  "notes": "Very hard to beat on a keyboard. About a minute for the frigate is far too little for a person; the balance was tuned against an autopilot with perfect aim (bossTimeout 48 s, the autopilot needs about 26 s)."
+}

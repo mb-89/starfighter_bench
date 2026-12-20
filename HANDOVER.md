@@ -1,0 +1,60 @@
+# Handover: starfighter_bench
+
+For the next agent (or person) who works on the benchmark. Last updated 2026-12-20.
+
+## State
+
+- Benchmark built and run once over all three series 1 entries: `results/summary.md`.
+  All three install, type-check, build, pass their own checks and load without page errors.
+- Each entry branch got a retrofitted `bench.json` (commit "bench.json: machine-readable entry
+  record ..."). No game code was changed on any entry.
+- Owner's play-test remarks are recorded without scores in `ratings/` (31 best; 530 too hard on
+  a keyboard). No scored play test exists yet.
+- Series 2 is drafted in `briefs/v2-design/`; its design input (`DESIGN.md`) is a template the
+  owner fills in.
+
+## Rules
+
+- This branch holds the benchmark only. Entries live on `entry-*` branches and are never
+  checked out in this folder (the runner uses `.bench-work/`).
+- On an entry branch, the only change allowed is its `bench.json` (and only to add records,
+  marked `retrofitted`). Never change an entry's game code: that would change what is measured.
+- A collector that changes what it measures raises its `version`.
+- Costs are list-price equivalents. Prefer `transcript-count` (`bench/count-cost.mjs`) over
+  self-estimates; record the method.
+- Compare entries within a series only (`briefs/README.md`).
+
+## How to
+
+- Run: skill `bench-run`, or `node bench/run.mjs`.
+- Add a measurement: `bench/README.md`, "Adding a measurement".
+- Start a new run of series 2: `briefs/v2-design/PROMPT.md` (after the open decisions below).
+- Record a play test: `ratings/README.md`.
+
+## Open decisions (owner)
+
+1. **Make this branch the default.** The repository's default branch is still `entry-530usd`.
+   Rename or push this branch as `main` and set it as default on GitHub, so new sessions start on
+   the benchmark and see its skills.
+2. **Commit the starting point.** The original feel-spike prototype is not in this repository.
+   Series 2 needs it as branch `start-feelspike`, so every run starts from the same commit.
+3. **Write `briefs/v2-design/DESIGN.md`.** The design input that series 2 adds.
+4. **Budget and run matrix for series 2.** Proposal: cap $40 per run; one run each of
+   Opus 5.5 high, Fable 5.2 high and Sonnet 5.5 high, single agent; then a second run of the best
+   setup to see the spread. About $100 in all. Multi-agent only as its own variable, with the
+   same cap.
+
+## Ideas for the next measurements
+
+- **Human-limited pilot owned by the benchmark.** Series 2 asks each entry for its own
+  human-limited bot (`RULES.md`). Entries could tune that bot to flatter themselves; a pilot that
+  the benchmark supplies and drives through `window.__bench` (state) and keyboard events would
+  be fairer. Needs an agreed probe and a real GPU or a slowed-down clock.
+- **Frame rate on a real machine.** Headless Chromium here renders in software (5-12 fps). Run
+  `node bench/run.mjs --only browser --force` on the owner's machine with a GPU, or add a
+  collector that reads frame times on a real GPU.
+- **Blind play tests.** Random order, cost hidden, 3-5 players, `ratings/` format.
+- **Maintainability.** Give each entry the same follow-up change (e.g. "add a fourth weapon")
+  with a fixed agent and budget; record whether it succeeds and what it costs.
+- **Structured results from existing sims.** The series 1 sims print text, not `BENCH_RESULT`;
+  a collector could parse their formats if the numbers are wanted in the table.

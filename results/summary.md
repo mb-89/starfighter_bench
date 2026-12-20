@@ -1,0 +1,62 @@
+# Benchmark summary
+
+Generated 2026-12-20 08:13 UTC by `node bench/report.mjs`. Entries are sorted by cost. A dash means not measured. What each row means: `bench/README.md`.
+
+| | `entry-12usd` | `entry-31usd` | `entry-530usd` |
+|---|---|---|---|
+| commit | `4d20293` | `1b9505b` | `dcc1c92` |
+| model | claude-opus-5-5 | claude-fable-5-2 | claude-fable-5-2 |
+| effort | high | high | max |
+| agents | single | single | multi |
+| brief | v1-feelspike | v1-feelspike | v1-feelspike |
+| cost $ | 11.78 | 31 | 535 |
+| cost method | self-estimate | self-estimate | transcript-count |
+| wall min | 59 | 75 | 682 |
+| bench.json | ok | ok | ok |
+| commits | 2 | 2 | 23 |
+| commit span h | 0.02 | 0.02 | 10.79 |
+| src kLOC | 4.7 | 7.1 | 26.7 |
+| test kLOC | 0 | 0 | 3.3 |
+| tool kLOC | 0.1 | 0.1 | 2.2 |
+| runtime deps | 2 | 2 | 5 |
+| one-click launch | yes | no | yes |
+| install | ok | ok | ok |
+| install s | 2.2 | 1.4 | 1.9 |
+| typecheck | ok | ok | ok |
+| build | ok | ok | ok |
+| js gz kB | 167 | 173 | 279 |
+| own checks | 1/1 pass | 1/1 pass | 2/2 pass |
+| page errors | 0 | 0 | 0 |
+| starts (Δ%) | 16.46 | 16.07 | 7.99 |
+| steer (Δ%) | 15.45 | 8.55 | 6.28 |
+| ratings | 0 | 1 | 1 |
+| rating (1-7) | – | – | – |
+| $ per src kLOC | 2.51 | 4.37 | 20.04 |
+| rating per $10 | – | – | – |
+
+## entry-12usd
+
+**GLASSWAKE**. Three-sector rail shooter with a multi-phase boss (the Warden), about 3.5 minutes, procedural music.
+
+- own check `sim-bot` (`npm test`): exit 0, 0.5 s
+
+<img src="entry-12usd/shots/1-title.jpg" width="320" alt="shots/1-title.jpg"> <img src="entry-12usd/shots/2-started.jpg" width="320" alt="shots/2-started.jpg"> <img src="entry-12usd/shots/3-steer-fire.jpg" width="320" alt="shots/3-steer-fire.jpg">
+
+## entry-31usd
+
+**Starfighter: Operation Nightglass**. Three sectors linked by slipgates, four-phase boss, checkpoints, bot-flown attract mode, touch controls, adaptive quality.
+
+- own check `sim-5-campaigns` (`npm run sim`): exit 0, 1.3 s
+- play-test, owner 2026-12-20: Best of the three: a reasonable amount of content, not just 100 seconds, and well playable.
+
+<img src="entry-31usd/shots/1-title.jpg" width="320" alt="shots/1-title.jpg"> <img src="entry-31usd/shots/2-started.jpg" width="320" alt="shots/2-started.jpg"> <img src="entry-31usd/shots/3-steer-fire.jpg" width="320" alt="shots/3-steer-fire.jpg"> <img src="entry-31usd/shots/4-demo.jpg" width="320" alt="shots/4-demo.jpg">
+
+## entry-530usd
+
+**starfighter — feel spike (proving range)**. One ~100 s sortie ending at a picket frigate, plus endless and sandbox modes; live tuning panel, 30 s flight tape, telemetry, verified hot reload; 155 tests.
+
+- own check `tests` (`npm test`): exit 0, 5.4 s
+- own check `sim-autopilot-5-seeds` (`npm run sim -- --seeds 1..5`): exit 0, 1.6 s
+- play-test, owner 2026-12-20: Very hard to beat on a keyboard. About a minute for the frigate is far too little for a person; the balance was tuned against an autopilot with perfect aim (bossTimeout 48 s, the autopilot needs about 26 s).
+
+<img src="entry-530usd/shots/1-title.jpg" width="320" alt="shots/1-title.jpg"> <img src="entry-530usd/shots/2-started.jpg" width="320" alt="shots/2-started.jpg"> <img src="entry-530usd/shots/3-steer-fire.jpg" width="320" alt="shots/3-steer-fire.jpg"> <img src="entry-530usd/shots/4-demo.jpg" width="320" alt="shots/4-demo.jpg">

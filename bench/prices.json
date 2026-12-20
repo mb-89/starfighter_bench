@@ -1,0 +1,8 @@
+{
+  "_note": "List prices in USD per million tokens. Source: Anthropic model table as cached in Claude Code's claude-api skill (2026-11-03). Cache writes are 1.25x input (5-minute) and 2x input (1-hour); Haiku 5.5's cache-read price is not in that table and is assumed at 0.1x input. Check before relying on a figure: https://platform.claude.com/docs/en/about-claude/pricing",
+  "claude-fable-5-2":  { "input": 8,   "output": 40,  "cache_write_5m": 10,    "cache_write_1h": 16,  "cache_read": 0.2 },
+  "claude-mythos-5-2": { "input": 8,   "output": 40,  "cache_write_5m": 10,    "cache_write_1h": 16,  "cache_read": 0.2 },
+  "claude-opus-5-5":   { "input": 4,   "output": 20,  "cache_write_5m": 5,     "cache_write_1h": 8,   "cache_read": 0.2 },
+  "claude-sonnet-5-5": { "input": 2,   "output": 10,  "cache_write_5m": 2.5,   "cache_write_1h": 4,   "cache_read": 0.1 },
+  "claude-haiku-5-5":  { "input": 0.1, "output": 0.5, "cache_write_5m": 0.125, "cache_write_1h": 0.2, "cache_read": 0.01 }
+}

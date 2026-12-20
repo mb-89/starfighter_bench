@@ -1,0 +1,18 @@
+{
+  "entryPattern": "^entry-",
+  "workDir": ".bench-work",
+  "resultsDir": "results",
+  "ratingsDir": "ratings",
+  "defaults": {
+    "install": "npm ci --no-audit --no-fund",
+    "typecheck": "npx tsc --noEmit",
+    "build": "npm run build",
+    "dist": "dist"
+  },
+  "browser": {
+    "viewport": { "width": 1280, "height": 720 },
+    "titleWaitMs": 5000,
+    "playWaitMs": 15000,
+    "startKeys": ["Enter", "Space"]
+  }
+}
