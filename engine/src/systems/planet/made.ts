@@ -9,7 +9,7 @@ import * as THREE from "three";
 import type { View } from "../../render/view.ts";
 import { SUN_DIR } from "../sky/index.ts";
 import { NOISE } from "../sky/band.ts";
-import { createAir } from "./air.ts";
+import { createAir, AIR_TOP } from "./air.ts";
 import { ORBIT_SIDE } from "../../sim/warp.ts";
 import { generator } from "./gen.ts";
 import type { Planet } from "./index.ts";
@@ -54,12 +54,52 @@ vec2 uvOf(vec3 p){ return vec2(atan(p.z, p.x)/(2.*PI) + .5, asin(clamp(p.y, -1.,
 float zonal(float lat){ return -cos(4.*lat); }
 // two cloud fields, each carried by the zonal winds on its own clock, crossfaded (the shear never winds up)
 float cloudField(vec2 uv, float lat, vec2 dx, vec2 dy){
-  float Tp = 40., fr = fract(uT/Tp);
+  float Tp = 120., fr = fract(uT/Tp);
   float wB = abs(2.*fr - 1.), wA = 1. - wB;
-  float s = zonal(lat)*.0012;
+  float s = zonal(lat)*.0002;
   float a = textureGrad(uCld, uv + vec2(s*fr*Tp, 0.), dx, dy).r;
   float b = textureGrad(uCld, uv + vec2(s*fract(fr + .5)*Tp + .37, 0.), dx, dy).g;
   return ((a - .5)*wA + (b - .5)*wB)/sqrt(wA*wA + wB*wB) + .5;
+}
+// cumulus: dome-shaped cells (distance to the nearest of jittered points), 1 at a
+// cell's middle, 0 at its rim. Faded to its mean once a cell is under ~3 pixels.
+float cells(vec3 x, float fw){
+  float fade = clamp(1.6 - fw*2.5, 0., 1.);
+  if (fade <= 0.) return .45;
+  vec3 i = floor(x), f = fract(x);
+  float d = 8.;
+  for (int k = 0; k < 27; k++){
+    vec3 o = vec3(float(k - (k/3)*3) - 1., float((k/3) - (k/9)*3) - 1., float(k/9) - 1.);
+    vec3 r = o + .1 + .8*h33(i + o) - f;
+    d = min(d, dot(r, r));
+  }
+  return mix(.45, 1. - sqrt(d), fade);
+}
+// the ground close up: a mosaic of patches (fields, woods, outcrops). Each patch takes one
+// flat colour, the map's at the patch's own middle, so the map's soft blend between two
+// texels becomes patches with sharp borders. Returns the colour, the border antialiased.
+vec3 patches(vec3 p, float S, float off, float fw, vec2 dx, vec2 dy, out float id){
+  vec3 x = p*S + off, i = floor(x), f = fract(x);
+  float d1 = 8., d2 = 8.; vec3 c1 = vec3(0.), c2 = vec3(0.);
+  for (int k = 0; k < 27; k++){
+    vec3 o = vec3(float(k - (k/3)*3) - 1., float((k/3) - (k/9)*3) - 1., float(k/9) - 1.);
+    vec3 c = o + .1 + .8*h33(i + o), r = c - f;
+    float d = dot(r, r);
+    if (d < d1){ d2 = d1; c2 = c1; d1 = d; c1 = c; } else if (d < d2){ d2 = d; c2 = c; }
+  }
+  id = h13(i + c1);
+  // distance to the border between the two nearest, in pixels
+  float e = (d2 - d1)/(2.*length(c2 - c1))/(fw*S);
+  vec3 a = textureGrad(uAlb, uvOf(normalize((i + c1 - off)/S)), dx, dy).rgb;
+  vec3 b = textureGrad(uAlb, uvOf(normalize((i + c2 - off)/S)), dx, dy).rgb;
+  return mix((a + b)*.5, a, smoothstep(0., 1., e));
+}
+// the clouds' detail: clusters and cells, drifting slowly east with the wind
+const float C1 = 420., C2 = 1500.;
+vec2 cloudCells(vec3 p, float fw){
+  vec3 q = p + vec3(-p.z, 0., p.x)*uT*.0000025;
+  float a = cells(q*C1 + 3.1, fw*C1), b = cells(q*C2 + 7.7, fw*C2);
+  return vec2(a, b);
 }
 void main(){
   vec3 p = normalize(vObj);
@@ -75,13 +115,24 @@ void main(){
   float need = smoothstep(1., 3., (PI/${(SURF_W / 2).toFixed(1)})/fw)*uReady;
   float d = 0.;
   if (need > 0.) d = (fbmL(p*700. + 3., fw*700.) - .5)*need;
+  // the mosaic: on while a patch spans more than ~4 pixels; each patch a shade of its own
+  const float S1 = 350., S2 = 1300.;
+  float m1 = smoothstep(.3, .15, fw*S1)*need, m2 = smoothstep(.3, .15, fw*S2)*need;
+  vec3 ground = A.rgb;
+  if (m1 > 0.){
+    float id1, id2;
+    vec3 pc = patches(p, S1, 5.3, fw, dx, dy, id1);
+    pc *= .86 + .28*id1;
+    if (m2 > 0.){ patches(p, S2, 9.1, fw, dx, dy, id2); pc *= mix(1., .92 + .16*id2, m2); }
+    ground = mix(A.rgb, pc, m1);
+  }
   // the coast, where the height crosses sea level: one pixel wide at any distance
-  float h = NH.a - .5 + d*.03;
+  float h = NH.a - .5 + d*.012;
   float land = smoothstep(-.5, .5, h/max(fwidth(h), 1e-5));
   float depth = max(-h, 0.)/1.5;
   vec3 seaC = mix(vec3(.07,.30,.40), vec3(.02,.09,.21), smoothstep(0., .14, depth));
   float water = (1. - land)*(1. - A.a);
-  vec3 alb = pow(mix(seaC, A.rgb*(1. + d*.6*land), max(land, A.a)), vec3(2.2));
+  vec3 alb = pow(mix(seaC, ground, max(land, A.a)), vec3(2.2));
   if (uReady < .5) alb = vec3(.004,.012,.03);
   // normals: the texture's, tilted by the detail's own slope (bump from screen derivatives)
   vec3 nO = normalize(mix(p, normalize(NH.xyz*2. - 1.), land*uReady));
@@ -101,20 +152,38 @@ void main(){
   float lat = asin(clamp(p.y, -1., 1.));
   float thr = mix(.78, .36, uCover);
   float cf = cloudField(uv, lat, dx, dy);
-  float needC = smoothstep(1., 3., (PI/${(CLOUD_W / 2).toFixed(1)})/fw);
-  if (needC > 0.) cf += (fbmL(p*350. + vec3(uT*.0004, 0., 7.), fw*350.) - .5)*.14*needC;
-  float cw = max(fwidth(cf), .002);
-  float cl = (smoothstep(thr - cw, thr + cw, cf)*.55 + smoothstep(thr + .05 - cw, thr + .05 + cw, cf)*.43)*uClouds;
-  // cloud shadows: the same field a little toward the sun
-  vec3 ps = normalize(p + sO*.012);
+  // density: the weather (texture, the large shapes) broken up by cells; > 0 is cloud.
+  // In thick weather the cells only shape the tops; at its edges they break it up.
+  vec2 ce = cloudCells(p, fw);
+  float D = (cf - thr)*4. + (ce.x - .5)*.9 + (ce.y - .5)*.55;
+  float Dw = max(fwidth(D), 1e-4);
+  float cl = smoothstep(-Dw, Dw, D)*mix(.75, 1., smoothstep(0., .3, D))*uClouds;
+  // the tops have relief: each cell a dome; light on the sun side, shade on the far side
+  float Hc = (ce.x*.35/C1 + ce.y*.5/C2);
+  vec3 dpx = dFdx(p), dpy = dFdy(p);
+  vec3 r1 = cross(dpy, p), r2 = cross(p, dpx);
+  float det = dot(dpx, r1);
+  vec3 cn = normalize(abs(det)*p - sign(det)*(dFdx(Hc)*r1 + dFdy(Hc)*r2));
+  float cLit = max(dot(normalize(uRot*cn), uSun), 0.);
+  float thick = smoothstep(-.1, 1.2, D);
+  // cloud shadows: where the sun's ray from the ground meets the cloud layer (about 1/1000 of a radius up)
+  float mu0o = dot(p, sO);
+  vec3 ps = normalize(p + (sO - p*mu0o)/max(mu0o, .08)*.001);
   float cs = cloudField(uvOf(ps), asin(clamp(ps.y, -1., 1.)), dx, dy);
-  float shade = 1. - .6*smoothstep(thr - .02, thr + .04, cs)*uClouds;
+  vec2 css = cloudCells(ps, fw);
+  float Ds = (cs - thr)*4. + (css.x - .5)*.9 + (css.y - .5)*.55;
+  float shade = 1. - .65*smoothstep(-.05, .1, Ds)*uClouds;
   vec3 sky = vec3(.05,.09,.16)*smoothstep(-.2, .3, mu0);
   vec3 col = alb*(dif*shade*sunC*2.2 + sky);
   vec3 hv = normalize(uSun + vView);
   col += water*sunC*pow(max(dot(G, hv), 0.), 400.)*1.2*step(0., mu0);
-  vec3 cc = vec3(.97)*smoothstep(-.1, .3, mu0)*(.35 + .65*max(mu0, 0.))*sunC*2.;
+  float day = smoothstep(-.1, .3, mu0);
+  vec3 cc = vec3(.97)*day*(.18 + .82*cLit)*mix(.72, 1.05, thick)*sunC*2. + vec3(.05,.07,.1)*day;
   col = mix(col, cc, cl);
+  // aerial perspective: light from the ground is dimmed by the path through the air
+  // (thin overhead, long toward the horizon); air.ts adds the blue it scatters in
+  float muV = max(dot(G, vView), .02);
+  col *= exp(-15.*min(${AIR_TOP.toFixed(4)}/muV, .25));
   col = col/(1. + col*.6);
   gl_FragColor = vec4(pow(col, vec3(1./2.2)), 1.);
 }`;

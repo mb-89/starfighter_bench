@@ -4,7 +4,9 @@
 // gen.ts — makes a planet's surface and clouds from its spec, once, on the CPU:
 // improved Perlin noise with a seeded permutation; warped continents with the
 // sea level placed so `sea` is the share of the surface; ridged ranges inland;
-// climate from latitude and height. Out: colour (alpha: frozen sea), normals
+// hills, drainage valleys and lakes on all land; climate from latitude, height,
+// the coast and the rain shadow behind ranges; bedrock in patches (sand, ochre,
+// grey, dark flows, salt flats) so no region is one flat colour. Out: colour (alpha: frozen sea), normals
 // (alpha: height, so the coast is drawn exactly in the shader), clouds (two fields).
 // The same code is in design/planets/lite.html (the workbench).
 
@@ -60,14 +62,30 @@ export function generator(self) {
     let acc = 0, seaT = 0;
     for (let b = 0; b < 2048; b++) { acc += bins[b]; if (acc >= spec.sea * tot) { seaT = b / 1024 - 1; break; } }
     // pass 2: height = continents + ranges (ridged noise, strongest inland)
-    const h = new Float32Array(n);
+    const h = new Float32Array(n), vly = new Float32Array(n), riv = new Float32Array(n);
     for (let k = 0; k < n; k++) {
       const c = cont[k] - seaT;
       let v = c;
+      const X = qx[k], Y = qy[k], Z = qz[k];
       if (c > -0.02 && spec.mountains > 0) {
         const inland = smooth(-0.02, 0.18, c);
-        const belt = smooth(0.0, 0.5, N(qx[k] * 2.2 + 5, qy[k] * 2.2, qz[k] * 2.2) + 0.25);
-        v += spec.mountains * inland * (0.15 + 0.85 * belt) * 0.32 * ridged(qx[k] * 3.3, qy[k] * 3.3, qz[k] * 3.3, oct - 1);
+        const belt = smooth(0.0, 0.5, N(X * 2.2 + 5, Y * 2.2, Z * 2.2) + 0.25);
+        v += spec.mountains * inland * (0.15 + 0.85 * belt) * 0.32 * ridged(X * 3.3, Y * 3.3, Z * 3.3, oct - 1);
+      }
+      if (c > 0) {
+        const inl = smooth(0, 0.06, c);
+        // hills: rough country in some regions, plains in others
+        const rough = smooth(-0.15, 0.35, N(X * 1.7 + 3, Y * 1.7, Z * 1.7));
+        v += inl * (0.008 + 0.05 * rough) * ridged(X * 11 + 7, Y * 11, Z * 11, Math.max(3, oct - 4));
+        // drainage: valleys along the zero lines of a warped field, a river in each
+        const r = Math.abs(fbm(X * 4.5 + 9, Y * 4.5, Z * 4.5, 5));
+        const val = smooth(0.06, 0.0, r) * inl;
+        v -= val * 0.035;
+        vly[k] = val;
+        // a zero line closes on itself; real rivers do not, so keep only stretches of it
+        riv[k] = smooth(0.012, 0.004, r) * inl * smooth(0.05, 0.25, N(X * 3.3 + 50, Y * 3.3, Z * 3.3));
+        // lakes in low basins
+        if (v > 0 && v < 0.07 && N(X * 7 + 21, Y * 7, Z * 7) > 0.36) v = -0.002;
       }
       h[k] = v;
       if ((k % (W * 16)) === 0) { self.postMessage({ type: "progress", id, f: 0.4 + 0.4 * k / n }); await yieldNow(); }
@@ -101,19 +119,40 @@ export function generator(self) {
         nor[k * 4] = (nx * 0.5 + 0.5) * 255; nor[k * 4 + 1] = (ny * 0.5 + 0.5) * 255; nor[k * 4 + 2] = (nz * 0.5 + 0.5) * 255;
         nor[k * 4 + 3] = Math.max(0, Math.min(255, (0.5 + hv * 1.5) * 255));      // height: the coast is where this crosses 1/2
         // climate
-        const T = 1 - 1.3 * Math.pow(Math.abs(sl), 1.25) - 1.7 * hl + 0.12 * N(x * 3 + 7, y * 3, z * 3);
-        const M = 0.5 + 0.9 * fbm(x * 2.2 + 5, y * 2.2, z * 2.2, 4) - 0.35 * Math.exp(-Math.pow((Math.abs(lat) - 0.45) / 0.16, 2));
+        const T = 1 - 1.1 * Math.pow(Math.abs(sl), 1.25) - 1.7 * hl + 0.12 * N(x * 3 + 7, y * 3, z * 3);
+        let M = 0.5 + 0.9 * fbm(x * 2.2 + 5, y * 2.2, z * 2.2, 6) - 0.35 * Math.exp(-Math.pow((Math.abs(lat) - 0.45) / 0.16, 2));
         let ice = 0;
         if (!land && T < -0.02) { set(0.86, 0.90, 0.94); ice = 255; }      // frozen sea
-        else {
-          set(0.80, 0.68, 0.46);                                   // dry ground
-          blend(0.37, 0.49, 0.22, smooth(0.38, 0.52, M));          // grass
-          blend(0.13, 0.28, 0.12, smooth(0.6, 0.74, M));           // forest
+        else {      // land colour on the sea too, so the filtered colour at the coast is the land's
+          // wetter by the coast and in valleys; dry behind a range (upwind: east in the trades, west in the westerlies)
+          M += 0.25 * smooth(0.1, 0.0, cont[k] - seaT) + 0.15 * vly[k];
+          const up = Math.abs(lat) < 0.52 ? 1 : -1;
+          let ridge = 0;
+          for (const deg of [1.2, 2.6, 4.5]) {
+            const di = Math.round(deg / 360 * W / Math.max(cl, 0.2));
+            ridge = Math.max(ridge, h[j * W + (((i + up * di) % W) + W) % W]);
+          }
+          M -= 2.2 * Math.max(0, ridge - hl - 0.03);
+          const Mv = M + 0.1 * N(x * 40 + 3, y * 40, z * 40);            // ragged edges between covers
+          const X = qx[k], Y = qy[k], Z = qz[k];
+          // bedrock and soil: a few kinds, in patches with crisp edges
+          const G1 = fbm(X * 3.1 + 60, Y * 3.1, Z * 3.1, 4), G2 = N(X * 9 + 80, Y * 9, Z * 9);
+          set(0.80, 0.68, 0.46);                                   // pale sand
+          blend(0.66, 0.42, 0.27, smooth(0.02, 0.08, G1));         // red ochre
+          blend(0.53, 0.48, 0.41, smooth(-0.05, -0.11, G1));       // grey-brown
+          blend(0.30, 0.28, 0.27, smooth(0.30, 0.36, G2) * 0.85);  // dark flows
+          blend(0.93, 0.91, 0.85, smooth(0.30, 0.36, -G2) * smooth(0.32, 0.12, Mv) * smooth(0.06, 0.0, hl) * 0.9);   // salt flats
+          blend(0.37, 0.49, 0.22, smooth(0.38, 0.46, Mv));         // grass
+          blend(0.13, 0.28, 0.12, smooth(0.6, 0.67, Mv));          // forest
+          blend(0.16, 0.30, 0.13, riv[k] * smooth(-0.3, 0.2, M) * smooth(-0.1, 0.2, T));   // green along the rivers, even in deserts
           blend(0.47, 0.46, 0.38, smooth(0.32, 0.12, T));          // tundra
           blend(0.84, 0.76, 0.58, smooth(0.012, 0.0, hl) * smooth(0.2, 0.4, T) * 0.8);   // beaches
-          blend(0.43, 0.38, 0.33, Math.max(smooth(0.2, 0.34, hl), smooth(0.35, 0.65, slope)));   // rock: high or steep
+          // rock: high or steep, in layers
+          const strata = 0.86 + 0.24 * (0.5 + 0.5 * Math.sin(hv * 700 + 5 * N(X * 20, Y * 20, Z * 20)));
+          const rk = Math.max(smooth(0.2, 0.34, hl), smooth(0.3, 0.6, slope));
+          blend(0.43 * strata, 0.38 * strata, 0.33 * strata, rk);
           blend(0.93, 0.95, 0.97, smooth(0.04, -0.06, T));         // snow
-          const tex = 0.9 + 0.2 * N(x * 60, y * 60, z * 60);
+          const tex = 1 + 0.16 * N(x * 35, y * 35, z * 35) + 0.1 * N(x * 110, y * 110, z * 110);
           col[0] *= tex; col[1] *= tex; col[2] *= tex;
         }
         alb[k * 4] = Math.min(255, col[0] * 255); alb[k * 4 + 1] = Math.min(255, col[1] * 255); alb[k * 4 + 2] = Math.min(255, col[2] * 255); alb[k * 4 + 3] = ice;

@@ -8,7 +8,7 @@
 
 export interface VariantInfo { id: string; label: string; note?: string }
 
-interface Sys { label: string; variants: VariantInfo[]; active: string }
+interface Sys { label: string; variants: VariantInfo[]; active: string; under?: string }
 
 const systems = new Map<string, Sys>();
 const listeners = new Set<(system: string, id: string) => void>();
@@ -17,10 +17,11 @@ const LS = "sf-engine.variants";
 let saved: Record<string, string> = {};
 try { saved = JSON.parse(localStorage.getItem(LS) || "{}"); } catch { /* no storage */ }
 
-export function register(system: string, label: string, variants: VariantInfo[]) {
+/** under: another system whose panel row this switch sits in (the warp border under the warp). */
+export function register(system: string, label: string, variants: VariantInfo[], under?: string) {
   const pick = saved[system];
   const active = variants.some((v) => v.id === pick) ? pick : variants[0].id;
-  systems.set(system, { label, variants, active });
+  systems.set(system, { label, variants, active, under });
 }
 
 export const active = (system: string) => systems.get(system)?.active ?? "";

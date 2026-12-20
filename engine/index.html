@@ -31,7 +31,8 @@
         border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
       #dev[hidden] { display: none; }
       #dev header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-      #dev header b { font-size: 14px; }
+      #dev header b { font-size: 14px; flex: 1; }
+      #dev header { gap: 6px; }
       #dev section { padding: 8px 0; border-top: 1px solid var(--line); }
       #dev .row { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
       #dev label.h { display: block; color: var(--dim); margin-bottom: 4px; }
@@ -56,6 +57,14 @@
         border-radius: 6px; padding: 6px 11px; min-height: 32px; cursor: pointer; }
       #dev-open:hover { background: #232a32; }
       #dev-open[hidden] { display: none; }
+      #dev .sys { border-bottom: 1px solid #1c2229; }
+      #dev .sys > summary { cursor: pointer; list-style: none; display: flex; gap: 6px; padding: 6px 0; }
+      #dev .sys > summary::-webkit-details-marker { display: none; }
+      #dev .sys > summary b { flex: 1; font-weight: 600; }
+      #dev .sys > summary b::before { content: "▸ "; color: var(--dim); }
+      #dev .sys[open] > summary b::before { content: "▾ "; }
+      #dev .sys > summary span { color: var(--dim); }
+      #dev .sys-b { padding: 0 0 8px 12px; }
       #dev .pg { margin-bottom: 8px; }
       #dev .pg-h { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 4px; margin-bottom: 2px; }
       #dev .pg-h::-webkit-details-marker { display: none; }
@@ -83,7 +92,7 @@
     <div id="frame"></div>
     <button id="dev-open" hidden title="Show the workbench (`)">Workbench</button>
     <div id="dev" hidden>
-      <header><b>Workbench</b><button data-a="hide" title="Hide (`)">Hide</button></header>
+      <header><b>Workbench</b><select id="dv-scene" title="Jump to the start of a scene"></select><button data-a="hide" title="Hide (`)">Hide</button></header>
       <section class="fl">
         <div class="row">
           <button data-a="back10" title="Shift+,">−10</button>
@@ -97,18 +106,10 @@
           <button data-a="slower" title="[">−</button><span id="dv-speed">1×</span><button data-a="faster" title="]">+</button>
           <button data-a="real" title="1">Realtime</button>
         </div>
-      </section>
-      <section class="fl">
-        <label class="h" for="dv-tape">Last minute</label>
-        <input type="range" id="dv-tape" min="0" max="0" step="1" />
+        <input type="range" id="dv-tape" min="0" max="0" step="1" aria-label="The last minute" style="margin-top: 8px" />
         <small id="dv-tapeinfo"></small>
       </section>
-      <section class="fl">
-        <label class="h" for="dv-scene">Go to frame</label>
-        <div class="row"><select id="dv-scene"></select><input id="dv-frame" type="number" min="0" step="1" /><button data-a="go">Go</button></div>
-      </section>
-      <section id="dv-params"></section>
-      <section id="dv-variants" class="fl"></section>
+      <section id="dv-sys"></section>
       <section>
         <label class="h">Frame cost</label>
         <div id="dv-cost"></div>

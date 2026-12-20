@@ -1,5 +1,6 @@
 // dev.ts — the workbench panel: frame counter, transport, the last minute,
-// jump to a frame, variant switches, screenshot. All of it also on keys.
+// jump to a scene, one folded row per system (its variants and sliders), frame
+// cost, screenshot. Most of it also on keys.
 
 import * as variants from "./variants.ts";
 import * as params from "./params.ts";
@@ -26,50 +27,72 @@ const pad = (n: number) => String(n).padStart(3, "0");
 export function createDev(ctl: Ctl, open: boolean) {
   const frame = $("frame"), panel = $("dev");
   const tape = $<HTMLInputElement>("dv-tape"), note = $<HTMLInputElement>("dv-note");
-  const sceneSel = $<HTMLSelectElement>("dv-scene"), frameIn = $<HTMLInputElement>("dv-frame");
+  const sceneSel = $<HTMLSelectElement>("dv-scene");
   const status = $("dv-status");
   sceneSel.innerHTML = ctl.scenes.map((s) => `<option value="${s}">${s}</option>`).join("");
 
-  function drawVariants() {
-    $("dv-variants").innerHTML = variants.all().map((s) => `
-      <fieldset><legend>${s.label}</legend>${s.variants.map((v) => `
-        <label title="${v.note ?? ""}"><input type="radio" name="var-${s.id}" value="${v.id}" ${v.id === s.active ? "checked" : ""}> ${v.label}</label>`).join("")}
-      </fieldset>`).join("");
+  // ── one row per system: its variant switch and its sliders, folded until opened ──
+  const fmt = (v: number, step: number) => (step >= 1 ? String(Math.round(v)) : v.toFixed(Math.min(3, Math.max(0, -Math.floor(Math.log10(step))))));
+  const LS_OPEN = "sf-engine.open";
+  let opened = new Set<string>();
+  try { opened = new Set(JSON.parse(localStorage.getItem(LS_OPEN) || "[]")); } catch { /* no storage */ }
+  const sysEl = $("dv-sys");
+  type G = ReturnType<typeof params.all>[number];
+  const radios = (s: ReturnType<typeof variants.all>[number], legend: boolean) => s.variants.length < 2 ? "" : `
+    <fieldset>${legend ? `<legend>${s.label}</legend>` : ""}${s.variants.map((v) => `
+      <label title="${v.note ?? ""}"><input type="radio" name="var-${s.id}" value="${v.id}" ${v.id === s.active ? "checked" : ""}> ${v.label}</label>`).join("")}
+    </fieldset>`;
+  const sliders = (g: G, many: boolean) => `
+    <details class="pg" data-g="${g.id}" data-k="pg:${g.id}" ${!many || opened.has("pg:" + g.id) ? "open" : ""}>
+      <summary class="pg-h"><b>${g.label}</b><button data-pa="reset" title="Back to the defaults">Reset</button><button data-pa="keep" title="Make these values the defaults (Claude bakes them into the code)">Keep</button><button data-pa="copy" title="Copy these values to paste in the chat">Copy</button></summary>
+      ${g.params.map((p, i) => `
+        <label class="p" title="${p.note ?? ""}"><span>${p.label}</span><output id="po-${p.id}">${fmt(g.values[i], p.step)}${p.unit ? " " + p.unit : ""}</output>
+          <input type="range" data-p="${p.id}" min="${p.min}" max="${p.max}" step="${p.step}" value="${g.values[i]}"></label>`).join("")}
+    </details>`;
+  function drawSys() {
+    const vs = variants.all(), gs = params.all("game");
+    const home = (g: G) => g.under ?? (vs.some((s) => s.id === g.id) ? g.id : "");
+    const rows = [
+      ...vs.filter((s) => !s.under).map((s) => ({ id: s.id, label: s.label, top: s as typeof s | null })),
+      ...gs.filter((g) => !home(g)).map((g) => ({ id: "pg-" + g.id, label: g.label, top: null })),
+    ];
+    sysEl.innerHTML = rows.map((r) => {
+      const subs = vs.filter((s) => s.under === r.id);
+      const groups = r.top ? gs.filter((g) => home(g) === r.id) : gs.filter((g) => "pg-" + g.id === r.id);
+      const now = [r.top, ...subs].filter((s) => s && s.variants.length > 1).map((s) => s!.variants.find((v) => v.id === s!.active)?.label).join(" · ");
+      const many = groups.length > 1;
+      return `<details class="sys" data-k="sys:${r.id}" ${opened.has("sys:" + r.id) ? "open" : ""}>
+        <summary><b>${r.label}</b><span>${now}</span></summary>
+        <div class="sys-b">${r.top ? radios(r.top, subs.length > 0) : ""}${subs.map((s) => radios(s, true)).join("")}${groups.map((g) => sliders(g, many)).join("")}</div>
+      </details>`;
+    }).join("");
   }
-  drawVariants();
-  variants.onChange(drawVariants);
-  $("dv-variants").addEventListener("change", (e) => {
+  drawSys();
+  variants.onChange(drawSys);
+  sysEl.addEventListener("toggle", (e) => {
+    const d = e.target as HTMLDetailsElement;
+    if (!d.dataset.k) return;
+    if (d.open) opened.add(d.dataset.k); else opened.delete(d.dataset.k);
+    try { localStorage.setItem(LS_OPEN, JSON.stringify([...opened])); } catch { /* ignore */ }
+  }, true);
+  sysEl.addEventListener("change", (e) => {
     const t = e.target as HTMLInputElement;
-    variants.set(t.name.slice(4), t.value);
+    if (t.type === "radio" && t.name.startsWith("var-")) variants.set(t.name.slice(4), t.value);
     t.blur();
   });
-
-  // ── sliders for what we are tuning now ──
-  const fmt = (v: number, step: number) => (step >= 1 ? String(Math.round(v)) : v.toFixed(Math.min(3, Math.max(0, -Math.floor(Math.log10(step))))));
-  function drawParams() {
-    $("dv-params").innerHTML = params.all("game").map((g) => `
-      <details class="pg" data-g="${g.id}" open>
-        <summary class="pg-h"><b>${g.label}</b><button data-pa="reset" title="Back to the defaults">Reset</button><button data-pa="keep" title="Make these values the defaults (Claude bakes them into the code)">Keep</button><button data-pa="copy" title="Copy these values to paste in the chat">Copy</button></summary>
-        ${g.params.map((p, i) => `
-          <label class="p" title="${p.note ?? ""}"><span>${p.label}</span><output id="po-${p.id}">${fmt(g.values[i], p.step)}${p.unit ? " " + p.unit : ""}</output>
-            <input type="range" data-p="${p.id}" min="${p.min}" max="${p.max}" step="${p.step}" value="${g.values[i]}"></label>`).join("")}
-      </details>`).join("");
-  }
-  drawParams();
-  $("dv-params").addEventListener("input", (e) => {
+  sysEl.addEventListener("input", (e) => {
     const t = e.target as HTMLInputElement;
     if (!t.dataset.p) return;
     params.set(t.dataset.p, +t.value);
     const p = params.all().flatMap((g) => g.params).find((x) => x.id === t.dataset.p)!;
     $("po-" + p.id).textContent = fmt(+t.value, p.step) + (p.unit ? " " + p.unit : "");
   });
-  $("dv-params").addEventListener("change", (e) => (e.target as HTMLElement).blur());
-  $("dv-params").addEventListener("click", (e) => {
+  sysEl.addEventListener("click", (e) => {
     const b = (e.target as HTMLElement).closest("button[data-pa]") as HTMLButtonElement | null;
     if (!b) return;
     e.preventDefault(); // a button in a summary must not fold the group
     const gid = (b.closest(".pg") as HTMLElement).dataset.g!;
-    if (b.dataset.pa === "reset") { params.reset(gid); drawParams(); }
+    if (b.dataset.pa === "reset") { params.reset(gid); drawSys(); }
     else if (b.dataset.pa === "keep") {
       const kept = params.keep(gid);
       host.put("params/defaults", { at: Date.now(), params: kept }).then(
@@ -96,7 +119,6 @@ export function createDev(ctl: Ctl, open: boolean) {
     back10: () => ctl.step(-10), back: () => ctl.step(-1), pause: () => ctl.togglePause(),
     fwd: () => ctl.step(1), fwd10: () => ctl.step(10),
     slower: () => ctl.speed(-1), faster: () => ctl.speed(1), real: () => ctl.realtime(),
-    go: () => ctl.goto(sceneSel.value as SceneId, Math.max(0, parseInt(frameIn.value || "0", 10))),
     shot: () => ctl.shot(note.value.trim()),
     copy: () => {
       navigator.clipboard?.writeText(ctl.ref()).then(() => say("frame ref copied"), () => say("clipboard refused"));
@@ -112,7 +134,7 @@ export function createDev(ctl: Ctl, open: boolean) {
   });
   tape.addEventListener("input", () => ctl.seek(+tape.value));
   tape.addEventListener("change", () => tape.blur());
-  frameIn.addEventListener("keydown", (e) => { if (e.key === "Enter") { actions.go(); frameIn.blur(); } });
+  sceneSel.addEventListener("change", () => { ctl.goto(sceneSel.value as SceneId, 0); sceneSel.blur(); });
 
   // ── keys ──
   let scrub = 0, scrubAt = 0, scrubBig = false;
@@ -170,7 +192,7 @@ export function createDev(ctl: Ctl, open: boolean) {
     get open() { return open; },
     say,
     redraw() {
-      drawParams();
+      drawSys();
     },
     /** called every frame */
     update(now: number) {
@@ -190,10 +212,7 @@ export function createDev(ctl: Ctl, open: boolean) {
       tape.max = String(t.head);
       if (document.activeElement !== tape) tape.value = String(t.cursor);
       $("dv-tapeinfo").textContent = `${t.seconds.toFixed(1)} s kept · at ${((t.cursor - t.head) / 120).toFixed(2)} s`;
-      if (document.activeElement !== sceneSel && document.activeElement !== frameIn) {
-        sceneSel.value = ctl.scene();
-        frameIn.value = String(ctl.frame());
-      }
+      if (document.activeElement !== sceneSel) sceneSel.value = ctl.scene();
     },
   };
 }

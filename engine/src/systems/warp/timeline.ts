@@ -39,7 +39,7 @@ P.group("title", "Title camera", [
   { id: "title.ay", label: "Aim up / down", min: -4, max: 4, step: 0.05, def: 0.7 },
   { id: "title.roll", label: "Tilt (Dutch angle)", min: -0.6, max: 0.6, step: 0.01, def: -0.02 },
   { id: "title.dist", label: "Distance (1 = as placed above, 0.8 = 20 % closer)", min: 0.3, max: 2, step: 0.01, def: 0.8 },
-]);
+], { under: "warp" });
 const titleTarget = (): V3 => [P.get("title.ax"), P.get("title.ay"), 0];
 /** The title camera, moved along its line of sight: "Distance" scales how far it is from where it looks. */
 const titleCam = (): V3 => {

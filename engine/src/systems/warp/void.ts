@@ -17,7 +17,7 @@ import { register, active } from "../../core/variants.ts";
 register("border", "Warp border", [
   { id: "ragged", label: "Ragged", note: "a round hole with short fingers that wrap round you, ragged lips; a circle only when closed or fully open" },
   { id: "circle", label: "Circle", note: "a clean circle all the way" },
-]);
+], "warp");
 
 const VERT = /* glsl */ `
 varying vec2 vNdc;
