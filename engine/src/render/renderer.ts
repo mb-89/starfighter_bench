@@ -46,7 +46,7 @@ export function createRenderer(parent: HTMLElement): Renderer {
   const dust = createDust();
   dustScene.add(dust.object);
   const vd = createVoid();
-  const ship = createShip();
+  const ship = createShip(gl);
 
   let fixed: [number, number] | null = null;
   function resize(w?: number, h?: number) {

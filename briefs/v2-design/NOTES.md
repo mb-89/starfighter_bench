@@ -243,6 +243,26 @@ Open questions on the UI:
   later real space pops up, the ship drops out of warp, and the shooting starts right away.
   Very much to the point.
 
+## 10. The ship (2026-12-20, engine session 2)
+
+- **Big:** not bigger on screen, but a big ship in the world: the size of Serenity (the ship
+  from *Serenity* / *Firefly*), a freighter-sized gunship, not a small fighter.
+- **Worn:** the used, weathered look of Star Wars hardware. Rugged is fine; not clean, not
+  rounded corners.
+- **Guns:** in the style of Armored Core: really big guns.
+- **Form:** close to Captain Falcon's glider in F-Zero (the racing machine's form language:
+  long low nose, cockpit set back, big engine pods), but big. Our own ship, not a copy.
+- **Built as a parametric CAD model, not drawn:** parts that move, the shape derived from the
+  model's numbers. The owner looks at the shape and says if it is right; Claude reads the
+  numbers. If the engine needs an asset design tool for good models of any ship, build it.
+- **Like CAD sketches:** a 2D sketch, then the 3D shape comes from it by extrusion (or loft).
+  Concept art can then be made from the 3D model.
+- **A garage mode** to talk about the ship: no warp, no flight. The owner moves sliders and
+  drags parts by hand; whatever the owner can do by dragging, they will do, the rest they say.
+  Not many tools. Claude sees what the owner did (state, log, kept values in the artifact's db).
+- Packaging: separate asset files are fine; an artifact must still be buildable from it, and it
+  should install on a machine with one click.
+
 ## References
 
 The owner's references are what the design orients by: keep them as named. (Notes are

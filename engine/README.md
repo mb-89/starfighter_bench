@@ -13,6 +13,7 @@ npm run dev          # local, http://localhost:5173
 npm run build        # dist/, stable file names, unminified
 npm run test:sim     # the recorder rebuilds exactly what was played
 npm run frame -- warpout 0 120 240    # render frames headless to out/
+npm run frame -- garage 34 front side top back --p=a.pGuns:0   # the garage's views
 ```
 
 The owner plays it as a private claude.ai artifact, published from `dist/`.
@@ -29,6 +30,7 @@ The owner plays it as a private claude.ai artifact, published from `dist/`.
 | [ and ] | slower / faster · 1 = realtime |
 | C | screenshot (clipboard, plus assets + db on claude.ai) |
 | V | next sky variant |
+| G | the garage (the ship); Esc goes back |
 | ` | show / hide the workbench panel |
 
 ## How it is built
@@ -56,3 +58,28 @@ The owner plays it as a private claude.ai artifact, published from `dist/`.
   recorder, clock and variants across a republish; `db` gets `state/current`
   (where the owner is, written on pause and steps) and `shots/<id>`; `assets`
   holds the screenshots. Locally, sessionStorage stands in for hot.
+
+## The forge and the garage
+
+The ship is a parametric model, not a drawing or a file. `src/forge/`:
+
+- **kernel.ts**: geometry from numbers. Everything is a 2D section (a sketch: a chamfered
+  trapezoid ring, an n-gon, a plate outline) lofted or extruded into a solid with flat faces.
+  The chamfer strips of a section are marked as edges; the material shows them as worn bare
+  metal, so edge wear is exact and crisp without any bake. `opening()` cuts an intake or
+  nozzle into the end of a loft (lip, recess, floor). Units are metres; the nose points to -z.
+- **model.ts**: a design is a tree of parts. A part has geometry (rebuilt when a shape slider
+  changes), a `place(pose)` joint (cheap to move every frame: guns fold, petals open, pods pull
+  in), the sliders that shape it, and drag handles (a model axis → a slider).
+- **material.ts**: worn paint in the shader, from the part's own coordinates: panel seams
+  (one pixel wide at any distance), paint chips, grime streaks blown backwards, scratched
+  edges. No textures.
+- **garage.ts**: the tool. 3/4 view (drag orbits), and Front / Side / Top / Back blueprints with
+  a metre scale, where dragging a part moves its sliders. Hover names a part and its sliders;
+  click selects it. A 1.8 m person for scale. Light: studio, or the training ground's sun.
+  Every change goes into db doc `garage/log` (last 60, slider or drag, from → to); where the
+  owner is goes into `state/current` (view, selected part, all ship values).
+
+The design itself is `src/systems/ship/draftA.ts`: its sliders (groups in the garage's panel)
+and the parts built from them. In flight, the ship variant "Draft A" uses the same model,
+scaled to the seed ship's size on screen; boosting opens the main thruster.

@@ -1,6 +1,6 @@
 # Handover: starfighter_bench
 
-For the next agent (or person) who works on the benchmark. Last updated 2026-12-20 (engine v1 started).
+For the next agent (or person) who works on the benchmark. Last updated 2026-12-20 (engine session 2: the garage and ship draft A).
 
 ## State
 
@@ -117,6 +117,43 @@ back where it was.
 test on real hardware; the ship is still the seed's primitives (the tips' ship shapes come
 later); title wording is fine as it is (owner: just the title and "Enter"). Costs: below. **Next (owner, 2026-12-20): the ship design**
 (we look at it all the time); then the triangle reticle and energy rules (`DESIGN.md`).
+
+## Engine session 2 (2026-12-20): the garage and ship draft A
+
+Session https://claude.ai/code/session_01HPuFoH6L6Vgc7ERjNnXNsf, branch
+`claude/intelligent-cray-2tsu9h` (continues `claude/relaxed-johnson-7qp6ak`).
+
+**Owner's input on the ship** is in `NOTES.md` section 10: Serenity-sized; Star Wars worn;
+Armored Core guns; F-Zero racer form (Captain Falcon's glider), big, our own; a parametric CAD
+model with moving parts, shaped from numbers; CAD-like sketches extruded to 3D; a garage mode
+with sliders and parts dragged by hand; Claude sees what the owner did.
+
+**Done:** the forge (`engine/src/forge/`, see `engine/README.md`) and ship draft A
+(`engine/src/systems/ship/draftA.ts`): 46 m, a long low chamfered wedge hull, set-back canopy,
+two engine pods on wings with intakes, exhausts, vents and canted fins, a main thruster with
+four cover petals, two heavy guns on the pods (housing, shrouded barrel, heat-sink fins,
+muzzle brake, recoil cylinders, ammo box). Poses: guns stowed/deployed, main thruster open
+(100 % drives), hunker (100 % shields). The garage opens with `G`, the panel button or
+`#garage`, and comes back to it after a republish. Draft A is the default ship in flight.
+
+**How to work with the owner on the ship:** `db_get state/current` (view, selected part, all
+`a.*` values), `db_get garage/log` (what they changed, slider or drag), `db_get params/defaults`
+(what they kept; bake into the `def:` values in `draftA.ts`), shots as before. Render the same
+views headless: `npm run build && npm run frame -- garage 34 front side top --p=a.podX:9`.
+
+**Next (proposals for the owner):**
+1. Sketch mode: show each part's 2D sections and outlines in the blueprint views and let the
+   owner drag their points (the hull's side profile and top outline first). The loft already
+   works from those sections, so this is an editor on top, no new geometry code.
+2. Concept-art render from the model: a camera and lights preset with a stronger look (rim
+   light, depth, grain), saved as a shot.
+3. Booleans (cut-ins, recessed bays, vents cut into faces): Manifold (`manifold-3d`, wasm) is
+   the robust choice per the research; check that wasm runs under the artifact's CSP first.
+   `three-bvh-csg` is pure JS but less robust.
+4. Weapon bay doors (the stowed guns now sink into the pod top) and landing gear.
+5. Offline / install: three.js still loads from jsdelivr; ship it as one of the artifact's own
+   files if the installed app must work offline. A single-file HTML build is possible
+   (inline all modules) but loses the one-file-per-system hot swap; keep it as an export.
 
 ## Cost of the 2026-12-20 session (engine track)
 

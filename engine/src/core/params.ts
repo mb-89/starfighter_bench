@@ -7,11 +7,11 @@
 // through sceneLength(): changing a timing slider changes the replay of a warp.
 
 export interface Param { id: string; label: string; min: number; max: number; step: number; def: number; unit?: string; note?: string }
-interface Group { label: string; params: Param[] }
+interface Group { label: string; params: Param[]; scope: string }
 
 const groups = new Map<string, Group>();
 const values = new Map<string, number>();
-const listeners = new Set<() => void>();
+const listeners = new Set<(id?: string, from?: number, to?: number) => void>();
 const LS = "sf-engine.params";
 const LS_DEF = "sf-engine.defaults";
 
@@ -23,8 +23,9 @@ let kept: Record<string, number> = {};
 try { kept = JSON.parse(localStorage.getItem(LS_DEF) || "{}"); } catch { /* no storage */ }
 const defOf = (p: Param) => (typeof kept[p.id] === "number" && kept[p.id] >= p.min && kept[p.id] <= p.max ? kept[p.id] : p.def);
 
-export function group(id: string, label: string, params: Param[]) {
-  groups.set(id, { label, params });
+/** scope: where the group shows ("game" in flight, "garage" in the garage). */
+export function group(id: string, label: string, params: Param[], scope = "game") {
+  groups.set(id, { label, params, scope });
   for (const p of params) {
     const v = saved[p.id];
     values.set(p.id, typeof v === "number" && v >= p.min && v <= p.max ? v : defOf(p));
@@ -32,19 +33,24 @@ export function group(id: string, label: string, params: Param[]) {
 }
 
 export const get = (id: string) => values.get(id) ?? NaN;
-export const all = () => [...groups.entries()].map(([id, g]) => ({ id, ...g, values: g.params.map((p) => get(p.id)) }));
+export const all = (scope?: string) =>
+  [...groups.entries()].filter(([, g]) => !scope || g.scope === scope).map(([id, g]) => ({ id, ...g, values: g.params.map((p) => get(p.id)) }));
+export const def = (id: string) => [...groups.values()].flatMap((g) => g.params).find((p) => p.id === id);
 export const summary = () => Object.fromEntries(values);
-export const onChange = (f: () => void) => listeners.add(f);
+export const onChange = (f: (id?: string, from?: number, to?: number) => void) => listeners.add(f);
 
-function persist() {
+function persist(id?: string, from?: number, to?: number) {
   try { localStorage.setItem(LS, JSON.stringify(Object.fromEntries(values))); } catch { /* ignore */ }
-  for (const f of listeners) f();
+  for (const f of listeners) f(id, from, to);
 }
 
 export function set(id: string, v: number, quiet = false) {
   if (!values.has(id) || !Number.isFinite(v)) return;
+  const p = def(id);
+  if (p) v = Math.min(p.max, Math.max(p.min, v));
+  const from = values.get(id)!;
   values.set(id, v);
-  if (!quiet) persist();
+  if (!quiet) persist(id, from, v);
 }
 
 export function reset(groupId: string) {
