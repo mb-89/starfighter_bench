@@ -30,7 +30,7 @@ register("ship", "Ship", [
 // small thrusters go out pair by pair; above it the iris opens with it (all the way at full).
 params.group("drives", "Drives", [
   { id: "drive.energy", label: "Energy in the drives (until the energy system)", min: 0, max: 1, step: 0.01, def: 0.6 },
-]);
+], { under: "ship" });
 /** How far the iris is open in battle, for this much energy in the drives. */
 export const irisFor = (e: number) => Math.min(1, Math.max(0, (e - 1 / 3) / (2 / 3)));
 
@@ -121,10 +121,11 @@ export function createShip(renderer?: THREE.WebGLRenderer): Ship {
   const bounce = new THREE.DirectionalLight(0x4c7cff, 0.5);
   bounce.position.set(0.4, -1, -0.3).multiplyScalar(50);
   const amb = new THREE.AmbientLight(0x8090b0, 0.35);
-  // the void: hard light from straight above, sickly, plus a cold rim from behind
-  const tube = new THREE.DirectionalLight(0xd9e6a2, 2.2);
+  // the void: hard light from straight above, neutral white (no tint on the paint),
+  // plus a faintly cool rim from behind
+  const tube = new THREE.DirectionalLight(0xf4f2ee, 2.2);
   tube.position.set(0.15, 1, 0.1).multiplyScalar(50);
-  const rim = new THREE.DirectionalLight(0x9fd8ff, 0.9);
+  const rim = new THREE.DirectionalLight(0xdde6f0, 0.9);
   rim.position.set(0, 0.2, 1).multiplyScalar(50);
   scene.add(sun, sun.target, bounce, bounce.target, amb, tube, tube.target, rim, rim.target);
 

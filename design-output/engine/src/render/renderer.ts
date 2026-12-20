@@ -9,16 +9,20 @@ import * as THREE from "three";
 import type { View } from "./view.ts";
 import * as variants from "../core/variants.ts";
 import { createSky, type SkyImpl } from "../systems/sky/index.ts";
+import { createSun } from "../systems/sky/sun.ts";
 import { createPlanet } from "../systems/planet/index.ts";
 import { setAspect } from "../sim/camera.ts";
 import { createDust } from "../systems/dust/index.ts";
 import { createVoid } from "../systems/warp/void.ts";
 import { createShip } from "../systems/ship/index.ts";
+import { createPassTimer, type PassTimer } from "../core/passes.ts";
 
 export interface Renderer {
   canvas: HTMLCanvasElement;
   draw(v: View, tick: number): void;
   resize(w?: number, h?: number): void;
+  /** what each pass costs (GPU and CPU ms), for the dev panel */
+  passes: PassTimer;
 }
 
 export function createRenderer(parent: HTMLElement): Renderer {
@@ -33,8 +37,9 @@ export function createRenderer(parent: HTMLElement): Renderer {
 
   const skyScene = new THREE.Scene();
   let sky: SkyImpl = createSky(variants.active("sky"));
-  skyScene.add(sky.object);
+  skyScene.add(sky.object, createSun());
   variants.onChange((system, id) => {
+    if (system === "planet") { planet.dispose?.(); planet = createPlanet(id); return; }
     if (system !== "sky") return;
     skyScene.remove(sky.object);
     sky.dispose();
@@ -42,7 +47,7 @@ export function createRenderer(parent: HTMLElement): Renderer {
     skyScene.add(sky.object);
   });
 
-  const planet = createPlanet();
+  let planet = createPlanet();
   const dustScene = new THREE.Scene();
   const dust = createDust();
   dustScene.add(dust.object);
@@ -60,11 +65,13 @@ export function createRenderer(parent: HTMLElement): Renderer {
   resize();
   addEventListener("resize", () => resize());
 
+  const passes = createPassTimer(gl.getContext() as WebGL2RenderingContext);
   const up = new THREE.Vector3(0, 1, 0);
   const tgt = new THREE.Vector3();
   return {
     canvas: gl.domElement,
     resize,
+    passes,
     draw(v, tick) {
       cam.position.set(...v.cam.pos);
       cam.up.copy(up);
@@ -78,21 +85,30 @@ export function createRenderer(parent: HTMLElement): Renderer {
       skyCam.updateProjectionMatrix();
       skyCam.updateMatrixWorld();
 
+      const T = passes;
+      T.begin("update (CPU)");
       sky.update(v);
       planet.update(v);
       dust.update(v);
       vd.update(v, cam, gl.domElement.height, tick);
       ship.update(v);
+      T.end();
 
       gl.clear();
+      T.begin("sky");
       gl.render(skyScene, skyCam);
+      T.begin("planet");
       gl.clearDepth();
       gl.render(planet.scene, skyCam);
+      T.begin("dust");
       gl.clearDepth();
       gl.render(dustScene, cam);
+      T.begin("void");
       gl.render(vd.scene, cam);
+      T.begin("ship");
       gl.clearDepth();
       gl.render(ship.scene, cam);
+      T.frameDone();
     },
   };
 }

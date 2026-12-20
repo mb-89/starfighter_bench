@@ -3,6 +3,7 @@
 //   node tools/frame.mjs warpout 0 60 120 240 [--sky=seed] [--warp=cut] [--out=dir] [--size=1280x720]
 //   node tools/frame.mjs title 0 training 300 warpin 100     (scene names switch the scene)
 //   node tools/frame.mjs training 300 --eval="__engine.world.speed=1e9"   (poke the world first)
+//   node tools/frame.mjs training 300 --wait=8000   (wait after load: the planet is generated in the background)
 //
 // Builds nothing: run `npm run build` first. Serves dist/ on a local port,
 // opens it in the pre-installed Chromium (software WebGL), jumps to each
@@ -62,6 +63,7 @@ if (opt.p) q.set("p", opt.p);
 if (opt.border) q.set("border", opt.border);
 await page.goto(`http://localhost:${port}/index.html?${q}`);
 await page.waitForFunction(() => window.__engine && window.__engine.draws > 2, null, { timeout: 60000 }).catch(async (e) => { console.log(errors.join("\n")); throw e; });
+if (opt.wait) await page.waitForTimeout(+opt.wait); // --wait=ms: let background work finish (the planet is generated after load)
 
 for (const [s, f] of jobs) {
   await page.evaluate(([s, f]) => window.__engine.goto(s, f), [s, f]);

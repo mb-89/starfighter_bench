@@ -6,6 +6,15 @@ import * as THREE from "three";
 import type { View } from "../../render/view.ts";
 import { SUN_DIR } from "../sky/index.ts";
 import { NOISE } from "../sky/band.ts";
+import { register, active } from "../../core/variants.ts";
+import { createAir, AIR_TOP } from "./air.ts";
+import { createMadePlanet } from "./made.ts";
+
+export { AIR_TOP };
+register("planet", "Planet", [
+  { id: "made", label: "Made once", note: "surface and clouds generated from the spec once (CPU, background), drawn from textures plus fine noise near you" },
+  { id: "classic", label: "Classic", note: "the first planet: value noise per pixel, cloud shell" },
+]);
 
 const DIST = 1000;
 const BASE = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.35, 0.8, 0.1)); // which face of it you see
@@ -69,47 +78,9 @@ void main(){
   gl_FragColor = vec4(col * cloud, cloud);
 }`;
 
-// The air: a thin layer with a hard top, below your orbit, so you are always above
-// it: it never colours the sky over you. Computed per view ray, not drawn as a
-// shell. A ray that grazes the planet passes through a long chord of air (the thin
-// bright line on the limb); a ray down to the ground passes through a little
-// (haze, more toward the horizon). h = how close the ray passes to the centre, in radii.
-export const AIR_TOP = 0.006; // radii; the orbit's lowest altitude is above this
-const AIR_VERT = /* glsl */ `
-varying vec3 vDir;
-void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
-const AIR_FRAG = /* glsl */ `
-varying vec3 vDir;
-uniform vec3 uC; uniform float uR; uniform vec3 uSun;
-const float TOP = ${AIR_TOP.toFixed(4)}, H = .0025;
-void main(){
-  vec3 ray = normalize(vDir);
-  vec3 c = uC / uR;                                  // the centre, in radii from the camera
-  float along = dot(c, ray);
-  if (along <= 0.) discard;                          // looking away from the planet: no air
-  float h = length(c - ray * along);
-  float top = 1. + TOP;
-  if (h >= top) discard;
-  float chord, dens; vec3 at;
-  if (h >= 1.) {                                     // grazing past the limb
-    chord = 2. * sqrt(top*top - h*h);
-    dens = exp(-(h - 1.) / H);
-    at = ray * along - c;
-  } else {                                           // down to the ground
-    float tHit = along - sqrt(1. - h*h);
-    at = ray * tHit - c;
-    float cosi = max(dot(normalize(at), -ray), .02);
-    chord = min(TOP / cosi, 2. * sqrt(top*top - 1.));
-    dens = .08;
-  }
-  float lit = smoothstep(-.2, .3, dot(normalize(at), uSun));
-  float air = 1. - exp(-chord * dens * 18.);
-  gl_FragColor = vec4(vec3(.32,.58,1.) * air * lit * .8, 1.);
-}`;
+export interface Planet { scene: THREE.Scene; update(v: View): void; dispose?(): void }
 
-export interface Planet { scene: THREE.Scene; update(v: View): void }
-
-export function createPlanet(): Planet {
+function createClassicPlanet(): Planet {
   const scene = new THREE.Scene();
   const sun = { value: new THREE.Vector3(...SUN_DIR) };
   const body = new THREE.Mesh(
@@ -125,16 +96,7 @@ export function createPlanet(): Planet {
     }),
   );
   clouds.renderOrder = 1;
-  const airU = { uC: { value: new THREE.Vector3() }, uR: { value: 1 }, uSun: sun };
-  const air = new THREE.Mesh(
-    new THREE.SphereGeometry(5000, 48, 24),
-    new THREE.ShaderMaterial({
-      vertexShader: AIR_VERT, fragmentShader: AIR_FRAG, uniforms: airU,
-      side: THREE.BackSide, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false,
-    }),
-  );
-  air.frustumCulled = false;
-  air.renderOrder = 2;
+  const { mesh: air, u: airU } = createAir(sun);
   scene.add(air);
   const g = new THREE.Group();
   g.add(body, clouds);
@@ -157,3 +119,6 @@ export function createPlanet(): Planet {
     },
   };
 }
+
+/** The planet of the active variant; call again when the variant changes. */
+export const createPlanet = (id = active("planet")): Planet => (id === "classic" ? createClassicPlanet() : createMadePlanet());

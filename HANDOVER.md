@@ -391,3 +391,18 @@ $4.1 more up to 16:26 UTC, plus the closing turns, about $5 in all; not in the t
   - the aim following the reticle;
   - a smaller ship file (about 1.6 MB).
 
+
+## Planet system (2026-12-20): proposal and workbench
+
+- **What:** `design-output/planets/` is a standalone WebGL workbench. Planets, moons, rings, belts and stars
+  are rendered per pixel from a small JSON spec, with no textures. `PROPOSAL.md` is the design: the
+  types, the spec fields, what moves, the physics behind each colour, and the plan for flying low
+  (a CDLOD mesh driven by the same height function). It ends with the open questions for the owner.
+- **Code:** the shader is `src/shader.js`; the spec resolver and presets are `src/planet.js`; the
+  renderer is `src/renderer.js`; the examples are `src/examples.js`; the gallery and focus view are
+  `src/app.js`. The engine has the planet made once from a spec since the same session's later commits
+  (`design-output/engine/src/systems/planet/made.ts`, `gen.ts`, `air.ts`; sun in `sky/sun.ts`).
+- **Checks:** run `node shoot.mjs 30 --size=400 --sheet` in `design-output/planets/` to get a contact sheet,
+  or `--focus=Name --w=1000 --h=620` for one view. Output goes to `out/` (ignored).
+- **Artifact (private):** Starfighter planets, https://claude.ai/artifact/CaocayEvhfYdVyNRnYPtek,
+  slug `5dcccbd9-8f2b-41ea-9350-56dd8653b2b9`.

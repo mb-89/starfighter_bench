@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Starfighter planet, light</title>
+<meta name="claude:search" content="One procedurally generated planet for a space game: continents, mountains, biomes and drifting clouds made from a seed on the CPU once, then drawn by a tiny WebGL shader. Drag to turn it, scroll to zoom, change the seed and sea level. Shows how long generation and each frame take.">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; color: #d9dce3; font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: grab; touch-action: none; }
+  #ui { position: fixed; left: 12px; top: 12px; width: min(330px, calc(100vw - 24px)); background: rgba(8,9,12,.82); border: 1px solid #23262d; border-radius: 8px; padding: 12px 14px; }
+  #ui h1 { font-size: 15px; margin: 0 0 4px; }
+  #ui p { margin: 0 0 8px; color: #8a8f9b; }
+  #ui label { display: grid; grid-template-columns: 92px 1fr 44px; gap: 8px; align-items: center; margin: 6px 0; }
+  #ui output { text-align: right; font-variant-numeric: tabular-nums; }
+  #ui input[type=range] { width: 100%; }
+  #ui .row { display: flex; gap: 6px; align-items: center; margin: 8px 0; }
+  #ui button { background: #15181e; color: inherit; border: 1px solid #2c3038; border-radius: 4px; padding: 6px 10px; font: inherit; cursor: pointer; min-height: 32px; }
+  #ui button:hover { background: #1c2028; }
+  #stats { font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; color: #a9b1bf; white-space: pre-wrap; border-top: 1px solid #23262d; padding-top: 8px; margin-top: 4px; }
+  #err { color: #ffb4a8; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+  <h1>One planet, made once <small style="color:#8a8f9b;font-weight:400">· light v2</small></h1>
+  <p>The surface and clouds are generated from the seed on the CPU, in the background, once. Each frame only lights a textured sphere and moves the clouds. Drag to turn, scroll to zoom.</p>
+  <div class="row"><button id="prev">Seed −</button><b id="seedv" style="min-width:3em;text-align:center"></b><button id="next">Seed +</button></div>
+  <label>Sea <input id="sea" type="range" min="0.2" max="0.9" step="0.01"><output id="seao"></output></label>
+  <label>Mountains <input id="mnt" type="range" min="0" max="1.5" step="0.05"><output id="mnto"></output></label>
+  <label>Clouds <input id="cov" type="range" min="0" max="1" step="0.01"><output id="covo"></output></label>
+  <label>Day length <input id="day" type="range" min="10" max="600" step="10"><output id="dayo"></output></label>
+  <div id="stats">starting…</div>
+  <div id="err"></div>
+</div>
+<script>
+{
+// ------------------------------------------------------------------ the spec
+// Everything the planet is made from. Same spec, same planet.
+const spec = { seed: 11, sea: 0.62, mountains: 0.9, clouds: 0.45, day: 120 };
+
+// ------------------------------------------------------------------ generator (runs in a worker)
+// Plain JS, no dependencies. Improved Perlin noise with a seeded permutation.
+function generator(self) {
+  function mulberry32(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function makeNoise(seed) {
+    const r = mulberry32(seed * 9973 + 17);
+    const perm = Array.from({ length: 256 }, (_, i) => i);
+    for (let i = 255; i > 0; i--) { const j = (r() * (i + 1)) | 0; [perm[i], perm[j]] = [perm[j], perm[i]]; }
+    const P = new Uint8Array(512);
+    for (let i = 0; i < 512; i++) P[i] = perm[i & 255];
+    const fade = (t) => t * t * t * (t * (t * 6 - 15) + 10);
+    const grad = (h, x, y, z) => { h &= 15; const u = h < 8 ? x : y, v = h < 4 ? y : h === 12 || h === 14 ? x : z; return ((h & 1) ? -u : u) + ((h & 2) ? -v : v); };
+    return function noise(x, y, z) {
+      const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z);
+      x -= X; y -= Y; z -= Z;
+      const xi = X & 255, yi = Y & 255, zi = Z & 255;
+      const u = fade(x), v = fade(y), w = fade(z);
+      const A = P[xi] + yi, AA = P[A] + zi, AB = P[A + 1] + zi, B = P[xi + 1] + yi, BA = P[B] + zi, BB = P[B + 1] + zi;
+      const l = (a, b, t) => a + t * (b - a);
+      return l(l(l(grad(P[AA], x, y, z), grad(P[BA], x - 1, y, z), u), l(grad(P[AB], x, y - 1, z), grad(P[BB], x - 1, y - 1, z), u), v),
+               l(l(grad(P[AA + 1], x, y, z - 1), grad(P[BA + 1], x - 1, y, z - 1), u), l(grad(P[AB + 1], x, y - 1, z - 1), grad(P[BB + 1], x - 1, y - 1, z - 1), u), v), w);
+    };
+  }
+  const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const mix = (a, b, t) => a + (b - a) * t;
+  const yieldNow = () => new Promise((r) => setTimeout(r, 0));
+
+  async function surface({ spec, W, H, id }) {
+    const t0 = performance.now();
+    const N = makeNoise(spec.seed);
+    const fbm = (x, y, z, oct) => { let a = 0.5, f = 1, s = 0; for (let i = 0; i < oct; i++) { s += a * N(x * f + i * 17.3, y * f, z * f); f *= 2.03; a *= 0.5; } return s; };
+    const ridged = (x, y, z, oct) => { let a = 0.5, f = 1, s = 0, wgt = 1; for (let i = 0; i < oct; i++) { let v = 1 - Math.abs(N(x * f + 41.7 + i * 9.1, y * f, z * f)) * 1.4; v *= v * wgt; wgt = Math.min(1, v * 1.6); s += a * v; f *= 2.07; a *= 0.5; } return s; };
+    const oct = Math.max(4, Math.round(Math.log2(W / 4)));      // octaves down to about a texel
+    const n = W * H;
+    const cont = new Float32Array(n), qx = new Float32Array(n), qy = new Float32Array(n), qz = new Float32Array(n);
+    // pass 1: the continental field (warped fbm)
+    for (let j = 0; j < H; j++) {
+      const lat = ((j + 0.5) / H - 0.5) * Math.PI, cl = Math.cos(lat), sl = Math.sin(lat);
+      for (let i = 0; i < W; i++) {
+        const lon = ((i + 0.5) / W - 0.5) * 2 * Math.PI;
+        const x = cl * Math.cos(lon), y = sl, z = cl * Math.sin(lon);
+        const k = j * W + i;
+        const X = x + 0.5 * N(x * 1.4 + 11, y * 1.4, z * 1.4), Y = y + 0.5 * N(x * 1.4, y * 1.4 + 23, z * 1.4), Z = z + 0.5 * N(x * 1.4, y * 1.4, z * 1.4 + 37);
+        qx[k] = X; qy[k] = Y; qz[k] = Z;
+        cont[k] = fbm(X * 1.1, Y * 1.1, Z * 1.1, oct - 1);
+      }
+      if ((j & 15) === 15) { self.postMessage({ type: "progress", id, f: 0.4 * j / H }); await yieldNow(); }
+    }
+    // the sea level: the spec's share of the surface (area-weighted)
+    const bins = new Float64Array(2048); let tot = 0;
+    for (let j = 0; j < H; j++) { const wgt = Math.cos(((j + 0.5) / H - 0.5) * Math.PI); for (let i = 0; i < W; i++) { const b = Math.min(2047, Math.max(0, ((cont[j * W + i] + 1) * 1024) | 0)); bins[b] += wgt; tot += wgt; } }
+    let acc = 0, seaT = 0;
+    for (let b = 0; b < 2048; b++) { acc += bins[b]; if (acc >= spec.sea * tot) { seaT = b / 1024 - 1; break; } }
+    // pass 2: height = continents + ranges (ridged noise, strongest inland)
+    const h = new Float32Array(n);
+    for (let k = 0; k < n; k++) {
+      const c = cont[k] - seaT;
+      let v = c;
+      if (c > -0.02 && spec.mountains > 0) {
+        const inland = smooth(-0.02, 0.18, c);
+        const belt = smooth(0.0, 0.5, N(qx[k] * 2.2 + 5, qy[k] * 2.2, qz[k] * 2.2) + 0.25);
+        v += spec.mountains * inland * (0.15 + 0.85 * belt) * 0.32 * ridged(qx[k] * 3.3, qy[k] * 3.3, qz[k] * 3.3, oct - 1);
+      }
+      h[k] = v;
+      if ((k % (W * 16)) === 0) { self.postMessage({ type: "progress", id, f: 0.4 + 0.4 * k / n }); await yieldNow(); }
+    }
+    // pass 3: normals from the height field, and the colours (climate from latitude and height)
+    const alb = new Uint8Array(n * 4), nor = new Uint8Array(n * 4);
+    const dLon = 2 * Math.PI / W, dLat = Math.PI / H, BUMP = 0.022;
+    const col = [0, 0, 0];
+    const set = (r, g, b) => { col[0] = r; col[1] = g; col[2] = b; };
+    const blend = (r, g, b, t) => { col[0] = mix(col[0], r, t); col[1] = mix(col[1], g, t); col[2] = mix(col[2], b, t); };
+    for (let j = 0; j < H; j++) {
+      const lat = ((j + 0.5) / H - 0.5) * Math.PI, cl = Math.cos(lat), sl = Math.sin(lat);
+      const jn = Math.min(H - 1, j + 1), js = Math.max(0, j - 1);
+      for (let i = 0; i < W; i++) {
+        const k = j * W + i;
+        const lon = ((i + 0.5) / W - 0.5) * 2 * Math.PI, co = Math.cos(lon), so = Math.sin(lon);
+        const x = cl * co, y = sl, z = cl * so;
+        const hv = h[k], land = hv > 0, hl = Math.max(hv, 0);
+        // gradient on the sphere (per radian), land only: the sea is flat
+        let nx = x, ny = y, nz = z, slope = 0;
+        if (land) {
+          const he = Math.max(h[j * W + ((i + 1) % W)], 0), hw = Math.max(h[j * W + ((i - 1 + W) % W)], 0);
+          const hn = Math.max(h[jn * W + i], 0), hs = Math.max(h[js * W + i], 0);
+          const gE = (he - hw) / (2 * dLon * Math.max(cl, 0.05)), gN = (hn - hs) / ((jn - js) * dLat);
+          // east = (-sin lon, 0, cos lon), north = (-sin lat cos lon, cos lat, -sin lat sin lon)
+          const gx = -so * gE - sl * co * gN, gy = cl * gN, gz = co * gE - sl * so * gN;
+          nx = x - BUMP * gx; ny = y - BUMP * gy; nz = z - BUMP * gz;
+          const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l;
+          slope = BUMP * Math.hypot(gx, gy, gz);
+        }
+        nor[k * 4] = (nx * 0.5 + 0.5) * 255; nor[k * 4 + 1] = (ny * 0.5 + 0.5) * 255; nor[k * 4 + 2] = (nz * 0.5 + 0.5) * 255;
+        nor[k * 4 + 3] = Math.max(0, Math.min(255, (0.5 + hv * 1.5) * 255));      // height: the coast is where this crosses 1/2
+        // climate
+        const T = 1 - 1.3 * Math.pow(Math.abs(sl), 1.25) - 1.7 * hl + 0.12 * N(x * 3 + 7, y * 3, z * 3);
+        const M = 0.5 + 0.9 * fbm(x * 2.2 + 5, y * 2.2, z * 2.2, 4) - 0.35 * Math.exp(-Math.pow((Math.abs(lat) - 0.45) / 0.16, 2));
+        let ice = 0;
+        if (!land && T < -0.02) { set(0.86, 0.90, 0.94); ice = 255; }      // frozen sea
+        else {
+          set(0.80, 0.68, 0.46);                                   // dry ground
+          blend(0.37, 0.49, 0.22, smooth(0.38, 0.52, M));          // grass
+          blend(0.13, 0.28, 0.12, smooth(0.6, 0.74, M));           // forest
+          blend(0.47, 0.46, 0.38, smooth(0.32, 0.12, T));          // tundra
+          blend(0.84, 0.76, 0.58, smooth(0.012, 0.0, hl) * smooth(0.2, 0.4, T) * 0.8);   // beaches
+          blend(0.43, 0.38, 0.33, Math.max(smooth(0.2, 0.34, hl), smooth(0.35, 0.65, slope)));   // rock: high or steep
+          blend(0.93, 0.95, 0.97, smooth(0.04, -0.06, T));         // snow
+          const tex = 0.9 + 0.2 * N(x * 60, y * 60, z * 60);
+          col[0] *= tex; col[1] *= tex; col[2] *= tex;
+        }
+        alb[k * 4] = Math.min(255, col[0] * 255); alb[k * 4 + 1] = Math.min(255, col[1] * 255); alb[k * 4 + 2] = Math.min(255, col[2] * 255); alb[k * 4 + 3] = ice;
+      }
+      if ((j & 15) === 15) { self.postMessage({ type: "progress", id, f: 0.8 + 0.2 * j / H }); await yieldNow(); }
+    }
+    self.postMessage({ type: "surface", id, W, H, alb, nor, ms: performance.now() - t0 }, [alb.buffer, nor.buffer]);
+  }
+
+  // clouds: two independent fields (the shader crossfades them as the wind carries each)
+  async function clouds({ spec, W, H, id }) {
+    const t0 = performance.now();
+    const N = makeNoise(spec.seed + 500);
+    const fbm = (x, y, z, oct) => { let a = 0.5, f = 1, s = 0; for (let i = 0; i < oct; i++) { s += a * N(x * f + i * 17.3, y * f, z * f); f *= 2.03; a *= 0.5; } return s; };
+    const out = new Uint8Array(W * H * 4);
+    const oct = Math.max(4, Math.round(Math.log2(W / 6)));
+    for (let j = 0; j < H; j++) {
+      const lat = ((j + 0.5) / H - 0.5) * Math.PI, cl = Math.cos(lat), sl = Math.sin(lat);
+      for (let i = 0; i < W; i++) {
+        const lon = ((i + 0.5) / W - 0.5) * 2 * Math.PI;
+        const x = cl * Math.cos(lon), y = sl, z = cl * Math.sin(lon);
+        for (let f = 0; f < 2; f++) {
+          const o = f * 31.7;
+          const wx = N(x * 1.8 + o, y * 1.8, z * 1.8), wy = N(x * 1.8, y * 1.8 + o + 5, z * 1.8), wz = N(x * 1.8, y * 1.8, z * 1.8 + o + 9);
+          // stretched along the latitudes: the winds blow east-west
+          const X = (x + wx * 0.35) * 3.4, Y = (y + wy * 0.35) * 6.8, Z = (z + wz * 0.35) * 3.4;
+          const v = fbm(X + o, Y, Z, oct);
+          out[(j * W + i) * 4 + f] = Math.max(0, Math.min(255, (v * 0.9 + 0.5) * 255));
+        }
+        out[(j * W + i) * 4 + 3] = 255;
+      }
+      if ((j & 15) === 15) { self.postMessage({ type: "progress", id, f: j / H }); await yieldNow(); }
+    }
+    self.postMessage({ type: "clouds", id, W, H, data: out, ms: performance.now() - t0 }, [out.buffer]);
+  }
+
+  self.onmessage = (e) => (e.data.kind === "clouds" ? clouds(e.data) : surface(e.data));
+}
+
+// a worker from the generator's own source; if the browser refuses, run it on the page (it yields often)
+function startWorker(onmsg) {
+  try {
+    const url = URL.createObjectURL(new Blob([`(${generator.toString()})(self);`], { type: "text/javascript" }));
+    const w = new Worker(url);
+    w.onmessage = (e) => onmsg(e.data);
+    return { post: (m) => w.postMessage(m), where: "a background worker" };
+  } catch {
+    const fake = { postMessage: (m) => setTimeout(() => onmsg(m), 0) };
+    generator(fake);
+    return { post: (m) => setTimeout(() => fake.onmessage({ data: m }), 0), where: "the page (no worker allowed)" };
+  }
+}
+
+// ------------------------------------------------------------------ GL
+const $ = (id) => document.getElementById(id);
+const canvas = $("c");
+const gl = canvas.getContext("webgl2", { antialias: false, alpha: false });
+const fail = (m) => ($("err").textContent = m);
+if (!gl) fail("No WebGL2 in this browser.");
+
+const VS = `#version 300 es
+in vec2 aPos; void main(){ gl_Position = vec4(aPos, 0., 1.); }`;
+const FS = `#version 300 es
+precision highp float;
+uniform vec2 uRes; uniform float uOff;
+uniform vec3 uCam, uF, uR, uU; uniform float uTan;
+uniform vec3 uSun;
+uniform mat3 uSpin;          // world -> planet
+uniform float uT, uCover, uReady;
+uniform sampler2D uAlb, uNor, uCld;
+out vec4 o;
+const float PI = 3.14159265;
+vec2 uvOf(vec3 p){ return vec2(atan(p.z, p.x)/(2.*PI) + .5, asin(clamp(p.y, -1., 1.))/PI + .5); }
+// texture lookup without the seam: take the smaller derivative of u and u shifted by half
+vec4 tex(sampler2D s, vec2 uv, vec2 dx, vec2 dy){ return textureGrad(s, uv, dx, dy); }
+float hash(vec3 p){ p = fract(p*.3183099 + .1); p *= 17.; return fract(p.x*p.y*p.z*(p.x + p.y + p.z)); }
+float zonal(float lat){ return -cos(4.*lat); }
+void main(){
+  vec2 uv = (gl_FragCoord.xy - vec2(.5*uRes.x + uOff, .5*uRes.y))/(.5*uRes.x);
+  float pix = 2.*uTan/uRes.x;
+  vec3 rd = normalize(uF + uTan*(uv.x*uR + uv.y*uU));
+  // stars
+  vec3 sc = rd*300.; vec3 ci = floor(sc);
+  float hs = hash(ci);
+  vec3 col = vec3(0);
+  if (hs > .985){ vec3 sp = ci + .5 + .3*(vec3(hash(ci + 1.), hash(ci + 2.), hash(ci + 3.)) - .5); float d = length(sc - sp)/(300.*pix); col += vec3(.8,.85,1.)*exp(-d*d*2.)*(hs - .985)*40.; }
+  // the sphere
+  float b = dot(uCam, rd), c = dot(uCam, uCam) - 1.;
+  float tc = -b;
+  vec3 cp = uCam + rd*tc;
+  float dc = length(cp);
+  float px = tc*pix;
+  vec3 sunL = uSun;
+  // air seen outside the disc: a thin bright line on the lit limb
+  float hgt = dc - 1.;
+  if (hgt > -px && tc > 0.){
+    float lit = smoothstep(-.25, .35, dot(cp/dc, sunL));
+    float glow = exp(-max(hgt, 0.)/.012)*lit;
+    col += vec3(.32,.55,1.)*glow*.9;
+  }
+  float cov = clamp((1. - dc)/px + .5, 0., 1.);
+  if (cov > 0. && tc > 0.){
+    float th = sqrt(max(1. - dc*dc, 0.));
+    vec3 P = cp - rd*th;
+    if (dc >= 1.) P = cp/dc;
+    vec3 N = normalize(P);
+    vec3 p = uSpin*N;                         // planet frame
+    vec3 sl = uSpin*sunL;
+    vec2 tuv = uvOf(p);
+    vec2 tuv2 = vec2(fract(tuv.x + .5), tuv.y);
+    vec2 dx = dFdx(tuv), dy = dFdy(tuv), dx2 = dFdx(tuv2), dy2 = dFdy(tuv2);
+    if (abs(dx2.x) < abs(dx.x)) dx.x = dx2.x;
+    if (abs(dy2.x) < abs(dy.x)) dy.x = dy2.x;
+    vec4 A = tex(uAlb, tuv, dx, dy);
+    vec4 NH = tex(uNor, tuv, dx, dy);
+    // the coast: where the (smoothly filtered) height crosses sea level, one pixel wide at any zoom
+    float hgt01 = NH.a - .5;
+    float land = smoothstep(-.5, .5, hgt01/max(fwidth(hgt01), 1e-4));
+    float depth = max(-hgt01, 0.)/1.5;
+    vec3 seaC = mix(vec3(.07,.30,.40), vec3(.02,.09,.21), smoothstep(0., .14, depth));
+    float water = (1. - land)*(1. - A.a);
+    vec3 alb = pow(mix(seaC, A.rgb, max(land, A.a)), vec3(2.2));
+    vec3 nr = normalize(NH.xyz*2. - 1.);
+    nr = normalize(mix(p, nr, uReady*land));
+    float ndl = dot(nr, sl);
+    float mu0 = dot(p, sl);
+    // sunlight reddens near the terminator (the long path through the air)
+    vec3 sunC = mix(vec3(1., .55, .3), vec3(1.), smoothstep(-.05, .35, mu0));
+    float dif = max(ndl, 0.)*smoothstep(-.12, .05, mu0);
+    // clouds: two fields, each carried by the zonal winds on its own clock, crossfaded (no wind-up)
+    float lat = asin(clamp(p.y, -1., 1.));
+    float Tp = 40.;
+    float fr = fract(uT/Tp);
+    float wB = abs(2.*fr - 1.), wA = 1. - wB;
+    float sA = zonal(lat)*.0012*fr*Tp, sB = zonal(lat)*.0012*fract(fr + .5)*Tp;
+    float cA = tex(uCld, tuv + vec2(sA, 0.), dx, dy).r, cB = tex(uCld, tuv + vec2(sB + .37, 0.), dx, dy).g;
+    float cf = ((cA - .5)*wA + (cB - .5)*wB)/sqrt(wA*wA + wB*wB) + .5;
+    float thr = mix(.78, .36, uCover);
+    float cw = max(fwidth(cf), .004);
+    float cl = smoothstep(thr - cw, thr + cw, cf)*.55 + smoothstep(thr + .05 - cw, thr + .05 + cw, cf)*.43;
+    cl *= uReady;
+    // cloud shadow: the same field a little toward the sun
+    vec3 ps = normalize(p + sl*.012);
+    vec2 suv = uvOf(ps);
+    float sAs = zonal(asin(clamp(ps.y, -1., 1.)))*.0012;
+    float csA = tex(uCld, suv + vec2(sAs*fr*Tp, 0.), dx, dy).r, csB = tex(uCld, suv + vec2(sAs*fract(fr + .5)*Tp + .37, 0.), dx, dy).g;
+    float csf = ((csA - .5)*wA + (csB - .5)*wB)/sqrt(wA*wA + wB*wB) + .5;
+    float shade = 1. - .6*smoothstep(thr - .02, thr + .04, csf)*uReady;
+    vec3 sky = vec3(.05,.09,.16)*smoothstep(-.2, .3, mu0);
+    vec3 ground = alb*(dif*shade*sunC*2.2 + sky);
+    // the sea glints
+    vec3 hv = normalize(sl - uSpin*rd);
+    ground += water*sunC*pow(max(dot(p, hv), 0.), 400.)*1.2*step(0., mu0);
+    vec3 cc = vec3(.97)*(smoothstep(-.1, .3, mu0)*(.35 + .65*max(mu0, 0.)))*sunC*2.;
+    vec3 surf = mix(ground, cc, cl);
+    // air over the disc: brighter toward the limb on the day side
+    float mu = max(dot(N, -rd), 0.);
+    float rim = pow(1. - mu, 3.)*smoothstep(-.2, .3, mu0);
+    surf = surf*(1. - rim*.5) + vec3(.3,.55,1.)*rim*.9 + vec3(.04,.07,.13)*smoothstep(-.1, .4, mu0)*(1. - mu)*.6;
+    col = mix(col, surf, cov);
+  }
+  col = col/(1. + col*.6);
+  o = vec4(pow(col, vec3(1./2.2)), 1.);
+}`;
+
+function compile(vs, fs) {
+  const mk = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); return sh; };
+  const p = gl.createProgram();
+  const v = mk(gl.VERTEX_SHADER, vs), f = mk(gl.FRAGMENT_SHADER, fs);
+  gl.attachShader(p, v); gl.attachShader(p, f);
+  gl.bindAttribLocation(p, 0, "aPos");
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getShaderInfoLog(f) || gl.getProgramInfoLog(p));
+  return p;
+}
+let prog;
+const tc0 = performance.now();
+try { prog = compile(VS, FS); } catch (e) { fail("Shader: " + e.message); throw e; }
+const compileMs = performance.now() - tc0;
+const U = {};
+for (const n of ["uOff", "uRes", "uCam", "uF", "uR", "uU", "uTan", "uSun", "uSpin", "uT", "uCover", "uReady", "uAlb", "uNor", "uCld"]) U[n] = gl.getUniformLocation(prog, n);
+const vao = gl.createVertexArray();
+gl.bindVertexArray(vao);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0);
+gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+const aniso = gl.getExtension("EXT_texture_filter_anisotropic");
+function makeTex(unit) {
+  const t = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE0 + unit);
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([40, 60, 90, 0]));
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+  return t;
+}
+const tex = { alb: makeTex(0), nor: makeTex(1), cld: makeTex(2) };
+function upload(unit, t, W, H, data) {
+  gl.activeTexture(gl.TEXTURE0 + unit);
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+  gl.generateMipmap(gl.TEXTURE_2D);
+}
+
+// ------------------------------------------------------------------ generation: coarse first, then fine
+const gen = { id: 0, surfMs: null, surfW: 0, cldMs: null, cldW: 0, progress: 0, ready: 0 };
+const worker = startWorker((m) => {
+  if (m.id !== gen.id) return;               // an old request: the spec changed since
+  if (m.type === "progress") gen.progress = m.f;
+  if (m.type === "surface") {
+    upload(0, tex.alb, m.W, m.H, m.alb); upload(1, tex.nor, m.W, m.H, m.nor);
+    gen.surfMs = m.ms; gen.surfW = m.W; gen.ready = 1;
+    if (m.W < 2048) worker.post({ kind: "surface", spec: { ...spec }, W: 2048, H: 1024, id: gen.id });
+    else worker.post({ kind: "clouds", spec: { ...spec }, W: 1024, H: 512, id: gen.id });
+  }
+  if (m.type === "clouds") { upload(2, tex.cld, m.W, m.H, m.data); gen.cldMs = m.ms; gen.cldW = m.W; gen.cloudsReady = 1; }
+});
+function regenerate(cloudsToo = true) {
+  gen.id++;
+  gen.progress = 0;
+  if (cloudsToo) gen.cloudsReady = 0;
+  worker.post({ kind: "surface", spec: { ...spec }, W: 512, H: 256, id: gen.id });
+}
+
+// ------------------------------------------------------------------ controls
+const bind = (id, key, fmt, regen) => {
+  const el = $(id), out = $(id + "o");
+  el.value = spec[key];
+  out.textContent = fmt(spec[key]);
+  let tm = 0;
+  el.oninput = () => { spec[key] = +el.value; out.textContent = fmt(spec[key]); if (regen) { clearTimeout(tm); tm = setTimeout(() => regenerate(false), 250); } };
+};
+bind("sea", "sea", (v) => `${Math.round(v * 100)}%`, true);
+bind("mnt", "mountains", (v) => v.toFixed(2), true);
+bind("cov", "clouds", (v) => `${Math.round(v * 100)}%`, false);
+bind("day", "day", (v) => `${v} s`, false);
+const showSeed = () => ($("seedv").textContent = spec.seed);
+$("prev").onclick = () => { spec.seed = Math.max(0, spec.seed - 1); showSeed(); regenerate(); };
+$("next").onclick = () => { spec.seed++; showSeed(); regenerate(); };
+showSeed();
+
+const cam = { yaw: 30, pitch: 12, dist: 5 };
+let drag = null;
+canvas.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY, yaw: cam.yaw, pitch: cam.pitch }; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener("pointermove", (e) => { if (!drag) return; cam.yaw = drag.yaw - (e.clientX - drag.x) * 0.3; cam.pitch = Math.max(-80, Math.min(80, drag.pitch + (e.clientY - drag.y) * 0.3)); });
+canvas.addEventListener("pointerup", () => (drag = null));
+canvas.addEventListener("wheel", (e) => { e.preventDefault(); cam.dist = Math.max(1.15, Math.min(8, 1 + (cam.dist - 1) * Math.exp(e.deltaY * 0.001))); }, { passive: false });
+
+// ------------------------------------------------------------------ frame
+const timer = gl.getExtension("EXT_disjoint_timer_query_webgl2");
+const queries = [];
+let gpuMs = null, frameMs = null, last = performance.now(), t = 0;
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  frameMs = frameMs == null ? dt * 1000 : frameMs * 0.95 + dt * 50;
+  last = now;
+  t += dt;
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  const W = Math.round(canvas.clientWidth * dpr), H = Math.round(canvas.clientHeight * dpr);
+  if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+  const d = Math.PI / 180, y = cam.yaw * d, p = cam.pitch * d;
+  const pos = [cam.dist * Math.cos(p) * Math.sin(y), cam.dist * Math.sin(p), cam.dist * Math.cos(p) * Math.cos(y)];
+  const nrm = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const f = nrm(pos.map((x) => -x)), r = nrm(cross(f, [0, 1, 0])), u = cross(r, f);
+  // a little off-centre: the planet sits right of the panel
+  const fov = 40 * d, tanH = Math.tan(fov / 2);
+  // the spin (and a fixed tilt of 18 degrees)
+  const a = (t / spec.day) * 2 * Math.PI, tilt = 18 * d;
+  const ca = Math.cos(a), sa = Math.sin(a), ct = Math.cos(tilt), st = Math.sin(tilt);
+  // world -> planet: undo the tilt (about z), then the spin (about y); column-major for GL
+  const Rz = [ct, -st, 0, st, ct, 0, 0, 0, 1];      // rotation by -tilt, columns
+  const Ry = [ca, 0, sa, 0, 1, 0, -sa, 0, ca];      // rotation by -a about y? (columns)
+  const mul = (A, B) => { const o = []; for (let c = 0; c < 3; c++) for (let rr = 0; rr < 3; rr++) o[c * 3 + rr] = A[rr] * B[c * 3] + A[3 + rr] * B[c * 3 + 1] + A[6 + rr] * B[c * 3 + 2]; return o; };
+  const M = mul(Ry, Rz);
+  gl.viewport(0, 0, W, H);
+  gl.useProgram(prog);
+  gl.uniform2f(U.uRes, W, H);
+  gl.uniform1f(U.uOff, W > 900 * dpr ? W * 0.14 : 0);
+  gl.uniform3f(U.uCam, ...pos); gl.uniform3f(U.uF, ...f); gl.uniform3f(U.uR, ...r); gl.uniform3f(U.uU, ...u);
+  gl.uniform1f(U.uTan, tanH);
+  gl.uniform3f(U.uSun, ...nrm([Math.sin(y + 1.4), 0.25, Math.cos(y + 1.4)]));
+  gl.uniformMatrix3fv(U.uSpin, false, M);
+  gl.uniform1f(U.uT, t);
+  gl.uniform1f(U.uCover, spec.clouds);
+  gl.uniform1f(U.uReady, gen.ready ? (gen.cloudsReady ? 1 : 0.999) : 0);
+  gl.uniform1i(U.uAlb, 0); gl.uniform1i(U.uNor, 1); gl.uniform1i(U.uCld, 2);
+  let q = null;
+  if (timer && queries.length < 4) { q = gl.createQuery(); gl.beginQuery(timer.TIME_ELAPSED_EXT, q); }
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  if (q) { gl.endQuery(timer.TIME_ELAPSED_EXT); queries.push(q); }
+  while (queries.length && gl.getQueryParameter(queries[0], gl.QUERY_RESULT_AVAILABLE)) {
+    const qq = queries.shift();
+    const ms = gl.getQueryParameter(qq, gl.QUERY_RESULT) / 1e6;
+    gl.deleteQuery(qq);
+    if (!gl.getParameter(timer.GPU_DISJOINT_EXT)) gpuMs = gpuMs == null ? ms : gpuMs * 0.9 + ms * 0.1;
+  }
+  stats(W, H);
+  requestAnimationFrame(frame);
+}
+let statT = 0;
+function stats(W, H) {
+  const now = performance.now();
+  if (now - statT < 300) return;
+  statT = now;
+  const lines = [
+    `shader compiled in ${compileMs.toFixed(0)} ms`,
+    gen.surfMs != null ? `surface ${gen.surfW}×${gen.surfW / 2}: made in ${gen.surfMs.toFixed(0)} ms on ${worker.where}` : `surface: generating… ${Math.round(gen.progress * 100)}%`,
+    gen.cldMs != null && gen.cloudsReady ? `clouds ${gen.cldW}×${gen.cldW / 2}: ${gen.cldMs.toFixed(0)} ms` : gen.surfW === 2048 ? `clouds: generating… ${Math.round(gen.progress * 100)}%` : gen.surfMs != null ? `fine surface: generating… ${Math.round(gen.progress * 100)}%` : "",
+    `frame: ${W}×${H} px, ${gpuMs != null ? `${gpuMs.toFixed(2)} ms of GPU` : "GPU time not offered by this browser"}, ${(1000 / frameMs).toFixed(0)} fps`,
+  ].filter(Boolean);
+  $("stats").textContent = lines.join("\n");
+}
+regenerate();
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

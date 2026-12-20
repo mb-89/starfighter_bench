@@ -7,7 +7,7 @@
 // through sceneLength(): changing a timing slider changes the replay of a warp.
 
 export interface Param { id: string; label: string; min: number; max: number; step: number; def: number; unit?: string; note?: string }
-interface Group { label: string; params: Param[]; scope: string }
+interface Group { label: string; params: Param[]; scope: string; under?: string }
 
 const groups = new Map<string, Group>();
 const values = new Map<string, number>();
@@ -23,9 +23,12 @@ let kept: Record<string, number> = {};
 try { kept = JSON.parse(localStorage.getItem(LS_DEF) || "{}"); } catch { /* no storage */ }
 const defOf = (p: Param) => (typeof kept[p.id] === "number" && kept[p.id] >= p.min && kept[p.id] <= p.max ? kept[p.id] : p.def);
 
-/** scope: where the group shows ("game" in the panel; anything else is not shown). */
-export function group(id: string, label: string, params: Param[], scope = "game") {
-  groups.set(id, { label, params, scope });
+/** scope: where the group shows ("game" in the panel; anything else is not shown).
+ *  under: the variant system whose panel row the sliders sit in (default: a variant system
+ *  with the group's own id, else a row of its own). */
+export function group(id: string, label: string, params: Param[], opt: string | { scope?: string; under?: string } = "game") {
+  const { scope = "game", under = undefined } = typeof opt === "string" ? { scope: opt } : opt;
+  groups.set(id, { label, params, scope, under });
   for (const p of params) {
     const v = saved[p.id];
     values.set(p.id, typeof v === "number" && v >= p.min && v <= p.max ? v : defOf(p));
