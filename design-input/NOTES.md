@@ -333,7 +333,7 @@ dictated; a name the speech-to-text garbled is written here as meant.)
 - Wings: a stub wing that is always there; flaps hinge on its tip. Battle: flaps fold out flat → a longer wing. Out of battle: the upper flap folds up, the lower flap folds down (speed configuration).
 - The owner had not seen Draft B: the page reopened Draft A (its saved state counted every model as seen). Models now carry a `rev` in models/index.json; a higher rev opens that model once.
 
-### Draft C, from the owner's pencil sketch (owner-sketch-draft-c.png)
+### Draft C, from the owner's pencil sketch (sketches/owner-sketch-draft-c.png)
 - Draft B was too boxy and too busy. The owner draws the shape; we build from the drawings.
 - Shorter (30 m), wide flat body with a long-octagon section; blunt nose, not pointy; cockpit worked into the shape (window in the rising front of the centre body, small fin on top).
 - The back is set in, with a rim around it. Calm and symmetrical: one oval main drive, three small thrusters in a triangle on each side. Bump on top (centre ridge), keel tab below.
@@ -342,7 +342,7 @@ dictated; a name the speech-to-text garbled is written here as meant.)
 - Main drive: petals hinged on its edge fold into the bore (closed / half / open by mode).
 - The owner will play with the sliders next.
 
-### Draft C, revision 2 (owner's marks: draft-c-marks/)
+### Draft C, revision 2 (owner's marks: marks/)
 - Owner's slider values became the defaults (length 24.2, centre body 6.7, nose out 8.7, nose tip 2.55, side edge 1.7, ridge 0.55, keel 0.45, wing from the back 1.8); width then made slimmer, 15.4 → 13.6, as asked.
 - The centre body must not get narrower behind the cockpit; the whole shape more fluid: one smooth nose curve.
 - The window is not a rectangle: it follows the body's edges (its frame is the centre body's top face).
@@ -353,7 +353,7 @@ dictated; a name the speech-to-text garbled is written here as meant.)
 
 ### Draft C, revision 3: the guns (owner's description; first shot, owner will draw corrections)
 - Four guns, not big, one in each angled corner face of the body (the faces point diagonally).
-- The corner faces store the guns. When the wings flip for battle, the bays open; the rear half of each gun (receiver + chamber) comes out first, on a two-axis gimbal like a laser tracker (reference: draft-c-marks/gimbal-reference.png): turntable on the bay floor, fork, the receiver held on side bearings.
+- The corner faces store the guns. When the wings flip for battle, the bays open; the rear half of each gun (receiver + chamber) comes out first, on a two-axis gimbal like a laser tracker (reference: marks/gimbal-reference.png): turntable on the bay floor, fork, the receiver held on side bearings.
 - Then the barrels: pushed from inside the ship through the receiver, they grow out to the front and click in (like an MG barrel change, but nothing around the barrel). That is why a barrel can be longer than the hull it sits on.
 - Overheating: the hot barrel is taken out and a fresh one comes in: that is the cooldown animation ("Barrel change" mode).
 - The gimbals follow the reticle a little when flying (poses aimX / aimY, up to 6°).
@@ -416,7 +416,7 @@ dictated; a name the speech-to-text garbled is written here as meant.)
 
 ## Refinement proposals (owner asked after the ship's first version)
 
-- **Where:** the "Draft C: refinement proposals" artifact (briefs/v2-design/refinement/). In the workbench they are buttons under Proposals.
+- **Where:** the "Draft C: refinement proposals" artifact (design-output/proposals/ship-refinement/). In the workbench they are buttons under Proposals.
 - **A · Sharper chine:** side edge 0.95, corner slope 2.3.
 - **B · Forward lean:** nose lower, front slopes longer, ridge and spoilers higher, back rim flared (new params `flare`, `flareRun`).
 - **C · Rest and detail:** panel seams (new param `seams`).
@@ -437,7 +437,7 @@ dictated; a name the speech-to-text garbled is written here as meant.)
   create nacelles out of the sides, but do it right… be wild." Research and six proposals plus two
   combinations, as buttons (params under "Silhouette", all off by default): 1 twin nacelles,
   2 arrowhead, 3 shark fin, 4 wings down, 5 tail blades, 6 dart; picks "arrow + pods" (1+2+4+5)
-  and "interceptor" (6+3+4). Page: briefs/v2-design/silhouette/ (artifact "Draft C: silhouette
+  and "interceptor" (6+3+4). Page: design-output/proposals/ship-silhouette/ (artifact "Draft C: silhouette
   proposals").
 - Owner on the first nacelle try (channels cut into the box): "just cutting slots into it isn't
   it". Nacelles are now real pods: closed octagon tubes with their own front, intake and set-in

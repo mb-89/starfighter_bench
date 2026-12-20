@@ -1,6 +1,6 @@
 # Power-triangle reticle drafts
 
-Interactive drafts of the reticle described in `briefs/v2-design/NOTES.md` section 6. They live
+Interactive drafts of the reticle described in `design-input/NOTES.md` section 6. They live
 on the owner's claude.ai design canvas **"Power triangle reticle — 3 drafts"**
 (https://claude.ai/artifact/L9avVZVG9eiSCDCimLVhYz, private to the owner); this folder is the
 source, so nothing depends on that session.

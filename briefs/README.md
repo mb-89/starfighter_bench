@@ -5,18 +5,24 @@ the same rules. Entries are compared within a series. When the input changes (ne
 new starting code, new rules), that is a new series, and its entries are not ranked against the
 old ones.
 
-| Series | Brief | Starting point | Entries |
-|---|---|---|---|
-| 1 | [`v1-feelspike`](v1-feelspike/README.md) | branch `seed`: the seed is the only design input | `entry-12usd`, `entry-31usd`, `entry-530usd` |
-| 2 | [`v2-design`](v2-design/README.md) (draft) | branch `seed`, plus more design input | none yet |
-| 3 | [`v3-level`](v3-level/README.md) | `main` @ 444f4b7: engine, ship and design input; one level | started 2026-12-20 |
+The series differ in what a run is given (input = the specification, output = the built
+source; see `design-input/` and `design-output/` at the repository root):
+
+| Series | What the run gets | Brief | Starting point | Entries |
+|---|---|---|---|---|
+| 1 | no design input: the seed only | [`v1-feelspike`](v1-feelspike/README.md) | branch `seed` | `entry-12usd`, `entry-31usd`, `entry-530usd` |
+| 2 | design input, no built systems | [`v2-design`](v2-design/README.md) (draft) | branch `seed` + `design-input/` at a fixed commit | none yet |
+| 3 | design input and design output | [`v3-level`](v3-level/README.md) | `main` @ 444f4b7 (engine, ship, input) | run 3.1 started 2026-12-20 |
+
+A brief names the commit of the design folders it gives, so a series stays fixed while the
+design keeps growing.
 
 ## Where this is going: system by system
 
 The owner does not want every run to rebuild everything. The plan: an engine where systems
 (sky, reticle, energy rules, levels, warp, music) are drop-in parts with variants that can be
 toggled while playing, so the owner can play, compare and keep the better one. A system the
-owner marks as right is reused by later runs. Series 2 asks for that structure (`DESIGN.md`,
+owner marks as right is reused by later runs. Series 2 asks for that structure (`design-input/DESIGN.md`,
 "Build it as a workbench").
 
 For the benchmark this means later series are likely **system tasks**: the same frozen engine

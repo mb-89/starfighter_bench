@@ -1,6 +1,6 @@
 # Handover: starfighter_bench
 
-**Read `DESIGN-PRINCIPLES.md` first:** every principle the owner has set, in one file.
+**Read `design-input/PRINCIPLES.md` first:** every principle the owner has set, in one file.
 
 For the next agent (or person) who works on the benchmark. Last updated 2026-12-20 (end of the ship design session: Draft C rev 8, the interceptor).
 
@@ -22,16 +22,16 @@ For the next agent (or person) who works on the benchmark. Last updated 2026-12-
   as named); `DESIGN.md` is the brief written from it (owner to review). **No series 2 run has
   been started; the owner wants to start runs later, not in the session that wrote the input.**
 - Reticle drafts (the power triangle) are on the owner's claude.ai design canvas; their source
-  and status are in `design/reticle-drafts/` (draft D is the current direction).
-- The engine workbench (owner-directed, not an entry) is in `engine/`, playable as a private
+  and status are in `design-output/proposals/reticle-drafts/` (draft D is the current direction).
+- The engine workbench (owner-directed, not an entry) is in `design-output/engine/`, playable as a private
   artifact; see "The engine track" below.
 
 ## The engine track (owner's plan, 2026-12-20): started
 
 Before more benchmark runs, the owner wants the engine built and tuned with them, system by
 system (`briefs/README.md`, "Where this is going"). This is owner-directed development, not a
-benchmark entry. It lives in **`engine/`** on this branch (the session may push only here; a
-separate `engine` branch would need the owner's go-ahead). Its own `engine/README.md` explains
+benchmark entry. It lives in **`design-output/engine/`** on this branch (the session may push only here; a
+separate `engine` branch would need the owner's go-ahead). Its own `design-output/engine/README.md` explains
 the build, keys and architecture.
 
 **Artifact (private to the owner):** "Starfighter engine",
@@ -111,7 +111,7 @@ values. Owner's values of 2026-12-20 12:07 are baked in (sky glow 0.35, parallax
 `state/current` (`db_get`; it holds the current slider values too) and `params/defaults`
 (what they kept) to see where they are and `shots` (`db_list`, then `read_asset`) for
 saved shots. Render the same frame headless: `npm run build && npm run frame -- warpout 240`
-(PNG in `engine/out/`). Change, build, then republish only the changed files with
+(PNG in `design-output/engine/out/`). Change, build, then republish only the changed files with
 `publish_files` (patch mode, `base_version` = last version). The open page reloads and comes
 back where it was.
 
@@ -130,8 +130,8 @@ Armored Core guns; F-Zero racer form (Captain Falcon's glider), big, our own; a 
 model with moving parts, shaped from numbers; CAD-like sketches extruded to 3D; a garage mode
 with sliders and parts dragged by hand; Claude sees what the owner did.
 
-**Done:** the forge (`engine/src/forge/`, see `engine/README.md`) and ship draft A
-(`engine/src/systems/ship/draftA.ts`): 46 m, a long low chamfered wedge hull, set-back canopy,
+**Done:** the forge (`design-output/engine/src/forge/`, see `design-output/engine/README.md`) and ship draft A
+(`design-output/engine/src/systems/ship/draftA.ts`): 46 m, a long low chamfered wedge hull, set-back canopy,
 two engine pods on wings with intakes, exhausts, vents and canted fins, a main thruster with
 four cover petals, two heavy guns on the pods (housing, shrouded barrel, heat-sink fins,
 muzzle brake, recoil cylinders, ammo box). Poses: guns stowed/deployed, main thruster open
@@ -149,7 +149,7 @@ data, not code: an export per ship (JSON, the asset store takes no binary 3D fil
 the artifact's assets, its id in db doc `ships/<name>`. The game loads that file and can swap
 the model while flying ("Load new model", or on a db `onSnapshot`), with no republish.
 
-**CAD test** (`engine/src/cad/`, page `#cadtest`; the same `test.js` runs in Node via
+**CAD test** (`design-output/engine/src/cad/`, page `#cadtest`; the same `test.js` runs in Node via
 `replicad` in devDependencies): sketch → extrude, loft through sections, boolean cuts and
 fuse, chamfers (all edges; with an edge filter), mesh and edge lines, and a ship file through
 assets → db → fetch back. All pass in Node and in headless Chromium (CDN blocked → falls back
@@ -173,7 +173,7 @@ Lylat Wars style, and it follows the ship so the ship stays on screen. `WORLD_V`
 
 **Later the same session:**
 - **The garage is gone from the game** (owner: "we don't need it there anymore"). Its job is
-  now the **CAD workbench** (`cad-workbench/`, own README, own artifact "CAD workbench", slug
+  now the **CAD workbench** (`design-output/cad-workbench/`, own README, own artifact "CAD workbench", slug
   `daf67497-daa7-4f22-b119-8d5e6bf94427`, db + assets). Draft A is rebuilt there in real CAD
   (`public/models/drafta.js`: lofts, real cuts for vents, intakes, exhausts and muzzles, 2D
   outlines extruded for fins, plates and wings, paint bands as a thin skin cut to shape).
@@ -181,7 +181,7 @@ Lylat Wars style, and it follows the ship so the ship stays on screen. `WORLD_V`
   its db (`state/current`, `log/drafta`, `params/drafta`, `marks/*`, `exports/drafta`).
   A full build is about 1.5 s (Node) / 1.9 s (headless Chromium); each part is cached by the
   numbers it `uses`, so one change rebuilds 15–800 ms. The game still flies the forge's Draft A
-  (`engine/src/systems/ship/draftA.ts`, its sliders no longer shown); next is loading the
+  (`design-output/engine/src/systems/ship/draftA.ts`, its sliders no longer shown); next is loading the
   exported mesh instead.
 - **Title camera** set by the owner and kept ("how I imagined it"): camera 4.9 m left, 4.15 m
   up, 8.65 m behind, aim −1.05 / +0.7, tilt −0.02. Chase camera height 1.65, follow 0.8.
@@ -194,7 +194,7 @@ Lylat Wars style, and it follows the ship so the ship stays on screen. `WORLD_V`
   `WORLD_V` 5) until the void is all round you; then it cuts or swings to the title view.
   `tools/warpin-check.ts` prints the ship's place on screen through the jump.
 
-- **Draft B** (`cad-workbench/public/models/draftb.js`, the owner's second round, NOTES.md
+- **Draft B** (`design-output/cad-workbench/public/models/draftb.js`, the owner's second round, NOTES.md
   "The ship, second round"): thick straight back, iris main thruster (9 blades on pins, tucked
   into a chamber behind the lip), small thrusters on the back, deck boosters, centre structure
   top and bottom, split side wings, guns on the shoulders for now. Model `modes` (battle,
@@ -252,7 +252,7 @@ Cost by kind for the whole session: cache reads $16.90, output $10.18, cache wri
 
 ## Open decisions (owner)
 
-1. **Review `briefs/v2-design/DESIGN.md`.** Written from the owner's notes (`NOTES.md`);
+1. **Review `design-input/DESIGN.md`.** Written from the owner's notes (`NOTES.md`);
    the scope order at its end is a proposal. Owner also confirms the keyboard layout is the
    run's call.
 2. **Budget and run matrix for series 2.** Proposal: cap $40 per run; one run each of
@@ -268,7 +268,7 @@ Cost by kind for the whole session: cache reads $16.90, output $10.18, cache wri
 4. **Budget or no budget (discuss at the next benchmark).** Series 1 had no cap: one run spent
    $31, another $535. Run 3.1 has a $40 cap. Once its result is in, compare and decide whether
    a cap belongs in the brief at all. Same discussion: the brief as baseline plus "make a cool
-   game" (`DESIGN-PRINCIPLES.md` §8), with no unbuilt design in it.
+   game" (`design-input/PRINCIPLES.md` §8), with no unbuilt design in it.
 
 ## Ideas for the next measurements
 
@@ -288,9 +288,9 @@ Cost by kind for the whole session: cache reads $16.90, output $10.18, cache wri
 
 ## Draft C and the game (same day, later)
 
-- The owner drew Draft C (briefs/v2-design/owner-sketch-draft-c.png) and marked
-  corrections on screenshots (briefs/v2-design/draft-c-marks/). The model is
-  cad-workbench/public/models/draftc.js, revision 4: flat octagon body, set-in
+- The owner drew Draft C (design-input/sketches/owner-sketch-draft-c.png) and marked
+  corrections on screenshots (design-input/marks/). The model is
+  design-output/cad-workbench/public/models/draftc.js, revision 4: flat octagon body, set-in
   back with rim, a real iris, spoilers, stub wings + flaps, four guns on gimbals
   in the corner bays (doors slide in), radiators that glow with heat, six
   rockets on top with ready lights, six drones underneath. NOTES.md has every
@@ -301,12 +301,12 @@ Cost by kind for the whole session: cache reads $16.90, output $10.18, cache wri
   models/index.json goes up, i.e. when Claude has worked them in: always copy
   the owner's values into the file before bumping `rev`).
 - The game flies the latest export: `node tools/export.mjs draftc --game`,
-  then build and update the engine artifact (engine/src/systems/ship/imported.ts).
+  then build and update the engine artifact (design-output/engine/src/systems/ship/imported.ts).
 - Next: the barrel feed (owner will draw), gun firing rules (1 gun, 2 over 70 %
   heat, 4 in overdrive), rockets and drones in play, a smaller ship file.
 
 ### Drives (2026-12-20)
-- **Where the flames are drawn:** engine/src/systems/ship/flames.ts, from the ship file's `exhausts`. cad-workbench/src/flames.ts is a copy; change both.
+- **Where the flames are drawn:** design-output/engine/src/systems/ship/flames.ts, from the ship file's `exhausts`. design-output/cad-workbench/src/flames.ts is a copy; change both.
 - **What drives the ship's shape:**
   - `world.fold` (sim/warp.ts `foldStep`) sets the configuration;
   - boost only sets `View.burn`;
@@ -361,20 +361,20 @@ $4.1 more up to 16:26 UTC, plus the closing turns, about $5 in all; not in the t
 
 ## Ship design: where everything is (for the next agent)
 
-- **The ship:** `cad-workbench/public/models/draftc.js` (Draft C rev 8, "the interceptor"); the
+- **The ship:** `design-output/cad-workbench/public/models/draftc.js` (Draft C rev 8, "the interceptor"); the
   frozen baseline before the silhouette round is `draftc-base.js`; models and revs are listed in
   `models/index.json`. Before bumping a rev, copy the owner's saved values from the workbench db
   (`work/<model>`) into the file.
-- **The owner's words, decisions and references:** `briefs/v2-design/NOTES.md` (sections from
-  "10. The ship" to the end), and their marked screenshots are in `briefs/v2-design/draft-c-marks/`.
-  The proposal pages are `briefs/v2-design/refinement/` and `briefs/v2-design/silhouette/`.
-- **Game ship:** `node tools/export.mjs draftc --game` (run in `cad-workbench/`) writes
-  `engine/public/ships/ship.mesh.json`; the game flies whatever is there. The flames are in
-  `engine/src/systems/ship/flames.ts`, and `cad-workbench/src/flames.ts` is a copy with its own
+- **The owner's words, decisions and references:** `design-input/NOTES.md` (sections from
+  "10. The ship" to the end), and their marked screenshots are in `design-input/marks/`.
+  The proposal pages are `design-output/proposals/ship-refinement/` and `design-output/proposals/ship-silhouette/`.
+- **Game ship:** `node tools/export.mjs draftc --game` (run in `design-output/cad-workbench/`) writes
+  `design-output/engine/public/ships/ship.mesh.json`; the game flies whatever is there. The flames are in
+  `design-output/engine/src/systems/ship/flames.ts`, and `design-output/cad-workbench/src/flames.ts` is a copy with its own
   header: change both.
-- **Checks:** `npm run -s test:sim` in `engine/` (195 seeks), plus renders:
-  `node tools/render.mjs draftc "3d@battle:q3" "3d@:top" …` in `cad-workbench/` (build first) and
-  `node tools/frame.mjs training 300 --eval="…"` in `engine/`.
+- **Checks:** `npm run -s test:sim` in `design-output/engine/` (195 seeks), plus renders:
+  `node tools/render.mjs draftc "3d@battle:q3" "3d@:top" …` in `design-output/cad-workbench/` (build first) and
+  `node tools/frame.mjs training 300 --eval="…"` in `design-output/engine/`.
 - **Artifacts (private to the owner):**
   - CAD workbench: https://claude.ai/artifact/U3EM1Dj7GtHgRDUiLpt1jU,
     slug `daf67497-daa7-4f22-b119-8d5e6bf94427`;

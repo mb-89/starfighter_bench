@@ -9,6 +9,8 @@ benchmark: the runner, the brief for each series, the ratings from play tests an
 | `results/index.html` | the report page: download and open it in a browser (generated; [`summary.md`](results/summary.md) is the same as text) |
 | [`bench/`](bench/README.md) | the runner and its collectors: how it works, how to add a measurement |
 | [`ENTRY.md`](ENTRY.md) | what an entry branch must contain (the contract for agents that build one) |
+| [`design-input/`](design-input/README.md) | the specification: the owner's principles, notes, spec, sketches and marks |
+| [`design-output/`](design-output/README.md) | the implementation: engine, CAD workbench, proposal pages |
 | [`briefs/`](briefs/README.md) | what each series of runs was given; the prompt template for a new run |
 | [`ratings/`](ratings/README.md) | human play-test ratings, one file per player and entry |
 | [`HANDOVER.md`](HANDOVER.md) | state of the benchmark, open decisions, how to continue |

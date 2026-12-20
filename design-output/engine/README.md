@@ -1,6 +1,6 @@
 # Starfighter engine
 
-The workbench for series 2 (see `../briefs/v2-design/DESIGN.md`).
+The workbench for series 2 (see `../../design-input/DESIGN.md`).
 It grew from the seed: the flight model and the ship are the seed's; the
 rest is new. Today it holds the title, the warp out, a training ground
 where you only fly, and the warp back in.

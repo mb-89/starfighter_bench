@@ -6,8 +6,9 @@ three values in brackets.
 
 ---
 
-This is a benchmark run. Build the game described in `briefs/v2-design/` (read `README.md`,
-`DESIGN.md` and `RULES.md` there) on top of branch `seed`, and submit it as an entry.
+This is a benchmark run. Build the game described in `design-input/` at commit [sha] (read
+`PRINCIPLES.md` and `DESIGN.md` there, and `briefs/v2-design/RULES.md`) on top of branch `seed`,
+and submit it as an entry. Do not use `design-output/`.
 
 - Model: [claude-opus-5-5], effort: [high]
 - Budget: [$40] at list price, hard cap. Check it with `node bench/count-cost.mjs`.

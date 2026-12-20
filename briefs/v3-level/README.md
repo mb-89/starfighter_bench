@@ -1,5 +1,9 @@
 # Series 3 brief: one level on the engine
 
+Paths in this brief are those of commit 444f4b7, before the design files moved to
+`design-input/` and `design-output/` (2026-12-20): there, `DESIGN-PRINCIPLES.md` is at the root,
+`DESIGN.md` and `NOTES.md` in `briefs/v2-design/`, and `engine/` and `cad-workbench/` at the root.
+
 Series 1 started from the seed with no design input. Series 3 starts from what the owner has
 built since, on `main` at commit **444f4b7**: the design input (`DESIGN-PRINCIPLES.md`,
 `briefs/v2-design/`), the engine workbench (`engine/`: title, warp out and in, sky, planet,

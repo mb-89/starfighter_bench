@@ -3,8 +3,8 @@
 Every principle the owner has set for Starfighter: the game itself, how it looks and sounds, and how
 we build it with agents. Give this file to any agent that works on the game, before anything else.
 
-These are principles. The worked-out specs are in `briefs/v2-design/DESIGN.md`, and the owner's
-raw notes, with every detail and reference, are in `briefs/v2-design/NOTES.md`. The engine's
+These are principles. The worked-out specs are in `design-input/DESIGN.md`, and the owner's
+raw notes, with every detail and reference, are in `design-input/NOTES.md`. The engine's
 state and how to work with it are in `HANDOVER.md`. If this file and those disagree, ask the
 owner. Collected 2026-12-20.
 
