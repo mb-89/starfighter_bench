@@ -161,7 +161,8 @@ Open questions on the UI:
   without pulling attention (the owner's references: the drums in Lylat-era Star Fox music and
   in the Battlestar Galactica TV series). It may be a bit dissonant and trippy, so the player can
   get into a trance (reference: Infected Mushroom's psytrance).
-- **Bosses get their own theme.** A title theme: undecided.
+- **Bosses get their own theme.** A title theme: undecided (the title screen is in the warp,
+  which sounds like an anechoic chamber, so probably none).
 
 ## 8. Warp (between some levels)
 
@@ -178,6 +179,12 @@ Open questions on the UI:
   you from the front; stars are lines for a moment, then stars; the ship decelerates
   exponentially, and a far-away planet grows to fill the screen within about half a second, so
   you almost crash into it (as in Star Wars). Then the new level starts.
+- **Arrival is in the middle of the action:** the enemies are already there and the shooting
+  starts at once. Surprising the first time, and on purpose: it sets how this game works, no
+  long introductions. A little leeway so nobody dies instantly, but no slow start.
+- **The warp is the only place of peace:** irritating, but nothing happens there. No steering, no
+  shooting. Between levels the player is usually in warp; later, any talk (calls, story) happens
+  there.
 - Details later.
 
 ## 9. Title screen and start
