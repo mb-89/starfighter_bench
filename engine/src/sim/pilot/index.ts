@@ -16,13 +16,13 @@ import { SMALL, SHIELDS, WEAPONS, OVER } from "../energy/index.ts";
 import { T } from "../tuning.ts";
 import { rng } from "../../core/math.ts";
 
-const DELAY = 30; // ticks (250 ms)
+const DELAY = 30; // ticks (250 ms): the brief's pilot; a clumsier one can be asked for
 const SCREEN_W_PER_DEPTH = 2 * Math.tan((T.fovBase * Math.PI) / 360) * (16 / 9); // screen width / depth
 const AIM_ERR = 0.03;
 
 interface Seen {
   x: number; y: number; vx: number; vy: number; speed: number;
-  pt: number[]; bar: number[]; locked: boolean; hint: boolean; misN: number; locks: number;
+  pt: number[]; bar: number[]; locked: boolean; hint: boolean; misN: number; locks: number; pol: number;
   foes: { id: number; x: number; y: number; rel: number; vrel: number; r: number; t: string; lock: boolean }[];
   rounds: { x: number; y: number; rel: number; vx: number; vy: number; vrel: number; k: number }[];
 }
@@ -34,7 +34,7 @@ export function observe(w: World): Seen | null {
   const s = w.ship;
   return {
     x: s.x, y: s.y, vx: s.vx, vy: s.vy, speed: w.speed,
-    pt: [...g.e.pt], bar: [...g.e.bar], locked: g.e.locked, hint: tipAxis(g) >= 0, misN: g.misN, locks: g.locks.length,
+    pt: [...g.e.pt], bar: [...g.e.bar], locked: g.e.locked, hint: tipAxis(g) >= 0, misN: g.misN, locks: g.locks.length, pol: g.pol,
     foes: g.foes.filter((f) => f.a - g.d > -5 && f.a - g.d < 700).map((f) => ({
       id: f.id, x: f.x, y: f.y, rel: f.a - g.d, vrel: f.va - w.speed, r: f.r, t: f.t, lock: lockable(f),
     })),
@@ -52,17 +52,26 @@ export class Pilot {
   private mode = "centre";
   private modeT = 0;
   private misT = 0;
+  private polT = 0;
+  private railT = 0;
   private tick = 0;
 
-  constructor(seed: number) { this.r = rng(seed * 7919 + 13); }
+  private delay: number;
+  private aimErr: number;
+  /** opts: reaction time in ms and aim error as a share of the screen width (defaults: the brief's 250 ms, 3 %). */
+  constructor(seed: number, opts: { reactMs?: number; aim?: number } = {}) {
+    this.r = rng(seed * 7919 + 13);
+    this.delay = Math.round(((opts.reactMs ?? 250) / 1000) * 120);
+    this.aimErr = opts.aim ?? AIM_ERR;
+  }
 
   act(now: Seen | null): Packed {
     this.tick++;
     this.seen.push(now);
-    if (this.seen.length > DELAY + 1) this.seen.shift();
-    const o = this.seen.length > DELAY ? this.seen[0] : null;
+    if (this.seen.length > this.delay + 1) this.seen.shift();
+    const o = this.seen.length > this.delay ? this.seen[0] : null;
     if (!o) return [0, 0, 0, 0, 0];
-    const lag = DELAY / 120;
+    const lag = this.delay / 120;
     // where I am now, as far as I can tell: what I saw, carried on by how I was moving
     const px = o.x + o.vx * lag * 0.6, py = o.y + o.vy * lag * 0.6;
 
@@ -75,7 +84,7 @@ export class Pilot {
 
     // ── threats: rounds and rams that will cross my plane close to me soon ──
     const immune = o.pt[SHIELDS] > OVER;
-    let ex = 0, ey = 0, threats = 0, dense = 0;
+    let ex = 0, ey = 0, threats = 0, dense = 0, charged = 0;
     for (const b of o.rounds) {
       if (b.vrel >= 0 || b.rel < -1) continue;
       const tc = b.rel / -b.vrel - lag; // time left, from what I saw
@@ -83,6 +92,7 @@ export class Pilot {
       const bx = b.x + b.vx * (tc + lag), by = b.y + b.vy * (tc + lag);
       const dx = px - bx, dy = py - by, dd = Math.hypot(dx, dy);
       if (dd < 9 && tc < 2.2) dense++;
+      if (b.k && dd < 6 && tc < 1.6 && !charged) charged = b.k; // a charged round coming my way: its colour
       if (immune && b.k === SMALL) continue;
       if (tc < 1.1 && dd < 3.6) { const k = 1 / Math.max(0.15, tc); ex += (dx / (dd || 1)) * k; ey += (dy / (dd || 1)) * k; threats++; }
     }
@@ -105,7 +115,7 @@ export class Pilot {
     let gx = 0, gy = 6;
     let fire = false;
     if (tgt) {
-      const depth = tgt.rel + 12, e = AIM_ERR * SCREEN_W_PER_DEPTH * depth;
+      const depth = tgt.rel + 12, e = this.aimErr * SCREEN_W_PER_DEPTH * depth;
       gx = tgt.x + this.err[0] * e;
       gy = tgt.y + this.err[1] * e;
       fire = Math.hypot(gx - px, gy - py) < Math.max(4, tgt.r * 2) && !o.locked && o.bar[WEAPONS] < 0.93;
@@ -135,6 +145,19 @@ export class Pilot {
           this.mode = want;
           this.modeT = 150;
         }
+      }
+      // polarity: match the colour of a charged round coming at me (tap L)
+      if (this.macroT >= this.macro.length && charged && charged !== o.pol && this.tick > this.polT) {
+        this.macro = [BTN.shield, BTN.shield, BTN.shield, BTN.shield, 0]; this.macroT = 0;
+        this.polT = this.tick + 40;
+      }
+      // railgun: a full shield and a big target ahead, nothing coming: hold L for a second, release
+      if (this.macroT >= this.macro.length && !threats && dense === 0 && o.bar[SHIELDS] > 0.95 && tgt && (tgt.t === "gunboat" || tgt.t === "part" || tgt.t === "boss") && this.tick > this.railT) {
+        const m: number[] = [];
+        for (let i = 0; i < 130; i++) m.push(BTN.shield);
+        m.push(0);
+        this.macro = m; this.macroT = 0;
+        this.railT = this.tick + 900;
       }
       // missiles: ping with two or more things ahead, sweep, release, press again
       if (this.macroT >= this.macro.length && o.misN >= 2 && this.tick > this.misT) {

@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "series": 3,
+  "title": "Starfighter: The carrier",
+  "summary": "Drop out of warp into a fight in orbit and fly toward a carrier you can see from the first second: over its deck, through its arch on a full shield, to its guardian, flicking power between drives, shields and weapons on one triangle.",
+  "brief": "v3-level",
+  "started_from": "main @ 444f4b78f0755d1f244a71f554388e8e5cc12fb9",
+  "human_input": "none during the build",
+  "harness": {
+    "tool": "claude-code",
+    "surface": "cloud session",
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "multi_agent": false,
+    "plugins": []
+  },
+  "sessions": ["https://claude.ai/code/session_01HPuFoGppSbHXPfmxfKxma1"],
+  "cost": {
+    "usd": 0,
+    "method": "transcript-count",
+    "source": "",
+    "count": {}
+  },
+  "wall_minutes": 0,
+  "commands": {
+    "install": "cd engine && npm ci --no-audit --no-fund",
+    "typecheck": "cd engine && npx tsc --noEmit",
+    "build": "cd engine && npm run build",
+    "dist": "engine/dist"
+  },
+  "checks": {
+    "sim": "cd engine && npm run test:sim",
+    "level": "cd engine && npm run test:level"
+  },
+  "probe": {
+    "path": "",
+    "startKeys": ["Enter"],
+    "holdKeys": ["KeyA", "KeyJ"],
+    "demoPath": "?bot&mute"
+  }
+}

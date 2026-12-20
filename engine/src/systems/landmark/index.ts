@@ -67,8 +67,16 @@ function carrier(l: Landmark) {
     box(80, 90, 60, 0, arch.top + 34 + 45, za + 10); // the bridge on top
     box(140, 14, 40, 0, arch.top + 34 + 80, za + 10);
   }
+  // each plate its own shade of worn grey, a few in the fleet's rust red and blue
+  for (const p of parts) {
+    const n = p.attributes.position.count, c = new Float32Array(n * 3);
+    const k = 0.2 + r() * 0.22, tint = r();
+    const rgb = tint < 0.08 ? [k * 1.25, k * 0.7, k * 0.55] : tint < 0.14 ? [k * 0.75, k * 0.85, k * 1.15] : [k, k * 1.02, k * 1.06];
+    for (let i = 0; i < n; i++) c.set(rgb, i * 3);
+    p.setAttribute("color", new THREE.BufferAttribute(c, 3));
+  }
   const geo = merge(parts);
-  const mat = new THREE.MeshStandardMaterial({ color: 0x6a717c, metalness: 0.5, roughness: 0.6, flatShading: true });
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.45, roughness: 0.65, flatShading: true });
   const mesh = new THREE.Mesh(geo, mat);
   const g = new THREE.Group();
   g.add(mesh);
@@ -81,6 +89,8 @@ function carrier(l: Landmark) {
     light(W / 2 + 2, top + 1, z, i % 6 === 0 ? [1, 0.25, 0.2] : [0.9, 0.85, 0.7], i % 6 === 0 ? 5 : 2.5);
     light(-W / 2 - 2, top + 1, z, i % 6 === 0 ? [0.25, 1, 0.4] : [0.9, 0.85, 0.7], i % 6 === 0 ? 5 : 2.5);
   }
+  // guide lights down the flight lane over the deck
+  for (let z = -L * 0.05; z > -L * 0.95; z -= 45) for (const x of [-26, 26]) light(x, top + 7, z, [1, 0.62, 0.3], 3);
   for (let i = 0; i < 160; i++) light((r() * 2 - 1) * W * 0.45, top + 2 + r() * 6, -r() * L * 0.86, [1, 0.8, 0.55], 1.6);
   if (arch) {
     const za = -(arch.at - l.stern);

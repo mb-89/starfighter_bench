@@ -21,12 +21,12 @@ export const KINDS: Record<string, { hp: number; r: number; pts: number }> = {
   gunboat: { hp: 16, r: 6.5, pts: 2 },
   turret: { hp: 5, r: 3.5, pts: 1 },
   wall: { hp: 1e9, r: 1e9, pts: 1 },
-  boss: { hp: 120, r: 10, pts: 5 },
-  part: { hp: 24, r: 4.5, pts: 1 },
+  boss: { hp: 120, r: 13, pts: 5 },
+  part: { hp: 24, r: 5, pts: 1 },
 };
 
 /** Boss parts: where they sit on the warden. */
-export const PART_AT: [number, number][] = [[-17, 5], [17, 5], [-12, -8], [12, -8]];
+export const PART_AT: [number, number][] = [[-22, 6], [22, 6], [-15, -10], [15, -10]];
 
 export function spawnFoe(g: Game, t: string, x: number, y: number, a: number, o: Partial<Foe> = {}): Foe {
   const k = KINDS[t];
@@ -117,7 +117,7 @@ export function foesStep(g: Game, sx: number, sy: number, shipV: number) {
         break;
       }
       case "boss": {
-        const hold = 165;
+        const hold = 140;
         f.va = rel > hold ? shipV - 90 : shipV + (hold - rel) * 1.5;
         f.x = follow(f.x, Math.sin(t * 0.45) * 28, 1.5);
         f.y = follow(f.y, 12 + Math.sin(t * 0.31) * 9, 1.5);

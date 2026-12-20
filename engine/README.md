@@ -2,8 +2,9 @@
 
 The workbench for series 2 (see `../briefs/v2-design/DESIGN.md`).
 It grew from the seed: the flight model and the ship are the seed's; the
-rest is new. Today it holds the title, the warp out, a training ground
-where you only fly, and the warp back in.
+rest is new. Today it holds the title, the warp out, **level 1 ("the
+carrier")**, the result and the warp back in. The free-flight training
+ground is still there for the workbench (`?dev`, "Go to frame": training).
 
 ## Run it
 
@@ -11,7 +12,9 @@ where you only fly, and the warp back in.
 npm install
 npm run dev          # local, http://localhost:5173
 npm run build        # dist/, stable file names, unminified
-npm run test:sim     # the recorder rebuilds exactly what was played
+npm run test:sim     # the recorder rebuilds exactly what was played (incl. a minute of the level)
+npm run test:level   # the whole level, headless, flown by the human-limited pilot (BENCH_RESULT lines)
+node tools/serve.mjs # serve dist/ on localhost and open it (the launchers at the root do this)
 npm run frame -- warpout 0 120 240    # render frames headless to out/
 ```
 
@@ -21,8 +24,13 @@ The owner plays it as a private claude.ai artifact, published from `dist/`.
 
 | Key | Does |
 | --- | --- |
-| WASD / arrows | fly · Shift boost · Ctrl brake · Q/E barrel roll |
-| Enter / Space / A | launch from the title |
+| WASD / arrows | fly · Q/E barrel roll · Ctrl brake |
+| J | fire (heats the guns; overheating locks them until cool) |
+| K / Shift | boost (spends the drives' bar) |
+| L | shield: tap flips polarity (blue / violet), hold charges the railgun, release fires it |
+| I | missiles: hold to ping and sweep the reticle over marks to lock; release, press again to fire |
+| Space | power: tap = centre ↔ last split; hold + K / L / J = flick to drives / shields / weapons (again = back); hold longer + steer = move the point |
+| Enter / Space | launch from the title |
 | Esc / Backspace | warp back to the title |
 | P | pause |
 | , and . | one frame back / forward · hold to scrub · Shift = 10 frames |
@@ -30,6 +38,9 @@ The owner plays it as a private claude.ai artifact, published from `dist/`.
 | C | screenshot (clipboard, plus assets + db on claude.ai) |
 | V | next sky variant |
 | ` | show / hide the workbench panel |
+
+The frame counter, the panel and its keys (P, `,` `.`, `[` `]`, C, V, `) are on with `?dev` only.
+`?bot` lets the human-limited pilot play; `?seed=N` picks the level's seed; `?mute` silences it.
 
 ## How it is built
 
@@ -56,6 +67,27 @@ The owner plays it as a private claude.ai artifact, published from `dist/`.
   recorder, clock and variants across a republish; `db` gets `state/current`
   (where the owner is, written on pause and steps) and `shots/<id>`; `assets`
   holds the screenshots. Locally, sessionStorage stands in for hot.
+
+## The level and its systems
+
+A level is data: `src/levels/level1.json` (sections, the landmark and its path, rock fields,
+turret rows, waves, the tip zone, the boss). The generic systems read it:
+
+| Folder | Does | Interface |
+| --- | --- | --- |
+| `src/sim/level/` | spawns what the data says, progress, the tip zone, the landmark's path | `levelStart`, `levelStep`, `tipAxis`, `progress`, `landmarkPath` |
+| `src/sim/energy/` | the power triangle: split, tap / hold / corner flicks, relative bars, fixed absolute recharge, overload, hits, drones' pay | `powerStep`, `energyStep`, `takeHit`, `payDrone` |
+| `src/sim/weapons/` | guns and heat, polarity and railgun, ping / locks / missiles, salvage drones | `weaponsStep`, `launchDrone` |
+| `src/sim/enemies/` | each enemy kind: how it moves and fires back; the boss and its parts | `spawnFoe`, `foesStep`, `damageFoe` |
+| `src/sim/game/` | wires them for one tick; hits on the ship, rams, kills, score, the end | `newGame`, `gameControl`, `gameStep` |
+| `src/sim/pilot/` | the human-limited pilot (250 ms, 3 % aim error, digital keys, only what is on screen) | `observe`, `Pilot.act` |
+| `src/systems/actors/` | draws enemies, rocks, rounds, missiles, drones, explosions, the barrier | `createActors().update(view)` |
+| `src/systems/landmark/` | the carrier, generated from its numbers; its own far pass | `createLandmarks().update(view)` |
+| `src/systems/reticle/` | the triangle, hull ring, lock marks, score, result (2D canvas) | `createReticle().update(view, project)` |
+| `src/systems/music/` | Web Audio percussion, boss theme, overload voices, sounds | `createMusic().update(state)` |
+
+All game state is in the World (`world.game`, plain JSON), so the recorder replays the level
+exactly. `window.__bench.state()` gives `{ mode, missionTime, score, health, progress, won, lost }`.
 
 ## The forge
 

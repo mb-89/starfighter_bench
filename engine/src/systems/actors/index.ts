@@ -42,7 +42,7 @@ function cone(r: number, l: number, seg: number, x = 0, y = 0, z = 0) {
 export function merge(gs: THREE.BufferGeometry[]) {
   return mergeGeometries(gs.map((g) => {
     const n = g.index ? g.toNonIndexed() : g;
-    for (const k of Object.keys(n.attributes)) if (k !== "position" && k !== "normal") n.deleteAttribute(k);
+    for (const k of Object.keys(n.attributes)) if (k !== "position" && k !== "normal" && k !== "color") n.deleteAttribute(k);
     if (!n.attributes.normal) n.computeVertexNormals();
     return n;
   }))!;
