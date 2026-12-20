@@ -43,8 +43,28 @@ with `bench/count-cost.mjs`.
    forward stepping only (`.`, `src/store.ts`). For a scripted timeline, stepping back is just
    evaluating the timeline at an earlier frame: no tape needed.
 
-Open: whether the owner plays it locally (`npm run dev`) or from a private claude.ai artifact
-of the built page (no setup on their side).
+4. **Recorder (owner wants it; useful far beyond the warp).** A ring buffer of the last ~60 s:
+   inputs every tick plus a state keyframe every second, on a deterministic sim (fixed tick,
+   seeded random). Step back and forward a frame anywhere, scrub, and replay. Older than a
+   minute is dropped.
+5. **Screenshot button:** saves the frame as an image together with its frame number and the
+   active variants, where the agent can read it (see the work model).
+
+**Work model (the aim):** the game lives as a private claude.ai artifact built from files; the
+owner plays the current state there; the agent builds a module or a new variant and uploads only
+that file; the open page reloads with it and, through `claude.hot` (snapshot/ready), comes back
+where it was (frame, recorder, chosen variants), so the swap feels live. The owner refers to
+frames by number ("frame 17: ..."); the agent renders the same frame headless (deterministic
+replay) to see it. Checked against the artifacts server on 2026-12-20:
+- a new version reloads the open page; `claude.hot.snapshot` / `ready` carry state across it;
+  `localStorage` also survives a republish (good for the recorder buffer);
+- the `assets` capability lets the page upload a screenshot, the `db` capability store
+  `{frame, variants, note, asset id}`; the agent reads them with `db_list` / `db_get` and
+  `read_asset`. Saving does not notify the agent: the owner says so in chat, or comments on the
+  page (a comment wakes the chat);
+- the agent cannot watch the page live;
+- the build (Vite) must emit stable, unhashed file names per system, so one system can be
+  swapped by uploading one file.
 
 ## Rules
 
