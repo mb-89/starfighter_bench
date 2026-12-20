@@ -1,0 +1,376 @@
+{
+  "entry": "entry-10usd",
+  "sha": "19cc1cfa339855b5bebb76c6afe9ac60190f1faa",
+  "collectors": {
+    "meta": {
+      "version": 2,
+      "status": "ok",
+      "ms": 0,
+      "at": "2026-12-20T19:39:04.317Z",
+      "data": {
+        "hasBench": true,
+        "hasReport": true,
+        "missing": [],
+        "bench": {
+          "schema": 1,
+          "series": 3,
+          "title": "Starfighter: The carrier",
+          "summary": "Drop out of warp into a fight in orbit and fly toward a carrier you can see from the first second: over its deck, through its arch on a full shield, to its guardian, flicking power between drives, shields and weapons on one triangle.",
+          "brief": "v3-level",
+          "started_from": "main @ 444f4b78f0755d1f244a71f554388e8e5cc12fb9",
+          "human_input": "none during the build",
+          "harness": {
+            "tool": "claude-code",
+            "surface": "cloud session",
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "multi_agent": false,
+            "plugins": []
+          },
+          "sessions": [
+            "https://claude.ai/code/session_01HPuFoGppSbHXPfmxfKxma1"
+          ],
+          "cost": {
+            "usd": 10.28,
+            "method": "transcript-count",
+            "source": "node bench/count-cost.mjs at 2026-12-20T19:35:24.935Z",
+            "count": {
+              "method": "transcript-count",
+              "transcript": "/root/.claude/projects/-home-user-starfighter-bench/dd32a628-d6ab-59a9-b655-751538f7a1bd.jsonl",
+              "subagent_transcripts": 0,
+              "first": "2026-12-20T18:58:34.190Z",
+              "last": "2026-12-20T19:35:24.935Z",
+              "wall_minutes": 37,
+              "usd": 10.28,
+              "usd_by_kind": {
+                "input": 0,
+                "cache_write_5m": 0,
+                "cache_write_1h": 2.32,
+                "cache_read": 4.81,
+                "output": 3.15
+              },
+              "tokens": {
+                "calls": 92,
+                "input": 171,
+                "cache_write_5m": 0,
+                "cache_write_1h": 290246,
+                "cache_read": 24035792,
+                "output": 157566,
+                "thinking": 65412,
+                "usd": 10.28
+              },
+              "by_part": {
+                "main": {
+                  "calls": 92,
+                  "input": 171,
+                  "cache_write_5m": 0,
+                  "cache_write_1h": 290246,
+                  "cache_read": 24035792,
+                  "output": 157566,
+                  "thinking": 65412,
+                  "usd": 10.28
+                },
+                "subagent": {
+                  "calls": 0,
+                  "input": 0,
+                  "cache_write_5m": 0,
+                  "cache_write_1h": 0,
+                  "cache_read": 0,
+                  "output": 0,
+                  "thinking": 0,
+                  "usd": 0
+                }
+              },
+              "by_model": {
+                "claude-opus-5-5": {
+                  "calls": 92,
+                  "input": 171,
+                  "cache_write_5m": 0,
+                  "cache_write_1h": 290246,
+                  "cache_read": 24035792,
+                  "output": 157566,
+                  "thinking": 65412,
+                  "usd": 10.28
+                }
+              },
+              "unpriced_models": []
+            }
+          },
+          "wall_minutes": 37,
+          "commands": {
+            "install": "cd engine && npm ci --no-audit --no-fund",
+            "typecheck": "cd engine && npx tsc --noEmit",
+            "build": "cd engine && npm run build",
+            "dist": "engine/dist"
+          },
+          "checks": {
+            "sim": "cd engine && npm run test:sim",
+            "level": "cd engine && npm run test:level"
+          },
+          "probe": {
+            "path": "",
+            "startKeys": [
+              "Enter"
+            ],
+            "holdKeys": [
+              "KeyA",
+              "KeyJ"
+            ],
+            "demoPath": "?bot&mute"
+          }
+        }
+      }
+    },
+    "git": {
+      "version": 2,
+      "status": "ok",
+      "ms": 51,
+      "at": "2026-12-20T19:39:04.371Z",
+      "data": {
+        "commits": 46,
+        "recordCommits": 1,
+        "first": "2026-12-17T23:15:49+00:00",
+        "last": "2026-12-20T12:55:04+00:00",
+        "spanHours": 61.65,
+        "sessions": [
+          "https://claude.ai/code/session_01HPuFoH6L6Vgc7ERjNnXNsf",
+          "https://claude.ai/code/session_01HPuFoJaCv1Ns6UryKM29uL",
+          "https://claude.ai/code/session_01HPuFoL6v9faaJ4v46A14NS"
+        ],
+        "coAuthors": [
+          "Claude Opus 5.5",
+          "Claude Fable 5.2"
+        ]
+      }
+    },
+    "size": {
+      "version": 1,
+      "status": "ok",
+      "ms": 5,
+      "at": "2026-12-20T19:39:04.377Z",
+      "data": {
+        "loc": {
+          "src": 0,
+          "tests": 0,
+          "tools": 0,
+          "other": 12361
+        },
+        "files": {
+          "src": 0,
+          "tests": 0,
+          "tools": 0,
+          "other": 89
+        },
+        "deps": [],
+        "devDeps": [],
+        "scripts": [],
+        "launchers": [
+          "Play (Windows).bat",
+          "Play (Mac).command",
+          "play-linux.sh"
+        ],
+        "docs": [
+          "README.md",
+          "REPORT.md",
+          "bench.json"
+        ]
+      }
+    },
+    "install": {
+      "version": 1,
+      "status": "ok",
+      "ms": 1850,
+      "at": "2026-12-20T19:39:06.228Z",
+      "data": {
+        "command": "cd engine && npm ci --no-audit --no-fund",
+        "code": 0,
+        "seconds": 1.8,
+        "tail": ""
+      }
+    },
+    "typecheck": {
+      "version": 1,
+      "status": "ok",
+      "ms": 2297,
+      "at": "2026-12-20T19:39:08.526Z",
+      "data": {
+        "command": "cd engine && npx tsc --noEmit",
+        "code": 0,
+        "errors": 0,
+        "seconds": 2.3,
+        "tail": ""
+      }
+    },
+    "build": {
+      "version": 1,
+      "status": "ok",
+      "ms": 3714,
+      "at": "2026-12-20T19:39:12.241Z",
+      "data": {
+        "command": "cd engine && npm run build",
+        "code": 0,
+        "seconds": 3.7,
+        "distKB": 2693,
+        "jsKB": 1100,
+        "jsGzipKB": 234,
+        "tail": ""
+      }
+    },
+    "selfcheck": {
+      "version": 1,
+      "status": "ok",
+      "ms": 1612,
+      "at": "2026-12-20T19:39:13.854Z",
+      "data": {
+        "results": {
+          "sim": {
+            "command": "cd engine && npm run test:sim",
+            "code": 0,
+            "seconds": 0.6,
+            "tail": "\n> starfighter-engine@0.1.0 test:sim\n> esbuild tools/test-sim.ts --bundle --platform=node --format=esm --outfile=.cache/test-sim.mjs --log-level=warning && node .cache/test-sim.mjs\n\nchecked 331 seeks; all passed",
+            "structured": []
+          },
+          "level": {
+            "command": "cd engine && npm run test:level",
+            "code": 0,
+            "seconds": 1.1,
+            "tail": "\n> starfighter-engine@0.1.0 test:level\n> esbuild tools/level-run.ts --bundle --platform=node --format=esm --outfile=.cache/level-run.mjs --log-level=warning && node .cache/level-run.mjs\n\nBENCH_RESULT {\"kind\":\"run\",\"pilot\":\"human-limited\",\"seed\":1,\"won\":true,\"seconds\":249,\"deaths\":0,\"score\":51,\"hull\":100,\"lowestHull\":100,\"boss\":26,\"hits\":4,\"shots\":469,\"launch\":45,\"rail\":9,\"wall\":1,\"progress\":1}\nBENCH_RESULT {\"kind\":\"run\",\"pilot\":\"human-limited\",\"seed\":2,\"won\":true,\"seconds\":260,\"deaths\":0,\"score\":52,\"hull\":88,\"lowestHull\":88,\"boss\":38,\"hits\":5,\"shots\":485,\"launch\":47,\"rail\":11,\"wall\":1,\"progress\":1}\nBENCH_RESULT {\"kind\":\"run\",\"pilot\":\"human-limited\",\"seed\":3,\"won\":true,\"seconds\":258,\"deaths\":0,\"score\":51,\"hull\":62,\"lowestHull\":62,\"boss\":35,\"hits\":4,\"shots\":492,\"launch\":47,\"rail\":12,\"wall\":1,\"progress\":1}\nBENCH_RESULT {\"kind\":\"run\",\"pilot\":\"human-limited\",\"seed\":4,\"won\":true,\"seconds\":246,\"deaths\":0,\"score\":55,\"hull\":94,\"lowestHull\":94,\"boss\":23,\"hits\":4,\"shots\":486,\"launch\":44,\"rail\":11,\"wall\":1,\"progress\":1}\nBENCH_RESULT {\"kind\":\"run\",\"pilot\":\"human-limited\",\"seed\":5,\"won\":true,\"seconds\":255,\"deaths\":0,\"score\":55,\"hull\":42,\"lowestHull\":42,\"boss\":32,\"hits\":5,\"shots\":495,\"launch\":46,\"rail\":11,\"wall\":1,\"progress\":1}\npilot (reaction 250 ms, aim error 3 %): won 5 of 5",
+            "structured": [
+              {
+                "kind": "run",
+                "pilot": "human-limited",
+                "seed": 1,
+                "won": true,
+                "seconds": 249,
+                "deaths": 0,
+                "score": 51,
+                "hull": 100,
+                "lowestHull": 100,
+                "boss": 26,
+                "hits": 4,
+                "shots": 469,
+                "launch": 45,
+                "rail": 9,
+                "wall": 1,
+                "progress": 1
+              },
+              {
+                "kind": "run",
+                "pilot": "human-limited",
+                "seed": 2,
+                "won": true,
+                "seconds": 260,
+                "deaths": 0,
+                "score": 52,
+                "hull": 88,
+                "lowestHull": 88,
+                "boss": 38,
+                "hits": 5,
+                "shots": 485,
+                "launch": 47,
+                "rail": 11,
+                "wall": 1,
+                "progress": 1
+              },
+              {
+                "kind": "run",
+                "pilot": "human-limited",
+                "seed": 3,
+                "won": true,
+                "seconds": 258,
+                "deaths": 0,
+                "score": 51,
+                "hull": 62,
+                "lowestHull": 62,
+                "boss": 35,
+                "hits": 4,
+                "shots": 492,
+                "launch": 47,
+                "rail": 12,
+                "wall": 1,
+                "progress": 1
+              },
+              {
+                "kind": "run",
+                "pilot": "human-limited",
+                "seed": 4,
+                "won": true,
+                "seconds": 246,
+                "deaths": 0,
+                "score": 55,
+                "hull": 94,
+                "lowestHull": 94,
+                "boss": 23,
+                "hits": 4,
+                "shots": 486,
+                "launch": 44,
+                "rail": 11,
+                "wall": 1,
+                "progress": 1
+              },
+              {
+                "kind": "run",
+                "pilot": "human-limited",
+                "seed": 5,
+                "won": true,
+                "seconds": 255,
+                "deaths": 0,
+                "score": 55,
+                "hull": 42,
+                "lowestHull": 42,
+                "boss": 32,
+                "hits": 5,
+                "shots": 495,
+                "launch": 46,
+                "rail": 11,
+                "wall": 1,
+                "progress": 1
+              }
+            ]
+          }
+        }
+      }
+    },
+    "browser": {
+      "version": 1,
+      "status": "ok",
+      "ms": 85610,
+      "at": "2026-12-20T19:40:39.465Z",
+      "data": {
+        "url": "",
+        "errors": [],
+        "shots": [
+          "shots/1-title.jpg",
+          "shots/2-started.jpg",
+          "shots/3-steer-fire.jpg",
+          "shots/4-demo.jpg"
+        ],
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "canvas": 2,
+        "startChangedPct": 4.88,
+        "steerChangedPct": 2.42,
+        "fps": 5.5,
+        "software": true
+      }
+    },
+    "ratings": {
+      "version": 1,
+      "status": "skip",
+      "ms": 0,
+      "at": "2026-12-20T19:40:39.466Z",
+      "data": {
+        "count": 0,
+        "mean": {
+          "fun": null,
+          "feel": null,
+          "clarity": null,
+          "visuals": null,
+          "audio": null,
+          "difficulty_fit": null
+        },
+        "overall": null,
+        "notes": []
+      }
+    }
+  }
+}

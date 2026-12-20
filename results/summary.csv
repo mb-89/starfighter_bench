@@ -1,30 +1,30 @@
-metric,seed,entry-12usd,entry-31usd,entry-530usd
-commit,991c20bdaaf9db1897110a80c107c46b5b0c9820,4d20293c6627b27d4d12e9b1fc2402a73f2bef48,1b9505b870161883dca5881a0860cabee09976dd,dcc1c924a81a6494190bff92feafa8a7bfab10fc
-model,seed,claude-opus-5-5,claude-fable-5-2,claude-fable-5-2
-effort,n/a,high,high,max
-agents,single,single,single,multi
-brief,v1-feelspike,v1-feelspike,v1-feelspike,v1-feelspike
-cost $,0,11.78,31,535
-cost method,baseline,self-estimate,self-estimate,transcript-count
-wall min,,59,75,682
-bench.json,baseline,ok,ok,ok
-commits,1,2,2,23
-commit span h,0,0.02,0.02,10.79
-src kLOC,1.5,4.7,7.1,26.7
-test kLOC,0,0,0,3.3
-tool kLOC,0,0.1,0.1,2.2
-runtime deps,2,2,2,5
-one-click launch,no,yes,no,yes
-install,ok,ok,ok,ok
-install s,1.2,2.2,1.4,1.9
-typecheck,ok,ok,ok,ok
-build,ok,ok,ok,ok
-js gz kB,124,167,173,279
-own checks,none,1/1 pass,1/1 pass,2/2 pass
-page errors,0,0,0,0
-starts (Δ%),1.63,16.46,16.07,7.99
-steer (Δ%),1.28,15.45,8.55,6.28
-ratings,0,0,1,1
-rating (1-7),,,,
-$ per src kLOC,,2.51,4.37,20.04
-rating per $10,,,,
+metric,seed,entry-10usd,entry-12usd,entry-31usd,entry-530usd
+commit,991c20bdaaf9db1897110a80c107c46b5b0c9820,19cc1cfa339855b5bebb76c6afe9ac60190f1faa,4d20293c6627b27d4d12e9b1fc2402a73f2bef48,1b9505b870161883dca5881a0860cabee09976dd,dcc1c924a81a6494190bff92feafa8a7bfab10fc
+model,seed,claude-opus-5-5,claude-opus-5-5,claude-fable-5-2,claude-fable-5-2
+effort,n/a,high,high,high,max
+agents,single,single,single,single,multi
+brief,v1-feelspike,v3-level,v1-feelspike,v1-feelspike,v1-feelspike
+cost $,0,10.28,11.78,31,535
+cost method,baseline,transcript-count,self-estimate,self-estimate,transcript-count
+wall min,,37,59,75,682
+bench.json,baseline,ok,ok,ok,ok
+commits,1,46,2,2,23
+commit span h,0,61.65,0.02,0.02,10.79
+src kLOC,1.5,0,4.7,7.1,26.7
+test kLOC,0,0,0,0,3.3
+tool kLOC,0,0,0.1,0.1,2.2
+runtime deps,2,0,2,2,5
+one-click launch,no,yes,yes,no,yes
+install,ok,ok,ok,ok,ok
+install s,1.2,1.8,2.2,1.4,1.9
+typecheck,ok,ok,ok,ok,ok
+build,ok,ok,ok,ok,ok
+js gz kB,124,234,167,173,279
+own checks,none,2/2 pass,1/1 pass,1/1 pass,2/2 pass
+page errors,0,0,0,0,0
+starts (Δ%),1.63,4.88,16.46,16.07,7.99
+steer (Δ%),1.28,2.42,15.45,8.55,6.28
+ratings,0,0,0,1,1
+rating (1-7),,,,,
+$ per src kLOC,,,2.51,4.37,20.04
+rating per $10,,,,,
