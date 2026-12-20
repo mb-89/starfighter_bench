@@ -75,9 +75,15 @@ The whole on-screen UI is one reticle. Everything else is shown on the ship itse
   (70 % weapons: slower and less shield).
 - **The tips (100 %) are special modes,** allowed only in particular places of a level, and only
   one tip at a time (at a tip the other two are off, so two tips can never be open at once):
-  - 100 % drives: shields and weapons off, a pure racing mode (like F-Zero GX);
-  - 100 % shields: a defensive mode, e.g. an invincible shell or a defence platform;
-  - 100 % weapons: to be decided, e.g. a turret mode.
+  - 100 % drives: shields and weapons off, a pure racing mode (like F-Zero GX), to get away
+    from something;
+  - 100 % shields: the only way to survive some things that otherwise kill you, e.g. crashing
+    through the walls of big structures;
+  - 100 % weapons: a turret mode, e.g. when something is following you.
+  - **The ship's shape shows the mode** (details later): at 100 % drives it fires up the big
+    central thruster that is off otherwise; at 100 % shields it hunkers down and retracts its
+    delicate parts; with weapons off it stows them in the weapon bay. Situational, to spice
+    things up.
 - **Bars on the triangle's sides, read like a ternary plot:** the drives side shows the boost
   bar, the shields side the shield bar, the weapons side the **heat** bar. From the point, a
   line of equal share runs to each bar and marks that bar's maximum: in the centre each bar
@@ -97,13 +103,14 @@ The whole on-screen UI is one reticle. Everything else is shown on the ship itse
   shields since). Timing flicks around drones is another way to game recharge; also intended.
 - **Score:** destroying something is one point (no big numbers); some kills will be special and
   count more. Hits, shots and missiles score nothing by themselves.
-- **Placement:** the reticle stays in the middle for now. If it is too distracting it can move
-  elsewhere; what must stay is the ternary principle (100 % power, split it, re-split it fast,
-  never with three separate buttons).
-- **Colours, always on:** weapons orange, overload (above 70 %) red; shields blue, overload
-  violet; drives green, overload yellow (drives colours were Claude's pick, owner to confirm).
-- **Overload is shown by colour only:** no change to the reticle itself; the side's icon (and
-  its bar) light up in the overload colour. The icon sits on its bar's side.
+- **Placement:** the reticle stays in the middle for now. Moving it around with the aim probably
+  moves too much on screen, so the power triangle may well end up to the side (play test).
+  Wherever it goes, it keeps this design, because the triangle is what makes clear that the
+  three feed off each other: 100 % power, split it, re-split it fast, never three buttons.
+- **Colours, always on, overload by saturation:** each system has one hue, muted normally and
+  highly saturated in overload (above 70 %): drives green, weapons red, shields blue or violet
+  by polarity. No change to the reticle's shape; the side's icon and bar take the saturated
+  colour. The icon sits on its bar's side.
 - **Weapon state sits on the weapons side:** e.g. missiles show as pips beside the weapons bar,
   in the reticle. (Artillery will be replaced by something else; the owner will define it later.)
 - **Hull:** a segmented ring around the aim point that empties (draft C's centre, made bigger,
@@ -128,15 +135,14 @@ The whole on-screen UI is one reticle. Everything else is shown on the ship itse
     behind the player soon anyway; enemies that follow the player keep only their recent trail).
   - **Discovery trails** stay for good: later the same ping reveals hidden paths ("a ship went
     this way two hours ago"). Never taught or explained: players find it while playing.
-- **Shield button: the railgun (replaces the artillery).** Hold the shield button: a second
-  marker climbs up the shield bar. Release: that much shield is emptied into a hit-scan
-  discharge; the more shield spent, the harder it hits. Risk and reward: shield turned into
-  damage is shield you no longer have.
+- **Shield button:** tap: flip the shield's polarity. Hold past a short cut-off: charge the
+  **railgun** (replaces the artillery): a second marker climbs up the shield bar; release and
+  that much shield is emptied into a hit-scan discharge; the more shield spent, the harder it
+  hits. Risk and reward: shield turned into damage is shield you no longer have. (Not: a
+  railgun shot that flips polarity, as players would have to shoot at nothing just to flip.)
 - **Maybe: shield polarity** (as in Ikaruga). Most enemy shots are neutral; some are charged.
   With the matching polarity a charged shot recharges the shield, with the wrong one it does
-  double damage. The two polarities would be blue and violet, more saturated the fuller the
-  shield. Play-test whether it is one system too many. (Clash to settle: violet is currently
-  the shields' overload colour.)
+  double damage. Polarities: blue and violet. Play-test whether it is one system too many.
 - **Drafts:** interactive drafts are on the design canvas "Power triangle reticle — 3 drafts"
   (the owner's claude.ai artifacts): A hairline, B phosphor gauges, C glass and arcs, and
   **D, the current direction**: ternary bars with read-out lines, C's centre, the colours above.
@@ -145,9 +151,18 @@ The whole on-screen UI is one reticle. Everything else is shown on the ship itse
 
 Open questions on the UI:
 - Does the ping cost energy, and from which bar? How long do unfired locks last?
-- How is the polarity flipped, if polarity goes in (there is no spare button)?
-- Shields overload colour, if blue and violet become the two polarities.
 - Timing of the flick-back and of "hold longer": decide in play tests.
+
+## 7. Music and sound
+
+- **Everything is synthesized.** A browser game has little memory to spare: no samples, no
+  recorded music; every sound and every track is generated.
+- **During play the music sits in the background:** mostly percussion, drums that give a beat
+  without pulling attention (the owner's references: the drums in Lylat-era Star Fox music and
+  in the Battlestar Galactica TV series). It may be a bit dissonant and trippy, so the player can
+  get into a trance (reference: Infected Mushroom's psytrance).
+- **Bosses get their own theme.** A title theme: undecided.
+- Still to come from the owner: warp, and the title screen.
 
 ## Open
 
