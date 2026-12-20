@@ -50,7 +50,8 @@ with `bench/count-cost.mjs`.
 5. **Screenshot button:** saves the frame as an image together with its frame number and the
    active variants, where the agent can read it (see the work model).
 
-**Work model (the aim):** the game lives as a private claude.ai artifact built from files; the
+**Work model (the aim; owner: artifact or any private claude.ai page is fine, and it must
+work from a cloud session):** the game lives as a private claude.ai artifact built from files; the
 owner plays the current state there; the agent builds a module or a new variant and uploads only
 that file; the open page reloads with it and, through `claude.hot` (snapshot/ready), comes back
 where it was (frame, recorder, chosen variants), so the swap feels live. The owner refers to
