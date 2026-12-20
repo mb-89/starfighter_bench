@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "series": 1,
+  "title": "starfighter — feel spike (proving range)",
+  "summary": "One ~100 s sortie ending at a picket frigate, plus endless and sandbox modes; live tuning panel, 30 s flight tape, telemetry, verified hot reload; 155 tests.",
+  "brief": "v1-feelspike",
+  "started_from": "the feel-spike README; the branch history starts from an empty project",
+  "human_input": "owner set a $75 spending cap for the last stretch and asked for a review after submission; no design feedback",
+  "harness": {
+    "tool": "claude-code",
+    "surface": "cloud session (desktop app)",
+    "model": "claude-fable-5-2",
+    "effort": "max",
+    "multi_agent": true,
+    "multi_agent_note": "ultracode workflows: two build workflows with parallel lanes and a six-agent review fleet (cut off by the weekly usage limit)",
+    "plugins": ["SE (installed, stayed in foreign-project mode: its process never ran)"],
+    "other_repos_in_session": ["mb-89/SE", "mb-89/quackitect"]
+  },
+  "sessions": ["https://claude.ai/code/session_01HPuFoL6v9faaJ4v46A14NS"],
+  "cost": {
+    "usd": 535,
+    "method": "transcript-count",
+    "source": "REPORT.md: counted from the main and sub-agent transcripts at list prices, plus $5-10 estimated for compactions; about $3 more for the review after submission",
+    "breakdown_usd": { "subagents": 463, "main_thread": 67, "compactions_estimate": 7.5 },
+    "platform_reported_usd": 46.06,
+    "platform_note": "the platform's session record covers only part of the main thread (container restarts, no sub-agents); not comparable"
+  },
+  "tokens": {
+    "subagents": { "cache_write": 15600000, "cache_read": 548300000, "output": 4930000 },
+    "main": { "cache_write": 1600000, "cache_read": 70300000, "output": 710000 }
+  },
+  "wall_minutes": 682,
+  "wall_note": "session start 21:42 UTC to the submitted commit at 09:04 UTC, including two container restarts and a wait on the weekly usage limit",
+  "commands": {},
+  "checks": { "tests": "npm test", "sim-autopilot-5-seeds": "npm run sim -- --seeds 1..5" },
+  "probe": { "startKeys": ["Enter"], "demoPath": "?demo&seed=1&mute" },
+  "retrofitted": "bench.json written after the fact (2026-12-20) from REPORT.md, the commit trailers and the platform's session record"
+}
