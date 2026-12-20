@@ -54,7 +54,7 @@ const mat3 M3 = mat3(0.00,0.80,0.60, -0.80,0.36,-0.48, -0.60,-0.48,0.64);
 // Octaves finer than a pixel fade to their mean, so it is crisp and never shimmers.
 float fbm(vec3 p, uint s, float fw, int oct){
   float a = .5, f = 1., r = 0.;
-  for (int i = 0; i < 14; i++){
+  for (int i = 0; i < 14 + uZero; i++){
     if (i >= oct) break;
     float fade = clamp(1.6 - f*fw*2.2, 0., 1.);
     if (fade <= 0.) break;
@@ -66,7 +66,7 @@ float fbm(vec3 p, uint s, float fw, int oct){
 // the same with the gradient (d/dp), for relief shading
 vec4 fbmd(vec3 p, uint s, float fw, int oct){
   float a = .5, f = 1.; vec4 r = vec4(0); mat3 R = mat3(1.);
-  for (int i = 0; i < 14; i++){
+  for (int i = 0; i < 14 + uZero; i++){
     if (i >= oct) break;
     float fade = clamp(1.6 - f*fw*2.2, 0., 1.);
     if (fade <= 0.) break;
@@ -80,7 +80,7 @@ vec4 fbmd(vec3 p, uint s, float fw, int oct){
 // erosion damping (Quilez): fine detail is suppressed on steep slopes
 vec4 ridged(vec3 p, uint s, float fw, int oct){
   float a = .5, f = 1., w = 1.; vec4 r = vec4(0); mat3 R = mat3(1.); vec3 acc = vec3(0);
-  for (int i = 0; i < 12; i++){
+  for (int i = 0; i < 12 + uZero; i++){
     if (i >= oct) break;
     float fade = clamp(1.6 - f*fw*2.2, 0., 1.);
     if (fade <= 0.) break;
@@ -102,14 +102,14 @@ vec4 ridged(vec3 p, uint s, float fw, int oct){
 vec4 voroB(vec3 x, uint s){
   ivec3 ip = ivec3(floor(x)); vec3 f = fract(x);
   ivec3 mc = ivec3(0); vec3 mr = vec3(0); float md = 8., id1 = 0.;
-  for (int k = 0; k < 27; k++){
+  for (int k = 0; k < 27 + uZero; k++){
     ivec3 c = ivec3(k%3-1, (k/3)%3-1, k/9-1);
     vec3 o = h3(ip+c, s);
     vec3 r = vec3(c) + o - f; float d = dot(r, r);
     if (d < md){ md = d; mr = r; mc = c; id1 = h3(ip+c, s+9u).x; }
   }
   float bd = 8., id2 = 0.;
-  for (int k = 0; k < 27; k++){
+  for (int k = 0; k < 27 + uZero; k++){
     ivec3 c = mc + ivec3(k%3-1, (k/3)%3-1, k/9-1);
     vec3 o = h3(ip+c, s);
     vec3 r = vec3(c) + o - f;
@@ -155,6 +155,10 @@ vec3 SUN;                              // direction to the light, for the body b
 
 const float PI = 3.14159265, TAU = 6.28318531;
 vec4 P(int b, int k){ return uB[b*K + k]; }
+// uZero is never set, so it is 0: a loop bound the compiler cannot know keeps
+// loops as loops. D3D's compiler unrolls constant loops, and this shader
+// unrolled (five bodies, each with nested noise loops) took minutes to compile.
+uniform int uZero;
 ${NOISE}
 float aa(float x, float at, float w){ return smoothstep(at - w, at + w, x); }
 float smin(float a, float b, float k){ float h = clamp(.5 + .5*(b - a)/k, 0., 1.); return mix(b, a, h) - k*h*(1. - h); }
@@ -201,7 +205,7 @@ float ringShadow(vec3 wp){
 // planet's shadow keeps a red glow if the planet has air (the sunsets round its limb)
 vec3 lightAt(int b, vec3 wp){
   float L = 1.; vec3 add = vec3(0);
-  for (int j = 0; j < NB; j++){
+  for (int j = 0; j < NB + uZero; j++){
     if (j >= uN) break;
     if (j == b) continue;
     if (uStarSys == 1 && j == 0) continue;
@@ -246,12 +250,12 @@ float cprof(float x){      // crater: bowl, raised rim, flat floor (Lague)
 }
 void craters(vec3 p, uint s, float dens, float fw, float mar, inout float h, inout vec3 g, inout float ray, inout float rim){
   float F = 2.2;
-  for (int k = 0; k < 6; k++){
+  for (int k = 0; k < 6 + uZero; k++){
     float cell = 1./F;
     if (cell < fw*4.) break;
     vec3 x = p*F; ivec3 ip = ivec3(floor(x));
     float dk = dens*(k == 0 ? .35 : 1.)*(1. - .7*mar);   // the dark plains are young: fewer craters
-    for (int n = 0; n < 27; n++){
+    for (int n = 0; n < 27 + uZero; n++){
       ivec3 c = ip + ivec3(n%3-1, (n/3)%3-1, n/9-1);
       vec3 hh = h3(c, s + uint(k)*7u + 50u);
       if (hh.x > dk) continue;
@@ -343,7 +347,7 @@ Surf rockSurf(int b, vec3 p, float fw){
   if (F_CRACKS == 1 && k1.w > 0.){         // lineae: cracks in an ice shell, two scales, curved by the warp
     vec3 qc = p + vec3(gnoise(p*2., s+61u), gnoise(p*2. + 3., s+62u), gnoise(p*2. + 6., s+63u))*.18;
     float cr = 0.;
-    for (int k = 0; k < 3; k++){
+    for (int k = 0; k < 3 + uZero; k++){
       float F = k == 0 ? 2.6 : (k == 1 ? 6. : 14.);
       vec4 v = voroB(qc*F + float(k)*4.7, s + 64u + uint(k));
       float wd = k == 0 ? .05 : (k == 1 ? .045 : .04);
@@ -389,7 +393,7 @@ vec4 cloudShape(vec3 p, uint s, float fw, float kind){
 vec4 cloudPhase(int b, vec3 p, float fw, float lat, float tau, uint seed, float kind, float spd){
   vec3 pp = p;
   if (b == 0){
-    for (int i = 0; i < 8; i++){
+    for (int i = 0; i < 8 + uZero; i++){
       if (i >= uStormN) break;
       if (uStormCol[i].w != 0.) continue;
       vec4 st = uStorm[i];
@@ -412,7 +416,7 @@ vec4 clouds(int b, vec3 p, float fw, float lat){
   float spd = k3.z;
   float boost = 0., eye = 1.;
   if (b == 0){
-    for (int i = 0; i < 8; i++){
+    for (int i = 0; i < 8 + uZero; i++){
       if (i >= uStormN) break;
       if (uStormCol[i].w != 0.) continue;
       vec4 st = uStorm[i];
@@ -504,7 +508,7 @@ vec3 shadeRock(int b, vec3 wp, vec3 N, vec3 rd, float t, float pix, out vec3 emi
   land = mix(land, acc, f.crack);
   float vol = k2.w;
   if (F_VOLCANO == 1 && vol > 0.){        // volcanoes: black vents, red deposit rings, glowing cores
-    for (int k = 0; k < 2; k++){
+    for (int k = 0; k < 2 + uZero; k++){
       float F = k == 0 ? 5. : 11.;
       vec3 x = p*F; ivec3 ip = ivec3(floor(x)); vec3 fx = fract(x);
       vec3 hh = h3(ip, s + 120u + uint(k));
@@ -550,7 +554,7 @@ vec3 shadeRock(int b, vec3 wp, vec3 N, vec3 rd, float t, float pix, out vec3 emi
     float HS = .012;
     float h0 = rockLite(b, p, fw*2.);
     float sh = 1.;
-    for (int i = 1; i <= 4; i++){
+    for (int i = 1; i <= 4 + uZero; i++){
       float d = .005*float(i*i);
       float hs = rockLite(b, normalize(p + sT*d), fw*2.*float(i));
       sh = min(sh, clamp(1. - (hs - h0 - d*tanE/HS)*10., 0., 1.));
@@ -677,10 +681,10 @@ vec3 shadeStar(int b, vec3 wp, vec3 N, vec3 rd, float t, float pix){
   // spots: umbra, penumbra with radial filaments, in belts either side of the equator
   float spot = 0., pen = 0.;
   if (F_SPOTS == 1 && spots > 0.){
-    for (int k = 0; k < 2; k++){
+    for (int k = 0; k < 2 + uZero; k++){
       float SF = k == 0 ? 5. : 9.;
       vec3 x = q*SF; ivec3 ip = ivec3(floor(x));
-      for (int n = 0; n < 27; n++){
+      for (int n = 0; n < 27 + uZero; n++){
         ivec3 c = ip + ivec3(n%3-1, (n/3)%3-1, n/9-1);
         vec3 hh = h3(c, s + 410u + uint(k));
         vec3 cen = normalize((vec3(c) + .5 + (h3(c, s+412u) - .5)*.6)/SF);
@@ -742,7 +746,7 @@ vec3 corona(int b, vec3 ro, vec3 rd, float pix){
   vec3 col = blackbody(k0.z*1.15)*k1.z*exp(-h/(.1 + .2*max(str, 0.)))*max(str, .1)*(.85 + .15*fine)*.4;
   // prominences: arches anchored on the limb, glowing in hydrogen red
   float act = k1.y;
-  for (int i = 0; i < 6; i++){
+  for (int i = 0; i < 6 + uZero; i++){
     vec3 hh = h3(ivec3(i, 7, 3), s + 450u);
     if (hh.x > act) continue;
     float a0 = hh.y*TAU + uT*.002*(hh.z - .5);
@@ -796,7 +800,7 @@ float gasPattern(int b, vec3 q, float fw, float wake, uint s, out float tone, ou
 // latitude round, and each storm turns its own oval (on the phase clock)
 vec3 gasFlow(int b, vec3 p, float lat, float lon, float tau, float n, float wind){
   vec3 q = p;
-  for (int i = 0; i < 8; i++){
+  for (int i = 0; i < 8 + uZero; i++){
     if (i >= uStormN) break;
     if (uStormCol[i].w == 0.) continue;
     vec4 st = uStorm[i];
@@ -815,7 +819,7 @@ vec3 gasFlow(int b, vec3 p, float lat, float lon, float tau, float n, float wind
 #if F_VORTICES
   float F = 11.;
   vec3 x = q*F; ivec3 ip = ivec3(floor(x));
-  for (int k = 0; k < 27; k++){
+  for (int k = 0; k < 27 + uZero; k++){
     ivec3 c = ip + ivec3(k%3-1, (k/3)%3-1, k/9-1);
     vec3 hh = h3(c, uint(P(b,0).y) + 260u);
     if (hh.x > .55*P(b,9).z) continue;
@@ -846,7 +850,7 @@ vec3 shadeGas(int b, vec3 wp, vec3 N, vec3 rd, float t, float pix, out vec3 emit
   float lon = atan(p.z, p.x);
   // the storms: an oval each, riding its own latitude's jet
   float stormMask = 0.; vec3 stormCol = vec3(0); float wake = 0.;
-  for (int i = 0; i < 8; i++){
+  for (int i = 0; i < 8 + uZero; i++){
     if (i >= uStormN) break;
     if (uStormCol[i].w == 0.) continue;
     vec4 st = uStorm[i];
@@ -944,7 +948,7 @@ float ringDens(float r, float fwr){
   float d = mix(.12, 1., big)*clamp(.6 + 1.5*fine, 0., 1.6);
   d *= aa(r, a, fwr)*(1. - aa(r, bR, fwr));
   d *= mix(.25, 1., smoothstep(0., .3, x));
-  for (int i = 0; i < 6; i++){
+  for (int i = 0; i < 6 + uZero; i++){
     if (i >= uGapN) break;
     vec4 gp = uGap[i];
     d *= 1. - gp.z*(1. - aa(abs(r - gp.x), gp.y, fwr));
@@ -974,7 +978,7 @@ vec4 shadeRing(vec3 ro, vec3 rd, float pix, out float tHit){
   vec3 sl = uTilt*SUN;
   vec3 wx = transpose(uTilt)*x;
   float sh = sphShadow(wx, uPos[0]);
-  for (int j = 1; j < NB; j++){ if (j >= uN) break; sh = min(sh, sphShadow(wx, uPos[j])); }
+  for (int j = 1; j < NB + uZero; j++){ if (j >= uN) break; sh = min(sh, sphShadow(wx, uPos[j])); }
   float g = .55, c = dot(rd, SUN);
   float hg = (1. - g*g)/pow(1. + g*g - 2.*g*c, 1.5)*.25;
   float lit;
@@ -1004,7 +1008,7 @@ vec4 air(vec3 ro, vec3 rd, float tEnd, out vec3 trans){
   if (t1 <= t0) return vec4(0);
   float ds = (t1 - t0)/12.;
   vec3 sum = vec3(0); float od = 0.;
-  for (int i = 0; i < 12; i++){
+  for (int i = 0; i < 12 + uZero; i++){
     vec3 x = oc + rd*(t0 + (float(i) + .5)*ds);
     float rx = length(x);
     float hgt = max(rx - 1., 0.);
@@ -1031,7 +1035,7 @@ vec4 air(vec3 ro, vec3 rd, float tEnd, out vec3 trans){
 // ---------------------------------------------------------------- the sky behind
 vec3 stars(vec3 d, float pix){
   vec3 col = vec3(0);
-  for (int k = 0; k < 2; k++){
+  for (int k = 0; k < 2 + uZero; k++){
     float F = k == 0 ? 120. : 260.;
     vec3 p = d*F; ivec3 c = ivec3(floor(p));
     vec3 h = h3(c, 900u + uint(k));
@@ -1076,7 +1080,7 @@ void main(){
   float pixD = pix*max(uLod, 1.);       // the footprint the surface detail is cut at
   Layer L[7]; int nL = 0;
   float tPlanet = -1.;
-  for (int b = 0; b < NB; b++){
+  for (int b = 0; b < NB + uZero; b++){
     if (b >= uN) break;
     vec4 sp = uPos[b];
     vec3 oc = sp.xyz - ro;
@@ -1154,14 +1158,14 @@ void main(){
     if (tr > 0. && rc.a > 0.){ L[nL] = Layer(tr, rc); nL++; }
   }
   // far to near
-  for (int i = 1; i < 7; i++){
+  for (int i = 1; i < 7 + uZero; i++){
     if (i >= nL) break;
     Layer x = L[i]; int j = i - 1;
     while (j >= 0 && L[j].t < x.t){ L[j+1] = L[j]; j--; }
     L[j+1] = x;
   }
   vec3 col = bg;
-  for (int i = 0; i < 7; i++){ if (i >= nL) break; col = L[i].c.rgb + (1. - L[i].c.a)*col; }
+  for (int i = 0; i < 7 + uZero; i++){ if (i >= nL) break; col = L[i].c.rgb + (1. - L[i].c.a)*col; }
   col = aces(col*uExposure);
   outColor = vec4(pow(col, vec3(1./2.2)), 1.);
 }
