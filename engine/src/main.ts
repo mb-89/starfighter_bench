@@ -234,7 +234,4 @@ const start = (data: Saved) => {
   });
 };
 
-// #cadtest: the CAD test page instead of the game (loads the CAD only there)
-if (location.hash === "#cadtest" || new URLSearchParams(location.search).get("tool") === "cadtest") {
-  import("./cad/page.ts").then((m) => m.runCadTest());
-} else boot(start);
+boot(start);
