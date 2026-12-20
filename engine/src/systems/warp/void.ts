@@ -48,9 +48,10 @@ void main(){
   float phi = atan(dot(ray, ay), dot(ray, ax));
   vec2 c = vec2(cos(phi), sin(phi));
   float wob = fbm(vec3(c * 1.7, uT * .9) + uSeed) - .5;
-  // short fingers reaching out from the hole, the way it wraps round you; ragged lips
-  float fing = pow(smoothstep(.5, .95, vnoise(vec3(c * 6., uT * 1.6 + 4.) + uSeed * 1.3)), 1.6);
-  float lip = (vnoise(vec3(c * 22., uT * 2.) + uSeed * 2.1) - .5) * .12;
+  // short fingers reaching out from the hole, the way it wraps round you; ragged lips.
+  // They writhe slower than the edge wobbles (owner: too fast against the rest).
+  float fing = pow(smoothstep(.5, .95, vnoise(vec3(c * 6., uT * .55 + 4.) + uSeed * 1.3)), 1.6);
+  float lip = (vnoise(vec3(c * 22., uT * .7) + uSeed * 2.1) - .5) * .12;
   float shape = uSign * (wob * .45 + fing * .6 + lip - .05);
   float th = uTheta + uRagged * sin(clamp(uTheta, 0., 3.14159)) * shape;
   // inside the window: real space shows through

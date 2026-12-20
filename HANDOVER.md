@@ -86,6 +86,14 @@ the band is made of star layers (densest where the galaxy is), each star a pixel
 nebulae have torn, sharp-edged structure. The owner's slider values are now the defaults.
 `WORLD_V` is 3.
 
+**Round 3b:** the Milky Way is only stars: seven star layers, coarse/bright to fine/faint,
+far denser in the band; each star a sharp point with a small bloom. Stars too small to tell
+apart add their light, but only in the band (so the black between field stars stays black).
+Sliders "Stars (how many, everywhere)" and "Milky Way: how dense its stars". Fingers on the
+warp edge writhe slower. Owner's new values are defaults (warp contract 0.1, gap 0.6, open
+1.1; orbit altitude 0.04; sky seed 35, width 0.04, rifts 0.7). Later (owner): planet borders
+and clouds (clouds are opaque now; the owner asked whether they are transparent).
+
 **How to work with the owner:** they say "warpout 240: ..." or paste a shot. Read
 `state/current` (`db_get`) to see where they are and `shots` (`db_list`, then `read_asset`) for
 saved shots. Render the same frame headless: `npm run build && npm run frame -- warpout 240`
