@@ -102,6 +102,33 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 // it reads from the side as a tapering plume and end-on (looking into the nozzle) as a bright core.
 const N = 26; // glows per flame
 
+// The glows are flat, camera-facing light. In front of the hull (a camera above and behind) they
+// would wash over it. So each is drawn pushed away from the camera by a share of its radius (and
+// made bigger, so it looks the same): the hull in front of it then hides it, and it only shows
+// round the ship's outline and in the plume. `place` sets where it is; the push is done per camera.
+const camL = new THREE.Vector3(), pc = new THREE.Vector3(), sv = new THREE.Vector3(), pm = new THREE.Matrix4(), q0 = new THREE.Quaternion();
+function place(sp: THREE.Sprite, z: number, size: number) {
+  sp.position.set(0, 0, z);
+  sp.scale.setScalar(size);
+  sp.userData.at = z;
+  sp.userData.size = size;
+}
+function pushBack(sp: THREE.Sprite, k: number) {
+  sp.onBeforeRender = (_r, _s, camera) => {
+    const par = sp.parent, size = sp.userData.size as number | undefined;
+    if (!par || !size) return;
+    camL.setFromMatrixPosition(camera.matrixWorld);
+    par.worldToLocal(camL);
+    pc.set(0, 0, sp.userData.at as number);
+    const dist = camL.distanceTo(pc);
+    if (dist < 1e-3) return;
+    const d = k * size * 0.5;
+    pc.addScaledVector(pc.clone().sub(camL).divideScalar(dist), d);
+    sv.setScalar(size * (dist + d) / dist);
+    sp.matrixWorld.multiplyMatrices(par.matrixWorld, pm.compose(pc, q0, sv));
+  };
+}
+
 export function createFlames(list: Exhaust[]): Flames {
   const root = new THREE.Group();
   root.name = "flames";
@@ -124,6 +151,7 @@ export function createFlames(list: Exhaust[]): Flames {
       g.add(sp);
       return sp; // puffs N and N + 1 are the light round the nozzle
     });
+    puffs.forEach((sp, k) => pushBack(sp, k < N ? 0.6 : 1));
     const tm = new THREE.ShaderMaterial({
       vertexShader: TRAIL_VERT, fragmentShader: TRAIL_FRAG,
       uniforms: {
@@ -199,8 +227,7 @@ export function createFlames(list: Exhaust[]): Flames {
           const diamond = burn * Math.pow(0.5 + 0.5 * Math.cos(u * Math.PI * 2 * (3 + 1.5 * burn)), 6) * (1 - u);
           const wob = 1 + 0.08 * u * Math.sin(s.t * 47 + k * 2.3 + it.i);
           const sp = it.puffs[k];
-          sp.position.set(0, 0, z);
-          sp.scale.setScalar(width * (3.4 + 1.2 * burn) * prof * wob * (1 - 0.35 * diamond));
+          place(sp, z, width * (3.4 + 1.2 * burn) * prof * wob * (1 - 0.35 * diamond));
           // white-hot at the nozzle → the drive's colour → its outer colour at the end
           const hot = lerp3(it.col.hot, [1, 1, 1], burn * 0.6), a = clamp01(u * (6 - 3 * burn)), b = clamp01(u * 1.8 - 0.5);
           for (let j = 0; j < 3; j++) tmp[j] = hot[j] + (it.col.core[j] - hot[j]) * a + (it.col.outer[j] - it.col.core[j]) * b;
@@ -219,13 +246,11 @@ export function createFlames(list: Exhaust[]): Flames {
         tu.uPower.value = power * (0.45 + 0.25 * burn);
         tu.uT.value = s.t + it.i * 0.21;
         const glow = it.puffs[N];
-        glow.position.set(0, 0, mouth + width * 0.2);
-        glow.scale.setScalar(width * (6 + 8 * burn) * (0.85 + 0.15 * flick));
+        place(glow, mouth + width * 0.2, width * (6 + 8 * burn) * (0.85 + 0.15 * flick));
         glow.material.color.setRGB(...(lerp3(it.col.core, it.col.hot, 0.5) as [number, number, number]));
         glow.material.opacity = clamp01(power * (0.8 + 0.2 * burn));
         const wide = it.puffs[N + 1]; // the wide coloured light round it
-        wide.position.copy(glow.position);
-        wide.scale.setScalar(width * (11 + 15 * burn) * (0.9 + 0.1 * flick));
+        place(wide, mouth + width * 0.2, width * (11 + 15 * burn) * (0.9 + 0.1 * flick));
         wide.material.color.setRGB(...(it.col.outer as [number, number, number]));
         wide.material.opacity = clamp01(power * (0.22 + 0.18 * burn));
       }

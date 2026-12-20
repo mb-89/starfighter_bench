@@ -345,3 +345,44 @@ without the fin). It is 30 m long and 11 m wide, the nose sits far ahead, and th
 wings tilt 16° down. Behind it are the owner's sketch, revisions 1–7, the lance, the grille and
 the winglets. The baseline before the silhouette round is kept as `draftc-base.js`.
 
+After the table was written, the owner asked for three small things in the same session (about
+$4.1 more up to 16:26 UTC, plus the closing turns, about $5 in all; not in the total above):
+- **Lance in battle:** the shield lance comes out with the guns, and the shield comes up as the
+  barrels click in. The warp stows it. Later: switching the shield off keeps it in.
+- **Wing-tip trails:** thin white trails off the top of each of the four winglets.
+- **Glow fix:** the drives' glow no longer shines over the hull. The glow sprites are drawn pushed
+  away from the camera by a share of their radius (`pushBack` in `flames.ts`), so the hull in
+  front hides them.
+
+## Ship design: where everything is (for the next agent)
+
+- **The ship:** `cad-workbench/public/models/draftc.js` (Draft C rev 8, "the interceptor"); the
+  frozen baseline before the silhouette round is `draftc-base.js`; models and revs are listed in
+  `models/index.json`. Before bumping a rev, copy the owner's saved values from the workbench db
+  (`work/<model>`) into the file.
+- **The owner's words, decisions and references:** `briefs/v2-design/NOTES.md` (sections from
+  "10. The ship" to the end), and their marked screenshots are in `briefs/v2-design/draft-c-marks/`.
+  The proposal pages are `briefs/v2-design/refinement/` and `briefs/v2-design/silhouette/`.
+- **Game ship:** `node tools/export.mjs draftc --game` (run in `cad-workbench/`) writes
+  `engine/public/ships/ship.mesh.json`; the game flies whatever is there. The flames are in
+  `engine/src/systems/ship/flames.ts`, and `cad-workbench/src/flames.ts` is a copy with its own
+  header: change both.
+- **Checks:** `npm run -s test:sim` in `engine/` (195 seeks), plus renders:
+  `node tools/render.mjs draftc "3d@battle:q3" "3d@:top" …` in `cad-workbench/` (build first) and
+  `node tools/frame.mjs training 300 --eval="…"` in `engine/`.
+- **Artifacts (private to the owner):**
+  - CAD workbench: https://claude.ai/artifact/U3EM1Dj7GtHgRDUiLpt1jU,
+    slug `daf67497-daa7-4f22-b119-8d5e6bf94427`;
+  - Starfighter engine: https://claude.ai/artifact/7BhVHAM2KHYX3kvdp1mqqA,
+    slug `32153893-ea8c-467a-8170-956b94d99569`;
+  - Draft C silhouette proposals: https://claude.ai/artifact/SJkDGN5HffKpMmpfPivd5h,
+    slug `cceebd97-fb73-42e3-8c5f-1ad0433f32b8`;
+  - Draft C refinement proposals: https://claude.ai/artifact/YTgkR3KarD39RdKSwoBTqU,
+    slug `fec521e3-9559-459c-ba4c-434a45286c13`.
+  Republish only changed files with `publish_files` (patch), using the last version as `base_version`.
+- **Open (noted, not done):**
+  - game controls for the shield, railgun and lance, and switching the shield off keeps the lance in;
+  - firing rules and heat in play, and rockets and drones in play;
+  - the aim following the reticle;
+  - a smaller ship file (about 1.6 MB).
+
