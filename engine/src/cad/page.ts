@@ -28,6 +28,7 @@ export async function runCadTest() {
         <p style="margin:0 0 12px;color:#8d97a3">Real CAD (OpenCascade) in this artifact. Left: built here. Right: the same part exported, uploaded and loaded back.</p>
         <ol id="ct-log" style="margin:0;padding-left:20px"></ol>
         <p id="ct-sum" style="margin-top:14px;font-weight:600"></p>
+        <p id="ct-db" style="color:#ffb4a8"></p>
       </div>
     </div>`;
   const logEl = document.getElementById("ct-log")!;
@@ -35,6 +36,7 @@ export async function runCadTest() {
   const rows: Row[] = [];
   const show = (r: Row) => {
     rows.push(r);
+    save({ running: true }); // after every step, so a hang still leaves a trace
     const li = document.createElement("li");
     li.style.color = r.ok ? "#cfe9d6" : "#ffb4a8";
     li.textContent = `${r.ok ? "ok" : "FAILED"} · ${r.name} · ${r.ms} ms${r.note ? " · " + r.note : ""}${r.error ? " · " + r.error : ""}`;
@@ -42,6 +44,7 @@ export async function runCadTest() {
   };
   const timed = async <T,>(name: string, f: () => Promise<T>, note?: (v: T) => string): Promise<T | null> => {
     const t0 = performance.now();
+    now(name);
     try {
       const v = await f();
       show({ name, ok: true, ms: Math.round(performance.now() - t0), note: note?.(v) });
@@ -51,8 +54,19 @@ export async function runCadTest() {
       return null;
     }
   };
+  let busy = "";
+  const now = (name: string) => {
+    busy = name;
+    document.getElementById("ct-sum")!.textContent = `Working: ${name} …`;
+    save({ running: true });
+  };
+  let saving = Promise.resolve(false as unknown);
   const save = (extra: Record<string, unknown> = {}) =>
-    put("cadtest/result", { at: Date.now(), ua: navigator.userAgent, rows, ...extra }).catch(() => false);
+    (saving = saving.then(() => put("cadtest/result", { at: Date.now(), ua: navigator.userAgent, busy, rows, ...extra })).catch((e) => {
+      document.getElementById("ct-db")!.textContent = `db write failed: ${String((e as Error)?.message ?? e)}`;
+      return false;
+    }));
+  save({ running: true, started: true });
 
   // 1–2: load the CAD
   const R = await timed("load replicad (CAD code) from the CDN", () => import(/* @vite-ignore */ REPLICAD));
@@ -80,6 +94,8 @@ export async function runCadTest() {
   (R as any).setOC(OC);
 
   // 3: model
+  now("modelling steps");
+  await new Promise((r) => setTimeout(r, 30));
   t = await runTest(R, () => {});
   for (const r of t.results) show(r);
   if (!t.mesh) { done(false); return; }
@@ -101,9 +117,10 @@ export async function runCadTest() {
   done(true);
 
   function done(ok: boolean) {
+    busy = "";
     const bad = rows.filter((r) => !r.ok).length;
     document.getElementById("ct-sum")!.textContent = ok && !bad ? "All steps passed." : `${bad} step(s) failed.`;
-    save({ stats: t?.stats ?? null });
+    save({ running: false, stats: t?.stats ?? null });
   }
 }
 
