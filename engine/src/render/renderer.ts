@@ -10,6 +10,7 @@ import type { View } from "./view.ts";
 import * as variants from "../core/variants.ts";
 import { createSky, type SkyImpl } from "../systems/sky/index.ts";
 import { createPlanet } from "../systems/planet/index.ts";
+import { setAspect } from "../sim/camera.ts";
 import { createDust } from "../systems/dust/index.ts";
 import { createVoid } from "../systems/warp/void.ts";
 import { createShip } from "../systems/ship/index.ts";
@@ -54,6 +55,7 @@ export function createRenderer(parent: HTMLElement): Renderer {
     const [W, H] = fixed ?? [parent.clientWidth || innerWidth, parent.clientHeight || innerHeight];
     gl.setSize(W, H);
     cam.aspect = skyCam.aspect = W / H;
+    setAspect(W / H); // the ship may fly to the edge of this window
   }
   resize();
   addEventListener("resize", () => resize());

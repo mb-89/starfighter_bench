@@ -10,12 +10,10 @@ export const T = {
   brakeSpeed: 32,
   throttleAccel: 140,
 
-  // lateral flight inside a box
+  // lateral flight; the ship stops where its centre meets the screen edge (camera.ts)
   lateralAccel: 190,
   lateralMaxSpeed: 46,
   lateralDamping: 6.0,
-  boxHalfWidth: 24,
-  boxHalfHeight: 14,
   edgeSoftness: 0.12,
 
   // bank, pitch, barrel roll

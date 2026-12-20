@@ -32,12 +32,12 @@ const BACK: V3 = [0, 0, 1];
 // ship sits in the middle and flies up and left, toward the bright point ahead in the
 // top left (where it is going). Sliders: "Title camera".
 P.group("title", "Title camera", [
-  { id: "title.x", label: "Side (− left of the ship)", min: -12, max: 12, step: 0.05, def: -3.4 },
-  { id: "title.y", label: "Height", min: -6, max: 8, step: 0.05, def: 1.6 },
-  { id: "title.z", label: "Distance behind", min: 3, max: 25, step: 0.05, def: 8.6 },
-  { id: "title.ax", label: "Aim sideways", min: -6, max: 6, step: 0.05, def: 0 },
-  { id: "title.ay", label: "Aim up / down", min: -4, max: 4, step: 0.05, def: 0 },
-  { id: "title.roll", label: "Tilt (Dutch angle)", min: -0.6, max: 0.6, step: 0.01, def: -0.14 },
+  { id: "title.x", label: "Side (− left of the ship)", min: -12, max: 12, step: 0.05, def: -4.9 },
+  { id: "title.y", label: "Height", min: -6, max: 8, step: 0.05, def: 4.15 },
+  { id: "title.z", label: "Distance behind", min: 3, max: 25, step: 0.05, def: 8.65 },
+  { id: "title.ax", label: "Aim sideways", min: -6, max: 6, step: 0.05, def: -1.05 },
+  { id: "title.ay", label: "Aim up / down", min: -4, max: 4, step: 0.05, def: 0.7 },
+  { id: "title.roll", label: "Tilt (Dutch angle)", min: -0.6, max: 0.6, step: 0.01, def: -0.02 },
 ]);
 const titleCam = (): V3 => [P.get("title.x"), P.get("title.y"), P.get("title.z")];
 const titleTarget = (): V3 => [P.get("title.ax"), P.get("title.ay"), 0];

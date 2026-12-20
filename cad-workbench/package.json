@@ -1,0 +1,24 @@
+{
+  "name": "cad-workbench",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Parametric CAD in the browser that a person and an agent work on together.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build && node tools/copy-occ.mjs",
+    "typecheck": "tsc --noEmit",
+    "render": "node tools/render.mjs",
+    "export": "node tools/export.mjs"
+  },
+  "devDependencies": {
+    "@types/three": "^0.168.0",
+    "typescript": "^5.5.4",
+    "vite": "^5.4.2"
+  },
+  "dependencies": {
+    "replicad": "1.2.2",
+    "replicad-opencascadejs": "1.2.1",
+    "three": "^0.168.0"
+  }
+}

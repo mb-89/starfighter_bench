@@ -24,8 +24,8 @@ params.group("a-hull", "Hull", [
   { id: "a.noseLen", label: "Nose length", min: 5, max: 22, step: 0.1, def: 12, unit: "m" },
   { id: "a.noseW", label: "Nose tip width", min: 0.4, max: 4, step: 0.05, def: 1.4, unit: "m" },
   { id: "a.noseDrop", label: "Nose tip height", min: -2.5, max: 1.5, step: 0.05, def: -0.9, unit: "m" },
-  { id: "a.bodyW", label: "Body width", min: 5, max: 18, step: 0.1, def: 10.4, unit: "m" },
-  { id: "a.bodyH", label: "Body height", min: 2, max: 8, step: 0.05, def: 4.2, unit: "m" },
+  { id: "a.bodyW", label: "Body width", min: 5, max: 18, step: 0.1, def: 11.6, unit: "m" },
+  { id: "a.bodyH", label: "Body height", min: 2, max: 8, step: 0.05, def: 3.95, unit: "m" },
   { id: "a.tailW", label: "Tail width", min: 3, max: 16, step: 0.1, def: 8.2, unit: "m" },
   { id: "a.topK", label: "Top narrower than bottom", min: 0.4, max: 1, step: 0.01, def: 0.72 },
   { id: "a.cham", label: "Chamfer (worn edges)", min: 0.08, max: 1.6, step: 0.01, def: 0.5, unit: "m" },
@@ -34,8 +34,8 @@ params.group("a-hull", "Hull", [
 params.group("a-cockpit", "Cockpit", [
   { id: "a.canZ", label: "Cockpit position (− forward)", min: -18, max: 6, step: 0.1, def: -8, unit: "m" },
   { id: "a.canLen", label: "Canopy length", min: 2, max: 12, step: 0.1, def: 6.5, unit: "m" },
-  { id: "a.canW", label: "Canopy width", min: 1, max: 5, step: 0.05, def: 2.4, unit: "m" },
-  { id: "a.canH", label: "Canopy height", min: 0.4, max: 3, step: 0.05, def: 1.2, unit: "m" },
+  { id: "a.canW", label: "Canopy width", min: 1, max: 5, step: 0.05, def: 3.1, unit: "m" },
+  { id: "a.canH", label: "Canopy height", min: 0.4, max: 3, step: 0.05, def: 0.95, unit: "m" },
 ], G);
 params.group("a-pods", "Engine pods, wings, fins", [
   { id: "a.podX", label: "Pods out from centre", min: 4, max: 16, step: 0.1, def: 8.4, unit: "m" },

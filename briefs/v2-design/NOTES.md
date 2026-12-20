@@ -268,10 +268,19 @@ Open questions on the UI:
 - **Title:** the ship should fly toward the goal (the bright point in the void), not toward
   us, and sit nearer the middle of the screen: seen from behind and to the side, always
   pointing at the white target.
+  - Correction: the target sits top left (where the old "behind" point was); the ship comes
+    from the bottom right, flies up toward it and sits about mid-screen. The owner set it with
+    the "Title camera" sliders and said it is now how they imagined it (their values are the
+    defaults: camera 4.9 m left, 4.15 m up, 8.65 m behind, aim −1.05 / +0.7, tilt −0.02).
 - **Leaving the warp:** the whole opening (the tear wrapping round you) happens in the title's
-  view; only once you are in real space does the camera switch to behind the ship.
+  view; only once you are in real space does the camera switch to behind the ship. The swing
+  stays, as a short move once already in real space.
 - **Chase camera:** lower than before; you mainly see the ship's back, like Lylat Wars (Star Fox
   64; dictated as "Lilith Wars"). The ship must never be able to leave the screen.
+  - Correction: no bouncing at the edge, and not so strict: half the ship may leave the
+    screen as long as you still see the rest. The first version stopped the ship just above
+    mid-screen when flying up. Now its centre may reach each edge of the window, and it stops
+    there.
 
 ### Side tool: parametric CAD with an agent (2026-12-20)
 
@@ -280,6 +289,9 @@ Open questions on the UI:
 - For the owner's other project (systematic engineering tools) a parametric CAD in the
   browser is one side tool, and a CAD built so the owner and an agent work on it together is
   another. Build it separate from Starfighter; it may move to its own repository later.
+- Reuse what exists where the licence allows; we don't have to build everything ourselves.
+  What must keep working is the way of working: the owner plays with it, the agent sees what
+  they did.
 
 ## References
 

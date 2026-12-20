@@ -6,7 +6,7 @@ import { type Packed, NEUTRAL, BTN, has, mx, my, boost, brake } from "../core/in
 import { T, DT } from "./tuning.ts";
 import { type World, type SceneId, newShip, newCam, newWorld } from "./world.ts";
 import { sceneLength } from "../core/params.ts";
-import { chaseRest } from "./camera.ts";
+import { chaseRest, screenBox } from "./camera.ts";
 import { approachStep, approachStart, approachSpeed, tearStep, noTear, outTimes, inTimes, PLANET_R, WARP_VIS, WARP_ACCEL_TAU } from "./warp.ts";
 
 const TAU = Math.PI * 2;
@@ -108,8 +108,9 @@ function flight(w: World, p: Packed) {
   }
   s.x += s.vx * dt;
   s.y += s.vy * dt;
-  softBox(s, "x", "vx", T.boxHalfWidth);
-  softBox(s, "y", "vy", T.boxHalfHeight);
+  const box = screenBox();
+  edgeStop(s, "x", "vx", -box.x, box.x);
+  edgeStop(s, "y", "vy", box.yLo, box.yHi);
 
   const targetRoll = -(s.vx / T.lateralMaxSpeed) * T.bankMaxRoll;
   const targetPitch = (s.vy / T.lateralMaxSpeed) * T.pitchFromInput;
@@ -133,16 +134,16 @@ function flight(w: World, p: Packed) {
   }
 }
 
-function softBox(s: World["ship"], a: "x" | "y", v: "vx" | "vy", half: number) {
-  const pos = s[a];
-  if (Math.abs(pos) <= half) return;
-  const over = Math.abs(pos) - half;
-  const sign = Math.sign(pos);
-  const k = (1 / T.edgeSoftness) * 40;
-  s[v] -= sign * over * k * DT;
-  s[v] *= Math.exp(-8 * DT);
-  const hard = half * (1 + T.edgeSoftness * 0.5);
-  if (Math.abs(s[a]) > hard) { s[a] = sign * hard; s[v] = 0; }
+/**
+ * Keep the ship inside [lo, hi] without a bounce: near an edge the outward
+ * speed fades out, at the edge it stops.
+ */
+function edgeStop(s: World["ship"], a: "x" | "y", v: "vx" | "vy", lo: number, hi: number) {
+  const zone = (hi - lo) * T.edgeSoftness * 0.5;
+  const out = s[v] > 0 ? hi - s[a] : s[a] - lo; // room left in the direction of travel
+  if (out < zone) s[v] *= Math.max(0, out / zone);
+  if (s[a] > hi) { s[a] = hi; s[v] = Math.min(0, s[v]); }
+  if (s[a] < lo) { s[a] = lo; s[v] = Math.max(0, s[v]); }
 }
 
 function chaseCam(w: World) {
