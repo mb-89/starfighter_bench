@@ -43,9 +43,11 @@ export function createDev(ctl: Ctl, open: boolean) {
   const setOpen = (o: boolean) => {
     open = o;
     panel.hidden = !o;
+    $("dev-open").hidden = o;
     try { localStorage.setItem("sf-engine.panel", o ? "1" : "0"); } catch { /* ignore */ }
   };
   setOpen(open);
+  $("dev-open").addEventListener("click", (e) => { setOpen(true); (e.currentTarget as HTMLElement).blur(); });
 
   const actions: Record<string, () => void> = {
     back10: () => ctl.step(-10), back: () => ctl.step(-1), pause: () => ctl.togglePause(),

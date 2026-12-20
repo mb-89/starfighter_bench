@@ -12,7 +12,7 @@
 import type { View } from "../../render/view.ts";
 import type { V3 } from "../../core/math.ts";
 import type { World } from "../../sim/world.ts";
-import { clamp, lerp, smooth, smoother, easeIn, bump, invLerp, vlerp, dlerp, vnorm, wobble } from "../../core/math.ts";
+import { clamp, lerp, smooth, smoother, easeIn, bump, invLerp, vlerp, vnorm, wobble } from "../../core/math.ts";
 import { T } from "../../sim/tuning.ts";
 import { register } from "../../core/variants.ts";
 
@@ -46,8 +46,12 @@ export const IN = {
   settle: [2.1, 3.2], // title pose
 } as const;
 
-/** Where the planet ends up: a huge horizon low on the right. */
-export const PLANET_FINAL = { dir: vnorm([0.45, -0.85, -0.45]), theta: 0.8 };
+/** The planet: ahead, low on the right. You drop out of warp flying straight at it, so it
+ *  only grows, along this one direction; it never slides. theta = its angular radius. */
+export const PLANET_FINAL = { dir: vnorm([0.45, -0.6, -1]), theta: 0.62 };
+/** How the planet closes in: distance (in planet radii) falls off with the same decay as the
+ *  streaks' speed, so it rushes up and stops just short. */
+const PLANET_APPROACH = { far: 18.8, tau: 0.16 };
 
 // The title camera: in front of the ship, a little to the side, Dutch angle.
 const TITLE_CAM: V3 = [5.2, 0.9, -10.5];
@@ -175,10 +179,9 @@ export function warpOutView(v: View, t: number, variant: string, titleT: number)
     v.speed = T.cruiseSpeed + WARP_SPEED * Math.exp(-d / tau);
     v.travel = (WARP_SPEED + T.cruiseSpeed) * (t1 - t0) + T.cruiseSpeed * d + WARP_SPEED * tau * (1 - Math.exp(-d / tau));
   }
-  const grow = 0.02 * Math.exp(7.6 * (Math.min(t, OUT.loom[1]) - OUT.loom[0]));
-  const theta = t < OUT.loom[1] ? grow : lerp(0.02 * Math.exp(7.6 * 0.5), PLANET_FINAL.theta, smooth(invLerp(OUT.loom[1], OUT.settle[1], t)));
-  const d0 = vnorm([0.06, -0.1, -1]);
-  v.planet = { dir: dlerp(d0, PLANET_FINAL.dir, smoother(invLerp(2.7, OUT.settle[1], t))), theta, spin: 0 };
+  const dStop = 1 / Math.sin(PLANET_FINAL.theta);
+  const dist = dStop + PLANET_APPROACH.far * Math.exp(-(t - OUT.loom[0]) / PLANET_APPROACH.tau);
+  v.planet = { dir: PLANET_FINAL.dir, theta: Math.asin(Math.min(1, 1 / dist)), spin: 0 };
   return v;
 }
 

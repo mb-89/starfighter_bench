@@ -52,13 +52,18 @@
       #dev kbd { font: 12px ui-monospace, Menlo, monospace; color: var(--ink); background: #1a1f25; border: 1px solid #323a43; border-radius: 3px; padding: 0 4px; }
       #dev dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 8px; margin: 6px 0 0; }
       #dev dd { margin: 0; }
-      body.noui #frame, body.noui #dev { display: none; }
+      #dev-open { position: fixed; right: 10px; top: 10px; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid #323a43;
+        border-radius: 6px; padding: 6px 11px; min-height: 32px; cursor: pointer; }
+      #dev-open:hover { background: #232a32; }
+      #dev-open[hidden] { display: none; }
+      body.noui #frame, body.noui #dev, body.noui #dev-open { display: none; }
     </style>
   </head>
   <body>
     <div id="app"></div>
     <div id="title"><h1>STARFIGHTER</h1><p>ENTER · Ⓐ</p></div>
     <div id="frame"></div>
+    <button id="dev-open" hidden title="Show the workbench (`)">Workbench</button>
     <div id="dev" hidden>
       <header><b>Workbench</b><button data-a="hide" title="Hide (`)">Hide</button></header>
       <section>

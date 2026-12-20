@@ -38,7 +38,7 @@ boot((data: Saved) => {
   const ui = params.get("ui") !== "0";
   initInput();
   variants.restore(data.variants);
-  for (const sys of ["sky", "warp", "ship"]) {
+  for (const sys of ["sky", "warp", "border", "ship"]) {
     const v = params.get(sys);
     if (v) variants.set(sys, v);
   }

@@ -7,6 +7,12 @@
 import * as THREE from "three";
 import type { View } from "../../render/view.ts";
 import { NOISE } from "../sky/band.ts";
+import { register, active } from "../../core/variants.ts";
+
+register("border", "Warp border", [
+  { id: "ragged", label: "Ragged", note: "wobbly, flimsy edge with short fingers; a circle only when closed or fully open" },
+  { id: "circle", label: "Circle", note: "a clean circle all the way" },
+]);
 
 const VERT = /* glsl */ `
 varying vec2 vNdc;
@@ -18,6 +24,7 @@ uniform mat4 uProjInv; uniform mat4 uCamWorld;
 uniform vec3 uCapDir; uniform float uTheta; uniform float uRim;
 uniform float uFront; uniform float uBehind;
 uniform float uT; uniform float uPix; uniform float uTick;
+uniform float uRagged; // 0 = perfect circle, 1 = ragged, flimsy edge with short fingers
 ${NOISE}
 float pointGlow(vec3 ray, vec3 dir, float b){
   float a = acos(clamp(dot(ray, dir), -1., 1.)) / uPix; // angle in pixels
@@ -27,9 +34,19 @@ void main(){
   vec4 v = uProjInv * vec4(vNdc, 1., 1.);
   vec3 ray = normalize(mat3(uCamWorld) * (v.xyz / v.w));
   float a = acos(clamp(dot(ray, uCapDir), -1., 1.));
+  // the edge's angle all round the window: wobbly, with short fingers that writhe.
+  // Scaled by sin(theta): a closed point and a fully open window are perfect circles.
+  vec3 ax = normalize(cross(uCapDir, vec3(0., 1., 0.)));
+  vec3 ay = cross(ax, uCapDir);
+  float phi = atan(dot(ray, ay), dot(ray, ax));
+  vec2 c = vec2(cos(phi), sin(phi));
+  float wob = fbm(vec3(c * 1.7, uT * .9)) - .5;
+  float fing = pow(smoothstep(.55, .95, vnoise(vec3(c * 5.5, uT * 1.6 + 4.))), 2.);
+  float shape = wob * .55 + fing * .45 - .05;
+  float th = uTheta + uRagged * sin(clamp(uTheta, 0., 3.14159)) * shape;
   // inside the window: real space shows through
   float edge = uPix * 1.5;
-  float inside = 1. - smoothstep(uTheta - edge, uTheta + edge, a);
+  float inside = 1. - smoothstep(th - edge, th + edge, a);
   if (uTheta <= 0.) inside = 0.;
 
   // the void: almost black, faintly olive, with something vast and slow in it
@@ -42,7 +59,7 @@ void main(){
   col *= 1. - .35*dot(vNdc, vNdc); // vignette
 
   // the rim of the window
-  float d = abs(a - uTheta) / max(uPix, 1e-5);
+  float d = abs(a - th) / max(uPix, 1e-5);
   float rim = uRim * (exp(-d/1.8) * 1.1 + exp(-d/18.) * .25);
   vec3 rimCol = vec3(.78, .92, 1.) * rim;
 
@@ -65,6 +82,7 @@ export function createVoid(): Void {
     uT: { value: 0 },
     uPix: { value: 0.001 },
     uTick: { value: 0 },
+    uRagged: { value: 1 },
   };
   const mat = new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, uniforms: u,
@@ -88,6 +106,7 @@ export function createVoid(): Void {
       u.uT.value = v.t;
       u.uPix.value = (cam.fov * Math.PI) / 180 / Math.max(1, heightPx);
       u.uTick.value = tick % 997;
+      u.uRagged.value = active("border") === "circle" ? 0 : 1;
       // nothing to draw when all of space is real
       quad.visible = !(v.cap.theta >= Math.PI && v.cap.rim <= 0);
     },

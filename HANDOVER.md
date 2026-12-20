@@ -54,6 +54,13 @@ only our files.
    assets + db doc `shots/<scene>-<frame>-<id>`. On pause and steps the page writes db doc
    `state/current` (scene, frame, phase, tick, variants, a copyable `ref`).
 
+**Owner feedback, round 1 (2026-12-20), done:** a "Workbench" button stays when the panel is
+hidden; the planet no longer slides sideways after the drop: you fly straight at it, it only
+grows along one direction (`PLANET_FINAL`, `PLANET_APPROACH` in the timeline), and moving toward a
+part of the scene comes later, slower; the warp border is ragged and writhes with short fingers,
+a perfect circle only when fully closed or open (variant "Warp border": ragged / circle). The
+owner wants to step through the animation and then talk details.
+
 **How to work with the owner:** they say "warpout 240: ..." or paste a shot. Read
 `state/current` (`db_get`) to see where they are and `shots` (`db_list`, then `read_asset`) for
 saved shots. Render the same frame headless: `npm run build && npm run frame -- warpout 240`
