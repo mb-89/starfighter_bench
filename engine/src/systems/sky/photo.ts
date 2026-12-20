@@ -20,13 +20,18 @@ import * as P from "../../core/params.ts";
 P.group("sky", "Sky", [
   { id: "sky.seed", label: "Seed", min: 1, max: 99, step: 1, def: 35 },
   { id: "sky.exposure", label: "Exposure", min: 0.2, max: 3, step: 0.05, def: 0.5 },
-  { id: "sky.width", label: "Galaxy band width", min: 0.03, max: 0.4, step: 0.01, def: 0.04, unit: "rad" },
+  { id: "sky.width", label: "Galaxy band width", min: 0.03, max: 0.4, step: 0.01, def: 0.03, unit: "rad" },
   { id: "sky.rift", label: "Dark rifts", min: 0, max: 1, step: 0.05, def: 0.7 },
   { id: "sky.nebulae", label: "Nebulae", min: 0, max: 8, step: 1, def: 4 },
   { id: "sky.core", label: "Core above the horizon", min: -0.3, max: 0.8, step: 0.01, def: 0.25, unit: "rad" },
   { id: "sky.tilt", label: "Band angle", min: -1.4, max: 1.4, step: 0.02, def: -0.04, unit: "rad" },
-  { id: "sky.stars", label: "Stars (how many, everywhere)", min: 0, max: 4, step: 0.1, def: 1.5 },
+  { id: "sky.stars", label: "Stars (how many, everywhere)", min: 0, max: 4, step: 0.1, def: 1.3 },
   { id: "sky.dense", label: "Milky Way: how dense its stars", min: 0, max: 3, step: 0.1, def: 1.5 },
+  { id: "sky.glow", label: "Milky Way: glow between its stars", min: 0, max: 2, step: 0.05, def: 0.4 },
+  { id: "sky.twinkle", label: "Twinkle: how many stars", min: 0, max: 1, step: 0.05, def: 0.25 },
+  { id: "sky.twAmp", label: "Twinkle: how strong", min: 0, max: 1, step: 0.05, def: 0.6 },
+  { id: "sky.twOften", label: "Twinkle: how often (each star)", min: 0, max: 1, step: 0.05, def: 0.35 },
+  { id: "sky.parallax", label: "Parallax of the near stars", min: 0, max: 5, step: 0.1, def: 1 },
 ]);
 
 const MAXN = 8;
@@ -35,7 +40,8 @@ const FRAG = /* glsl */ `
 varying vec3 vDir;
 uniform vec3 uCore; uniform vec3 uN; uniform vec3 uU; // galaxy frame: core, plane normal, along the band
 uniform float uWidth; uniform float uRift; uniform float uExp; uniform float uSeed;
-uniform float uStars; uniform float uDense;
+uniform float uStars; uniform float uDense; uniform float uGlow; uniform float uT;
+uniform float uTwN; uniform float uTwA; uniform float uTwO;
 uniform vec4 uNeb[${MAXN}]; uniform vec4 uNebK[${MAXN}]; uniform int uNebN;
 ${NOISE}
 // One layer of stars: one chance per cell of a K×K×K grid, shown where the ray
@@ -49,7 +55,7 @@ vec3 stars(vec3 d, float K, float keep, float keepBand, float seed, float pix, f
   float vis = smoothstep(1.8, 3.4, cellPx);
   vec3 mean = mix(vec3(.85,.82,.8), vec3(1.,.8,.6), warm);
   // only the galaxy's crowds add up to a glow; the few stars elsewhere leave black between them
-  fill += mean * keepBand * amp * .3 * min(1. / (cellPx * cellPx), 4.) * (1. - vis);
+  fill += mean * keepBand * amp * .3 * uGlow * min(1. / (cellPx * cellPx), 4.) * (1. - vis);
   if (vis <= 0.) return vec3(0.);
   vec3 p = d*K + seed, c = floor(p), r = h33(c);
   if (r.x > keep) return vec3(0.);
@@ -63,7 +69,17 @@ vec3 stars(vec3 d, float K, float keep, float keepBand, float seed, float pix, f
   float bloom = exp(-a*a / (br*br)) * (.25 + .5*bright);
   vec3 tint = mix(vec3(1.,.78,.55), vec3(.7,.82,1.), smoothstep(.15,.85,r.z));
   tint = mix(tint, vec3(1.,.8,.6), warm);
-  return tint * (core + bloom) * (.15 + 3.*bright) * amp * vis;
+  // twinkle: some stars (uTwN) flare and dip now and then (uTwO), never all at once.
+  // Driven by the scene's clock, so a paused frame stays still.
+  vec3 q = h33(c + 19.);
+  float tw = 1.;
+  if (q.x < uTwN) {
+    float ph = q.y * 6.2832, f = 1.3 + 4.*q.z;
+    float when = smoothstep(1. - uTwO, 1., .5 + .5*sin(uT * (.13 + .2*q.z) + ph * 3.));  // its episodes
+    float jit = sin(uT * f + ph) * sin(uT * f * 1.73 + ph * 2.) ;                         // the flicker itself
+    tw = max(0., 1. + uTwA * when * (jit * 1.4 - .15));
+  }
+  return tint * (core + bloom) * (.15 + 3.*bright) * amp * vis * tw;
 }
 void main(){
   vec3 d = normalize(vDir);
@@ -141,7 +157,8 @@ export function createPhotoSky(): SkyImpl {
   const nebK = Array.from({ length: MAXN }, () => new THREE.Vector4());
   const u = {
     uCore: { value: new THREE.Vector3() }, uN: { value: new THREE.Vector3() }, uU: { value: new THREE.Vector3() },
-    uStars: { value: 1.5 }, uDense: { value: 1.5 },
+    uStars: { value: 1.5 }, uDense: { value: 1.5 }, uGlow: { value: 0.4 }, uT: { value: 0 },
+    uTwN: { value: 0.25 }, uTwA: { value: 0.6 }, uTwO: { value: 0.35 },
     uWidth: { value: 0.14 }, uRift: { value: 0.7 }, uExp: { value: 1 }, uSeed: { value: 7 },
     uNeb: { value: nebs }, uNebK: { value: nebK }, uNebN: { value: 0 },
   };
@@ -171,6 +188,10 @@ export function createPhotoSky(): SkyImpl {
     u.uExp.value = P.get("sky.exposure");
     u.uStars.value = P.get("sky.stars");
     u.uDense.value = P.get("sky.dense");
+    u.uGlow.value = P.get("sky.glow");
+    u.uTwN.value = P.get("sky.twinkle");
+    u.uTwA.value = P.get("sky.twAmp");
+    u.uTwO.value = P.get("sky.twOften");
     u.uSeed.value = P.get("sky.seed") * 1.37;
     if (k === key) return;
     key = k;
@@ -195,7 +216,10 @@ export function createPhotoSky(): SkyImpl {
     object: g,
     update(v: View) {
       frame();
-      for (const [p, f] of [[far, 0.05], [near, 0.18]] as const) {
+      u.uT.value = v.t % 10000;
+      const par = P.get("sky.parallax");
+      for (const [p, f0] of [[far, 0.05], [near, 0.18]] as const) {
+        const f = f0 * par;
         (p.material as THREE.ShaderMaterial).uniforms.uOff.value.set(-v.sky.x * 6 * f, -v.sky.y * 6 * f, v.sky.travel * f);
       }
     },

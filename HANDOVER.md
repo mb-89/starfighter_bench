@@ -94,6 +94,11 @@ warp edge writhe slower. Owner's new values are defaults (warp contract 0.1, gap
 1.1; orbit altitude 0.04; sky seed 35, width 0.04, rifts 0.7). Later (owner): planet borders
 and clouds (clouds are opaque now; the owner asked whether they are transparent).
 
+**Round 3c:** sky sliders "Milky Way: glow between its stars" (the unresolved light, default
+0.4 of before), twinkle (how many stars, how strong, how often each one flares; scene clock,
+so paused frames stay still) and "Parallax of the near stars" (scales the two drifting point
+layers). Owner's values: stars 1.3, width 0.03.
+
 **How to work with the owner:** they say "warpout 240: ..." or paste a shot. Read
 `state/current` (`db_get`) to see where they are and `shots` (`db_list`, then `read_asset`) for
 saved shots. Render the same frame headless: `npm run build && npm run frame -- warpout 240`
