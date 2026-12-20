@@ -67,7 +67,7 @@ boot(async (hot: any) => {
     status(`Could not start the CAD: ${(e as Error).message}`, true);
     return;
   }
-  await openModel(file, hot?.model === file ? hot : null);
+  await openModel(file, hot?.model === file && fresh?.file !== file ? hot : null); // a new revision starts from its file
   const want = q.get("view") ?? hot?.view;
   const v: ViewName = VIEWS.some((x) => x.id === want) ? (want as ViewName) : "3d";
   viewer.setView(v);
@@ -88,7 +88,11 @@ async function openModel(f: string, hot: any) {
   file = f;
   code = defaults(model);
   kept = (await get(`params/${f}`))?.values ?? {};
-  values = { ...code, ...kept, ...(hot?.values ?? {}) };
+  // what the person had changed on this model last time (kept across model switches and reloads),
+  // unless the model file got a new revision since (then Claude has worked those values in)
+  const work = await get(`work/${f}`);
+  const mine = work && work.rev === (seenRevs[f] ?? 1) ? work.values ?? {} : {};
+  values = { ...code, ...kept, ...mine, ...(hot?.values ?? {}) };
   for (const kv of (q.get("p") ?? "").split(",").filter(Boolean)) { const [k, v] = kv.split(":"); values[k] = fit(model, k, +v); }
   for (const kv of (q.get("pose") ?? "").split(",").filter(Boolean)) { const [k, v] = kv.split(":"); values[k] = fit(model, k, +v); }
   log = (await get(`log/${f}`))?.entries ?? [];
@@ -126,8 +130,8 @@ function set(id: string, v: number, via: string, opt: { build?: "now" | "soon" |
   const to = fit(model, id, v);
   if (to === from) return;
   values[id] = to;
-  const last = log[log.length - 1];
-  if (last && last.id === id && last.via === via && Date.now() - last.at < 4000) { last.to = to; last.at = Date.now(); }
+  const last = log.slice(-4).reverse().find((e) => e.id === id);
+  if (last && last.via === via && Date.now() - last.at < 4000) { last.to = to; last.at = Date.now(); }
   else log.push({ at: Date.now(), id, from, to, via });
   if (log.length > 200) log = log.slice(-200);
   syncRow(id);
@@ -257,7 +261,7 @@ function layout() {
     const s = $<HTMLSelectElement>("#model");
     s.innerHTML = list.map((m) => `<option value="${esc(m.file)}">${esc(m.name)}</option>`).join("");
     s.value = file;
-    s.onchange = () => openModel(s.value, null);
+    s.onchange = () => { save(); openModel(s.value, null); };
   }).catch(() => {});
   setInterval(scaleBar, 250);
 }
@@ -375,6 +379,7 @@ function save() {
     changed, values, build: built ? { ms: built.ms, parts: built.parts.length, triangles: built.triangles, errors: built.errors } : null,
   }).catch(() => {});
   put(`log/${file}`, { at: Date.now(), entries: log }).catch(() => {});
+  put(`work/${file}`, { at: Date.now(), rev: seenRevs[file] ?? 1, values: Object.fromEntries(Object.keys(changed).map((k) => [k, values[k]])) }).catch(() => {});
 }
 
 async function keep() {

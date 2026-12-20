@@ -97,7 +97,7 @@ export function createViewer(host: HTMLElement, hooks: Hooks) {
   }
 
   function setPalette(pal: Record<string, Hsl>) {
-    const look: Record<string, [number, number]> = { paint: [0.15, 0.62], stripe: [0.15, 0.55], metal: [0.7, 0.42], dark: [0.3, 0.85], glass: [0.9, 0.08], glow: [0, 1], hot: [0.2, 0.8] };
+    const look: Record<string, [number, number]> = { paint: [0.15, 0.62], stripe: [0.15, 0.55], metal: [0.7, 0.42], dark: [0.3, 0.85], glass: [0.25, 0.2], glow: [0, 1], hot: [0.2, 0.8] };
     for (const [finish, c] of Object.entries(pal)) {
       const m = material(finish);
       m.color.setHSL(c.h, c.s, c.l);

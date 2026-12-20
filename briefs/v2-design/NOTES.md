@@ -341,3 +341,12 @@ dictated; a name the speech-to-text garbled is written here as meant.)
 - Stub wing on each side point, flaps on its tip (as in rev 2 of B).
 - Main drive: petals hinged on its edge fold into the bore (closed / half / open by mode).
 - The owner will play with the sliders next.
+
+### Draft C, revision 2 (owner's marks: draft-c-marks/)
+- Owner's slider values became the defaults (length 24.2, centre body 6.7, nose out 8.7, nose tip 2.55, side edge 1.7, ridge 0.55, keel 0.45, wing from the back 1.8); width then made slimmer, 15.4 → 13.6, as asked.
+- The centre body must not get narrower behind the cockpit; the whole shape more fluid: one smooth nose curve.
+- The window is not a rectangle: it follows the body's edges (its frame is the centre body's top face).
+- The rear details are spoilers: the ridge (top) and keel (bottom) run out past the back and curl away.
+- THE IRIS IS ROUND AND OPENS LIKE AN IRIS. Blades pinned on the rim, turning together (78°, worked out numerically so the closed blades cover the hole and the open ones clear 96 % of it; the drive's size is limited so the turning blades stay inside the body).
+- Thrusters and intakes must move when the body changes: their places are now fractions of the free space (centre ↔ side). The thruster triangles point outward, to fit the octagon's tapering ends.
+- The workbench must keep changes when switching models: now saved per model (db `work/<model>`), dropped only when Claude bumps that model's revision (having worked them in).
