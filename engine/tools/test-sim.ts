@@ -5,6 +5,7 @@ import { newWorld, type World } from "../src/sim/world.ts";
 import { Recorder, KEEP } from "../src/core/recorder.ts";
 import { BTN, type Packed } from "../src/core/input.ts";
 import { rng } from "../src/core/math.ts";
+import { sceneLength } from "../src/core/params.ts";
 
 let fails = 0;
 const ok = (c: boolean, m: string) => { if (!c) { fails++; console.log("FAIL", m); } };
@@ -54,7 +55,14 @@ rec.seek(rec.cursor - 300 < rec.oldest ? rec.oldest : rec.cursor - 300);
 rec.truncate();
 ok(rec.live, "take-over makes the cursor live");
 // a fresh warp out ends in training at its last tick
-const wo = worldAt("warpout", 420);
-ok(wo.scene === "training" && wo.sceneTick === 0, "warp out hands over to training at 420: " + wo.scene + " " + wo.sceneTick);
+const len = sceneLength("warpout");
+const wo = worldAt("warpout", len);
+ok(wo.scene === "training" && wo.sceneTick === 0, `warp out hands over to training at ${len}: ` + wo.scene + " " + wo.sceneTick);
+// the approach lands on the orbit: L falls to ~0 and stays there
+const tr = worldAt("warpout", len + 0);
+for (let i = 0; i < 240; i++) step(tr, [0, 0, 0, 0, 0]);
+ok(Math.abs(tr.ap.L) < 1e-3, "planet approach settles into orbit: L=" + tr.ap.L);
+const t0 = worldAt("warpout", 1);
+ok(t0.tear.r === 0, "no tear before the hold ends");
 console.log(`checked ${checked} seeks; ${fails ? fails + " FAILED" : "all passed"}`);
 process.exit(fails ? 1 : 0);

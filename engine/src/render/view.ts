@@ -7,7 +7,7 @@ import type { V3 } from "../core/math.ts";
 import { lerp, lerpAngle, clamp } from "../core/math.ts";
 import type { World, SceneId } from "../sim/world.ts";
 import { T } from "../sim/tuning.ts";
-import { titleView, warpOutView, warpInView, PLANET_FINAL } from "../systems/warp/timeline.ts";
+import { titleView, warpOutView, warpInView, physics, planetFrom } from "../systems/warp/timeline.ts";
 
 export interface View {
   scene: SceneId;
@@ -17,12 +17,12 @@ export interface View {
   cam: { pos: V3; target: V3; roll: number; fov: number };
   ship: { pos: V3; pitch: number; yaw: number; roll: number; glow: number };
   /** Window of real space in the void: everything within `theta` of `dir` is real. π = all real. */
-  cap: { dir: V3; theta: number; rim: number };
+  cap: { dir: V3; theta: number; rim: number; slit: number }; // slit 1 = a long jagged tear, 0 = round
   points: { front: number; behind: number }; // the two lights in the void
   voidLight: number; // 0 = sun lighting, 1 = the void's fluorescent light
   speed: number; // units/s for dust and streaks
   travel: number; // distance, drives dust positions
-  planet: { dir: V3; theta: number; spin: number };
+  planet: { dir: V3; theta: number; spin: number; axis: V3 }; // spin: radians round the orbit, about axis
   sky: { x: number; y: number; travel: number }; // parallax drivers
   title: number; // title text opacity
 }
@@ -32,11 +32,11 @@ export function base(): View {
     scene: "training", frame: 0, t: 0, phase: "",
     cam: { pos: [0, T.camHeight, T.camDistance], target: [0, 0, -40], roll: 0, fov: T.fovBase },
     ship: { pos: [0, 0, 0], pitch: 0, yaw: 0, roll: 0, glow: 1.6 },
-    cap: { dir: [0, 0, -1], theta: Math.PI, rim: 0 },
+    cap: { dir: [0, 0, -1], theta: Math.PI, rim: 0, slit: 0 },
     points: { front: 0, behind: 0 },
     voidLight: 0,
     speed: T.cruiseSpeed, travel: 0,
-    planet: { dir: PLANET_FINAL.dir, theta: PLANET_FINAL.theta, spin: 0 },
+    planet: planetFrom(0, 0),
     sky: { x: 0, y: 0, travel: 0 },
     title: 0,
   };
@@ -48,8 +48,8 @@ export function viewOf(w: World, alpha: number, warpVariant: string): View {
   let v: View;
   switch (w.scene) {
     case "title": v = titleView(base(), t); break;
-    case "warpout": v = warpOutView(base(), t, warpVariant, w.from.titleT); break;
-    case "warpin": v = warpInView(base(), t, w); break;
+    case "warpout": v = warpOutView(base(), t, warpVariant, w, alpha); break;
+    case "warpin": v = warpInView(base(), t, w, alpha); break;
     default: v = trainingView(base(), w, alpha);
   }
   v.scene = w.scene;
@@ -70,9 +70,7 @@ function trainingView(v: View, w: World, a: number): View {
   v.cam.pos = [lerp(c.px, c.x, a), lerp(c.py, c.y, a), lerp(c.pz, c.z, a)];
   v.cam.target = [x * 0.25, y * 0.25, -40];
   v.cam.fov = lerp(c.pfov, c.fov, a);
-  v.speed = w.speed;
-  v.travel = lerp(w.pdist, w.dist, a);
-  v.planet.spin = v.travel * 0.00004;
-  v.sky = { x: v.cam.pos[0], y: v.cam.pos[1] - T.camHeight, travel: v.travel };
+  v.sky = { x: v.cam.pos[0], y: v.cam.pos[1] - T.camHeight, travel: 0 };
+  physics(v, w, a);
   return v;
 }

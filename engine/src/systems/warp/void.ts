@@ -25,6 +25,7 @@ uniform vec3 uCapDir; uniform float uTheta; uniform float uRim;
 uniform float uFront; uniform float uBehind;
 uniform float uT; uniform float uPix; uniform float uTick;
 uniform float uRagged; // 0 = perfect circle, 1 = ragged, flimsy edge with short fingers
+uniform float uSlit; // 1 = a long, thin, jagged tear; 0 = round
 ${NOISE}
 float pointGlow(vec3 ray, vec3 dir, float b){
   float a = acos(clamp(dot(ray, dir), -1., 1.)) / uPix; // angle in pixels
@@ -44,6 +45,10 @@ void main(){
   float fing = pow(smoothstep(.55, .95, vnoise(vec3(c * 5.5, uT * 1.6 + 4.))), 2.);
   float shape = wob * .55 + fing * .45 - .05;
   float th = uTheta + uRagged * sin(clamp(uTheta, 0., 3.14159)) * shape;
+  // a tear is long and thin: stretch along a slanted axis, pinch across it, jag the lips
+  float across = abs(sin(phi - .5));
+  float jag = (vnoise(vec3(c * 14., 3.)) - .5) * .5;
+  th *= mix(1., (.18 + 1.9 * (1. - across) * (1. - across)) * (1. + jag), uSlit * uRagged);
   // inside the window: real space shows through
   float edge = uPix * 1.5;
   float inside = 1. - smoothstep(th - edge, th + edge, a);
@@ -83,6 +88,7 @@ export function createVoid(): Void {
     uPix: { value: 0.001 },
     uTick: { value: 0 },
     uRagged: { value: 1 },
+    uSlit: { value: 0 },
   };
   const mat = new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, uniforms: u,
@@ -107,6 +113,7 @@ export function createVoid(): Void {
       u.uPix.value = (cam.fov * Math.PI) / 180 / Math.max(1, heightPx);
       u.uTick.value = tick % 997;
       u.uRagged.value = active("border") === "circle" ? 0 : 1;
+      u.uSlit.value = v.cap.slit;
       // nothing to draw when all of space is real
       quad.visible = !(v.cap.theta >= Math.PI && v.cap.rim <= 0);
     },

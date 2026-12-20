@@ -5,6 +5,8 @@
 import { type Packed, NEUTRAL, BTN, has, mx, my, boost, brake } from "../core/input.ts";
 import { T, DT } from "./tuning.ts";
 import { type World, type SceneId, newShip, newCam, newWorld } from "./world.ts";
+import { sceneLength } from "../core/params.ts";
+import { approachStep, approachStart, approachSpeed, tearStep, noTear, PLANET_R, WARP_VIS, WARP_ACCEL_TAU } from "./warp.ts";
 
 const TAU = Math.PI * 2;
 
@@ -15,34 +17,54 @@ export function step(w: World, p: Packed) {
   s.px = s.x; s.py = s.y; s.proll = s.roll; s.ppitch = s.pitch;
   c.px = c.x; c.py = c.y; c.pz = c.z; c.pfov = c.fov;
   w.pdist = w.dist;
+  w.pspin = w.spin;
+  w.ap.pL = w.ap.L;
+  const sceneT = (w.sceneTick - 1) / 120; // time at the start of this tick
 
   switch (w.scene) {
     case "title":
       if (has(p, BTN.start)) enter(w, "warpout");
       break;
     case "warpout":
-      if (w.sceneTick >= T.warpOutTicks) enter(w, "training");
+      approachStep(w.ap, sceneT, DT);
+      tearStep(w.tear, sceneT, DT);
+      w.dist += (T.cruiseSpeed + approachSpeed(w.ap)) * DT;
+      if (w.sceneTick >= sceneLength("warpout")) enter(w, "training");
       break;
     case "training":
+      approachStep(w.ap, Infinity, DT); // still braking into orbit
+      w.dist += approachSpeed(w.ap) * DT;
       flight(w, p);
+      w.spin += w.speed * DT / PLANET_R;
       chaseCam(w);
       if (has(p, BTN.back)) enter(w, "warpin");
       break;
     case "warpin":
-      if (w.sceneTick >= T.warpInTicks) enter(w, "title");
+      // leaving orbit: speed grows exponentially; you fly on past the orbit point
+      w.speed = Math.min(WARP_VIS, w.speed * Math.exp(DT / WARP_ACCEL_TAU));
+      w.dist += w.speed * DT;
+      w.ap.L -= (w.speed - T.cruiseSpeed) / PLANET_R * DT;
+      if (w.sceneTick >= sceneLength("warpin")) enter(w, "title");
       break;
   }
 }
 
 export function enter(w: World, scene: SceneId) {
   const s = w.ship;
-  if (scene === "warpout") w.from.titleT = w.sceneTick / 120;
-  if (scene === "warpin") Object.assign(w.from, { x: s.x, y: s.y, roll: s.roll, pitch: s.pitch, speed: w.speed });
+  if (scene === "warpout") {
+    w.from.titleT = w.sceneTick / 120;
+    w.ap = approachStart();
+    w.tear = noTear();
+    w.speed = T.cruiseSpeed;
+  }
+  if (scene === "warpin") {
+    Object.assign(w.from, { x: s.x, y: s.y, roll: s.roll, pitch: s.pitch, speed: w.speed });
+    w.ap.v = 0; // whatever braking was left is done
+  }
   if (scene === "training") {
     w.ship = newShip();
     w.cam = newCam();
     w.speed = T.cruiseSpeed;
-    w.dist = w.pdist = 0;
   }
   w.scene = scene;
   w.sceneTick = 0;

@@ -42,6 +42,13 @@ compare versions, keep the better one. So the build is an engine with drop-in pa
 - Hot reload during development keeps working (the seed already has it).
 - A system that the owner later marks as right is reused by future runs, so keep each one
   liftable: its own folder, no reaching into other systems' internals.
+- **Simulate what can be simulated (settled):** motion that physics can produce is an equation
+  in the sim (an ODE stepped each tick), tuned by parameters; something unrealistic gets
+  unrealistic parameters, not a keyed curve. Only direction (camera, the warp's window) is keyed.
+- **Generate, don't ship assets (settled):** no photos, textures or big assets where it can be
+  avoided; everything comes from parameterised source and seeds.
+- **Sliders for the work at hand (settled):** the dev overlay shows sliders for the parameters
+  being tuned right now, not for everything.
 
 ## Session
 
@@ -72,7 +79,8 @@ compare versions, keep the better one. So the build is an engine with drop-in pa
   three-dimensional.
 - A visible **band of the galaxy** (denser stars, faint glow, a dark dust lane) and a few
   **distinct nebulae** you can pick out, not random noise. Reference: long-exposure photos of the
-  night sky.
+  night sky, overexposed: the galaxy one distinct band (a great circle, not an arch), placed
+  relative to the planet, red emission nebulae as features. Generated from a seed, no textures.
 - One good sky, reused by every space level and as the backdrop wherever the sky is visible.
 
 ## Levels (direction)

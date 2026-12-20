@@ -8,6 +8,8 @@ import { SUN_DIR } from "../sky/index.ts";
 import { NOISE } from "../sky/band.ts";
 
 const DIST = 1000;
+const BASE = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.35, 0.8, 0.1)); // which face of it you see
+const axis = new THREE.Vector3();
 
 const VERT = /* glsl */ `
 varying vec3 vN; varying vec3 vObj; varying vec3 vView;
@@ -83,8 +85,8 @@ export function createPlanet(): Planet {
       g.visible = th > 0.0005;
       g.position.set(v.planet.dir[0] * DIST, v.planet.dir[1] * DIST, v.planet.dir[2] * DIST);
       g.scale.setScalar(R);
-      // turning under you as you fly: about the axis across your path
-      g.rotation.set(0.35 + v.planet.spin, 0.8, 0.1);
+      // turning under you as you fly round the orbit: about the axis across your path
+      g.quaternion.setFromAxisAngle(axis.set(...v.planet.axis), v.planet.spin).multiply(BASE);
     },
   };
 }

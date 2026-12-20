@@ -33,8 +33,4 @@ export const T = {
   fovBase: 68,
   fovBoostKick: 12,
   fovResponse: 5.0,
-
-  // scene lengths, in ticks (the warp timelines in systems/warp use these)
-  warpOutTicks: 420, // 3.5 s
-  warpInTicks: 384, // 3.2 s
 };

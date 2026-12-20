@@ -2,6 +2,7 @@
 // jump to a frame, variant switches, screenshot. All of it also on keys.
 
 import * as variants from "./variants.ts";
+import * as params from "./params.ts";
 import type { SceneId } from "../sim/world.ts";
 
 export interface Ctl {
@@ -38,6 +39,40 @@ export function createDev(ctl: Ctl, open: boolean) {
     const t = e.target as HTMLInputElement;
     variants.set(t.name.slice(4), t.value);
     t.blur();
+  });
+
+  // ── sliders for what we are tuning now ──
+  const fmt = (v: number, step: number) => (step >= 1 ? String(Math.round(v)) : v.toFixed(Math.min(3, Math.max(0, -Math.floor(Math.log10(step))))));
+  function drawParams() {
+    $("dv-params").innerHTML = params.all().map((g) => `
+      <details class="pg" data-g="${g.id}" open>
+        <summary class="pg-h"><b>${g.label}</b><button data-pa="reset" title="Back to the defaults">Reset</button><button data-pa="copy" title="Copy these values to paste in the chat">Copy</button></summary>
+        ${g.params.map((p, i) => `
+          <label class="p" title="${p.note ?? ""}"><span>${p.label}</span><output id="po-${p.id}">${fmt(g.values[i], p.step)}${p.unit ? " " + p.unit : ""}</output>
+            <input type="range" data-p="${p.id}" min="${p.min}" max="${p.max}" step="${p.step}" value="${g.values[i]}"></label>`).join("")}
+      </details>`).join("");
+  }
+  drawParams();
+  $("dv-params").addEventListener("input", (e) => {
+    const t = e.target as HTMLInputElement;
+    if (!t.dataset.p) return;
+    params.set(t.dataset.p, +t.value);
+    const p = params.all().flatMap((g) => g.params).find((x) => x.id === t.dataset.p)!;
+    $("po-" + p.id).textContent = fmt(+t.value, p.step) + (p.unit ? " " + p.unit : "");
+  });
+  $("dv-params").addEventListener("change", (e) => (e.target as HTMLElement).blur());
+  $("dv-params").addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest("button[data-pa]") as HTMLButtonElement | null;
+    if (!b) return;
+    e.preventDefault(); // a button in a summary must not fold the group
+    const gid = (b.closest(".pg") as HTMLElement).dataset.g!;
+    if (b.dataset.pa === "reset") { params.reset(gid); drawParams(); }
+    else {
+      const g = params.all().find((x) => x.id === gid)!;
+      const text = `${g.label}: ` + g.params.map((p, i) => `${p.label} ${fmt(g.values[i], p.step)}${p.unit ? " " + p.unit : ""}`).join(", ");
+      navigator.clipboard?.writeText(text).then(() => say("values copied"), () => say("clipboard refused"));
+    }
+    b.blur();
   });
 
   const setOpen = (o: boolean) => {

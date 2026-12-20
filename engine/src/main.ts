@@ -8,6 +8,7 @@ import { boot, keepState, put, onClaude } from "./core/host.ts";
 import { initInput, sampleInput, held, active, NEUTRAL, type Packed } from "./core/input.ts";
 import { Recorder, type RecorderJSON } from "./core/recorder.ts";
 import * as variants from "./core/variants.ts";
+import * as params from "./core/params.ts";
 import { createDev, type Ctl } from "./core/dev.ts";
 import { takeShot } from "./core/shot.ts";
 import { DT } from "./sim/tuning.ts";
@@ -24,6 +25,7 @@ interface Saved {
   rec?: RecorderJSON<World>;
   clock?: { paused: boolean; scale: number };
   variants?: Record<string, string>;
+  params?: Record<string, number>;
   panel?: boolean;
 }
 
@@ -34,12 +36,17 @@ function parseGo(s: string): { scene: SceneId; frame: number } | null {
 }
 
 boot((data: Saved) => {
-  const params = new URLSearchParams(location.search);
-  const ui = params.get("ui") !== "0";
+  const qs = new URLSearchParams(location.search);
+  const ui = qs.get("ui") !== "0";
   initInput();
   variants.restore(data.variants);
+  params.restore(data.params);
+  for (const kv of (qs.get("p") ?? "").split(",").filter(Boolean)) {
+    const [k, v] = kv.split(":");
+    params.set(k, +v);
+  }
   for (const sys of ["sky", "warp", "border", "ship"]) {
-    const v = params.get(sys);
+    const v = qs.get(sys);
     if (v) variants.set(sys, v);
   }
 
@@ -49,7 +56,7 @@ boot((data: Saved) => {
   const clock = { paused: !!data.clock?.paused, scale: data.clock?.scale ?? 1 };
 
   const renderer = createRenderer(document.getElementById("app")!);
-  const W = +(params.get("w") ?? 0), H = +(params.get("h") ?? 0);
+  const W = +(qs.get("w") ?? 0), H = +(qs.get("h") ?? 0);
   if (W && H) renderer.resize(W, H);
 
   let view: View = viewOf(world, 1, variants.active("warp"));
@@ -88,7 +95,7 @@ boot((data: Saved) => {
     changeTimer = window.setTimeout(() => {
       const doc = {
         scene: world.scene, frame: world.sceneTick, phase: view.phase, tick: world.tick,
-        paused: clock.paused, scale: clock.scale, variants: variants.summary(), ref: ref(), at: Date.now(),
+        paused: clock.paused, scale: clock.scale, variants: variants.summary(), params: params.summary(), ref: ref(), at: Date.now(),
       };
       put("state/current", doc).catch(() => {});
       try {
@@ -98,6 +105,7 @@ boot((data: Saved) => {
     }, 400);
   }
   variants.onChange(changed);
+  params.onChange(changed);
 
   const ctl: Ctl = {
     scenes: SCENES,
@@ -130,11 +138,11 @@ boot((data: Saved) => {
   document.body.classList.toggle("noui", !ui);
 
   // a link to a frame: ?scene=warpout&frame=17 locally, #warpout-17 on claude.ai
-  const qs = params.get("scene");
-  const go = qs ? parseGo(`${qs}-${params.get("frame") ?? 0}`) : fresh ? parseGo(location.hash) : null;
+  const qScene = qs.get("scene");
+  const go = qScene ? parseGo(`${qScene}-${qs.get("frame") ?? 0}`) : fresh ? parseGo(location.hash) : null;
   if (go) goto(go.scene, go.frame);
 
-  keepState(() => ({ world, rec: rec.toJSON(), clock, variants: variants.summary(), panel: dev?.open }));
+  keepState(() => ({ world, rec: rec.toJSON(), clock, variants: variants.summary(), params: params.summary(), panel: dev?.open }));
 
   // ── loop ──
   const titleEl = document.getElementById("title")!;

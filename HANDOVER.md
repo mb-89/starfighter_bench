@@ -61,6 +61,16 @@ part of the scene comes later, slower; the warp border is ragged and writhes wit
 a perfect circle only when fully closed or open (variant "Warp border": ragged / circle). The
 owner wants to step through the animation and then talk details.
 
+**Round 2 (2026-12-20), done:** owner rules now in `NOTES.md` and `DESIGN.md`: simulate what can
+be simulated (ODEs with parameters), generate instead of shipping assets, sliders for what is
+being tuned. The planet approach is an ODE in the sim (`src/sim/warp.ts`: dv/dt = -v/τ,
+dL/dt = -v, low-orbit point below-right). The warp-out opening is a simulated tear: a spring rip
+that pulls back, then a runaway full tear, drawn as a jagged slit while small. Panel sliders:
+"Warp timing", "Planet approach", "Sky" (Copy button puts the values in the clipboard for the
+chat). New default sky "Photo" (`src/systems/sky/photo.ts`): one distinct band from the planet's
+horizon, dark rifts, seeded red nebulae, overexposure curve. `WORLD_V` is 2 (old saved worlds
+reset to the title).
+
 **How to work with the owner:** they say "warpout 240: ..." or paste a shot. Read
 `state/current` (`db_get`) to see where they are and `shots` (`db_list`, then `read_asset`) for
 saved shots. Render the same frame headless: `npm run build && npm run frame -- warpout 240`

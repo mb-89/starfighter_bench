@@ -3,8 +3,9 @@
 // (an old saved world is then dropped instead of misread).
 
 import { T } from "./tuning.ts";
+import { type Approach, settled, type Tear, noTear } from "./warp.ts";
 
-export const WORLD_V = 1;
+export const WORLD_V = 2;
 
 export type SceneId = "title" | "warpout" | "training" | "warpin";
 export const SCENES: SceneId[] = ["title", "warpout", "training", "warpin"];
@@ -25,8 +26,12 @@ export interface World {
   scene: SceneId;
   sceneTick: number; // ticks since this scene began: the "frame" you talk about
   speed: number;
-  dist: number; // distance flown in training
+  dist: number; // distance flown (drives dust and parallax)
   pdist: number;
+  spin: number; // how far round the orbit you have flown (radians of planet)
+  pspin: number;
+  tear: Tear; // the window you drop out of the warp through
+  ap: Approach; // the planet approach: distance to the orbit and speed, in planet radii
   ship: Ship;
   cam: Cam;
   /** Pose handed from one scene to the next (warp in starts where you were). */
@@ -45,7 +50,7 @@ export function newCam(): Cam {
 export function newWorld(scene: SceneId = "title", tick = 0): World {
   return {
     v: WORLD_V, tick, scene, sceneTick: 0,
-    speed: T.cruiseSpeed, dist: 0, pdist: 0,
+    speed: T.cruiseSpeed, dist: 0, pdist: 0, spin: 0, pspin: 0, tear: noTear(), ap: settled(),
     ship: newShip(), cam: newCam(),
     from: { x: 0, y: 0, roll: 0, pitch: 0, speed: T.cruiseSpeed, titleT: 0 },
   };

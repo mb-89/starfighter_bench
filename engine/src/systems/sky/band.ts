@@ -88,7 +88,7 @@ void main(){
   gl_FragColor = vec4(vec3(.86, .9, 1.) * vB * smoothstep(.5, 0., r), 1.);
 }`;
 
-function layer(n: number, size: number, seed: number, px: number) {
+export function makeLayer(n: number, size: number, seed: number, px: number) {
   const r = rng(seed);
   const pos = new Float32Array(n * 3), b = new Float32Array(n);
   for (let i = 0; i < n; i++) {
@@ -122,8 +122,8 @@ export function createBandSky(): SkyImpl {
   dome.renderOrder = 0;
   dome.frustumCulled = false;
   // two drifting layers: far (slow) and near (a little faster)
-  const far = layer(1400, 3000, 11, 1.3);
-  const near = layer(700, 1600, 12, 1.7);
+  const far = makeLayer(1400, 3000, 11, 1.3);
+  const near = makeLayer(700, 1600, 12, 1.7);
   g.add(dome, far, near);
   const layers: [THREE.Points, number][] = [[far, 0.05], [near, 0.18]];
   return {

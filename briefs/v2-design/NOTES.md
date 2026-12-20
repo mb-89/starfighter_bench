@@ -34,6 +34,14 @@ Collected from the owner's brain dump on 2026-12-20, sorted into categories, not
 ## 4. The sky (build once, use everywhere)
 
 - The player sees it all the time, so make it good once and reuse it.
+- (2026-12-20, engine round 2) **Look of an overexposed long-exposure photo:** the galaxy as one
+  big, distinct structure, placed relative to the planet (its core rising near the planet's
+  horizon); a violet sky packed with stars; warm core, dark rifts. **One band, not arched:** the
+  arch in such photos is the panorama lens; in 3D the band is a great circle. The first engine
+  sky's band was not distinct enough. Some nebulae should be **distinct features**: red emission
+  rings, arcs and knots along the band (owner's reference: wide-field photos of the Milky Way
+  and the Orion region, with Barnard's-loop-like arcs and round red glows). Generated, not
+  photos (see "Generate, don't ship assets").
 - Stars: different sizes and a little twinkle are fine, but it feels static. Add a very slight
   parallax so the stars read as three-dimensional; only a little.
 - Nebulae: not random noise. A visible band of the galaxy (higher star density), plus a few
@@ -51,6 +59,24 @@ Collected from the owner's brain dump on 2026-12-20, sorted into categories, not
 - **Few buttons, deep switching:** easy to start, the switching takes time to learn, and getting
   better at it must pay. Each system gets a situation that forces its use, so players learn it
   (rule 1), and then incentives to master it.
+
+### Simulate what can be simulated (2026-12-20)
+
+- An animation that can be simulated should be simulated: equations (ODEs) in the sim, tuned
+  by their parameters. Want something unrealistic? Put unrealistic parameters into the
+  equation. Only what is not physics (camera direction, the warp's window) is keyed.
+- Example: the drop out of warp. Not an animation of the planet. You fly straight at a low
+  orbit at enormous speed and brake exponentially close to it; how the planet looks follows.
+
+### Generate, don't ship assets (2026-12-20)
+
+- No photos, textures or big assets where it can reasonably be avoided. Generate from
+  parameterised source files and seeds, and play with the seeds and parameters.
+
+### Sliders for what we are tuning (2026-12-20)
+
+- The workbench shows sliders for the parameters of whatever is being worked on right now
+  (not a million parameters), so the owner can play with them without asking.
 
 ## 6. UI: the power triangle is the reticle
 
@@ -186,6 +212,12 @@ Open questions on the UI:
   shooting. Between levels the player is usually in warp; later, any talk (calls, story) happens
   there.
 - Details later.
+- (2026-12-20, engine round 2) The time looking at the point before the drop was a third too
+  long. The opening should take longer, like being devoured. And it need not be uniform in
+  time: **a tear in real space**: a small rip first, it pulls back a little, then it rips open
+  completely. Its border is imperfect: flimsy, with short fingers that wrap around you; a
+  perfect circle only when fully closed or fully open. The planet must not slide sideways
+  after the drop: you fly straight at it (now simulated, see the rules above).
 
 ## 9. Title screen and start
 
