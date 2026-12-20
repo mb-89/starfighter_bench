@@ -9,6 +9,7 @@ import * as THREE from "three";
 import type { View } from "./view.ts";
 import * as variants from "../core/variants.ts";
 import { createSky, type SkyImpl } from "../systems/sky/index.ts";
+import { createSun } from "../systems/sky/sun.ts";
 import { createPlanet } from "../systems/planet/index.ts";
 import { setAspect } from "../sim/camera.ts";
 import { createDust } from "../systems/dust/index.ts";
@@ -36,8 +37,9 @@ export function createRenderer(parent: HTMLElement): Renderer {
 
   const skyScene = new THREE.Scene();
   let sky: SkyImpl = createSky(variants.active("sky"));
-  skyScene.add(sky.object);
+  skyScene.add(sky.object, createSun());
   variants.onChange((system, id) => {
+    if (system === "planet") { planet.dispose?.(); planet = createPlanet(id); return; }
     if (system !== "sky") return;
     skyScene.remove(sky.object);
     sky.dispose();
@@ -45,7 +47,7 @@ export function createRenderer(parent: HTMLElement): Renderer {
     skyScene.add(sky.object);
   });
 
-  const planet = createPlanet();
+  let planet = createPlanet();
   const dustScene = new THREE.Scene();
   const dust = createDust();
   dustScene.add(dust.object);

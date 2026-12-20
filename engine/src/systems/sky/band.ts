@@ -72,9 +72,7 @@ void main(){
   // far stars: sparse bright, dense faint, denser inside the band
   col += stars(d, 170., .16 + band*.2, 14.) * 1.3;
   col += stars(d, 420., .3 + band*.4, 18.) * .55;
-  // the sun
-  float s = max(dot(d, uSun), 0.);
-  col += vec3(1., .93, .82) * (smoothstep(.99985, .99994, s)*8. + pow(s, 600.)*.8 + pow(s, 40.)*.05);
+  // (the sun itself is drawn by sun.ts, over every sky)
   gl_FragColor = vec4(col, 1.);
 }`;
 
