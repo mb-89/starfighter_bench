@@ -25,5 +25,10 @@ That measures something series 1 could not: how much direction an agent needs to
 system right, and what it costs. Whole-game runs from the seed stay comparable only with each
 other.
 
+**Owner's rule for the next briefs (2026-12-20):** the brief is the baseline plus "make a cool
+game, go from there". It does not list design that the engine does not have yet. Series 3's
+brief (`v3-level`) predates this rule and asks for unbuilt systems (power triangle, energy
+rules, boss); its first run (3.1) goes on unchanged, and the next brief follows the rule.
+
 To start a run of a series: [`v2-design/PROMPT.md`](v2-design/PROMPT.md) is the message to send
 to a new session, filled in for model, effort and budget.

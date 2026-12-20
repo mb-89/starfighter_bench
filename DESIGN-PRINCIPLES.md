@@ -178,5 +178,10 @@ owner. Collected 2026-12-20.
   (`bench/count-cost.mjs`). Compare entries within a series only: added design input makes
   runs no longer comparable with earlier ones, and that is fine, because it shows how much
   direction agents need.
+- **A benchmark brief gives the baseline, not a wish list.** The agent gets what is built
+  (the starting branch) and "make a cool game, go from there", nothing more. Design that is not
+  implemented yet stays out of the brief: the run shows what the built systems are worth, not
+  how well an agent follows a spec. (Run 3.1, started 2026-12-20, still got the older, fuller
+  level brief; it runs to the end as it is.)
 - **Branches:** `main` holds the benchmark. Engine work stays on the development branch until the
   owner says otherwise.
