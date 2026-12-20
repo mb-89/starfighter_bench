@@ -20,6 +20,8 @@ P.group("warp", "Warp timing", [
   { id: "warp.gap", label: "First rip → full opening", min: 0.1, max: 2, step: 0.05, def: 0.6, unit: "s" },
   { id: "warp.open", label: "Opens fully, wraps round you", min: 0.2, max: 2.5, step: 0.05, def: 1.1, unit: "s" },
   { id: "warp.vary", label: "Variation per warp", min: 0, max: 0.5, step: 0.05, def: 0.15 },
+  { id: "warp.switch", label: "Switchover: guns and flaps in / out", min: 0.3, max: 4, step: 0.05, def: 1.5, unit: "s" },
+  { id: "warp.slow", label: "After the drop: slow down first for", min: 0, max: 2, step: 0.05, def: 0.4, unit: "s" },
 ]);
 P.group("planet", "Planet approach", [
   { id: "planet.drop", label: "Distance at the drop", min: 2, max: 200, step: 1, def: 15, unit: "radii" },
@@ -88,16 +90,26 @@ export function tearStep(tr: Tear, t: number, dt: number, start: number) {
   tr.r = Math.min(Math.PI, tr.r * Math.exp(tr.g * dt));
 }
 
-/** Warp in, in seconds: the same opening, the void's this time. */
+/** The ship's switchover (0 = battle … 1 = warp), one tick: before a warp it folds up while still
+ *  in real space; after the drop it first slows down, then unfolds. */
+export function foldStep(w: { fold: number; pfold: number; scene: string }, sceneT: number, seed: number) {
+  w.pfold = w.fold;
+  const target = w.scene === "training" ? 0 : w.scene === "warpout" && sceneT >= outTimes(seed).drop + P.get("warp.slow") ? 0 : 1;
+  const d = 1 / (120 * P.get("warp.switch"));
+  w.fold = target > w.fold ? Math.min(target, w.fold + d) : Math.max(target, w.fold - d);
+}
+
+/** Warp in, in seconds: the ship folds up first ("fold"), then the same opening, the void's this time. */
 export function inTimes(seed = 0) {
-  const c0 = 0.7;
+  const go = P.get("warp.switch"); // folded up: now it accelerates
+  const c0 = go + 0.7;
   const { ripAt, full } = openTimes(c0, seed);
   // the camera keeps behind the ship until the void is all round you, then turns ("swing")
   const turn0 = full, turn1 = full + 0.75;
   const end = Math.max(full + 0.3, turn1 + 0.6);
   return {
-    phases: { accel: [0, ripAt], rip: [c0, ripAt], open: [ripAt, full], turn: [turn0, turn1], settle: [turn1, end] } as Record<string, [number, number]>,
-    c0, ripAt, full, turn0, turn1, end,
+    phases: { fold: [0, go], accel: [go, ripAt], rip: [c0, ripAt], open: [ripAt, full], turn: [turn0, turn1], settle: [turn1, end] } as Record<string, [number, number]>,
+    go, c0, ripAt, full, turn0, turn1, end,
   };
 }
 

@@ -26,6 +26,14 @@ register("ship", "Ship", [
   { id: "seed", label: "Seed", note: "the seed's cone-and-wings ship" },
 ]);
 
+// Until the energy system exists, the drives' share of the energy is a slider. Below 1/3 the
+// small thrusters go out pair by pair; above it the iris opens with it (all the way at full).
+params.group("drives", "Drives", [
+  { id: "drive.energy", label: "Energy in the drives (until the energy system)", min: 0, max: 1, step: 0.01, def: 0.6 },
+]);
+/** How far the iris is open in battle, for this much energy in the drives. */
+export const irisFor = (e: number) => Math.min(1, Math.max(0, (e - 1 / 3) / (2 / 3)));
+
 /** Draft A's length on screen, in world units (the seed ship is about 4.2). */
 const FLIGHT_LEN = 5.2;
 
@@ -131,9 +139,10 @@ export function createShip(renderer?: THREE.WebGLRenderer): Ship {
       if (useW && latest) {
         w.position.set(...v.ship.pos);
         w.rotation.set(-v.ship.pitch, v.ship.yaw, v.ship.roll);
-        // battle when cruising, high speed when boosting, warp in the void
-        const speed = Math.min(1, Math.max(0, (v.ship.glow - 1.6) / 2.4));
-        latest.place(Math.max(speed, v.warp), v.warp);
+        // battle in real space, warp round a warp (sim/warp.ts times the switchover); boosting only
+        // lights the afterburners; the energy in the drives opens the iris and keeps the thrusters lit
+        const energy = params.get("drive.energy");
+        latest.place({ warp: v.warp, iris: irisFor(energy), t: v.t, throttle: v.throttle, burn: v.burn, energy, wake: v.wake });
         wearU.uWear.value = params.get("a.wear");
         wearU.uDirt.value = params.get("a.dirt");
         wearU.uPanel.value = params.get("a.panel");

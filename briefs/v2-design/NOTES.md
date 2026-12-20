@@ -373,3 +373,26 @@ dictated; a name the speech-to-text garbled is written here as meant.)
 - `node tools/export.mjs draftc --game` (in cad-workbench/) writes engine/public/ships/ship.mesh.json and ships/index.json. The game checks index.json every 4 s and swaps the ship in while flying (variant "Latest from the workbench", the default; Draft A stays as a variant).
 - In the game: battle when cruising, high speed when boosting, warp in the void; the mode steps play in their order along the way (guns in before the wings fold, out after). Same metres-to-screen scale as Draft A (46 m → 5.2 units). Drawn with the forge's worn-paint shader; radiators and ready lights glow through their own glow level.
 - LATER (owner): 1.3 MB is a lot for a ship. Store it smaller: quantised positions (16-bit), no normals (flat shading computes them), per-part finish runs instead of per-vertex data, gzip/binary. Shapes themselves would need the 23 MB CAD kernel in the game, so no. Not now.
+
+## Drives, flames and the warp switchover (owner, 2026-12-20)
+
+- **Title camera:** a "Distance" slider (Title camera group) moves the camera along its line of sight. It defaults to 0.8, i.e. 20 % closer.
+- **Configuration changes only for the warp, never for boost.**
+  - Into warp: the ship folds up first, while still in real space with the camera behind it. Order: barrels in, receivers in, doors shut, flaps up, iris open. Only then does it accelerate into the tear.
+  - Out of warp: it brakes ("Warp timing → After the drop: slow down first for", 0.4 s), then unfolds in the reverse order.
+  - The switchover takes "Warp timing → Switchover" (1.5 s; the owner said up to 2 s is fine). The steps overlap by 30 % so it flows.
+  - The switchover is simulated as `world.fold`.
+- **Boost = afterburners only:** much longer flames, a white-hot core, shock diamonds, a bigger glow round the nozzles.
+- **Flames:**
+  - colours: blue main drive, yellow small thrusters;
+  - the main drive's flame is as wide as the iris is open;
+  - the nozzles are listed in the model file (`exhausts`). Their flames are drawn by engine/src/systems/ship/flames.ts; the workbench has a copy of that file.
+- **Trails** (references: exhaust-reference-boost.png, exhaust-reference-trail.png):
+  - long soft ribbons behind each nozzle that run off the screen past the camera;
+  - each leaves along the ship's axis and bends into the path the ship flew, so sideways moves slant it;
+  - boosting makes them much longer.
+- **Energy (until the energy system exists): slider "Drives → Energy in the drives".**
+  - Below 1/3 the small thrusters go out pair by pair: the outer pair first, then the lower, then the upper. A dying one sputters.
+  - Above 1/3 the iris opens with energy, fully at 1.
+  - In the workbench, poses "Drives: energy" and "Drives: afterburner" show the same thing.
+- **LATER:** lightning when boosting (seen in the reference; the owner is not sure they want it).

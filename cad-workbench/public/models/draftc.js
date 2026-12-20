@@ -34,7 +34,7 @@ const DEG = Math.PI / 180;
 export const model = {
   name: "Starfighter: Draft C (owner's sketch)",
   units: "m",
-  note: "Revision 4: sliding bay doors, radiators that glow with heat (Heat slider, Overdrive), six rockets on top with ready lights (Launch, Rockets ready), six drones underneath (Drones out). Revision 3: four guns in the corner bays (Battle: doors, then receivers on gimbals, then barrels; Barrel change). Revision 2: smooth nose that keeps its width, window following the body's edges, spoilers at the back, a real iris, slimmer body; thrusters and intakes move with the body. Mode buttons: battle, high speed, warp.",
+  note: "Revision 5: the drives' flames (blue main drive, yellow thrusters; Drives: energy, afterburner), and the warp switchover in order: guns in, doors shut, flaps up, iris open. Boosting no longer changes the shape. Revision 4: sliding bay doors, radiators that glow with heat (Heat slider, Overdrive), six rockets on top with ready lights (Launch, Rockets ready), six drones underneath (Drones out). Revision 3: four guns in the corner bays (Battle: doors, then receivers on gimbals, then barrels; Barrel change). Revision 2: smooth nose that keeps its width, window following the body's edges, spoilers at the back, a real iris, slimmer body; thrusters and intakes move with the body. Mode buttons: battle, overdrive, warp, barrel change.",
   params: [
     // body (owner's values, then a bit slimmer)
     { id: "len", label: "Length", group: "Body", min: 16, max: 50, step: 0.1, def: 24.2, unit: "m" },
@@ -111,13 +111,16 @@ export const model = {
     { id: "ready", label: "Rockets ready (0 … 6)", def: 1 },
     { id: "launch", label: "Rockets: pop up, turn, go", def: 0 },
     { id: "drones", label: "Drones: docked ↔ out", def: 0 },
+    { id: "energy", label: "Drives: energy (below 1/3 the small thrusters go out; the game opens the iris with it)", def: 0.6 },
+    { id: "boost", label: "Drives: afterburner (boost)", def: 0 },
   ],
   /** The game's modes. `steps` play one after another. */
   modes: [
     { id: "battle", label: "Battle", steps: [{ wings: 0, iris: 0, doors: 1 }, { guns: 1 }, { barrel: 1 }] },
     { id: "overdrive", label: "Overdrive", steps: [{ wings: 0, iris: 0, doors: 1 }, { guns: 1 }, { barrel: 1 }, { heat: 1 }] },
-    { id: "speed", label: "High speed", steps: [{ barrel: 0, aimX: 0.5, aimY: 0.5, heat: 0 }, { guns: 0 }, { doors: 0, wings: 1, iris: 0.5 }] },
-    { id: "warp", label: "Warp", steps: [{ barrel: 0, aimX: 0.5, aimY: 0.5, heat: 0 }, { guns: 0 }, { doors: 0, wings: 1, iris: 1 }] },
+    // the drives' configuration changes only for the warp: guns in, doors shut, flaps up, iris open, one
+    // after another (the game plays them backward after the drop). Boosting only lights the afterburners.
+    { id: "warp", label: "Warp", steps: [{ barrel: 0, aimX: 0.5, aimY: 0.5, heat: 0 }, { guns: 0 }, { doors: 0 }, { wings: 1 }, { iris: 1 }] },
     { id: "swap", label: "Barrel change", steps: [{ barrel: 0 }, { barrel: 1 }] },
   ],
 
@@ -554,6 +557,11 @@ export const model = {
       id: "profile", label: "Profile (top line)", view: "side", at: -w - 2, closed: false, pts: profPts,
       handles: [{ i: 0, v: { id: "noseY", k: 1 } }, { i: fusZ.indexOf(zc0), u: { id: "canZ", k: 1 }, v: { id: "humpH", k: 1 } }],
     });
-    return { parts, sketches };
+    // ── the drives' flames (drawn by the game and the workbench, not modelled): where each nozzle is,
+    // which way it blows, how wide. The main drive's width follows the iris; small thrusters go out
+    // by rank when the drives are short of energy (rank 2 first).
+    const exhausts = [{ id: "main", kind: "main", at: [0, 0, zf - 0.55], dir: [0, 0, 1], r: R0 * 0.96, open: "iris" }];
+    smallSpots().forEach(([x, y], i) => exhausts.push({ id: `small.${i}`, kind: "small", at: [x, y, zf - 0.4], dir: [0, 0, 1], r: p.smallR, rank: i % 3 === 2 ? 2 : y > 0 ? 0 : 1 }));
+    return { parts, sketches, exhausts };
   },
 };

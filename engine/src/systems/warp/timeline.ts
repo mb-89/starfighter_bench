@@ -38,9 +38,14 @@ P.group("title", "Title camera", [
   { id: "title.ax", label: "Aim sideways", min: -6, max: 6, step: 0.05, def: -1.05 },
   { id: "title.ay", label: "Aim up / down", min: -4, max: 4, step: 0.05, def: 0.7 },
   { id: "title.roll", label: "Tilt (Dutch angle)", min: -0.6, max: 0.6, step: 0.01, def: -0.02 },
+  { id: "title.dist", label: "Distance (1 = as placed above, 0.8 = 20 % closer)", min: 0.3, max: 2, step: 0.01, def: 0.8 },
 ]);
-const titleCam = (): V3 => [P.get("title.x"), P.get("title.y"), P.get("title.z")];
 const titleTarget = (): V3 => [P.get("title.ax"), P.get("title.ay"), 0];
+/** The title camera, moved along its line of sight: "Distance" scales how far it is from where it looks. */
+const titleCam = (): V3 => {
+  const tg = titleTarget(), k = P.get("title.dist");
+  return [tg[0] + (P.get("title.x") - tg[0]) * k, tg[1] + (P.get("title.y") - tg[1]) * k, tg[2] + (P.get("title.z") - tg[2]) * k];
+};
 /** Seconds the camera takes to swing behind the ship once real space is there ("swing"). */
 const SWING = 0.75;
 
@@ -95,6 +100,8 @@ export function titleView(v: View, t: number): View {
   v.speed = 0;
   v.title = 1;
   v.warp = 1;
+  v.throttle = 0.45; // idling in the void
+  v.burn = 0;
   return v;
 }
 
@@ -108,7 +115,9 @@ export function warpOutView(v: View, t: number, variant: string, w: World, a: nu
   v.ship = { pos: [0, b.y * calm, 0], pitch: b.pitch * calm, yaw: 0, roll: b.roll * calm, glow: 0 };
   v.ship.glow = lerp(1.2, 4, smooth(t / 0.5)) - 2.3 * smooth(invLerp(drop - 0.05, drop + 0.9, t)) + 0.9 * bump(t, O.openAt - 0.05, drop + 0.05);
   v.title = 1 - smooth(t / 0.25);
-  v.warp = 1 - smooth(invLerp(drop, drop + 0.9, t)); // out of the void at the drop
+  v.warp = lerp(w.pfold, w.fold, a); // unfolds after the drop, once slowed down (sim/warp.ts)
+  v.burn = smooth(t / 0.3) * (1 - smooth(invLerp(drop - 0.1, drop + 0.25, t))); // pushing into the tear
+  v.throttle = lerp(0.45, 1, smooth(t / 0.3)) - 0.2 * smooth(invLerp(drop, drop + 0.4, t));
 
   const tc = titleCam();
   // ── camera: the title's view while the tear opens; behind the ship in real space ──
@@ -157,7 +166,10 @@ export function warpInView(v: View, t: number, variant: string, w: World, a: num
   // the camera cut or swing to the title's view. In the void there is nothing to see
   // a move by, so the ship is put back at the centre at that moment, unseen.
   const inside = t >= I.full;
-  v.warp = smooth(invLerp(I.full - 0.3, I.full + 0.3, t)); // into the void
+  v.warp = lerp(w.pfold, w.fold, a); // folds up first, while still in real space (sim/warp.ts)
+  const go = invLerp(I.go, I.full, t); // folded: now it pushes into the warp
+  v.burn = smooth(invLerp(I.go, I.go + 0.4, t)) * (1 - smooth(invLerp(I.full, I.turn1, t)));
+  v.throttle = lerp(0.8, 1, smooth(go)) - 0.55 * smooth(invLerp(I.full, I.end, t));
   const settle = smoother(invLerp(I.turn1, I.end, t));
   const b = bob(t - I.end); // lands on the title's drift at the end
   const level = smoother(invLerp(0, 0.7, t)); // the bank and pitch from flying level out
@@ -169,7 +181,7 @@ export function warpInView(v: View, t: number, variant: string, w: World, a: num
     pitch: lerp(f.pitch, 0, level) + b.pitch * settle,
     yaw: 0,
     roll: lerp(f.roll, 0, level) + b.roll * settle,
-    glow: lerp(1.6, 4.2, easeIn(invLerp(0, I.full, t), 2)) - 3 * smooth(invLerp(I.full, I.turn1 + 0.5, t)),
+    glow: lerp(1.6, 4.2, easeIn(go, 2)) - 3 * smooth(invLerp(I.full, I.turn1 + 0.5, t)),
   };
 
   // the camera keeps its place relative to the ship, exactly as it was when you jumped
@@ -179,7 +191,7 @@ export function warpInView(v: View, t: number, variant: string, w: World, a: num
   let pos: V3 = [sx + off[0], sy + off[1], off[2]];
   let target: V3 = [sx + tOff[0], sy + tOff[1], tOff[2]];
   let roll = lerp(0, 0.16, smooth(invLerp(I.c0 + 0.1, I.full, t)));
-  let fov = lerp(f.fov, 100, easeIn(invLerp(0, I.full, t), 2.2));
+  let fov = lerp(f.fov, 100, easeIn(go, 2.2));
   if (inside) {
     const tc = titleCam();
     const s = variant === "cut" ? 1 : smoother(invLerp(I.turn0, I.turn1, t));

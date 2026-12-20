@@ -6,7 +6,7 @@ import { T } from "./tuning.ts";
 import { chaseRest } from "./camera.ts";
 import { type Approach, settled, type Tear, noTear } from "./warp.ts";
 
-export const WORLD_V = 5;
+export const WORLD_V = 6;
 
 export type SceneId = "title" | "warpout" | "training" | "warpin";
 export const SCENES: SceneId[] = ["title", "warpout", "training", "warpin"];
@@ -33,6 +33,9 @@ export interface World {
   pspin: number;
   tear: Tear; // the window you drop out of the warp through
   ap: Approach; // the planet approach: distance to the orbit and speed, in planet radii
+  /** The ship's configuration: 0 = battle (guns out, flaps out), 1 = warp (all in, iris open). */
+  fold: number;
+  pfold: number;
   ship: Ship;
   cam: Cam;
   /** Pose handed from one scene to the next (warp in starts where you were). */
@@ -56,7 +59,7 @@ export function newCam(): Cam {
 export function newWorld(scene: SceneId = "title", tick = 0): World {
   return {
     v: WORLD_V, tick, scene, sceneTick: 0,
-    speed: T.cruiseSpeed, dist: 0, pdist: 0, spin: 0, pspin: 0, tear: noTear(), ap: settled(),
+    speed: T.cruiseSpeed, dist: 0, pdist: 0, spin: 0, pspin: 0, tear: noTear(), ap: settled(), fold: 1, pfold: 1,
     ship: newShip(), cam: newCam(),
     from: { x: 0, y: 0, vx: 0, vy: 0, roll: 0, pitch: 0, speed: T.cruiseSpeed, titleT: 0, cx: 0, cy: 0, cz: 0, fov: T.fovBase },
   };

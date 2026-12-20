@@ -74,7 +74,7 @@ export function build(R, model, p, opt = {}) {
     }
   }
   return {
-    parts, sketches: out.sketches ?? [], errors, triangles, reused,
+    parts, sketches: out.sketches ?? [], exhausts: out.exhausts ?? [], errors, triangles, reused,
     ms: Math.round(now() - t0), msModel: Math.round(tBuild - t0), msMesh: Math.round(now() - tBuild),
   };
 }
@@ -173,6 +173,7 @@ export function exportJSON(model, file, built, values) {
     params: Object.fromEntries(model.params.map((p) => [p.id, values[p.id]])),
     poses: (model.poses ?? []).map((p) => ({ id: p.id, label: p.label, def: p.def, value: values[p.id] })),
     modes: model.modes ?? [],
+    exhausts: built.exhausts ?? [], // nozzles: { id, kind, at, dir, r, open?, rank? } (model units)
     palette: model.palette ? model.palette(values) : null, // finish → { h, s, l } (0…1)
     parts: built.parts.map((p) => ({
       id: p.id, label: p.label, parent: p.parent ?? null, finish: p.finish ?? "paint", color: p.color ?? null,

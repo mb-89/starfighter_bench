@@ -2,6 +2,7 @@
 //
 //   node tools/frame.mjs warpout 0 60 120 240 [--sky=seed] [--warp=cut] [--out=dir] [--size=1280x720]
 //   node tools/frame.mjs title 0 training 300 warpin 100     (scene names switch the scene)
+//   node tools/frame.mjs training 300 --eval="__engine.world.speed=1e9"   (poke the world first)
 //
 // Builds nothing: run `npm run build` first. Serves dist/ on a local port,
 // opens it in the pre-installed Chromium (software WebGL), jumps to each
@@ -16,7 +17,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 
 const args = process.argv.slice(2);
-const opt = Object.fromEntries(args.filter((a) => a.startsWith("--")).map((a) => a.slice(2).split("=")));
+const opt = Object.fromEntries(args.filter((a) => a.startsWith("--")).map((a) => { const i = a.indexOf("="); return i < 0 ? [a.slice(2), ""] : [a.slice(2, i), a.slice(i + 1)]; }));
 const items = args.filter((a) => !a.startsWith("--"));
 const SCENES = ["title", "warpout", "training", "warpin"];
 const jobs = [];
@@ -64,6 +65,7 @@ await page.waitForFunction(() => window.__engine && window.__engine.draws > 2, n
 
 for (const [s, f] of jobs) {
   await page.evaluate(([s, f]) => window.__engine.goto(s, f), [s, f]);
+  if (opt.eval) await page.evaluate(opt.eval); // e.g. --eval="__engine.world.speed=1e9" (boost, for a look)
   const d = await page.evaluate(() => window.__engine.draws);
   await page.waitForFunction((d) => window.__engine.draws > d + 1, d, { timeout: 60000 });
   const v = await page.evaluate(() => ({ scene: window.__engine.view.scene, frame: window.__engine.view.frame, phase: window.__engine.view.phase }));

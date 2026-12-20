@@ -5,14 +5,15 @@
 //
 // The file carries, per part: triangles (base64), which finish each triangle
 // has, its parent, and its motions (turn / slide / stretch, each driven by a
-// pose 0…1, optionally over a `range` of it). The model's modes (battle, high
-// speed, warp, …) are pose targets played in steps. Here the game picks where
-// along battle → high speed → warp the ship is (boost, the void), and the
+// pose 0…1, optionally over a `range` of it). The model's modes (battle, warp,
+// …) are pose targets played in steps. Here the game picks where along
+// battle → warp the ship is (the switchover round a warp), and the
 // steps run in their order: the guns go in before the wings fold, and come out
-// after the wings are out.
+// after the wings are out. Boosting changes nothing but the afterburners.
 
 import * as THREE from "three";
 import { forgeMaterial } from "../../forge/material.ts";
+import { createFlames, type Exhaust } from "./flames.ts";
 
 export type Pose = Record<string, number>;
 
@@ -44,7 +45,21 @@ export interface MeshFile {
   poses: { id: string; def: number }[];
   modes: Mode[];
   palette: Record<string, { h: number; s: number; l: number }> | null;
+  exhausts?: Exhaust[];
   parts: PartFile[];
+}
+
+export interface Placing {
+  /** 0 = battle … 1 = warp. The warp mode's steps play in order (backward on the way out). */
+  warp: number;
+  /** The iris in battle (the game opens it with the drives' energy); the warp opens it fully. */
+  iris: number;
+  /** The drives: time (s), throttle, afterburner, energy (0…1; below 1/3 small thrusters go out). */
+  t: number; throttle: number; burn: number; energy: number;
+  /** Where the exhaust trail goes, in the world (straight back = (0, 0, 1)). */
+  wake?: [number, number, number];
+  /** Single poses on top (aim, heat, …). */
+  extra?: Pose;
 }
 
 export interface ShipModel {
@@ -53,8 +68,8 @@ export interface ShipModel {
   at: number;
   length: number; // metres, nose to tail
   triangles: number;
-  /** Pose the ship. `speed` 0 = battle … 1 = high speed; `warp` 0 … 1 = warp. `extra` overrides single poses. */
-  place(speed: number, warp: number, extra?: Pose): void;
+  /** Pose the ship and light its drives. */
+  place(s: Placing): void;
   dispose(): void;
 }
 
@@ -87,12 +102,14 @@ function motionMatrix(motions: Motion[], q: Pose, out: THREE.Matrix4) {
   return out;
 }
 
-/** Play a mode's steps from `pose` (in place), `k` of the way (0…1): step j runs over k ∈ [j/n, (j+1)/n]. */
-function playSteps(pose: Pose, mode: Mode | undefined, k: number) {
+/** Play a mode's steps from `pose` (in place), `k` of the way (0…1). Each step starts when the one
+ *  before is `1 − overlap` done, so a long sequence still flows (overlap 0: strictly one after another). */
+function playSteps(pose: Pose, mode: Mode | undefined, k: number, overlap = 0) {
   if (!mode) return;
   const steps = mode.steps ?? (mode.pose ? [mode.pose] : []);
+  const d = 1 / (1 + (steps.length - 1) * (1 - overlap)); // one step's share of k
   steps.forEach((st, j) => {
-    const t = clamp01(k * steps.length - j), e = t * t * (3 - 2 * t);
+    const t = clamp01((k - j * d * (1 - overlap)) / d), e = t * t * (3 - 2 * t);
     for (const [id, to] of Object.entries(st)) pose[id] = (pose[id] ?? 0) + (to - (pose[id] ?? 0)) * e;
   });
 }
@@ -152,18 +169,21 @@ export function buildShip(file: MeshFile): ShipModel {
     groups.set(p.id, g);
   }
   for (const p of file.parts) (groups.get(p.parent ?? "") ?? root).add(groups.get(p.id)!);
+  const flames = createFlames(file.exhausts ?? []);
+  root.add(flames.root);
 
   const defs: Pose = Object.fromEntries(file.poses.map((p) => [p.id, p.def]));
   const mode = (id: string) => file.modes.find((m) => m.id === id);
   const M = new THREE.Matrix4();
   return {
     root, name: file.name, at: file.at, triangles, length: zMax - zMin,
-    place(speed, warp, extra = {}) {
+    place(s) {
       const q: Pose = { ...defs };
       playSteps(q, mode("battle"), 1);
-      playSteps(q, mode("speed"), speed);
-      playSteps(q, mode("warp"), warp);
-      Object.assign(q, extra);
+      q.iris = s.iris;
+      playSteps(q, mode("warp"), s.warp, 0.3);
+      Object.assign(q, s.extra ?? {});
+      flames.update({ t: s.t, throttle: s.throttle, burn: s.burn, energy: s.energy, wake: s.wake, open: (id) => q[id] ?? 0 });
       for (const p of file.parts) groups.get(p.id)!.matrix.copy(motionMatrix(p.motions, q, M));
       for (const g of glows) g.u.value = 0.05 + 0.95 * along(g.part.glow!, q) ** 1.5;
       root.updateMatrixWorld(true);
@@ -172,6 +192,7 @@ export function buildShip(file: MeshFile): ShipModel {
       for (const g of geos) g.dispose();
       shared.dispose();
       for (const m of own) m.dispose();
+      flames.dispose();
     },
   };
 }

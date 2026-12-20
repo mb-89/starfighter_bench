@@ -294,3 +294,11 @@ Cost by kind for the whole session: cache reads $16.90, output $10.18, cache wri
   then build and update the engine artifact (engine/src/systems/ship/imported.ts).
 - Next: the barrel feed (owner will draw), gun firing rules (1 gun, 2 over 70 %
   heat, 4 in overdrive), rockets and drones in play, a smaller ship file.
+
+### Drives (2026-12-20)
+- **Where the flames are drawn:** engine/src/systems/ship/flames.ts, from the ship file's `exhausts`. cad-workbench/src/flames.ts is a copy; change both.
+- **What drives the ship's shape:**
+  - `world.fold` (sim/warp.ts `foldStep`) sets the configuration;
+  - boost only sets `View.burn`;
+  - the "drive.energy" slider stands in for the energy system.
+- **Seeing a boost in a frame:** `node tools/frame.mjs training 300 --eval="__engine.world.speed=110"`.

@@ -5,6 +5,7 @@
 // that into numbers.
 
 import * as THREE from "three";
+import { createFlames, type Flames } from "./flames.ts";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { poseT, motionMatrix } from "./pipeline.js";
@@ -87,6 +88,7 @@ export function createViewer(host: HTMLElement, hooks: Hooks) {
   let selected: string | null = null;
   const offsets = new Map<string, THREE.Vector3>(); // drag previews
 
+  let flames: Flames | null = null;
   function material(finish: string) {
     let m = mats.get(finish);
     if (!m) {
@@ -112,6 +114,7 @@ export function createViewer(host: HTMLElement, hooks: Hooks) {
 
   function setModel(built: any) {
     for (const g of groups.values()) g.traverse((o: any) => o.geometry?.dispose?.());
+    flames?.dispose();
     root.clear();
     groups.clear();
     defs.clear();
@@ -141,6 +144,9 @@ export function createViewer(host: HTMLElement, hooks: Hooks) {
       defs.set(p.id, p);
     }
     for (const p of built.parts) (groups.get(p.parent) ?? root).add(groups.get(p.id)!);
+    // the drives' flames, as the game draws them (poses "energy" and "boost" drive them here)
+    flames = built.exhausts?.length ? createFlames(built.exhausts) : null;
+    if (flames) root.add(flames.root);
     sketches = built.sketches ?? [];
     applyPose();
     // frame: the model at rest
@@ -369,6 +375,7 @@ export function createViewer(host: HTMLElement, hooks: Hooks) {
   let edgesOn = true;
   function frame() {
     if (view === "3d") orbit.update();
+    flames?.update({ t: performance.now() / 1000, throttle: 0.8 + 0.2 * (pose.boost ?? 0), burn: pose.boost ?? 0, energy: pose.energy ?? 0.6, open: (id) => pose[id] ?? 0 });
     renderer.render(scene, cam());
     drawSketches();
     requestAnimationFrame(frame);

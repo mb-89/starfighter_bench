@@ -7,7 +7,7 @@ import { T, DT } from "./tuning.ts";
 import { type World, type SceneId, newShip, newCam, newWorld } from "./world.ts";
 import { sceneLength } from "../core/params.ts";
 import { chaseRest, screenBox } from "./camera.ts";
-import { approachStep, approachStart, approachSpeed, tearStep, noTear, outTimes, inTimes, PLANET_R, WARP_VIS, WARP_ACCEL_TAU } from "./warp.ts";
+import { approachStep, approachStart, approachSpeed, tearStep, noTear, outTimes, inTimes, foldStep, PLANET_R, WARP_VIS, WARP_ACCEL_TAU } from "./warp.ts";
 
 const TAU = Math.PI * 2;
 
@@ -21,6 +21,7 @@ export function step(w: World, p: Packed) {
   w.pspin = w.spin;
   w.ap.pL = w.ap.L;
   const sceneT = (w.sceneTick - 1) / 120; // time at the start of this tick
+  foldStep(w, sceneT, w.tear.seed);
 
   switch (w.scene) {
     case "title":
@@ -41,8 +42,8 @@ export function step(w: World, p: Packed) {
       if (has(p, BTN.back)) enter(w, "warpin");
       break;
     case "warpin":
-      // leaving orbit: speed grows exponentially; you fly on past the orbit point
-      w.speed = Math.min(WARP_VIS, w.speed * Math.exp(DT / WARP_ACCEL_TAU));
+      // leaving orbit: once folded up, speed grows exponentially; you fly on past the orbit point
+      if (sceneT >= inTimes(w.tear.seed).go) w.speed = Math.min(WARP_VIS, w.speed * Math.exp(DT / WARP_ACCEL_TAU));
       w.dist += w.speed * DT;
       w.ap.L -= (w.speed - T.cruiseSpeed) / PLANET_R * DT;
       tearStep(w.tear, sceneT, DT, inTimes(w.tear.seed).c0);
