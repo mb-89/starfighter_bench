@@ -10,5 +10,19 @@ old ones.
 | 1 | [`v1-feelspike`](v1-feelspike/README.md) | branch `seed`: the seed is the only design input | `entry-12usd`, `entry-31usd`, `entry-530usd` |
 | 2 | [`v2-design`](v2-design/README.md) (draft) | branch `seed`, plus more design input | none yet |
 
+## Where this is going: system by system
+
+The owner does not want every run to rebuild everything. The plan: an engine where systems
+(sky, reticle, energy rules, levels, warp, music) are drop-in parts with variants that can be
+toggled while playing, so the owner can play, compare and keep the better one. A system the
+owner marks as right is reused by later runs. Series 2 asks for that structure (`DESIGN.md`,
+"Build it as a workbench").
+
+For the benchmark this means later series are likely **system tasks**: the same frozen engine
+and kept systems as the start, one system to build or change, the same brief for each setup.
+That measures something series 1 could not: how much direction an agent needs to get one
+system right, and what it costs. Whole-game runs from the seed stay comparable only with each
+other.
+
 To start a run of a series: [`v2-design/PROMPT.md`](v2-design/PROMPT.md) is the message to send
 to a new session, filled in for model, effort and budget.

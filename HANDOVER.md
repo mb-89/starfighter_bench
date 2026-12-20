@@ -38,11 +38,18 @@ For the next agent (or person) who works on the benchmark. Last updated 2026-12-
 
 ## Open decisions (owner)
 
-1. **Write `briefs/v2-design/DESIGN.md`.** The design input that series 2 adds.
+1. **Review `briefs/v2-design/DESIGN.md`.** Written from the owner's notes (`NOTES.md`);
+   the scope order at its end is a proposal. Owner also confirms the keyboard layout is the
+   run's call.
 2. **Budget and run matrix for series 2.** Proposal: cap $40 per run; one run each of
    Opus 5.5 high, Fable 5.2 high and Sonnet 5.5 high, single agent; then a second run of the best
    setup to see the spread. About $100 in all. Multi-agent only as its own variable, with the
    same cap.
+
+3. **System tasks after series 2.** The owner wants to tune the game system by system on a
+   shared engine and reuse what works (`briefs/README.md`, "Where this is going"). Decide what a
+   series of system tasks looks like: which engine commit is frozen as the start, one brief per
+   system, the same budget for each setup.
 
 ## Ideas for the next measurements
 
