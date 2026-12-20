@@ -122,28 +122,45 @@ void main(){
   if (m1 > 0.){
     float id1, id2;
     vec3 pc = patches(p, S1, 5.3, fw, dx, dy, id1);
-    pc *= .86 + .28*id1;
+    pc *= .84 + .32*id1;
     if (m2 > 0.){ patches(p, S2, 9.1, fw, dx, dy, id2); pc *= mix(1., .92 + .16*id2, m2); }
     ground = mix(A.rgb, pc, m1);
+  }
+  float wet = clamp((ground.g - ground.r)*5. + .2, 0., 1.);   // green: vegetated
+  // finer than the patches: woods and clearings (rock and scrub in dry country), down
+  // to a few pixels; thresholded, so each speck has a hard edge, antialiased
+  for (int l = 0; l < 2; l++){
+    float S = l == 0 ? 4200. : 13000.;
+    float m = smoothstep(.4, .2, fw*S)*need;
+    if (m <= 0.) break;
+    vec3 q = p*S + float(l)*17.;
+    float v = vnoise(q)*.65 + vnoise(q*2.31 + 5.)*.35;
+    float t = smoothstep(-1., 1., (v - .58 + .06*wet)/max(fwidth(v), 1e-4));
+    ground *= mix(vec3(1.), mix(vec3(1.1, 1.06, 1.), vec3(.56, .67, .53), wet), t*m);
   }
   // the coast, where the height crosses sea level: one pixel wide at any distance
   float h = NH.a - .5 + d*.012;
   float land = smoothstep(-.5, .5, h/max(fwidth(h), 1e-5));
-  float depth = max(-h, 0.)/1.5;
-  vec3 seaC = mix(vec3(.07,.30,.40), vec3(.02,.09,.21), smoothstep(0., .14, depth));
+  // small lakes in low, wet country: crisp dark blobs
+  float lake = 0.;
+  float mL = smoothstep(.4, .2, fw*2500.)*need;
+  if (mL > 0.){
+    float v = vnoise(p*2500. + 11.)*.7 + vnoise(p*6100. + 4.)*.3;
+    float thr = .79 - .1*wet + 1.5*max(h, 0.);
+    lake = smoothstep(-1., 1., (v - thr)/max(fwidth(v), 1e-4))*mL*land*(1. - A.a);
+    land *= 1. - lake;
+  }
+  // the sea: turquoise over the sandy shelf by the coast, with sediment in it; deep blue beyond
+  float depth = max(-h, 0.)/1.5 + (vnoise(p*900. + 2.) - .5)*.002;
+  vec3 seaC = mix(vec3(.17,.56,.55), vec3(.07,.30,.40), smoothstep(0., .0035, depth));
+  seaC = mix(seaC, vec3(.02,.09,.21), smoothstep(.005, .14, depth));
+  seaC = mix(seaC, vec3(.03,.10,.15), lake);
   float water = (1. - land)*(1. - A.a);
   vec3 alb = pow(mix(seaC, ground, max(land, A.a)), vec3(2.2));
   if (uReady < .5) alb = vec3(.004,.012,.03);
-  // normals: the texture's, tilted by the detail's own slope (bump from screen derivatives)
+  // normals: the texture's (no bump from smooth noise close up: soft light-and-dark blotches
+  // are what makes ground look mushy; the detail is in the crisp colours above)
   vec3 nO = normalize(mix(p, normalize(NH.xyz*2. - 1.), land*uReady));
-  if (need > 0.){
-    float H = d*land*.0006;
-    vec3 dpx = dFdx(p), dpy = dFdy(p);
-    vec3 r1 = cross(dpy, nO), r2 = cross(nO, dpx);
-    float det = dot(dpx, r1);
-    vec3 grad = sign(det)*(dFdx(H)*r1 + dFdy(H)*r2);
-    nO = normalize(abs(det)*nO - grad);
-  }
   vec3 N = normalize(uRot*nO), G = normalize(uRot*p);
   vec3 sO = transpose(uRot)*uSun;                      // the sun in the planet's frame
   float mu0 = dot(G, uSun);

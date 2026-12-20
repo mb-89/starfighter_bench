@@ -190,7 +190,7 @@ const start = (data: Saved) => {
       get draws() { return draws; },
       get view() { return view; },
       get world() { return world; },
-      goto, set: variants.set, ref,
+      goto, set: variants.set, ref, param: params.set,
       get passes() { return renderer.passes.costs(); },
       onClaude,
       neutral: NEUTRAL,
