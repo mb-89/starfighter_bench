@@ -1,5 +1,7 @@
 # Handover: starfighter_bench
 
+**Read `DESIGN-PRINCIPLES.md` first:** every principle the owner has set, in one file.
+
 For the next agent (or person) who works on the benchmark. Last updated 2026-12-20 (end of the ship design session: Draft C rev 8, the interceptor).
 
 ## State
