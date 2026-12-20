@@ -3,9 +3,10 @@
 // (an old saved world is then dropped instead of misread).
 
 import { T } from "./tuning.ts";
+import { chaseRest } from "./camera.ts";
 import { type Approach, settled, type Tear, noTear } from "./warp.ts";
 
-export const WORLD_V = 3;
+export const WORLD_V = 4;
 
 export type SceneId = "title" | "warpout" | "training" | "warpin";
 export const SCENES: SceneId[] = ["title", "warpout", "training", "warpin"];
@@ -43,7 +44,8 @@ export function newShip(): Ship {
 }
 
 export function newCam(): Cam {
-  const c = { x: 0, y: T.camHeight, z: T.camDistance, fov: T.fovBase };
+  const r = chaseRest(0, 0).pos;
+  const c = { x: r[0], y: r[1], z: r[2], fov: T.fovBase };
   return { ...c, px: c.x, py: c.y, pz: c.z, pfov: c.fov };
 }
 

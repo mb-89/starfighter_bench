@@ -263,6 +263,24 @@ Open questions on the UI:
 - Packaging: separate asset files are fine; an artifact must still be buildable from it, and it
   should install on a machine with one click.
 
+### Title, warp and chase camera (2026-12-20, engine session 2)
+
+- **Title:** the ship should fly toward the goal (the bright point in the void), not toward
+  us, and sit nearer the middle of the screen: seen from behind and to the side, always
+  pointing at the white target.
+- **Leaving the warp:** the whole opening (the tear wrapping round you) happens in the title's
+  view; only once you are in real space does the camera switch to behind the ship.
+- **Chase camera:** lower than before; you mainly see the ship's back, like Lylat Wars (Star Fox
+  64; dictated as "Lilith Wars"). The ship must never be able to leave the screen.
+
+### Side tool: parametric CAD with an agent (2026-12-20)
+
+- The garage should end up outside the game's artifact. The CAD does not go into the game;
+  ships are files the game loads, hot-swappable while flying ("load the new model").
+- For the owner's other project (systematic engineering tools) a parametric CAD in the
+  browser is one side tool, and a CAD built so the owner and an agent work on it together is
+  another. Build it separate from Starfighter; it may move to its own repository later.
+
 ## References
 
 The owner's references are what the design orients by: keep them as named. (Notes are

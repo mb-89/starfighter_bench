@@ -7,6 +7,8 @@ import type { V3 } from "../core/math.ts";
 import { lerp, lerpAngle, clamp } from "../core/math.ts";
 import type { World, SceneId } from "../sim/world.ts";
 import { T } from "../sim/tuning.ts";
+import { chaseRest } from "../sim/camera.ts";
+import * as P from "../core/params.ts";
 import { titleView, warpOutView, warpInView, physics, planetFrom } from "../systems/warp/timeline.ts";
 
 export interface View {
@@ -30,7 +32,7 @@ export interface View {
 export function base(): View {
   return {
     scene: "training", frame: 0, t: 0, phase: "",
-    cam: { pos: [0, T.camHeight, T.camDistance], target: [0, 0, -40], roll: 0, fov: T.fovBase },
+    cam: { ...chaseRest(0, 0), roll: 0, fov: T.fovBase },
     ship: { pos: [0, 0, 0], pitch: 0, yaw: 0, roll: 0, glow: 1.6 },
     cap: { dir: [0, 0, -1], theta: Math.PI, rim: 0, seed: 0 },
     points: { front: 0, behind: 0 },
@@ -68,9 +70,9 @@ function trainingView(v: View, w: World, a: number): View {
   const boostF = clamp((w.speed - T.cruiseSpeed) / (T.boostSpeed - T.cruiseSpeed));
   v.ship.glow = 1.6 + boostF * 2.4;
   v.cam.pos = [lerp(c.px, c.x, a), lerp(c.py, c.y, a), lerp(c.pz, c.z, a)];
-  v.cam.target = [x * 0.25, y * 0.25, -40];
+  v.cam.target = chaseRest(x, y).target;
   v.cam.fov = lerp(c.pfov, c.fov, a);
-  v.sky = { x: v.cam.pos[0], y: v.cam.pos[1] - T.camHeight, travel: 0 };
+  v.sky = { x: v.cam.pos[0], y: v.cam.pos[1] - P.get("cam.height"), travel: 0 };
   physics(v, w, a);
   return v;
 }

@@ -157,7 +157,20 @@ pass `instantiateWasm`; (2) a CAD mesh has vertices only on face borders, so wor
 be computed per pixel (distance to the face's border edges via barycentrics), not per vertex;
 (3) six vent cuts one by one 835 ms, as one sketch and one cut 436 ms (Node).
 
+**CAD test result on claude.ai (owner's Claude desktop app, Windows):** all modelling steps
+pass (vent cut 373 ms), upload of the ship file 481 ms, db note, fetch back: the path works.
+The CDN fetch of the WebAssembly is blocked there (expected: connect-src); the artifact's own
+copy loads in 1.35 s and compiles in 0.1 s.
+
+**Camera changes (owner, same session):** title camera behind and beside the ship, the ship
+points at the bright point ahead (`points.front` is now the bright one); warp out has no
+pass/flip any more (`LAUNCH_END` 0.6 s, then hold): the tear opens in the title's view and the
+camera cuts ("cut") or swings in 0.75 s ("swing") behind the ship after the drop. Chase camera
+in `src/sim/camera.ts` with sliders (height 1.5, distance 12, follow 0.82, look 0.9): low,
+Lylat Wars style, and it follows the ship so the ship stays on screen. `WORLD_V` is 4.
+
 **Next (proposals for the owner):**
+0. The parametric CAD side tool (separate from Starfighter, see NOTES.md, "Side tool").
 1. Sketch mode: show each part's 2D sections and outlines in the blueprint views and let the
    owner drag their points (the hull's side profile and top outline first). The loft already
    works from those sections, so this is an editor on top, no new geometry code.

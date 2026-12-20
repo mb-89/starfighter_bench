@@ -16,27 +16,29 @@ import { lerp, smooth, smoother, easeIn, bump, invLerp, vlerp, vnorm, wobble } f
 import { T } from "../../sim/tuning.ts";
 import { register } from "../../core/variants.ts";
 import * as P from "../../core/params.ts";
-import { outTimes, inTimes, PASS_END, FLIP_END, ORBIT_SIDE, approachSpeed, type Approach } from "../../sim/warp.ts";
+import { outTimes, inTimes, ORBIT_SIDE, approachSpeed, type Approach } from "../../sim/warp.ts";
+import { chaseRest } from "../../sim/camera.ts";
 
 register("warp", "Warp camera", [
-  { id: "swing", label: "Swing", note: "camera whips round after the ship and catches up behind it" },
-  { id: "cut", label: "Cut", note: "camera holds still as the ship passes, then cuts to behind it" },
+  { id: "swing", label: "Swing", note: "the tear opens in the title's view; in real space the camera swings round behind the ship" },
+  { id: "cut", label: "Cut", note: "the tear opens in the title's view; in real space the camera cuts to behind the ship" },
 ]);
 
 const PI = Math.PI;
 const FWD: V3 = [0, 0, -1];
 const BACK: V3 = [0, 0, 1];
 
-// The title camera: in front of the ship, a little to the side, Dutch angle.
-const TITLE_CAM: V3 = [5.2, 0.9, -10.5];
-const TITLE_TARGET: V3 = [0.6, 0.3, 1.0];
-const TITLE_ROLL = 0.27;
-// Behind the ship in the void.
-const CHASE_CAM: V3 = [0, 3.0, 12.5];
+// The title camera: behind the ship and to its side, Dutch angle. The ship points at
+// the bright point ahead (where it is going); the ship sits left of the middle, the
+// point right of it.
+const TITLE_CAM: V3 = [3.4, 1.1, 8.6];
+const TITLE_TARGET: V3 = [-1.6, -0.5, -10];
+const TITLE_ROLL = 0.18;
+/** Seconds the camera takes to swing behind the ship once real space is there ("swing"). */
+const SWING = 0.75;
+// Behind the ship in the void (warp in).
+const CHASE_CAM = () => { const r = chaseRest(0, 0).pos; return [r[0], r[1] + 0.8, r[2] + 0.5] as V3; };
 const CHASE_TARGET: V3 = [0, 0, -40];
-// The training ground's resting chase camera.
-const TRAIN_CAM: V3 = [0, T.camHeight, T.camDistance];
-const TRAIN_TARGET: V3 = [0, 0, -40];
 
 const phaseOf = (table: Record<string, [number, number]>, t: number) => {
   let name = "";
@@ -84,7 +86,7 @@ export function titleView(v: View, t: number): View {
   v.cam = { pos: TITLE_CAM, target: TITLE_TARGET, roll: b.camRoll, fov: 50 };
   v.ship = { pos: [0, b.y, 0], pitch: b.pitch, yaw: 0, roll: b.roll, glow: 1.2 };
   v.cap = { dir: BACK, theta: 0, rim: 0, seed: 0 };
-  v.points = { front: 0.35, behind: 1 };
+  v.points = { front: 1, behind: 0.3 };
   v.voidLight = 1;
   v.speed = 0;
   v.title = 1;
@@ -102,47 +104,28 @@ export function warpOutView(v: View, t: number, variant: string, w: World, a: nu
   v.ship.glow = lerp(1.2, 4, smooth(t / 0.5)) - 2.3 * smooth(invLerp(drop - 0.05, drop + 0.9, t)) + 0.9 * bump(t, O.openAt - 0.05, drop + 0.05);
   v.title = 1 - smooth(t / 0.25);
 
-  // ── camera ──
-  const u = Math.min(1, t / PASS_END);
-  const passPos: V3 = [TITLE_CAM[0], TITLE_CAM[1], TITLE_CAM[2] + 32 * Math.pow(u, 2.4)]; // the ship slides past
-  const shipAt: V3 = [0, 0.2, 0];
-  const titleTarget = vlerp(TITLE_TARGET, shipAt, smooth(t / 0.2));
-  let pos: V3, target: V3, roll: number;
-  if (t < PASS_END) {
-    pos = passPos;
-    if (variant === "cut") {
-      // hold the look direction once the ship is about level, let it leave frame
-      const freeze = 0.46;
-      const tz = TITLE_CAM[2] + 32 * Math.pow(Math.min(u, freeze / PASS_END), 2.4);
-      const look: V3 = [shipAt[0] - TITLE_CAM[0], shipAt[1] - TITLE_CAM[1], shipAt[2] - tz];
-      target = t < freeze ? titleTarget : [pos[0] + look[0], pos[1] + look[1], pos[2] + look[2]];
-    } else target = titleTarget;
-    roll = b.camRoll;
-  } else if (t < FLIP_END) {
-    const e = smoother(invLerp(PASS_END, FLIP_END, t));
-    if (variant === "cut") {
-      pos = vlerp([CHASE_CAM[0], CHASE_CAM[1] + 0.6, CHASE_CAM[2] + 2.5], CHASE_CAM, e); // hard cut, short push in
-      target = CHASE_TARGET;
-      roll = 0.16;
-    } else {
-      pos = vlerp([TITLE_CAM[0], TITLE_CAM[1], TITLE_CAM[2] + 32], CHASE_CAM, e);
-      target = vlerp(shipAt, CHASE_TARGET, smoother(Math.min(1, invLerp(PASS_END, FLIP_END, t) * 1.4)));
-      roll = lerp(bob(w.from.titleT + PASS_END).camRoll, 0.16, e);
-    }
-  } else {
-    // behind the ship in the void, then ease into the chase camera after the drop
-    const s = smoother(invLerp(drop + 0.1, O.end, t));
-    pos = vlerp(CHASE_CAM, TRAIN_CAM, s);
-    target = vlerp(CHASE_TARGET, TRAIN_TARGET, s);
-    roll = 0.16 + Math.sin(t * 0.4) * 0.02;
+  // ── camera: the title's view while the tear opens; behind the ship in real space ──
+  const push = smooth(invLerp(0, drop, t)); // a slow push toward the point ahead
+  let pos: V3 = [TITLE_CAM[0] * (1 - 0.12 * push), TITLE_CAM[1], TITLE_CAM[2] - 2.2 * push];
+  let target: V3 = TITLE_TARGET;
+  let roll = lerp(b.camRoll, TITLE_ROLL, smooth(t / 0.6));
+  let fov = lerp(50, 54, push);
+  if (t >= drop) {
+    const rest = chaseRest(0, 0);
+    const s = variant === "cut" ? 1 : smoother(invLerp(drop, drop + SWING, t));
+    // swing round the ship in cylinder coordinates, so it never clips the ship
+    const a0 = Math.atan2(pos[0], pos[2]), r0 = Math.hypot(pos[0], pos[2]), r1 = Math.hypot(rest.pos[0], rest.pos[2]);
+    const ang = lerp(a0, 0, s), r = lerp(r0, r1, s);
+    pos = [Math.sin(ang) * r, lerp(pos[1], rest.pos[1], s), Math.cos(ang) * r];
+    target = vlerp(TITLE_TARGET, rest.target, s);
+    roll = lerp(roll, 0, s);
+    fov = lerp(fov, T.fovBase, s);
   }
-  roll *= 1 - smooth(invLerp(drop - 0.25, drop + 0.15, t)); // level out as real space arrives
   // shake from the braking: proportional to the deceleration, capped
   const tau = P.get("planet.tau"), decel = w.ap.v / tau, ref = (P.get("planet.drop") / (tau * tau)) * Math.exp(-1.5);
   const amp = t >= drop ? 0.6 * P.get("planet.shake") * Math.min(1, decel / ref) : 0;
   target = [target[0] + wobble(t, 1) * amp, target[1] + wobble(t, 2) * amp, target[2]];
   roll += wobble(t, 3) * amp * 0.06;
-  let fov = t < PASS_END ? lerp(50, 62, smooth(t / PASS_END)) : lerp(62, T.fovBase, smooth(invLerp(FLIP_END, FLIP_END + 0.5, t)));
   fov += 24 * bump(t, drop - 0.25, drop + 0.3); // the flick
   v.cam = { pos, target, roll, fov };
 
@@ -150,8 +133,8 @@ export function warpOutView(v: View, t: number, variant: string, w: World, a: nu
   const open = t >= drop ? PI : lerp(w.tear.pr, w.tear.r, a);
   v.cap = { dir: FWD, theta: open, rim: open > 0 && open < PI ? 1 - smooth(invLerp(2.3, PI, open)) : 0, seed: w.tear.seed };
   v.points = {
-    behind: 1 - smooth(invLerp(0.4, 0.9, t)),
-    front: (0.35 + 0.65 * smooth(invLerp(FLIP_END, O.openAt, t))) * (1 - smooth(open / 0.05)) * (0.9 + 0.1 * Math.sin(t * 23)),
+    behind: 0.3 * (1 - smooth(invLerp(0.2, 0.7, t))),
+    front: (1 - smooth(open / 0.05)) * (0.9 + 0.1 * Math.sin(t * 23)),
   };
   v.voidLight = 1 - smooth(invLerp(drop - 0.15, drop + 0.1, t));
   return v;
@@ -174,18 +157,19 @@ export function warpInView(v: View, t: number, w: World, a: number): View {
   };
 
   // camera: training chase → void chase → orbit round to the front
-  const startPos: V3 = [-f.x * T.camLateralLead, T.camHeight + f.y * 0.15, T.camDistance];
-  const startTarget: V3 = [f.x * 0.25, f.y * 0.25, -40];
+  const start = chaseRest(f.x, f.y);
+  const startPos = start.pos, startTarget = start.target;
   const toChase = smoother(invLerp(0, 0.9, t));
-  let pos = vlerp(startPos, CHASE_CAM, toChase);
+  const CC = CHASE_CAM();
+  let pos = vlerp(startPos, CC, toChase);
   let target = vlerp(startTarget, CHASE_TARGET, toChase);
   const turn = smoother(invLerp(I.turn0, I.turn1, t));
   if (turn > 0) {
     // orbit in cylinder coordinates round the ship, so the camera never clips it
     const a1 = Math.atan2(TITLE_CAM[0], TITLE_CAM[2]);
-    const r0 = Math.hypot(CHASE_CAM[0], CHASE_CAM[2]), r1 = Math.hypot(TITLE_CAM[0], TITLE_CAM[2]);
+    const r0 = Math.hypot(CC[0], CC[2]), r1 = Math.hypot(TITLE_CAM[0], TITLE_CAM[2]);
     const ang = lerp(0, a1, turn), r = lerp(r0, r1, turn);
-    pos = [Math.sin(ang) * r, lerp(CHASE_CAM[1], TITLE_CAM[1], turn), Math.cos(ang) * r];
+    pos = [Math.sin(ang) * r, lerp(CC[1], TITLE_CAM[1], turn), Math.cos(ang) * r];
     target = vlerp(CHASE_TARGET, TITLE_TARGET, smoother(invLerp(I.turn0, I.turn1 - 0.2, t)));
   }
   const roll = lerp(0, 0.16, smooth(invLerp(I.c0 + 0.1, I.full, t))) * (1 - turn) + b.camRoll * turn;
@@ -198,7 +182,7 @@ export function warpInView(v: View, t: number, w: World, a: number): View {
   const r = t >= I.full ? PI : lerp(w.tear.pr, w.tear.r, a);
   const theta = PI - r;
   v.cap = { dir: BACK, theta, rim: r > 0 && r < PI ? 1 - smooth(invLerp(2.3, PI, r)) : 0, seed: w.tear.seed };
-  v.points = { front: 0.35 * smooth(invLerp(I.full - 0.2, I.full + 0.4, t)), behind: smooth(invLerp(I.full - 0.2, I.full + 0.3, t)) };
+  v.points = { front: smooth(invLerp(I.full - 0.2, I.full + 0.4, t)), behind: 0.3 * smooth(invLerp(I.full - 0.2, I.full + 0.3, t)) };
   v.voidLight = smooth(invLerp(0.02, 1.6, r)); // the void's light rises as it opens
   v.title = smooth(invLerp(I.end - 0.8, I.end, t));
   return v;

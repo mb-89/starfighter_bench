@@ -28,17 +28,16 @@ P.group("planet", "Planet approach", [
   { id: "planet.shake", label: "Shake from braking", min: 0, max: 1, step: 0.05, def: 0.5 },
 ]);
 
-export const PASS_END = 0.8; // ship has passed the camera
-export const FLIP_END = 1.1; // camera is behind the ship
+export const LAUNCH_END = 0.6; // the ship lights up; then it holds on the point ahead
 const SETTLE = 0.9; // camera eases into the chase position after the drop
 
 /** Warp out, in seconds. The drop is when the opening has passed over you. */
 export function outTimes(seed = 0) {
-  const openAt = FLIP_END + P.get("warp.hold");
+  const openAt = LAUNCH_END + P.get("warp.hold");
   const { ripAt, full: drop } = openTimes(openAt, seed);
   const end = drop + 0.1 + SETTLE;
   return {
-    phases: { pass: [0, PASS_END], flip: [PASS_END, FLIP_END], hold: [FLIP_END, openAt], rip: [openAt, ripAt], open: [ripAt, drop], settle: [drop + 0.1, end] } as Record<string, [number, number]>,
+    phases: { launch: [0, LAUNCH_END], hold: [LAUNCH_END, openAt], rip: [openAt, ripAt], open: [ripAt, drop], settle: [drop + 0.1, end] } as Record<string, [number, number]>,
     openAt, ripAt, drop, end,
   };
 }

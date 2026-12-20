@@ -6,6 +6,7 @@ import { type Packed, NEUTRAL, BTN, has, mx, my, boost, brake } from "../core/in
 import { T, DT } from "./tuning.ts";
 import { type World, type SceneId, newShip, newCam, newWorld } from "./world.ts";
 import { sceneLength } from "../core/params.ts";
+import { chaseRest } from "./camera.ts";
 import { approachStep, approachStart, approachSpeed, tearStep, noTear, outTimes, inTimes, PLANET_R, WARP_VIS, WARP_ACCEL_TAU } from "./warp.ts";
 
 const TAU = Math.PI * 2;
@@ -147,9 +148,10 @@ function softBox(s: World["ship"], a: "x" | "y", v: "vx" | "vy", half: number) {
 function chaseCam(w: World) {
   const s = w.ship, c = w.cam;
   const k = 1 - Math.exp(-T.camLerp * DT);
-  c.x += (-s.x * T.camLateralLead - c.x) * k;
-  c.y += (T.camHeight + s.y * 0.15 - c.y) * k;
-  c.z += (T.camDistance - c.z) * k;
+  const r = chaseRest(s.x, s.y).pos;
+  c.x += (r[0] - c.x) * k;
+  c.y += (r[1] - c.y) * k;
+  c.z += (r[2] - c.z) * k;
   const boostF = Math.max(0, Math.min(1, (w.speed - T.cruiseSpeed) / (T.boostSpeed - T.cruiseSpeed)));
   const fk = 1 - Math.exp(-T.fovResponse * DT);
   c.fov += (T.fovBase + boostF * T.fovBoostKick - c.fov) * fk;
