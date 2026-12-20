@@ -453,3 +453,47 @@ dictated; a name the speech-to-text garbled is written here as meant.)
   off keeps it in. Thin white trails off the top of each of the four winglets ("no sense in space,
   but it's cool"); they ride on the flaps (exhausts of kind "tip" with a `part`), longer with
   speed, much longer boosting.
+
+## Play test of run 3.1, "The carrier" (owner, 2026-12-20)
+
+The owner played `entry-10usd` (one level on the engine, built by one agent run for $10).
+Verdict: not very good, mostly because the fidelity was too low. What follows applies to the
+game, not only to that entry.
+
+**Controls and pause**
+- **Esc in a mission pauses the game.** It never warps back to the title mid-mission (that was
+  the training ground's shortcut).
+- The pause shows which buttons do what, in one place, laid out so you see it at once. In run
+  3.1 the keys were scattered over the screen and had to be searched for.
+
+**The reticle and the UI (design input corrected)**
+- You must be able to aim at anything you see, so the aim point moves on its own. If the
+  whole UI moves with the aim point, it is in the way. So **the power triangle leaves the
+  centre**: the aim point is its own small mark, the triangle sits elsewhere on screen (where:
+  open; the "side" variant is the start). This replaces "the whole UI is one reticle with the
+  aim point cut out of its middle". The owner: "that's bad design input, not the agent's fault."
+
+**Fidelity**
+- **Everything in the level is at the ship's fidelity**: enemies, the carrier, platforms,
+  turrets. Boxes and faceted placeholders are not acceptable; the ship (Draft C from the CAD
+  workbench) is the bar.
+
+**Sound and music**
+- The sound had **no heft**. Synthesized does not have to sound thin: the earlier builds were
+  synthesized too and sounded better. Shots, hits and explosions need weight (body, low end,
+  impact).
+- The earlier builds' music was better than run 3.1's.
+
+**Weapons and systems**
+- **Keep:** the interplay of the railgun and the normal gun felt good.
+- **Missiles replenish too often.**
+- The systems (triangle, energy, overload, tips) were all there but the owner did not use them
+  much. That may be the systems' design, not the run: watch it in later play tests.
+
+**Level 1, as the owner sees it**
+- Reference: "Zone 7 in Lylat Wars" (as dictated; probably **Area 6**, the space defence line
+  before Venom with its battleships, or Sector Y's fleet battle; ask the owner which).
+- First a defence screen of small to medium ships: defence platforms, drones, small ships,
+  destroyers. Then fly toward the big ship and fight on it (run 3.1's carrier approach and the
+  run over its deck were liked). Then the boss: incapacitating or destroying the big ship
+  itself.

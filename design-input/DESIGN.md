@@ -124,8 +124,9 @@ A run cannot open it; this section describes it fully.
   green, weapons red, shields blue or violet by polarity. Overload changes colour only, never the
   reticle's shape.
 - **Missiles** are pips beside the weapons bar.
-- **Placement:** in the middle for now. *Open*: if it hides too much, a variant with the triangle
-  at the side (keep the design).
+- **Placement (changed after the play test of run 3.1):** not in the middle. The aim point is
+  its own small mark that moves wherever you aim; the triangle sits elsewhere on screen
+  (*open* where; keep the design). See `NOTES.md`, "Play test of run 3.1".
 - **Score** top right: one point per thing destroyed, nothing else scores. Small numbers.
 
 ## Controls (settled unless marked)

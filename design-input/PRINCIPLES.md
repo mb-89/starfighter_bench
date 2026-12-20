@@ -62,9 +62,14 @@ owner. Collected 2026-12-20.
 
 ## 4. Controls, UI and the ship
 
-- **The whole on-screen UI is one reticle:** the power triangle, a ternary plot of drives,
-  shields and weapons, with the aim point cut out of its middle. Everything else is shown on the
-  ship itself or in the world: lock-ons sit on the enemy, the score sits top right.
+- **The on-screen UI is the aim point and the power triangle, nothing else.** The aim point is
+  a small mark of its own and moves wherever you aim: you must be able to aim at anything you
+  see. The power triangle (a ternary plot of drives, shields and weapons) is **not** in the
+  centre: if it moved with the aim it would be in the way (play test of run 3.1). Everything
+  else is shown on the ship itself or in the world: lock-ons sit on the enemy, the score sits
+  top right.
+- **Esc in a mission pauses** and shows the controls in one place, at a glance. It never leaves
+  the mission.
 - **Its point: power is 100 %, you split it, and you re-split it fast.** One button, never three.
   Wherever the triangle ends up on screen (play tests decide), it keeps the ternary design,
   because that shows that the three feed off each other.
@@ -95,6 +100,8 @@ owner. Collected 2026-12-20.
 - **Generate, don't ship assets.** No photos, textures or big assets where it can reasonably be
   avoided. Everything comes from parameterised source files and seeds; play with the seeds and
   the parameters.
+- **Everything in a level is at the ship's fidelity.** Enemies, structures and landmarks are
+  modelled as carefully as the ship (Draft C is the bar). Placeholder boxes are not a level.
 - **Crisp, not mushy.** Everything is calculated, so everything is crisp. Edges (coasts, clouds,
   the warp border, stars) are one pixel wide at any distance, and detail goes down to the pixel.
   Mush comes from textures and blur.
@@ -131,6 +138,8 @@ owner. Collected 2026-12-20.
 
 - **Everything is synthesized.** It's a browser game with little memory to spare, so no samples
   and no recorded music.
+- **Synthesized, with heft.** Shots, hits and explosions have body, low end and impact.
+  Synthesized is no excuse for thin: earlier synthesized builds sounded better.
 - **During play, music sits in the background:** mostly percussion, drums that give a beat
   without pulling attention (references: the drums in Lylat-era Star Fox music and in the
   Battlestar Galactica series). It may be a bit dissonant and trippy so the player can get into a

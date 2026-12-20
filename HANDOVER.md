@@ -292,6 +292,37 @@ only counts `src/` at the root, the game is in `engine/src/`), `commits` 46 and 
 61.65 (the `git` collector counts main's history too; the run made 4 commits and added about
 2,300 lines to `engine/`). The collectors need an entry `root` and a base commit.
 
+### Owner's play test of run 3.1, and what we learn from it
+
+The owner's remarks are in `ratings/entry-10usd/owner-2026-12-20.json`; what they mean for the
+game is in `design-input/NOTES.md` ("Play test of run 3.1") and `PRINCIPLES.md` (UI off the
+centre, Esc pauses, the ship's fidelity for everything, sound with heft). Short version: not
+very good; fidelity far too low; sound and music worse than earlier builds; liked the railgun
+with the gun and the carrier-then-boss shape.
+
+Lessons for the benchmark:
+1. **All checks green, the game still poor.** Every automatic row passed and the bot won 5 of 5,
+   yet the owner's verdict is "not useful". The automatic rows show that an entry works, not
+   that it is good; the play test is the score. Rate each entry before discussing it.
+2. **A feature list gets ticked, not made good.** The brief listed features; the run built each
+   one at the lowest fidelity that passes, ticked the list and stopped at a quarter of the
+   budget. A brief should set the bar (the ship's fidelity for everything, sound with heft) and
+   ask for the budget to go into quality, or have no cap at all.
+3. **The run never saw or heard its game at speed.** Headless Chromium draws at about 6 fps and
+   plays no sound, so the run judged visuals from single frames and never listened at all. It
+   cannot get sound or feel right blind. Options: give it references to match (the earlier
+   builds' sound as a starting module, a render of the ship beside each new model), or let the
+   owner play mid-run (that is human input and must be recorded as such).
+4. **What the engine lacks is built cheaply.** The ship looks right because it came out of the
+   CAD workbench and a $50 design session; the enemies and the carrier had no such tool and came
+   out as boxes. The systems on `main` set the quality bar: before the next run, enemies and
+   structures should come from the CAD workbench too, and the engine should get a sound system
+   with heft.
+5. **Engine shortcuts leak into the game.** Esc → warp was the training ground's shortcut; the
+   run kept it in the mission. Decide engine behaviour on purpose and write it in the design input.
+6. **A run is a cheap way to test the design input.** The centred reticle looked right on paper
+   and failed in play: that is the design input's fault, found for $10.
+
 ## Ideas for the next measurements
 
 - **Human-limited pilot owned by the benchmark.** Series 2 asks each entry for its own
