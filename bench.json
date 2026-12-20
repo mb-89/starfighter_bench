@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "series": 1,
+  "title": "GLASSWAKE",
+  "summary": "Three-sector rail shooter with a multi-phase boss (the Warden), about 3.5 minutes, procedural music.",
+  "brief": "v1-feelspike",
+  "started_from": "the feel-spike prototype: its code and README",
+  "human_input": "short owner prompts during the run: 'spend about an hour making it cool', then one-hand left-keyboard controls with key icons, then a one-click launcher",
+  "harness": {
+    "tool": "claude-code",
+    "surface": "cloud session (desktop app)",
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "multi_agent": false,
+    "plugins": []
+  },
+  "sessions": ["https://claude.ai/code/session_01HPuFoHixz4Nn7VjrjdbcED"],
+  "cost": {
+    "usd": 11.78,
+    "method": "self-estimate",
+    "source": "REPORT.md: Claude Code's session tally at Opus 5.5 list prices, taken before the last few short turns",
+    "platform_reported_usd": 13.17,
+    "platform_note": "session usage as reported by the platform on 2026-12-20, whole session including turns after submission"
+  },
+  "tokens": { "output": 231000, "cache_read": 21000000, "platform": { "input": 35515, "cache_write": 455588, "cache_read": 23471778, "output": 242360 } },
+  "wall_minutes": 59,
+  "commands": {},
+  "checks": { "sim-bot": "npm test" },
+  "probe": { "startKeys": ["Space"] },
+  "retrofitted": "bench.json written after the fact (2026-12-20) from REPORT.md, the commit trailers and the platform's session record"
+}
