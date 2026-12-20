@@ -173,6 +173,7 @@ export function exportJSON(model, file, built, values) {
     params: Object.fromEntries(model.params.map((p) => [p.id, values[p.id]])),
     poses: (model.poses ?? []).map((p) => ({ id: p.id, label: p.label, def: p.def, value: values[p.id] })),
     modes: model.modes ?? [],
+    palette: model.palette ? model.palette(values) : null, // finish → { h, s, l } (0…1)
     parts: built.parts.map((p) => ({
       id: p.id, label: p.label, parent: p.parent ?? null, finish: p.finish ?? "paint", color: p.color ?? null,
       motions: p.motions ?? [], glow: p.glow ?? null,

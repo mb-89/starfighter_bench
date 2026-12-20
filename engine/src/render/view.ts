@@ -27,6 +27,7 @@ export interface View {
   planet: { dir: V3; theta: number; spin: number; axis: V3 }; // spin: radians round the orbit, about axis
   sky: { x: number; y: number; travel: number }; // parallax drivers
   title: number; // title text opacity
+  warp: number; // 0 = real space, 1 = in the void (the ship takes its warp pose)
 }
 
 export function base(): View {
@@ -41,6 +42,7 @@ export function base(): View {
     planet: planetFrom(0, 0),
     sky: { x: 0, y: 0, travel: 0 },
     title: 0,
+    warp: 0,
   };
 }
 

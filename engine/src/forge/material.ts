@@ -93,10 +93,10 @@ diffuseColor.rgb += pn.y * 0.05 * painted;
 `;
 
 /** One material for every forge part: the per-vertex attributes do the rest. */
-export function forgeMaterial(): THREE.MeshStandardMaterial {
+export function forgeMaterial(own: Partial<typeof wearU> = {}): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1, flatShading: true, side: THREE.DoubleSide });
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, wearU);
+    Object.assign(sh.uniforms, wearU, own); // `own`: e.g. a part's own uGlow (radiator heat, ready lights)
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\n" + VERT_HEAD)
       .replace("#include <begin_vertex>", "#include <begin_vertex>\n" + VERT_BODY);

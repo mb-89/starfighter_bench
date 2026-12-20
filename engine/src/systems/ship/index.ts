@@ -1,5 +1,9 @@
-// ship — the seed's primitive ship, plus two light rigs: the sun for real
-// space and a tired fluorescent tube for the void. The renderer blends them.
+// ship — the ship you fly, plus two light rigs: the sun for real space and a
+// tired fluorescent tube for the void. The renderer blends them.
+//
+// Ships: the latest one from the CAD workbench (public/ships/, swapped in while
+// you fly when a new one is exported), Draft A (built here by the forge), and
+// the seed's cone-and-wings.
 
 import * as THREE from "three";
 import type { View } from "../../render/view.ts";
@@ -10,9 +14,15 @@ import * as params from "../../core/params.ts";
 import { buildModel, type Model } from "../../forge/model.ts";
 import { wearU, studioEnv } from "../../forge/material.ts";
 import { design, POSE_IDS, PAINT_IDS, DESIGN_LEN } from "./draftA.ts";
+import { loadShip, buildShip, type ShipModel } from "./imported.ts";
+
+/** Metres to world units: the same for every ship, so sizes compare (Draft A: 46 m → 5.2). */
+const METRE = 5.2 / 46;
+const SHIPS = "./ships/";
 
 register("ship", "Ship", [
-  { id: "a", label: "Draft A", note: "the forge's first ship: big, worn, heavy guns (shaped in the CAD workbench)" },
+  { id: "latest", label: "Latest from the workbench", note: "the newest ship exported from the CAD workbench (now Draft C); swapped in while you fly" },
+  { id: "draftA", label: "Draft A", note: "the forge's first ship: big, worn, heavy guns" },
   { id: "seed", label: "Seed", note: "the seed's cone-and-wings ship" },
 ]);
 
@@ -62,11 +72,40 @@ export function createShip(renderer?: THREE.WebGLRenderer): Ship {
   function rebuildA() {
     dirty = false;
     if (model) { a.remove(model.root); model.dispose(); model = null; }
-    if (active("ship") !== "a") return;
+    if (active("ship") !== "draftA") return;
     model = buildModel(design());
     model.root.scale.setScalar(FLIGHT_LEN / DESIGN_LEN);
     a.add(model.root);
   }
+
+  // the latest workbench ship: loaded from public/ships/, checked again every few seconds
+  const w = new THREE.Group();
+  w.rotation.order = "YXZ";
+  w.scale.setScalar(METRE);
+  scene.add(w);
+  let latest: ShipModel | null = null, latestAt = 0, checking = false;
+  async function checkLatest() {
+    if (checking || active("ship") !== "latest") return;
+    checking = true;
+    try {
+      const idx = await fetch(SHIPS + "index.json", { cache: "no-store" }).then((r) => r.json());
+      if (idx.at !== latestAt) {
+        const ship = buildShip(await loadShip(SHIPS + idx.file + "?at=" + idx.at));
+        if (latest) { w.remove(latest.root); latest.dispose(); }
+        latest = ship;
+        latestAt = idx.at;
+        w.add(ship.root);
+        console.info(`ship: ${ship.name} (${ship.triangles} triangles, ${ship.length.toFixed(1)} m)`);
+      }
+    } catch (e) {
+      console.warn("ship: could not load the workbench ship", e);
+    } finally {
+      checking = false;
+    }
+  }
+  checkLatest();
+  setInterval(checkLatest, 4000);
+  onVariant((sys) => { if (sys === "ship") checkLatest(); });
 
   // real space: sun + faint blue bounce from the planet
   const sun = new THREE.DirectionalLight(0xfff1dc, 2.6);
@@ -85,9 +124,22 @@ export function createShip(renderer?: THREE.WebGLRenderer): Ship {
     scene,
     update(v) {
       if (dirty) rebuildA();
-      const useA = !!model;
-      g.visible = !useA;
+      const useA = !!model, useW = active("ship") === "latest" && !!latest;
+      g.visible = !useA && !useW;
       a.visible = useA;
+      w.visible = useW;
+      if (useW && latest) {
+        w.position.set(...v.ship.pos);
+        w.rotation.set(-v.ship.pitch, v.ship.yaw, v.ship.roll);
+        // battle when cruising, high speed when boosting, warp in the void
+        const speed = Math.min(1, Math.max(0, (v.ship.glow - 1.6) / 2.4));
+        latest.place(Math.max(speed, v.warp), v.warp);
+        wearU.uWear.value = params.get("a.wear");
+        wearU.uDirt.value = params.get("a.dirt");
+        wearU.uPanel.value = params.get("a.panel");
+        wearU.uSeed.value = params.get("a.seed");
+        wearU.uGlow.value = Math.max(0.6, v.ship.glow / 1.6);
+      }
       g.position.set(...v.ship.pos);
       g.rotation.set(-v.ship.pitch, v.ship.yaw, v.ship.roll);
       glow.scale.set(1, 1, v.ship.glow);

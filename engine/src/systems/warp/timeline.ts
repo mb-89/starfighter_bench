@@ -94,6 +94,7 @@ export function titleView(v: View, t: number): View {
   v.voidLight = 1;
   v.speed = 0;
   v.title = 1;
+  v.warp = 1;
   return v;
 }
 
@@ -107,6 +108,7 @@ export function warpOutView(v: View, t: number, variant: string, w: World, a: nu
   v.ship = { pos: [0, b.y * calm, 0], pitch: b.pitch * calm, yaw: 0, roll: b.roll * calm, glow: 0 };
   v.ship.glow = lerp(1.2, 4, smooth(t / 0.5)) - 2.3 * smooth(invLerp(drop - 0.05, drop + 0.9, t)) + 0.9 * bump(t, O.openAt - 0.05, drop + 0.05);
   v.title = 1 - smooth(t / 0.25);
+  v.warp = 1 - smooth(invLerp(drop, drop + 0.9, t)); // out of the void at the drop
 
   const tc = titleCam();
   // ── camera: the title's view while the tear opens; behind the ship in real space ──
@@ -155,6 +157,7 @@ export function warpInView(v: View, t: number, variant: string, w: World, a: num
   // the camera cut or swing to the title's view. In the void there is nothing to see
   // a move by, so the ship is put back at the centre at that moment, unseen.
   const inside = t >= I.full;
+  v.warp = smooth(invLerp(I.full - 0.3, I.full + 0.3, t)); // into the void
   const settle = smoother(invLerp(I.turn1, I.end, t));
   const b = bob(t - I.end); // lands on the title's drift at the end
   const level = smoother(invLerp(0, 0.7, t)); // the bank and pitch from flying level out

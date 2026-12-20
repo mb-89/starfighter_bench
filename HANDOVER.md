@@ -274,3 +274,23 @@ Cost by kind for the whole session: cache reads $16.90, output $10.18, cache wri
   with a fixed agent and budget; record whether it succeeds and what it costs.
 - **Structured results from existing sims.** The series 1 sims print text, not `BENCH_RESULT`;
   a collector could parse their formats if the numbers are wanted in the table.
+
+
+## Draft C and the game (same day, later)
+
+- The owner drew Draft C (briefs/v2-design/owner-sketch-draft-c.png) and marked
+  corrections on screenshots (briefs/v2-design/draft-c-marks/). The model is
+  cad-workbench/public/models/draftc.js, revision 4: flat octagon body, set-in
+  back with rim, a real iris, spoilers, stub wings + flaps, four guns on gimbals
+  in the corner bays (doors slide in), radiators that glow with heat, six
+  rockets on top with ready lights, six drones underneath. NOTES.md has every
+  correction in the owner's words.
+- Workbench: modes play `steps` in order; motions take `range`; parts can
+  `glow` with a pose; each model keeps the owner's changes across model
+  switches (db `work/<model>`, dropped when a model's `rev` in
+  models/index.json goes up, i.e. when Claude has worked them in: always copy
+  the owner's values into the file before bumping `rev`).
+- The game flies the latest export: `node tools/export.mjs draftc --game`,
+  then build and update the engine artifact (engine/src/systems/ship/imported.ts).
+- Next: the barrel feed (owner will draw), gun firing rules (1 gun, 2 over 70 %
+  heat, 4 in overdrive), rockets and drones in play, a smaller ship file.

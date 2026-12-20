@@ -367,3 +367,9 @@ dictated; a name the speech-to-text garbled is written here as meant.)
 - Drones: 6, 3 a side underneath, in the same places (mark 12). Fully automatic: they pop out to the left and right like flares, fly off-screen (not to crowd the screen), collect their thing, come back off-screen and re-attach underneath.
 - Workbench: motions can have `range: [a, b]` (one pose runs several motions in turn); parts can `glow` with a pose (heat, ready lights).
 - The game should always take the latest model.
+
+### The game flies the latest workbench ship
+- Owner: "put that into the game … the game can always take the latest model."
+- `node tools/export.mjs draftc --game` (in cad-workbench/) writes engine/public/ships/ship.mesh.json and ships/index.json. The game checks index.json every 4 s and swaps the ship in while flying (variant "Latest from the workbench", the default; Draft A stays as a variant).
+- In the game: battle when cruising, high speed when boosting, warp in the void; the mode steps play in their order along the way (guns in before the wings fold, out after). Same metres-to-screen scale as Draft A (46 m → 5.2 units). Drawn with the forge's worn-paint shader; radiators and ready lights glow through their own glow level.
+- LATER (owner): 1.3 MB is a lot for a ship. Store it smaller: quantised positions (16-bit), no normals (flat shading computes them), per-part finish runs instead of per-vertex data, gzip/binary. Shapes themselves would need the 23 MB CAD kernel in the game, so no. Not now.

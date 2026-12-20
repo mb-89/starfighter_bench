@@ -1,6 +1,8 @@
 // export.mjs — build a model in Node and write its mesh file (what the game loads).
 //
-//   node tools/export.mjs drafta [--p=podX:10,gunLen:16] [--out=out]
+//   node tools/export.mjs drafta [--p=podX:10,gunLen:16] [--out=out] [--game]
+//
+// --game also writes ../engine/public/ships/ship.mesh.json: the ship the game flies.
 //
 // Prints build time, triangles, errors and each part's size, so a change can
 // be checked without a browser.
@@ -33,3 +35,15 @@ await mkdir(out, { recursive: true });
 const text = JSON.stringify(exportJSON(model, file, b, values));
 await writeFile(resolve(out, `${file}.mesh.json`), text);
 console.log(`wrote out/${file}.mesh.json (${(text.length / 1024).toFixed(0)} KB)`);
+// --game: also the game's ship (no edge lines: the game does not draw them)
+if ("game" in opt) {
+  const j = exportJSON(model, file, b, values);
+  for (const p of j.parts) delete p.edges;
+  const dir = resolve("../engine/public/ships");
+  await mkdir(dir, { recursive: true });
+  const g = JSON.stringify(j);
+  await writeFile(resolve(dir, "ship.mesh.json"), g);
+  // the game checks this every few seconds and swaps the ship in when `at` changes
+  await writeFile(resolve(dir, "index.json"), JSON.stringify({ file: "ship.mesh.json", model: file, name: model.name, at: j.at }, null, 2) + "\n");
+  console.log(`wrote engine/public/ships/ship.mesh.json (${(g.length / 1024).toFixed(0)} KB): the game flies this`);
+}
