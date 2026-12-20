@@ -37,12 +37,12 @@ export function renderHtml({ results, table, rowNames, resultsDir, findings }) {
       const shots = r.res.collectors.browser?.data?.shots ?? [];
       const pic = shotUri(path.join(resultsDir, r.res.entry), shots.find((s) => s.includes("demo")) ?? shots.find((s) => s.includes("steer")) ?? shots[0] ?? "");
       const h = r.meta.harness ?? {};
-      return `<article class="card">
+      return `<article class="card${r.meta.baseline ? " base" : ""}">
         ${pic ? `<img src="${pic}" alt="Screenshot of ${esc(r.meta.title ?? r.res.entry)} in play">` : `<div class="noimg">no screenshot</div>`}
         <div class="cb">
-          <p class="cost">${money(r.meta.cost?.usd)}<small>${esc(r.meta.cost?.method ?? "")}</small></p>
+          <p class="cost">${r.meta.baseline ? "Seed" : money(r.meta.cost?.usd)}<small>${esc(r.meta.baseline ? "starting point, not a run" : r.meta.cost?.method ?? "")}</small></p>
           <h3>${esc(r.meta.title ?? r.res.entry)}</h3>
-          <p class="who">${esc(h.model ?? "?")} · effort ${esc(h.effort ?? "?")} · ${h.multi_agent ? "multi-agent" : "one agent"} · ${esc(r.meta.wall_minutes ?? "?")} min</p>
+          ${r.meta.baseline ? "" : `<p class="who">${esc(h.model ?? "?")} · effort ${esc(h.effort ?? "?")} · ${h.multi_agent ? "multi-agent" : "one agent"} · ${esc(r.meta.wall_minutes ?? "?")} min</p>`}
           <p>${esc(r.meta.summary ?? "")}</p>
           <p class="branch"><code>${esc(r.res.entry)}</code> at <code>${esc(r.res.sha.slice(0, 7))}</code></p>
         </div></article>`;
@@ -115,8 +115,8 @@ header p{max-width:68ch;margin:0 0 8px}
 h2{font-size:30px;line-height:1.1;font-weight:500;margin:0 0 10px}
 .lede{font-size:20px;line-height:1.4;max-width:70ch;margin:0 0 10px}
 .points{max-width:80ch;padding-left:1.2em;margin:0 0 24px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin:8px 0 8px}
-.card{border:1px solid var(--line);background:var(--bg)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:16px;margin:8px 0 8px}
+.card{border:1px solid var(--line);background:var(--bg)}.card.base{background:var(--plane)}
 .card img,.noimg{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#000}
 .noimg{display:grid;place-items:center;color:#aaa}
 .cb{padding:14px 16px 16px}.cb p{margin:0 0 8px}

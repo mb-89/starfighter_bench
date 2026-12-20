@@ -25,7 +25,7 @@ node bench/run.mjs
 It fetches the entry branches, checks each out under `.bench-work/`, runs every collector that
 has no result yet for that commit, and writes `results/`. Options: `node bench/run.mjs --help`.
 
-## Entries so far (series 1, brief `v1-feelspike`)
+## Entries so far (series 1, brief `v1-feelspike`: the seed on branch `seed`, nothing more)
 
 | Branch | Built with | Cost (list price) |
 |---|---|---|

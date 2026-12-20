@@ -20,7 +20,7 @@ through it.
   "title": "Name of the game",
   "summary": "One sentence: what a player gets.",
   "brief": "v2-design",              // folder or file name under briefs/
-  "started_from": "start-feelspike @ <sha>",
+  "started_from": "seed @ <sha>",
   "human_input": "none during the build",   // or what the person said, briefly
   "harness": {
     "tool": "claude-code",

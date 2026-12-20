@@ -1,0 +1,192 @@
+{
+  "entry": "seed",
+  "sha": "991c20bdaaf9db1897110a80c107c46b5b0c9820",
+  "collectors": {
+    "meta": {
+      "version": 2,
+      "status": "ok",
+      "ms": 0,
+      "at": "2026-12-20T08:31:24.491Z",
+      "data": {
+        "hasBench": true,
+        "hasReport": false,
+        "missing": [],
+        "bench": {
+          "schema": 1,
+          "series": 1,
+          "baseline": true,
+          "title": "Seed: feel-spike prototype",
+          "summary": "The starting point of every entry: flight and the three weapons against placeholder enemies, no terrain, no enemy fire, no boss. Shown for comparison.",
+          "brief": "v1-feelspike",
+          "started_from": "itself",
+          "human_input": "n/a",
+          "harness": {
+            "tool": "n/a",
+            "model": "seed",
+            "effort": "n/a",
+            "multi_agent": false,
+            "plugins": []
+          },
+          "cost": {
+            "usd": 0,
+            "method": "baseline",
+            "source": "not an agent run"
+          },
+          "checks": {},
+          "probe": {
+            "startKeys": [
+              "Enter",
+              "Space"
+            ]
+          }
+        }
+      }
+    },
+    "git": {
+      "version": 2,
+      "status": "ok",
+      "ms": 7,
+      "at": "2026-12-20T08:31:24.498Z",
+      "data": {
+        "commits": 1,
+        "recordCommits": 0,
+        "first": "2026-12-20T08:31:10+00:00",
+        "last": "2026-12-20T08:31:10+00:00",
+        "spanHours": 0,
+        "sessions": [
+          "https://claude.ai/code/session_01HPuFoJaCv1Ns6UryKM29uL"
+        ],
+        "coAuthors": [
+          "Claude Opus 5.5"
+        ]
+      }
+    },
+    "size": {
+      "version": 1,
+      "status": "ok",
+      "ms": 1,
+      "at": "2026-12-20T08:31:24.500Z",
+      "data": {
+        "loc": {
+          "src": 1488,
+          "tests": 0,
+          "tools": 0,
+          "other": 7
+        },
+        "files": {
+          "src": 13,
+          "tests": 0,
+          "tools": 0,
+          "other": 1
+        },
+        "deps": [
+          "three",
+          "@types/three"
+        ],
+        "devDeps": [
+          "typescript",
+          "vite"
+        ],
+        "scripts": [
+          "dev",
+          "build",
+          "preview",
+          "typecheck"
+        ],
+        "launchers": [],
+        "docs": [
+          "README.md"
+        ]
+      }
+    },
+    "install": {
+      "version": 1,
+      "status": "ok",
+      "ms": 1226,
+      "at": "2026-12-20T08:31:25.726Z",
+      "data": {
+        "command": "npm ci --no-audit --no-fund",
+        "code": 0,
+        "seconds": 1.2,
+        "tail": ""
+      }
+    },
+    "typecheck": {
+      "version": 1,
+      "status": "ok",
+      "ms": 953,
+      "at": "2026-12-20T08:31:26.680Z",
+      "data": {
+        "command": "npx tsc --noEmit",
+        "code": 0,
+        "errors": 0,
+        "seconds": 1,
+        "tail": ""
+      }
+    },
+    "build": {
+      "version": 1,
+      "status": "ok",
+      "ms": 2069,
+      "at": "2026-12-20T08:31:28.750Z",
+      "data": {
+        "command": "npm run build",
+        "code": 0,
+        "seconds": 2.1,
+        "distKB": 483,
+        "jsKB": 479,
+        "jsGzipKB": 124,
+        "tail": ""
+      }
+    },
+    "selfcheck": {
+      "version": 1,
+      "status": "skip",
+      "ms": 0,
+      "at": "2026-12-20T08:31:28.750Z",
+      "data": {
+        "reason": "bench.json declares no checks"
+      }
+    },
+    "browser": {
+      "version": 1,
+      "status": "ok",
+      "ms": 27513,
+      "at": "2026-12-20T08:31:56.264Z",
+      "data": {
+        "url": "",
+        "errors": [],
+        "shots": [
+          "shots/1-title.jpg",
+          "shots/2-started.jpg",
+          "shots/3-steer-fire.jpg"
+        ],
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "canvas": 1,
+        "startChangedPct": 1.63,
+        "steerChangedPct": 1.28,
+        "fps": 60.5,
+        "software": true
+      }
+    },
+    "ratings": {
+      "version": 1,
+      "status": "skip",
+      "ms": 0,
+      "at": "2026-12-20T08:31:56.264Z",
+      "data": {
+        "count": 0,
+        "mean": {
+          "fun": null,
+          "feel": null,
+          "clarity": null,
+          "visuals": null,
+          "audio": null,
+          "difficulty_fit": null
+        },
+        "overall": null,
+        "notes": []
+      }
+    }
+  }
+}

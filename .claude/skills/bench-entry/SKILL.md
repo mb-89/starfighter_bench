@@ -12,7 +12,7 @@ working copy, so this branch (with `bench/`, `ENTRY.md` and this skill) stays ch
 
 1. Read the brief named in your task (`briefs/<name>/`) completely, and `ENTRY.md`.
 2. Make the working copy from the starting point the brief names, e.g.:
-   `git fetch origin && git worktree add ../entry-work origin/<start ref>` then, in it,
+   `git fetch origin && git worktree add ../entry-work origin/seed` (or the start the brief names) then, in it,
    `git switch -c entry-wip`. Work only in `../entry-work` from here on.
 3. Note the time (`date -u`): it is the start of your wall time.
 4. Keep to the budget in the brief. Check the running cost now and then with

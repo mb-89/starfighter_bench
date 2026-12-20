@@ -81,7 +81,7 @@ for (const { branch, sha } of entries) {
   }
   result ??= { entry: branch, sha, collectors: {} };
 
-  const meta = readJson(path.join(dir, "bench.json"), {});
+  const meta = readJson(path.join(dir, "bench.json")) ?? config.baselines?.[branch] ?? {}; // baselines keep their record in config.json
   const state = {};
   const cmd = (name) => (meta.commands && name in meta.commands ? meta.commands[name] : config.defaults[name]) ?? null;
   const ctx = {

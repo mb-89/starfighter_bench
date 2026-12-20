@@ -1,5 +1,5 @@
 {
-  "entryPattern": "^entry-",
+  "entryPattern": "^(entry-|seed$)",
   "workDir": ".bench-work",
   "resultsDir": "results",
   "ratingsDir": "ratings",
@@ -10,9 +10,46 @@
     "dist": "dist"
   },
   "browser": {
-    "viewport": { "width": 1280, "height": 720 },
+    "viewport": {
+      "width": 1280,
+      "height": 720
+    },
     "titleWaitMs": 5000,
     "playWaitMs": 15000,
-    "startKeys": ["Enter", "Space"]
+    "startKeys": [
+      "Enter",
+      "Space"
+    ]
+  },
+  "baselines": {
+    "seed": {
+      "schema": 1,
+      "series": 1,
+      "baseline": true,
+      "title": "Seed: feel-spike prototype",
+      "summary": "The starting point of every entry: flight and the three weapons against placeholder enemies, no terrain, no enemy fire, no boss. Shown for comparison.",
+      "brief": "v1-feelspike",
+      "started_from": "itself",
+      "human_input": "n/a",
+      "harness": {
+        "tool": "n/a",
+        "model": "seed",
+        "effort": "n/a",
+        "multi_agent": false,
+        "plugins": []
+      },
+      "cost": {
+        "usd": 0,
+        "method": "baseline",
+        "source": "not an agent run"
+      },
+      "checks": {},
+      "probe": {
+        "startKeys": [
+          "Enter",
+          "Space"
+        ]
+      }
+    }
   }
 }

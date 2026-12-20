@@ -3,6 +3,7 @@
   "1": {
     "headline": "All three work; the $31 run gave the most game for the money, and spending 17 times more bought engineering, not playability.",
     "points": [
+      "All three started from the same seed (branch `seed`, shown first as the starting point) and got no other design input; they differ in prompt, model, effort, harness and how much the owner stepped in.",
       "All three install, type-check, build, pass their own checks and load without page errors.",
       "The owner rates entry-31usd best: enough content (three sectors, about 3.5 minutes) and well playable on a keyboard.",
       "entry-530usd has by far the most code and the only real test suite (155 tests), but one 100-second sortie, and its frigate is very hard to beat on a keyboard: the 48-second timeout was tuned against an autopilot that needs 26 seconds.",

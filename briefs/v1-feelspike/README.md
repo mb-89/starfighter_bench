@@ -1,14 +1,14 @@
 # Series 1: "feel spike" (December 2026)
 
-What the three series 1 runs were given, as far as the records show. The exact prompts and the
-prototype's code are not in this repository; the entries' REPORT.md files are the source.
+What the three series 1 runs were given. The exact prompts are not in this repository; the
+entries' REPORT.md files are the source for them.
 
-- **Starting point:** "starfighter — feel spike", a small three.js rail-shooter prototype:
+- **The seed** (branch `seed`, committed unchanged from the owner's `starfighter.zip`): "starfighter — feel spike", a small three.js rail-shooter prototype:
   controller-first flight and shooting loop, gatling with heat, artillery, lock-on rockets,
   barrel roll, 120 Hz fixed-step simulation, hot reload that keeps game state, one grey ship
   and octahedron enemies, no terrain, no boss. Its README asks whether "one mission feels right
   for about 90 seconds" and keeps the war/consequence layer out.
-- **Design input:** the prototype's README only. No design document.
+- **Design input:** the seed itself (its code and its README). Nothing beyond it.
 - **Differences between the runs.** All three started from the same prototype; what differed was the prompt, the person's involvement, the model, effort and harness:
 
 | | `entry-12usd` | `entry-31usd` | `entry-530usd` |

@@ -1,38 +1,45 @@
 # Benchmark summary
 
-Generated 2026-12-20 08:20 UTC by `node bench/report.mjs`. Entries are sorted by cost. A dash means not measured. What each row means: `bench/README.md`.
+Generated 2026-12-20 08:32 UTC by `node bench/report.mjs`. Entries are sorted by cost. A dash means not measured. What each row means: `bench/README.md`.
 
-| | `entry-12usd` | `entry-31usd` | `entry-530usd` |
-|---|---|---|---|
-| commit | `4d20293` | `1b9505b` | `dcc1c92` |
-| model | claude-opus-5-5 | claude-fable-5-2 | claude-fable-5-2 |
-| effort | high | high | max |
-| agents | single | single | multi |
-| brief | v1-feelspike | v1-feelspike | v1-feelspike |
-| cost $ | 11.78 | 31 | 535 |
-| cost method | self-estimate | self-estimate | transcript-count |
-| wall min | 59 | 75 | 682 |
-| bench.json | ok | ok | ok |
-| commits | 2 | 2 | 23 |
-| commit span h | 0.02 | 0.02 | 10.79 |
-| src kLOC | 4.7 | 7.1 | 26.7 |
-| test kLOC | 0 | 0 | 3.3 |
-| tool kLOC | 0.1 | 0.1 | 2.2 |
-| runtime deps | 2 | 2 | 5 |
-| one-click launch | yes | no | yes |
-| install | ok | ok | ok |
-| install s | 2.2 | 1.4 | 1.9 |
-| typecheck | ok | ok | ok |
-| build | ok | ok | ok |
-| js gz kB | 167 | 173 | 279 |
-| own checks | 1/1 pass | 1/1 pass | 2/2 pass |
-| page errors | 0 | 0 | 0 |
-| starts (Δ%) | 16.46 | 16.07 | 7.99 |
-| steer (Δ%) | 15.45 | 8.55 | 6.28 |
-| ratings | 0 | 1 | 1 |
-| rating (1-7) | – | – | – |
-| $ per src kLOC | 2.51 | 4.37 | 20.04 |
-| rating per $10 | – | – | – |
+| | `seed` | `entry-12usd` | `entry-31usd` | `entry-530usd` |
+|---|---|---|---|---|
+| commit | `991c20b` | `4d20293` | `1b9505b` | `dcc1c92` |
+| model | seed | claude-opus-5-5 | claude-fable-5-2 | claude-fable-5-2 |
+| effort | n/a | high | high | max |
+| agents | single | single | single | multi |
+| brief | v1-feelspike | v1-feelspike | v1-feelspike | v1-feelspike |
+| cost $ | 0 | 11.78 | 31 | 535 |
+| cost method | baseline | self-estimate | self-estimate | transcript-count |
+| wall min | – | 59 | 75 | 682 |
+| bench.json | baseline | ok | ok | ok |
+| commits | 1 | 2 | 2 | 23 |
+| commit span h | 0 | 0.02 | 0.02 | 10.79 |
+| src kLOC | 1.5 | 4.7 | 7.1 | 26.7 |
+| test kLOC | 0 | 0 | 0 | 3.3 |
+| tool kLOC | 0 | 0.1 | 0.1 | 2.2 |
+| runtime deps | 2 | 2 | 2 | 5 |
+| one-click launch | no | yes | no | yes |
+| install | ok | ok | ok | ok |
+| install s | 1.2 | 2.2 | 1.4 | 1.9 |
+| typecheck | ok | ok | ok | ok |
+| build | ok | ok | ok | ok |
+| js gz kB | 124 | 167 | 173 | 279 |
+| own checks | none | 1/1 pass | 1/1 pass | 2/2 pass |
+| page errors | 0 | 0 | 0 | 0 |
+| starts (Δ%) | 1.63 | 16.46 | 16.07 | 7.99 |
+| steer (Δ%) | 1.28 | 15.45 | 8.55 | 6.28 |
+| ratings | 0 | 0 | 1 | 1 |
+| rating (1-7) | – | – | – | – |
+| $ per src kLOC | – | 2.51 | 4.37 | 20.04 |
+| rating per $10 | – | – | – | – |
+
+## seed
+
+**Seed: feel-spike prototype**. The starting point of every entry: flight and the three weapons against placeholder enemies, no terrain, no enemy fire, no boss. Shown for comparison.
+
+
+<img src="seed/shots/1-title.jpg" width="320" alt="shots/1-title.jpg"> <img src="seed/shots/2-started.jpg" width="320" alt="shots/2-started.jpg"> <img src="seed/shots/3-steer-fire.jpg" width="320" alt="shots/3-steer-fire.jpg">
 
 ## entry-12usd
 

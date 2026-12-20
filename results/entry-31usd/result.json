@@ -3,10 +3,10 @@
   "sha": "1b9505b870161883dca5881a0860cabee09976dd",
   "collectors": {
     "meta": {
-      "version": 1,
+      "version": 2,
       "status": "ok",
       "ms": 0,
-      "at": "2026-12-20T08:07:29.558Z",
+      "at": "2026-12-20T08:31:24.475Z",
       "data": {
         "hasBench": true,
         "hasReport": true,
@@ -220,7 +220,7 @@
       "version": 1,
       "status": "ok",
       "ms": 0,
-      "at": "2026-12-20T08:13:09.570Z",
+      "at": "2026-12-20T08:31:24.476Z",
       "data": {
         "count": 1,
         "mean": {

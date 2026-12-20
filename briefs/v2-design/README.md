@@ -12,5 +12,5 @@ judgement" and recorded in REPORT.md).
 
 ## Starting point
 
-Branch `start-feelspike` (to be created from the original prototype, which is not in this
-repository yet). Every run starts from its exact commit.
+Branch `seed`, the same seed as series 1, at its exact commit. What series 2 adds is the design
+input in `DESIGN.md`, so a series 2 entry differs from series 1 by that input and the rules.

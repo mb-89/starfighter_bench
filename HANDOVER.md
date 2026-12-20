@@ -10,7 +10,11 @@ For the next agent (or person) who works on the benchmark. Last updated 2026-12-
   record ..."). No game code was changed on any entry.
 - Owner's play-test remarks are recorded without scores in `ratings/` (31 best; 530 too hard on
   a keyboard). No scored play test exists yet.
-- This branch is `main`, the repository's default branch (since 2026-12-20).
+- This branch is `main` (made the repository's default branch by the owner).
+- Branch `seed` holds the seed: the feel-spike prototype from the owner's `starfighter.zip`,
+  unchanged. It was the starting point and the only design input of all three series 1 entries,
+  and is the starting point of later series. The benchmark measures it as a baseline
+  (`baselines` in `bench/config.json`), so the report shows what each entry added.
 - Series 2 is drafted in `briefs/v2-design/`; its design input (`DESIGN.md`) is a template the
   owner fills in.
 
@@ -34,10 +38,8 @@ For the next agent (or person) who works on the benchmark. Last updated 2026-12-
 
 ## Open decisions (owner)
 
-1. **Commit the starting point.** The original feel-spike prototype is not in this repository.
-   Series 2 needs it as branch `start-feelspike`, so every run starts from the same commit.
-2. **Write `briefs/v2-design/DESIGN.md`.** The design input that series 2 adds.
-3. **Budget and run matrix for series 2.** Proposal: cap $40 per run; one run each of
+1. **Write `briefs/v2-design/DESIGN.md`.** The design input that series 2 adds.
+2. **Budget and run matrix for series 2.** Proposal: cap $40 per run; one run each of
    Opus 5.5 high, Fable 5.2 high and Sonnet 5.5 high, single agent; then a second run of the best
    setup to see the spread. About $100 in all. Multi-agent only as its own variable, with the
    same cap.
