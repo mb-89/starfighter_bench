@@ -94,7 +94,7 @@ export function tearStep(tr: Tear, t: number, dt: number, start: number) {
  *  in real space; after the drop it first slows down, then unfolds. */
 export function foldStep(w: { fold: number; pfold: number; scene: string }, sceneT: number, seed: number) {
   w.pfold = w.fold;
-  const target = w.scene === "training" ? 0 : w.scene === "warpout" && sceneT >= outTimes(seed).drop + P.get("warp.slow") ? 0 : 1;
+  const target = w.scene === "training" || w.scene === "level" ? 0 : w.scene === "warpout" && sceneT >= outTimes(seed).drop + P.get("warp.slow") ? 0 : 1;
   const d = 1 / (120 * P.get("warp.switch"));
   w.fold = target > w.fold ? Math.min(target, w.fold + d) : Math.max(target, w.fold - d);
 }

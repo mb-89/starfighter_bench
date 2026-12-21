@@ -23,5 +23,45 @@
     "file": "bracket",
     "name": "Sample: angle bracket",
     "rev": 1
+  },
+  {
+    "file": "interceptor",
+    "name": "Fleet: interceptor",
+    "rev": 1
+  },
+  {
+    "file": "swarmer",
+    "name": "Fleet: swarmer",
+    "rev": 1
+  },
+  {
+    "file": "turret",
+    "name": "Fleet: turret",
+    "rev": 1
+  },
+  {
+    "file": "platform",
+    "name": "Fleet: gun platform",
+    "rev": 1
+  },
+  {
+    "file": "frigate",
+    "name": "Fleet: frigate",
+    "rev": 1
+  },
+  {
+    "file": "wreck",
+    "name": "Fleet: wreck",
+    "rev": 1
+  },
+  {
+    "file": "dread",
+    "name": "Fleet: dreadnought (hull and kit)",
+    "rev": 1
+  },
+  {
+    "file": "reactor",
+    "name": "Fleet: reactor",
+    "rev": 1
   }
 ]

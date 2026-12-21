@@ -9,9 +9,13 @@ export const BTN = {
   rollL: 1, // edge
   rollR: 2, // edge
   start: 4, // edge: title → launch
-  back: 8, // edge: training → warp in → title
+  back: 8, // edge: training → warp in → title (a mission pauses instead: see main.ts)
+  fire: 16, shield: 32, missile: 64, power: 128, // held
+  game: 256, // edge, with start: launch into the level, not free flight
+  quit: 512, // edge: leave the mission (from the pause screen)
+  wasBoost: 1024, // never sent: the mission remembers last tick's boost in this bit
 } as const;
-const EDGES = BTN.rollL | BTN.rollR | BTN.start | BTN.back;
+const EDGES = BTN.rollL | BTN.rollR | BTN.start | BTN.back | BTN.game | BTN.quit;
 
 export const NEUTRAL: Packed = [0, 0, 0, 0, 0];
 
@@ -23,7 +27,7 @@ export const has = (p: Packed, b: number) => (p[4] & b) !== 0;
 /** The same input without its one-shot presses (for the 2nd+ tick of a frame). */
 export const held = (p: Packed): Packed => [p[0], p[1], p[2], p[3], p[4] & ~EDGES];
 /** Anything a pilot did on purpose? Used to take over from a replay. */
-export const active = (p: Packed) => p[0] !== 0 || p[1] !== 0 || p[2] !== 0 || p[3] !== 0 || (p[4] & EDGES) !== 0;
+export const active = (p: Packed) => p[0] !== 0 || p[1] !== 0 || p[2] !== 0 || p[3] !== 0 || p[4] !== 0;
 
 const keys = new Set<string>();
 const pressed = new Set<string>(); // keydowns since the last sample
