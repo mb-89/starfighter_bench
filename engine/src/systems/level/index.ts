@@ -112,10 +112,13 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
 
   function place(v: View, m: Mission, a: number, d: number) {
     const b = build!, sec = (m.t - 1 + a) / 120, z = (D: number) => d - D, dead = m.mode === 4 && m.mt > 372;
-    const seen = d > DREAD - 4200;
+    const seen = d > DREAD - 9000;
     for (const q of Object.values(b.mats)) q.u.uTime.value = sec;
     // ── the dreadnought ──
-    b.hull.visible = !dead && (d < THROAT + 60 || d > EXIT - 700); b.hull.position.z = z(DREAD);
+    // It is the landmark: far away it is drawn nearer than it is (and so three times as large), all
+    // of it by the same amount; from 1.5 km on it stands exactly where the simulation has it.
+    const away = DREAD - d, lift = away > 1500 && m.mode !== 4 ? (away - 1500) * 0.86 : 0, zD = (D: number) => z(D) + lift, front = lift ? away - lift - 160 : 1e9;
+    b.hull.visible = !dead && (d < THROAT + 60 || d > EXIT - 700); b.hull.position.z = zD(DREAD);
     const alarm = m.mode === 3 ? 1 : 0, burn = m.mode === 4 ? clamp(m.mt / 330) * 0.9 : 0;
     b.mats.hull.u.uBurn.value = b.mats.stern.u.uBurn.value = burn;
     b.mats.rib.u.uBurn.value = b.mats.door.u.uBurn.value = alarm * 0.45;
@@ -123,27 +126,27 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
     b.mats.cham.u.uBurn.value = m.boss.phase === 4 ? 0.7 : 0;
     const near = (D: number, back = 90, ahead = 1900) => D > d - back && D < d + ahead;
     if (seen && d < THROAT + 60) for (let i = 0; i < 12; i++) {
-      const D = DREAD + 60 + i * 120; if (!near(D, 150, 4300)) continue;
-      const kind = [b.c.wallA, b.c.wallB, b.c.wallC], zz = z(D);
+      const D = DREAD + 60 + i * 120; if (D < d - 150) continue;
+      const kind = [b.c.wallA, b.c.wallB, b.c.wallC], zz = zD(D);
       kind[i % 3].add(M.makeTranslation(0, 0, zz)); kind[(i + 1) % 3].add(M.compose(P.set(0, 0, zz), YPI, S1));
       (i % 2 ? b.c.floorA : b.c.floorB).add(M.makeTranslation(0, 0, zz));
     }
-    b.throat.visible = near(THROAT, 60, 3000); b.throat.position.z = z(THROAT);
-    b.plug.visible = b.throat.visible && !m.broke && m.cp < 6; b.plug.position.z = z(THROAT) - 1;
+    b.throat.visible = near(THROAT, 60, 11000); b.throat.position.z = zD(THROAT);
+    b.plug.visible = b.throat.visible && !m.broke && m.cp < 6; b.plug.position.z = zD(THROAT) - 1;
     const far = 1500;
     if (d > THROAT - 1500 && d < TUNNEL_END + 100) for (let D = THROAT + 34, i = 0; D < TUNNEL_END + 5; D += 60, i++) if (near(D, 80, far)) (i % 2 ? b.c.ribA : b.c.ribB).add(M.makeTranslation(0, 0, z(D)));
     if (d > ARENA - 900) for (let D = OUT + 34, i = 0; D < EXIT; D += 60, i++) if (near(D, 80, far)) (i % 2 ? b.c.ribB : b.c.ribA).add(M.makeTranslation(0, 0, z(D)));
     b.stern.visible = !dead && near(EXIT, 5000, 1700); b.stern.position.z = z(EXIT);
     // what stands in the way
     for (let i = 0; i < SOLIDS.length; i++) {
-      const s = SOLIDS[i]; if (!near(s.d, 120, s.t === "rock" ? 3600 : 1700)) continue;
+      const s = SOLIDS[i]; if (!near(s.d, 120, s.t === "rock" ? Math.min(3600, front) : 1700)) continue;
       const p = solidAt(s, { t: m.t - 1 + a }), zz = z(s.d);
       if (s.t === "girder") b.c.girder.add(M.makeTranslation(0, p.y, zz));
       else if (s.t === "beam") b.c.beam.add(M.makeTranslation(0, p.y, zz));
       else if (s.t === "door") { const rot = [0, 1, 2, 3][s.rot!] * (Math.PI / 2), ex = p.x - (s.rot === 1 ? s.hw : s.rot === 3 ? -s.hw : 0), ey = p.y - (s.rot === 2 ? s.hh : s.rot === 0 ? -s.hh : 0); b.c.door.add(M.compose(P.set(ex, ey, zz), Q.setFromEuler(E3.set(0, 0, rot)), S1)); }
       else if (s.t === "rock") { if (rockHits(m, i) >= 3) continue; const r = rng(s.seed!), k = s.r!, w = (r() - 0.5) * (k > 20 ? 0.05 : 0.5); E3.set(r() * 6 + sec * w, r() * 6 + sec * w * 0.7, r() * 6); b.rocks[s.seed! % 5].add(M.compose(P.set(s.x, s.y, zz), Q.setFromEuler(E3), S1.set(k * (0.85 + r() * 0.3), k * (0.8 + r() * 0.3), k * (0.9 + r() * 0.3)))); S1.set(1, 1, 1); }
     }
-    for (const w of b.wrecks) { const s = SOLIDS.find((q) => q.t === w.id)!; w.g.visible = near(s.d, 260, 3600); w.g.position.set(s.x * 1.12, s.y, z(s.d)); w.g.quaternion.setFromAxisAngle(wreckAxis, (w.id === "bow" ? 0.12 : -0.16)); w.g.rotateZ(w.id === "bow" ? 0.7 : -0.5); }
+    for (const w of b.wrecks) { const s = SOLIDS.find((q) => q.t === w.id)!; w.g.visible = near(s.d, 260, Math.min(3600, front)); w.g.position.set(s.x * 1.12, s.y, z(s.d)); w.g.quaternion.setFromAxisAngle(wreckAxis, (w.id === "bow" ? 0.12 : -0.16)); w.g.rotateZ(w.id === "bow" ? 0.7 : -0.5); }
     for (const c of Object.values(b.c)) c.done();
     for (const r of b.rocks) r.done();
 
