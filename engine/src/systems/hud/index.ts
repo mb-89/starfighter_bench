@@ -8,6 +8,7 @@ import * as THREE from "three";
 import type { View } from "../../render/view.ts";
 import type { World } from "../../sim/world.ts";
 import { K, S, F, type Mission } from "../../sim/mission/types.ts";
+import { BTN } from "../../core/input.ts";
 import { lead, G } from "../../sim/mission/player.ts";
 import { register, active } from "../../core/variants.ts";
 import { lerp, clamp } from "../../core/math.ts";
@@ -24,7 +25,12 @@ type P2 = [number, number];
 const HUES = { d: ["#6fa586", "#2dff8a"], sB: ["#6f93bd", "#3fa2ff"], sV: ["#9682bd", "#a45cff"], w: ["#bd7a72", "#ff4a36"] } as const;
 const INK = "#dfe6ea", DIM = "rgba(200,212,222,.42)", FAINT = "rgba(200,212,222,.2)";
 
-export interface Hud { draw(v: View, w: World, cam: THREE.PerspectiveCamera, dt: number): void; resize(w: number, h: number): void; key(f: (c: string) => string): void }
+export interface Hud { draw(v: View, w: World, cam: THREE.PerspectiveCamera, dt: number): void;
+  /** On a touch screen: where there is room, and how large; null with keys. */
+  touch: { k: number; inset: { l: number; r: number; t: number; b: number } } | null;
+  /** Where the triangle is on screen. */
+  readonly tri: { x: number; y: number; s: number };
+  resize(w: number, h: number): void; key(f: (c: string) => string): void }
 
 export function createHud(parent: HTMLElement): Hud {
   const el = document.createElement("canvas"); el.id = "hud"; parent.appendChild(el);
@@ -54,7 +60,7 @@ export function createHud(parent: HTMLElement): Hud {
     // the point and its three lines of equal share. Side of a system: it grows toward its own corner
     const p = at(m.pw), side: [P2, P2][] = [[Sh, D], [We, Sh], [D, We]];
     const lvl = [m.boost, m.shield, m.heat];
-    const showing = m.hold > 0 || m.free > 0;
+    const showing = m.hold > 0 || m.free > 0 || (m.pb & BTN.split) !== 0;
     for (let i = 0; i < 3; i++) {
       const [a, b] = side[i], land = mix(a, b, m.pw[i]), h = hue(i), dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy), nx = dy / L, ny = -dx / L, off = s * 0.085, wd = s * 0.07;
       line(p, land, showing ? INK : FAINT, lw);
@@ -98,14 +104,15 @@ export function createHud(parent: HTMLElement): Hud {
   }
   const HINT: Record<number, string[]> = { 1: ["Space"], 2: ["KeyL", "+", "KeyJ"], 3: ["KeyL", "+", "Space"], 4: ["KeyL", "+", "ShiftLeft"], 5: ["KeyJ"], 6: ["KeyJ", "…"], 7: ["KeyK"] };
 
-  let pop = 0, lastKills = 0;
+  let pop = 0, lastKills = 0; const tri = { x: -999, y: 0, s: 1 };
   return {
+    touch: null, tri,
     resize, key(f) { name = f; },
     draw(v, w, cam, dt) {
       const m = w.m, live = !!m && w.scene === "level";
       if (!live) { if (drew) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, el.width, el.height); drew = false; } lastKills = 0; return; }
       drew = true; g.setTransform(R, 0, 0, R, 0, 0); g.clearRect(0, 0, W, H);
-      const a = v.level?.a ?? 1, t = (m.t - 1 + a) / 120, u = Math.min(H, W * 0.62) / 900, [sx, sy] = v.ship.pos;
+      const a = v.level?.a ?? 1, t = (m.t - 1 + a) / 120, T = this.touch, u = Math.max(Math.min(H, W * 0.62) / 900, T ? 0.6 * T.k : 0), [sx, sy] = v.ship.pos;
       if (m.kills > lastKills) pop = 1; lastKills = m.kills; pop = Math.max(0, pop - dt * 4);
 
       if (m.mode === 4) {
@@ -115,7 +122,7 @@ export function createHud(parent: HTMLElement): Hud {
         cols.forEach(([n, l], i) => { const x = W / 2 + (i - 1) * 250 * u, y = H * 0.8; g.fillStyle = "#eef3f5"; g.font = `300 ${84 * u}px Saira, sans-serif`; g.fillText(n, x, y); g.fillStyle = "rgba(223,230,234,.7)"; g.font = `500 ${15 * u}px Saira, sans-serif`; g.fillText(l.split("").join("\u200a"), x, y + 32 * u); });
         g.shadowBlur = 0; g.globalAlpha = 1; return;
       }
-      g.shadowColor = "rgba(0,0,0,.8)"; g.shadowBlur = 8 * u; g.textAlign = "right"; g.textBaseline = "top"; g.fillStyle = INK; g.font = `300 ${(46 + 12 * pop) * u}px Saira, sans-serif`; g.fillText(String(m.kills), W - 34 * u, 24 * u - 6 * pop * u); g.shadowBlur = 0;
+      g.shadowColor = "rgba(0,0,0,.8)"; g.shadowBlur = 8 * u; g.textAlign = "right"; g.textBaseline = "top"; g.fillStyle = INK; g.font = `300 ${(46 + 12 * pop) * u}px Saira, sans-serif`; if (T) g.textAlign = "left"; g.fillText(String(m.kills), T ? T.inset.l + 68 : W - 34 * u, T ? T.inset.t + 14 : 24 * u - 6 * pop * u); g.shadowBlur = 0;
       if (m.mode === 1) return;
 
       // ── on the enemies ──
@@ -149,10 +156,15 @@ export function createHud(parent: HTMLElement): Hud {
       if (spot === "right") cx = W - 160 * u;
       else if (spot === "ship") { const p = on(cam, sx, sy - 1.6, 0); if (p) { cx = clamp(p[0], 170 * u, W - 170 * u); cy = clamp(p[1] + 120 * u, 0, H - 110 * u); } ss = s * 0.8; }
       else if (spot === "centre" && free) { cx = free[0]; cy = free[1]; ss = s * 1.1; }
+      if (T) { ss = 58 * T.k; cx = W - T.inset.r - ss * 1.5; cy = T.inset.t + ss * 1.22; }
+      Object.assign(tri, { x: cx, y: cy, s: ss });
       triangle(m, cx, cy, ss, t);
+      if (T && m.hint >= 2 && m.hint <= 4 && m.hintT > 20) { // touch this corner
+        const i = [1, 2, 0][m.hint - 2], q = (t * 1.6) % 1, x = cx + [0, -0.866, 0.866][i] * ss, y = cy + [-1, 0.5, 0.5][i] * ss; g.globalAlpha = 1 - q; ring(x, y, ss * (0.12 + 0.42 * q), "#fff", 3); g.globalAlpha = 1; ring(x, y, ss * 0.12, "#fff", 2);
+      }
 
       // ── the one hint: only while the level asks for something you are not doing ──
-      if (m.hint && m.hintT > (m.hint === 1 ? 0 : 20)) {
+      if (!T && m.hint && m.hintT > (m.hint === 1 ? 0 : 20)) {
         const keys = HINT[m.hint], h = 34 * u, gap = 9 * u, beat = Math.sin(t * 7) > 0; g.globalAlpha = clamp((m.hintT - 20) / 25);
         g.font = `500 ${h * 0.52}px Saira`; const ws = keys.map((k) => (k.length === 1 ? 14 * u : Math.max(h, g.measureText(name(k)).width + h * 0.7))); let x = W / 2 - (ws.reduce((p, q) => p + q, 0) + gap * (keys.length - 1)) / 2; const y = H * 0.84;
         keys.forEach((k, i) => { if (k.length === 1) { g.fillStyle = INK; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `500 ${h * 0.55}px Saira`; g.fillText(k, x + ws[i] / 2, y + h * 0.52); } else keycap(x, y, name(k), h, beat && (i === 2 || keys.length < 3)); x += ws[i] + gap; });

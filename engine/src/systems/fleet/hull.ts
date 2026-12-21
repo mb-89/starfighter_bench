@@ -86,7 +86,7 @@ diffuseColor.rgb *= mix(1., mix(.45, mix(1.1, .22, smoothstep(.45 - sw, .55 + sw
 // worn edges: vEdge is the distance (m) to each real edge of this triangle
 float ed = min(vEdge.x, min(vEdge.y, vEdge.z)), en = vnoise(vObj * (1.1 / uEdge)) * .8 + vnoise(vObj * (4.3 / uEdge)) * .5;
 float eN = max(fwidth(ed), 1e-4), wear = 1. - smoothstep(uEdge * (en - .15) - eN * .6, uEdge * (en - .15) + eN * .6, ed);
-wear *= step(kind, .01);
+wear *= step(kind, .01) * step(.1, vSurf.z); // glass does not chip
 float cavity = (1. - smoothstep(0., uEdge * 7., ed)) * .22 * painted;       // dirt gathers along edges
 float chipN = fbm(vObj * (.55 / uEdge)) * .8 + vnoise(vObj * (2.7 / uEdge)) * .25;
 gChip = max(crisp(chipN, .74) * painted * (1. - smoothstep(.2, 1.2, fwidth(vObj.x + vObj.y + vObj.z) / uEdge)), wear);
@@ -155,6 +155,6 @@ export function hullMaterial(o: HullOpts = {}): THREE.MeshStandardMaterial & { u
       gHullM[0] = normalize(gHullM[0]); gHullM[1] = normalize(gHullM[1]); gHullM[2] = normalize(gHullM[2]);`);
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying mat3 gHullM;");
   };
-  m.customProgramCacheKey = () => (o.smooth ? "hull-v7s" : "hull-v7");
+  m.customProgramCacheKey = () => (o.smooth ? "hull-v8s" : "hull-v8");
   return m;
 }

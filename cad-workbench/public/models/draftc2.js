@@ -1,13 +1,11 @@
-// draftc2.js — Draft C, refined: the owner's sketch with the same shape and proportions, its corners
-// softened, the wings given a real section, and fittings (canopy frame, hatches, vents, lights).
-// Everything is in draftc.js behind two sliders (Refinements: softened lines, fittings); this
-// file only turns them on, so there is one design to maintain.
+// Draft C, refined, with the "Chisel" front: a low wedge, a raked mouth with gill slats, a slit visor under a brow.
+// The design is draftc.js (hull, wings, guns, fittings) and fronts.js (the noses); this only sets the sliders.
 import { model as c } from "./draftc.js";
 
-const on = { smooth: 0.55, detail: 1, frontSlope: 2.6, flare: 0.1 };
+const on = { front: 1, smooth: 0.4, detail: 1, frontSlope: 2.6, flare: 0.1, gunW: 0.92, gunH: 0.8, gunLen: 3.6, barrelR: 0.215, barrelLen: 6.4 };
 export const model = {
   ...c,
-  name: "Starfighter: Draft C, refined",
-  note: "The same ship as Draft C: softened corners, a curved front on the side blocks, wing sections, fittings. Refinements → Softened lines / Fittings.",
-  params: c.params.map((p) => (p.id in on ? { ...p, def: on[p.id] } : p)),
+  name: "Starfighter: Draft C, refined (Chisel)",
+  note: "Draft C with softened lines, heavy guns and a new front: a low wedge, a raked mouth with gill slats, a slit visor under a brow.",
+  params: c.params.map((q) => (q.id in on ? { ...q, def: on[q.id] } : q)),
 };

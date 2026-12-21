@@ -7,7 +7,8 @@
 import "@fontsource/saira/latin-300.css";
 import "@fontsource/saira/latin-500.css";
 import { boot, keepState, put, onClaude } from "./core/host.ts";
-import { initInput, sampleInput, held, active, setMission, keyNames, NEUTRAL, BTN, type Packed } from "./core/input.ts";
+import { initInput, sampleInput, held, active, setMission, setFingers, keyNames, NEUTRAL, BTN, type Packed } from "./core/input.ts";
+import { createTouch, mobile } from "./core/touch.ts";
 import { createMenu } from "./core/menu.ts";
 import { createHud } from "./systems/hud/index.ts";
 import { createAudio } from "./systems/audio/index.ts";
@@ -64,6 +65,9 @@ const start = (data: Saved) => {
   const rec = new Recorder<World>(step, world, fresh ? null : data.rec);
   const clock = { paused: !!data.clock?.paused, scale: data.clock?.scale ?? 1 };
 
+  let pauseNow = () => {};
+  const touch = createTouch({ pause: () => pauseNow() }); // first: it may lay the page on its side
+  setFingers(() => touch.read());
   const renderer = createRenderer(document.getElementById("app")!);
   const W = +(qs.get("w") ?? 0), H = +(qs.get("h") ?? 0);
   if (W && H) renderer.resize(W, H);
@@ -166,13 +170,16 @@ const start = (data: Saved) => {
   const pilot = demo ? createPilot(+(qs.get("seed") ?? 1)) : null;
   let send = 0; // buttons the menu presses
   const menu = createMenu({
+    touch: () => touch.on,
     resume: () => pause(false),
     quit: () => { pause(false); send |= BTN.quit; },
     restart: () => { pause(false); const w = worldAt("level", 0); rec.cut(w); world = w; },
   });
   function pause(on: boolean) { menu.show(on); document.body.classList.toggle("menu", on); }
+  pauseNow = () => { if (world.scene === "level" && world.m!.mode !== 4) pause(!menu.open); };
   keyNames().then((f) => { hud.key(f); menu.names(f); });
-  const size = () => hud.resize(W || innerWidth, H || innerHeight);
+  const titleEl = document.getElementById("title")!;
+  const size = () => { const a = document.getElementById("app")!; hud.resize(W || a.clientWidth, H || a.clientHeight); titleEl.lastElementChild!.textContent = touch.on ? "TAP" : "ENTER"; };
   size(); addEventListener("resize", size);
   addEventListener("keydown", (e) => {
     if ((e.target as HTMLElement).tagName === "INPUT") return;
@@ -183,7 +190,6 @@ const start = (data: Saved) => {
   let freeFlight = false, padWas = false;
 
   // ── loop ──
-  const titleEl = document.getElementById("title")!;
   let last = performance.now(), acc = 0, carry = 0, lastDraw = last;
   function frame(now: number) {
     const dt = Math.min(0.1, (now - last) / 1000);
@@ -216,7 +222,9 @@ const start = (data: Saved) => {
     dev?.update(now);
     view = viewOf(world, alpha, variants.active("warp"));
     renderer.draw(view, world.tick);
+    hud.touch = touch.on ? touch : null;
     hud.draw(view, world, renderer.camera, dt);
+    touch.update({ scene: world.scene, m: world.m, menu: menu.open, tri: hud.tri, dt });
     audio.update(world, view, dt, menu.open || clock.paused);
     renderer.pace(now - lastDraw); lastDraw = now;
     document.body.classList.toggle("flying", world.scene !== "title" && !clock.paused);
@@ -243,7 +251,7 @@ const start = (data: Saved) => {
       get world() { return world; },
       get ready() { return renderer.ready; },
       get info() { return renderer.info; },
-      goto, jump, set: variants.set, ref, audio,
+      goto, jump, set: variants.set, ref, audio, mobile, tri: () => hud.tri, run: () => { clock.paused = false; },
       onClaude,
       neutral: NEUTRAL,
     },

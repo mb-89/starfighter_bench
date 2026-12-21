@@ -1,6 +1,7 @@
 // level — draws the mission's places and enemies from the fleet's models, into the ship's
 // scene (same sun, same shadows). Everything's place follows from the distance flown (d):
 // what lies at D is drawn at z = d − D.
+import { mobile } from "../../core/touch.ts";
 import * as THREE from "three";
 import type { View } from "../../render/view.ts";
 import { lerp, clamp, rng } from "../../core/math.ts";
@@ -51,7 +52,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
   const root = new THREE.Group(); root.visible = false; scene.add(root);
   const fx = createFx(); scene.add(fx.group);
   // the sun's shadows, sharp, round where you are
-  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.12; sun.shadow.radius = 1;
+  sun.castShadow = true; { const n = mobile ? 1024 : 2048; sun.shadow.mapSize.set(n, n); }; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.12; sun.shadow.radius = 1;
   Object.assign(sun.shadow.camera, { left: -130, right: 130, top: 130, bottom: -130, near: 1, far: 900 }); sun.shadow.camera.updateProjectionMatrix();
   const sunDir = sun.position.clone().normalize();
   // three lamps that go where they are needed: blasts, the tunnel's lights, the core

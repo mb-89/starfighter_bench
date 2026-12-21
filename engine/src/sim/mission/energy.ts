@@ -5,7 +5,7 @@
 //   - recharge is a fixed ABSOLUTE rate, so a small share refills fast: flicking pays;
 //   - above 70 % a system is in overload and behaves differently.
 import { type Mission, type Split, F, USED } from "./types.ts";
-import { BTN, has, mx, my, type Packed } from "../../core/input.ts";
+import { BTN, has, mx, my, splitOf, type Packed } from "../../core/input.ts";
 import { emit, DT } from "./util.ts";
 
 export const E = {
@@ -48,6 +48,14 @@ function clampSplit(s: Split): Split {
  *   tap: centre ↔ last point · hold + fire / boost / shield: that corner, again: back · hold longer: steer the point
  */
 export function powerButton(m: Mission, p: Packed): { chord: boolean; steer: boolean } {
+  if (has(p, BTN.split)) { // a finger on the triangle: the point goes there, quickly; an open tip pulls it in
+    if (!(m.pb & BTN.split)) m.last = [...m.pw];
+    const to = splitOf(p), z = m.zone;
+    if (z >= 0 && to[z] > 0.86) { if (m.pw[z] < 0.99) setSplit(m, corner(m, z)); }
+    else { const c = clampSplit(to), k = 1 - Math.exp(-DT / 0.045), was = m.pw.findIndex((v) => v >= E.over); m.pw = m.pw.map((v, i) => v + (c[i] - v) * k) as Split; if (m.pw.every((v, i) => Math.abs(v - c[i]) < 0.004)) m.pw = c; const now = m.pw.findIndex((v) => v >= E.over); if (now >= 0 && now !== was) emit(m, F.overload, 0, 0, m.d, { a: now }); }
+    m.used |= USED.power;
+    return { chord: false, steer: false };
+  }
   const down = has(p, BTN.power), was = (m.pb & BTN.power) !== 0;
   if (down) {
     m.hold++;

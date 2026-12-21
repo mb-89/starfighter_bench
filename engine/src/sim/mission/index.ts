@@ -156,7 +156,7 @@ export function missionStep(w: World, p: Packed, live = true) {
   if (m.mode === 1 && m.mt > DEAD_FOR * 120) respawn(w);
   hints(m);
   m.fx = m.fx.filter((f) => m.t - f.t < lifeOf(f.k) * 120);
-  m.pb = (p[4] & (BTN.fire | BTN.shield | BTN.missile | BTN.power)) | (p[2] > 0 ? BTN.wasBoost : 0);
+  m.pb = (p[4] & (BTN.fire | BTN.shield | BTN.missile | BTN.power | BTN.split)) | (p[2] > 0 ? BTN.wasBoost : 0);
 }
 export const progress = (m: Mission) => clamp(m.mode === 4 ? 1 : m.d / EXIT, 0, 1);
 void K; void rs;

@@ -1,5 +1,5 @@
 // ship — the ship you fly, plus two light rigs: the sun for real space and a
-// tired fluorescent tube for the void. The renderer blends them.
+// tired, colourless tube for the void. The renderer blends them.
 //
 // Ships: three designs from the CAD workbench (public/ships/; a new export is swapped
 // in while you fly), Draft A (built here by the forge), and
@@ -23,7 +23,9 @@ const SHIPS = "./ships/";
 
 register("ship", "Ship", [
   { id: "draftc", label: "Draft C", note: "your sketch: the interceptor, wide octagon body, one iris" },
-  { id: "draftc2", label: "Draft C, refined", note: "the same ship with softened lines, wing sections and fittings" },
+  { id: "draftc2", label: "Draft C, chisel", note: "refined: a low wedge, a raked mouth with gill slats, a slit visor under a brow, heavy guns" },
+  { id: "draftc2b", label: "Draft C, ram", note: "refined: a broad blunt bow, a frowning grille, a framed greenhouse, heavy guns" },
+  { id: "draftc2c", label: "Draft C, fork", note: "refined: a split bow with the grille between its prongs, a narrow canopy, heavy guns" },
   { id: "bulwark2", label: "Bulwark II", note: "the gunship in one piece: guns behind shutters in its cheeks, radiators let into the deck" },
   { id: "heron", label: "Heron", note: "the racer: a long beak, two drives in nacelles, wings that swing back for speed" },
   { id: "bulwark", label: "Bulwark", note: "the gunship: twin cannon in the shoulders, armour slabs that close in front" },
@@ -132,7 +134,7 @@ export function createShip(renderer?: THREE.WebGLRenderer): Ship {
   bounce.position.set(0.4, -1, -0.3).multiplyScalar(50);
   const amb = new THREE.AmbientLight(0x8090b0, 0.35);
   // the void: hard light from straight above, sickly, plus a cold rim from behind
-  const tube = new THREE.DirectionalLight(0xd9e6a2, 2.2);
+  const tube = new THREE.DirectionalLight(0xe6e6e6, 2.2);
   tube.position.set(0.15, 1, 0.1).multiplyScalar(50);
   const rim = new THREE.DirectionalLight(0x9fd8ff, 0.9);
   rim.position.set(0, 0.2, 1).multiplyScalar(50);

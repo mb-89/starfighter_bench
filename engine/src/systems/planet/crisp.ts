@@ -12,6 +12,7 @@
 //     is one pixel wide however close you are. Nothing is ever a magnified picture.
 //   - it is one pass over the pixels of the planet: no overdraw, the sphere is solved exactly
 //     (no polygon at the horizon), and octaves finer than a pixel are never computed.
+import { mobile } from "../../core/touch.ts";
 import * as THREE from "three";
 import type { View } from "../../render/view.ts";
 import { SUN_DIR } from "../sky/index.ts";
@@ -218,7 +219,7 @@ const tilt = new THREE.Matrix4().makeRotationZ(1.12), turn = new THREE.Matrix4()
 
 export function createCrisp(gl: THREE.WebGLRenderer): PlanetImpl {
   const scene = new THREE.Scene();
-  const N = new URLSearchParams(typeof location === "undefined" ? "" : location.search).has("lowbake") ? 512 : 1024;
+  const N = new URLSearchParams(typeof location === "undefined" ? "" : location.search).has("lowbake") || mobile ? 512 : 1024;
   const cube = () => new THREE.WebGLCubeRenderTarget(N, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
   const land = cube(), airT = cube();
   const bakeU = { uFace: { value: 0 }, uSeed: { value: new THREE.Vector3() } };

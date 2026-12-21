@@ -6,13 +6,23 @@
   },
   {
     "file": "draftc2",
-    "name": "Starfighter: Draft C, refined",
+    "name": "Starfighter: Draft C, refined (Chisel)",
+    "rev": 1
+  },
+  {
+    "file": "draftc2b",
+    "name": "Starfighter: Draft C, refined (Ram)",
+    "rev": 1
+  },
+  {
+    "file": "draftc2c",
+    "name": "Starfighter: Draft C, refined (Fork)",
     "rev": 1
   },
   {
     "file": "bulwark2",
     "name": "Starfighter: Bulwark II (one hull)",
-    "rev": 1
+    "rev": 2
   },
   {
     "file": "heron",

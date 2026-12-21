@@ -46,7 +46,7 @@ export function createAudio(o: { mute: boolean }): Audio {
     stop.connect(master).connect(limiter).connect(ctx.destination);
     for (const k of [...raw.keys()]) load(k);
   }
-  for (const ev of ["keydown", "pointerdown", "touchstart"]) addEventListener(ev, start, { capture: true });
+  for (const ev of ["keydown", "pointerdown", "pointerup", "touchend", "click"]) addEventListener(ev, start, { capture: true });
 
   // ── voices ──
   let live = 0; const last = new Map<string, number>();

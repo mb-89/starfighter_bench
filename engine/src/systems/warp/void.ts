@@ -34,11 +34,12 @@ varying vec2 vNdc;
 void main(){ vNdc = position.xy; gl_Position = vec4(position.xy, 0., 1.); }`;
 
 /** The void: almost black, faintly olive, with something vast and slow in it. */
+// The void has no colour: greys only (owner: no green tint). Its light on the ship is in ship/index.ts.
 const VOID = /* glsl */ `
 vec3 voidCol(vec3 ray) {
-  vec3 col = vec3(.011, .013, .01);
+  vec3 col = vec3(.0115);
   float vast = fbm(ray*1.3 + vec3(0., 0., uT*.02));
-  col += vec3(.006, .008, .007) * smoothstep(.35, .7, vast);
+  col += vec3(.007) * smoothstep(.35, .7, vast);
   col -= vec3(.006) * smoothstep(.55, .8, fbm(ray*.7 - 3.));
   // grain, seeded by the frame so a paused frame stays still
   col += (h13(vec3(gl_FragCoord.xy, uTick)) - .5) * .012;
@@ -89,7 +90,7 @@ void main(){
   float rim = uRim * (exp(-d/1.8) * 1.1 + exp(-d/18.) * .25);
   vec3 rimCol = vec3(.78, .92, 1.) * rim;
 
-  vec3 glow = vec3(.9, .95, .85) * (pointGlow(ray, vec3(0., 0., -1.), uFront) + pointGlow(ray, vec3(0., 0., 1.), uBehind));
+  vec3 glow = vec3(.92) * (pointGlow(ray, vec3(0., 0., -1.), uFront) + pointGlow(ray, vec3(0., 0., 1.), uBehind));
   gl_FragColor = vec4(col * (1. - inside) + rimCol + glow * (1. - inside), 1. - inside);
 }`;
 
@@ -161,23 +162,23 @@ void main() {
 
   vec3 col, rimC;
   if (uEater > 0.) {
-    rimC = vec3(.31, .34, .28); // a tired light: it only shows what is left
+    rimC = vec3(.32); // a tired light: it only shows what is left
     // real space, sagging toward the edge, its light going out
     vec3 old = real(normalize(ray - g * pull * (.75 + .5 * strand)));
-    old = mix(old, vec3(dot(old, vec3(.3, .5, .2))) * vec3(.8, .95, .75), exp(-d / .07) * .7) * (1. - .55 * exp(-d / .03));
+    old = mix(old, vec3(dot(old, vec3(.3, .5, .2))) * vec3(.86), exp(-d / .07) * .7) * (1. - .55 * exp(-d / .03));
     old += rimC * crack * .4 * uRim;
     // the void, with what it swallowed still trailing in
     vec3 gone = real(normalize(ray - g * (e + .02 + .10 * strand)));
     vec3 now = voidCol(ray) + gone * fil * 2.2 * exp(-e / .15) + rimC * fil * .16 * exp(-e / .05) * uRim;
-    now += vec3(.9, .95, .85) * (pointGlow(ray, AHEAD, uFront) + pointGlow(ray, -AHEAD, uBehind));
+    now += vec3(.92) * (pointGlow(ray, AHEAD, uFront) + pointGlow(ray, -AHEAD, uBehind));
     col = mix(old, now, eaten);
   } else {
     rimC = vec3(.70, .88, 1.);
     // the void: it has a skin, and the skin lights up and tears before it goes
     vec3 old = voidCol(normalize(ray - g * pull));
     float skin = fbm(normalize(ray - g * pull * 2.) * vec3(17.)) ;
-    old += vec3(.30, .37, .25) * smoothstep(.40, .78, skin) * (.35 + .65 * smoothstep(.3, .7, strand)) * exp(-d / .11) + rimC * crack * .45 * uRim;
-    old += vec3(.9, .95, .85) * (pointGlow(ray, AHEAD, uFront) + pointGlow(ray, -AHEAD, uBehind));
+    old += vec3(.32) * smoothstep(.40, .78, skin) * (.35 + .65 * smoothstep(.3, .7, strand)) * exp(-d / .11) + rimC * crack * .45 * uRim;
+    old += vec3(.92) * (pointGlow(ray, AHEAD, uFront) + pointGlow(ray, -AHEAD, uBehind));
     // real space pours in: bent at the edge, bright where it is new, threads of void still in it
     vec3 now = real(normalize(ray + g * .12 * exp(-e / .07) * (.6 + .8 * strand)));
     now = now * (1. + 1.2 * exp(-e / .08) * uRim) + rimC * .16 * exp(-e / .10) * uRim;

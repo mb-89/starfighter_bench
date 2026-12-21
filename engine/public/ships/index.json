@@ -18,12 +18,22 @@
     "bulwark2": {
       "file": "bulwark2.mesh.json",
       "name": "Starfighter: Bulwark II (one hull)",
-      "at": 1797894105610
+      "at": 1797894700085
     },
     "draftc2": {
       "file": "draftc2.mesh.json",
-      "name": "Starfighter: Draft C, refined",
-      "at": 1797894120878
+      "name": "Starfighter: Draft C, refined (Chisel)",
+      "at": 1797894751669
+    },
+    "draftc2b": {
+      "file": "draftc2b.mesh.json",
+      "name": "Starfighter: Draft C, refined (Ram)",
+      "at": 1797894751754
+    },
+    "draftc2c": {
+      "file": "draftc2c.mesh.json",
+      "name": "Starfighter: Draft C, refined (Fork)",
+      "at": 1797894752590
     }
   }
 }

@@ -14,8 +14,13 @@ export const BTN = {
   game: 256, // edge, with start: launch into the level, not free flight
   quit: 512, // edge: leave the mission (from the pause screen)
   wasBoost: 1024, // never sent: the mission remembers last tick's boost in this bit
+  split: 2048, // held: the split is set directly (a finger on the triangle); its shares are in the bits above
 } as const;
 const EDGES = BTN.rollL | BTN.rollR | BTN.start | BTN.back | BTN.game | BTN.quit;
+
+/** The shares of drives and shields (weapons get the rest), six bits each, above the buttons. */
+export const splitBits = (s: number[]) => { const c = s.map((v) => Math.max(0, v)), n = c[0] + c[1] + c[2] || 1; return BTN.split | (Math.round((c[0] / n) * 63) << 12) | (Math.round((c[1] / n) * 63) << 18); };
+export const splitOf = (p: Packed): [number, number, number] => { const d = ((p[4] >> 12) & 63) / 63, s = Math.min(1 - d, ((p[4] >> 18) & 63) / 63); return [d, s, 1 - d - s]; };
 
 export const NEUTRAL: Packed = [0, 0, 0, 0, 0];
 
@@ -60,6 +65,10 @@ const dz = (v: number) => (Math.abs(v) < DZ ? 0 : (v - Math.sign(v) * DZ) / (1 -
 let mission = false;
 export const setMission = (on: boolean) => { mission = on; };
 
+/** Fingers on the screen (core/touch.ts), read once per frame like everything else. */
+let fingers: (() => { x: number; y: number; boost: number; btn: number } | null) | null = null;
+export const setFingers = (f: typeof fingers) => { fingers = f; };
+
 export function sampleInput(): Packed {
   // a key tapped between two frames still counts as down for this one
   const k = (...c: string[]) => c.some((x) => keys.has(x) || pressed.has(x));
@@ -98,6 +107,8 @@ export function sampleInput(): Packed {
     btn |= now & ~gpPrev;
     gpPrev = now;
   }
+  const f = fingers?.();
+  if (f) { if (f.x || f.y) { x = f.x; y = f.y; } b = Math.max(b, f.boost); btn |= f.btn; }
   return [q(x, 127), q(y, 127), Math.round(Math.max(0, Math.min(1, b)) * 255), Math.round(Math.max(0, Math.min(1, r)) * 255), btn];
 }
 

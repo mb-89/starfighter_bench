@@ -20,6 +20,7 @@ import { setAspect } from "../sim/camera.ts";
 import { createDust } from "../systems/dust/index.ts";
 import { createVoid } from "../systems/warp/void.ts";
 import { createShip } from "../systems/ship/index.ts";
+import { mobile } from "../core/touch.ts";
 import { createLevel } from "../systems/level/index.ts";
 
 export interface Renderer {
@@ -41,7 +42,7 @@ P.group("res", "Resolution", [
 ]);
 
 export function createRenderer(parent: HTMLElement): Renderer {
-  const gl = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, powerPreference: "high-performance", alpha: false });
+  const gl = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: !mobile, powerPreference: "high-performance", alpha: false });
   gl.autoClear = false;
   gl.setClearColor(0x000000, 1);
   gl.shadowMap.enabled = true;
@@ -73,7 +74,7 @@ export function createRenderer(parent: HTMLElement): Renderer {
   const level = createLevel(gl, ship.scene, ship.sun);
 
   let fixed: [number, number] | null = null, scale = 1;
-  const ratio = () => Math.max(0.5, Math.min(devicePixelRatio, P.get("res.max")) * scale);
+  const ratio = () => Math.max(0.5, Math.min(devicePixelRatio, P.get("res.max"), mobile ? 1.6 : 9) * scale);
   function resize(w?: number, h?: number) {
     if (w && h) fixed = [w, h];
     const [W, H] = fixed ?? [parent.clientWidth || innerWidth, parent.clientHeight || innerHeight];
@@ -88,7 +89,7 @@ export function createRenderer(parent: HTMLElement): Renderer {
   P.onChange((id) => { if (!id || id.startsWith("res.")) { scale = 1; resize(); } });
 
   let real: THREE.WebGLRenderTarget | null = null;
-  let slow = 0, fast = 0, avg = 16.7;
+  let slow = 0, fast = 0, avg = 16.7, calm = 0, steps = 0, before = 0, cap = 16.7;
   const up = new THREE.Vector3(0, 1, 0);
   const tgt = new THREE.Vector3();
   return {
@@ -100,10 +101,16 @@ export function createRenderer(parent: HTMLElement): Renderer {
     get info() { return { calls: gl.info.render.calls, triangles: gl.info.render.triangles }; },
     pace(ms) {
       if (P.get("res.auto") < 0.5 || ms > 250) return;
+      if (calm > 0) { calm--; avg = ms; return; } // the frames right after a change do not count
       avg += (ms - avg) * 0.08;
-      slow = avg > 18.6 ? slow + 1 : 0;
-      fast = avg < 17.2 ? fast + 1 : 0;
-      if (slow > 40 && scale > 0.5) { scale = Math.max(0.5, scale * 0.88); slow = 0; avg = 16.7; resize(); }
+      slow = avg > cap * 1.115 ? slow + 1 : 0;
+      fast = avg < cap * 1.03 ? fast + 1 : 0;
+      if (slow > (avg > cap * 1.6 ? 14 : 40) && scale > 0.5) {
+        // fewer pixels twice and no faster: the screen itself is held lower (a phone saving power). Keep it sharp then.
+        if (steps >= 2 && avg > before * 0.94) { cap = avg; scale = 1; steps = 0; }
+        else { if (!steps) before = avg; steps++; scale = Math.max(0.5, scale * (avg > cap * 1.6 ? 0.78 : 0.88)); }
+        slow = 0; calm = 6; resize();
+      }
       // it is held to 60 by the screen, so "fast" only says there may be room: try rarely
       else if (fast > 900 && scale < 1) { scale = Math.min(1, scale * 1.08); fast = 0; resize(); }
     },
