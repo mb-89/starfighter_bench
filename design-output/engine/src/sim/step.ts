@@ -7,6 +7,7 @@ import { T, DT } from "./tuning.ts";
 import { type World, type SceneId, newShip, newCam, newWorld } from "./world.ts";
 import { sceneLength } from "../core/params.ts";
 import { chaseRest, screenBox } from "./camera.ts";
+import { missionStep, newMission, END } from "./mission/index.ts";
 import { approachStep, approachStart, approachSpeed, tearStep, noTear, outTimes, inTimes, foldStep, PLANET_R, WARP_VIS, WARP_ACCEL_TAU } from "./warp.ts";
 
 const TAU = Math.PI * 2;
@@ -25,13 +26,14 @@ export function step(w: World, p: Packed) {
 
   switch (w.scene) {
     case "title":
-      if (has(p, BTN.start)) enter(w, "warpout");
+      if (has(p, BTN.start)) { w.m = has(p, BTN.game) ? newMission(w.tick) : null; enter(w, "warpout"); }
       break;
     case "warpout":
       approachStep(w.ap, sceneT, DT, w.tear.seed);
       tearStep(w.tear, sceneT, DT, outTimes(w.tear.seed).openAt);
       w.dist += (T.cruiseSpeed + approachSpeed(w.ap)) * DT;
-      if (w.sceneTick >= sceneLength("warpout", w.tear.seed)) enter(w, "training");
+      if (w.m && sceneT >= outTimes(w.tear.seed).drop) missionStep(w, NEUTRAL, false); // they are already there
+      if (w.sceneTick >= sceneLength("warpout", w.tear.seed)) enter(w, w.m ? "level" : "training");
       break;
     case "training":
       approachStep(w.ap, Infinity, DT); // still braking into orbit
@@ -41,6 +43,16 @@ export function step(w: World, p: Packed) {
       chaseCam(w);
       if (has(p, BTN.back)) enter(w, "warpin");
       break;
+    case "level": {
+      const m = w.m!;
+      approachStep(w.ap, Infinity, DT);
+      missionStep(w, p);
+      w.dist = Math.max(0, w.dist + w.speed * DT);
+      w.spin += w.speed * DT / PLANET_R;
+      chaseCam(w);
+      if (has(p, BTN.quit) || (m.mode === 4 && (m.mt > END.all * 120 || (m.mt > END.early * 120 && has(p, BTN.start))))) enter(w, "warpin");
+      break;
+    }
     case "warpin":
       // leaving orbit: once folded up, speed grows exponentially; you fly on past the orbit point
       if (sceneT >= inTimes(w.tear.seed).go) w.speed = Math.min(WARP_VIS, w.speed * Math.exp(DT / WARP_ACCEL_TAU));
@@ -66,7 +78,9 @@ export function enter(w: World, scene: SceneId) {
     w.ap.v = 0; // whatever braking was left is done
     w.tear = noTear(w.tick);
   }
-  if (scene === "training") {
+  if (scene === "title") w.m = null;
+  if (scene === "level" && !w.m) w.m = newMission(w.tick);
+  if (scene === "training" || scene === "level") {
     w.ship = newShip();
     w.cam = newCam();
     w.speed = T.cruiseSpeed;

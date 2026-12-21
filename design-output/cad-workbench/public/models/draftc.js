@@ -32,6 +32,7 @@
 // the proposal buttons are gone, their numbers stay as sliders.
 // Metres; x right, y up, nose to −z.
 
+import { fronts } from "./fronts.js";
 import { helpers, turn, slide, stretch } from "./lib.js";
 
 const DEG = Math.PI / 180;
@@ -123,6 +124,9 @@ export const model = {
     { id: "flare", label: "Back rim flares out by", group: "Refinements", min: 0, max: 0.8, step: 0.01, def: 0, unit: "m" },
     { id: "flareRun", label: "Rim flare: starts ahead of the back", group: "Refinements", min: 0.4, max: 4, step: 0.05, def: 1.4, unit: "m" },
     { id: "seams", label: "Panel seams (0 off · 1 on)", group: "Refinements", min: 0, max: 1, step: 1, def: 1 },
+    { id: "front", label: "Front: 0 as drawn · 1 chisel · 2 ram · 3 fork", group: "Refinements", min: 0, max: 3, step: 1, def: 0 },
+    { id: "smooth", label: "Softened lines: how far corners are rounded (0 = as drawn)", group: "Refinements", min: 0, max: 0.9, step: 0.05, def: 0, unit: "m" },
+    { id: "detail", label: "Fittings: canopy frame, hatch, intake vanes, vents, lights … (0 off · 1 on)", group: "Refinements", min: 0, max: 1, step: 1, def: 0 },
     // silhouette: from the proposals of rev 7 (the wings-down tilt is in use; the rest are off at 0)
     { id: "nacGap", label: "Nacelles: open gap between fuselage and pods (0 = one body)", group: "Silhouette", min: 0, max: 2.5, step: 0.05, def: 0, unit: "m" },
     { id: "nacWeb", label: "Nacelles: pylon thickness", group: "Silhouette", min: 0.2, max: 2, step: 0.05, def: 0.5, unit: "m" },
@@ -168,6 +172,7 @@ export const model = {
     const hsl = (h, s, l) => ({ h: h / 360, s, l });
     return {
       paint: hsl(40, 0.13, 0.2 + 0.58 * p.tone),
+      plate: hsl(38, 0.1, 0.14 + 0.52 * p.tone),
       stripe: hsl(p.hue, 0.55, 0.36),
       metal: hsl(210, 0.06, 0.22),
       dark: hsl(0, 0, 0.03),
@@ -176,6 +181,7 @@ export const model = {
       hot: hsl(20, 0.8, 0.45),
       heat: hsl(14, 1, 0.45),
       ready: hsl(140, 0.95, 0.45),
+      port: hsl(0, 1, 0.42),
       charge: hsl(205, 1, 0.62),
       shield: hsl(180, 0.9, 0.55),
     };
@@ -195,6 +201,16 @@ export const model = {
     /** Half height of that octagon at x. */
     const octH = (w, h, s, c, x) => { s = clamp(s, 0.03, h - 0.05); c = clamp(c, 0.05, w - 0.2); const ax = Math.abs(x); return ax <= w - c ? h : ax >= w ? s : s + ((h - s) * (w - ax)) / c; };
 
+    /** A section with its corners rounded (each becomes three points, so lofts still match up). */
+    const soft = (pts, r = p.smooth) => {
+      if (r < 0.01) return pts;
+      return pts.flatMap((V, i) => {
+        const A = pts[(i + pts.length - 1) % pts.length], B = pts[(i + 1) % pts.length];
+        const q = (T) => { const d = Math.hypot(T[0] - V[0], T[1] - V[1]) || 1, k = Math.min(r / d, 0.42); return [V[0] + (T[0] - V[0]) * k, V[1] + (T[1] - V[1]) * k]; };
+        const a = q(A), b = q(B);
+        return [a, [(a[0] + 2 * V[0] + b[0]) / 4, (a[1] + 2 * V[1] + b[1]) / 4], b];
+      });
+    };
     const L2 = p.len / 2, zN = -L2, zT = L2;
     const w = p.bodyW / 2, h = p.bodyH / 2, s = p.sideS / 2, c = p.endC;
     const fs = Math.min(p.frontSlope, p.len * 0.3);
@@ -222,21 +238,24 @@ export const model = {
       const front = full.map(([x, y]) => [cx + (x - cx) * kxF, y * 0.72]);
       return [{ z: zS, pts: front }, ...(fs > 0.05 ? [{ z: zS + fs, pts: full }] : []), { z: zT, pts: full }];
     };
-    const BODY = ["len", "bodyW", "bodyH", "sideS", "endC", "frontSlope", "frontNarrow", "noseOut", "noseW", "noseH", "noseY", "noseCurve", "fusW", "humpH", "spineW", "keelH", "canZ", "nacGap", "nacWeb"];
+    const BODY = ["len", "bodyW", "bodyH", "sideS", "endC", "frontSlope", "frontNarrow", "noseOut", "noseW", "noseH", "noseY", "noseCurve", "fusW", "humpH", "spineW", "keelH", "canZ", "nacGap", "nacWeb", "front", "smooth"];
     const parts = [], sketches = [];
 
     // ── cross-sections ──
     const fl = p.flare, flRun = Math.min(p.flareRun, p.len * 0.3); // the back rim flares out over its last metre or so
+    // softened: the side blocks swell out of their front in a curve instead of one slope
+    const swell = p.smooth > 0.01 && fs > 0.05 ? [0, 0.12, 0.3, 0.55, 1] : fs > 0.05 ? [0, 1] : [0];
     const bodySecs = (g = 0) => [
-      { z: zS, pts: oct(wf + g, h * 0.72 + g, s * 0.72, c * 0.8) },
-      ...(fs > 0.05 ? [{ z: zS + fs, pts: oct(w + g, h + g, s, c) }] : []),
-      ...(fl > 0.005 ? [{ z: zT - flRun, pts: oct(w + g, h + g, s, c) }, { z: zT, pts: oct(w + fl + g, h + fl * 0.8 + g, s + fl * 0.3, c + fl * 0.2) }] : [{ z: zT, pts: oct(w + g, h + g, s, c) }]),
+      ...swell.map((t) => { const e = swell.length > 2 ? 1 - (1 - t) ** 2.2 : t; return { z: zS + fs * t, pts: soft(oct(lerp(wf, w, e) + g, h * lerp(0.72, 1, e) + g, s * lerp(0.72, 1, e), c * lerp(0.8, 1, e))) }; }),
+      ...(fl > 0.005 ? [{ z: zT - flRun, pts: soft(oct(w + g, h + g, s, c)) }, { z: zT, pts: soft(oct(w + fl + g, h + fl * 0.8 + g, s + fl * 0.3, c + fl * 0.2)) }] : [{ z: zT, pts: soft(oct(w + g, h + g, s, c)) }]),
     ];
     // the centre body, as a function of z: half width (bottom), bottom y, top y. One smooth nose curve,
     // full width from the cockpit back past the side blocks' front, then narrowing to the ridge at the back.
     const nTop = p.noseY + p.noseH / 2, nBot = p.noseY - p.noseH / 2;
     const zB = Math.min(Math.max(zc0 + 0.5, zS + fs + 1.5), zT - 2);
+    const FR = p.front > 0.5 ? fronts(R, { loft, along, section, box, chamfer, topPlate, sidePlate, ngon, soft, lerp }, p, { zc0, fw, top, lo: -h * 0.85 }) : null;
     const fus = (z) => {
+      if (FR && z < FR.zE) return FR.fus(z);
       if (z <= zc0) {
         const t = (z - zN) / (zc0 - zN), e = 1 - (1 - t) ** p.noseCurve;
         return { wb: lerp(p.noseW / 2, fw, e), lo: lerp(nBot, -h * 0.85, Math.sqrt(t)), hi: lerp(nTop, top, 1 - (1 - t) ** (p.noseCurve * 0.9)) };
@@ -245,13 +264,13 @@ export const model = {
       const t = smooth((z - zB) / (zT - zB));
       return { wb: lerp(fw, p.spineW / 2 * 1.1, t), lo: lerp(-h * 0.85, -h - p.keelH, t), hi: top };
     };
-    const fusZ = [...[0, 0.06, 0.15, 0.27, 0.4, 0.55, 0.7, 0.85, 1].map((t) => lerp(zN, zc0, t)), zB, ...[0.33, 0.66, 1].map((t) => lerp(zB, zT, t))];
+    const fusZ = FR ? [...FR.zs, zB, ...[0.33, 0.66, 1].map((t) => lerp(zB, zT, t))].filter((z, i, a) => !i || z > a[i - 1] + 0.05) : [...(p.smooth > 0.01 ? [0, 0.03, 0.07, 0.12, 0.18, 0.25, 0.33, 0.42, 0.52, 0.63, 0.75, 0.87, 1] : [0, 0.06, 0.15, 0.27, 0.4, 0.55, 0.7, 0.85, 1]).map((t) => lerp(zN, zc0, t)), zB, ...[0.33, 0.66, 1].map((t) => lerp(zB, zT, t))];
     const fusC = (f) => Math.min(0.4, (f.hi - f.lo) * 0.22); // its chamfer
-    const fusSec = (z, g = 0) => { const f = fus(z); return { z, pts: section(f.wb * 0.86 + g, f.wb + g, (f.hi - f.lo) / 2 + g, fusC(f), (f.hi + f.lo) / 2) }; };
+    const fusSec = (z, g = 0) => { if (FR && z < FR.zE - 0.01) return FR.sec(z, g); const f = fus(z); return { z, pts: soft(section(f.wb * 0.86 + g, f.wb + g, (f.hi - f.lo) / 2 + g, fusC(f), (f.hi + f.lo) / 2), p.smooth * Math.min(1, f.wb / 2)) }; };
     const fusBody = (g = 0) => loft(fusZ.map((z) => fusSec(z, g)));
     /** The nose tip's set-in grille: the tip's own section, inset by the rim, pushed in (null when off). */
     const grilleTool = () => {
-      if (p.grille < 0.02) return null;
+      if (p.grille < 0.02 || FR) return null;
       const f0 = fus(zN), hw = f0.wb - p.grilleRim, hh = (f0.hi - f0.lo) / 2 - p.grilleRim;
       if (hw < 0.2 || hh < 0.15) return null;
       return along(section(hw * 0.86, hw, hh, Math.min(0.15, fusC(f0) * 0.7), (f0.hi + f0.lo) / 2), zN - 1, zN + p.grille);
@@ -260,7 +279,7 @@ export const model = {
     // ── the back ──
     const zf = zT - p.recess; // floor of the set-in back
     const wi = w - p.rim * 1.3, hi = h - p.rim, si = s - p.rim * 0.3;
-    const inner = oct(wi, hi, si, c);
+    const inner = soft(oct(wi, hi, si, c));
     // iris: blades pinned on the rim turn 78° to open (worked out so the closed blades cover the hole
     // and the open ones clear 96 % of it); the chamber they turn into must stay inside the body
     const N = Math.round(p.irisN), OPEN = 78 * DEG, span = 1.2;
@@ -406,7 +425,8 @@ export const model = {
         // the nose tip set in like the back: a rim round a grille
         const gr = grilleTool();
         if (gr) hull = hull.cut(gr);
-        const out = [{ shape: hull, finish: "paint" }];
+        if (FR) for (const q of FR.cuts) hull = hull.cut(q.clone()); // one by one: they overlap
+        const out = [{ shape: hull, finish: "paint" }, ...(FR ? FR.hullParts() : [])];
         for (const b of bays) out.push({ shape: b.place(box(b.bw - 0.02, 0.05, b.bl - 0.02, 0, -b.pd + 0.03, b.zc)), finish: "dark" });
         out.push({ shape: along(ngon(40, R0 * 0.98, 0, 0), zf - 2.6, zf - 2.5), finish: "glow" });
         for (const [x, y] of smallSpots()) out.push({ shape: along(ngon(14, p.smallR, x, y), zf - 0.45, zf - 0.35), finish: "glow" });
@@ -415,7 +435,7 @@ export const model = {
         // paint: a stripe along each side edge, twin stripes on the nose ahead of the window
         out.push({ shape: (nac ? R.makeCompound([-1, 1].map((sg) => loft(podSecs(sg, 0.04)))) : loft(bodySecs(0.04))).intersect(R.makeCompound([-1, 1].map((sg) => box(0.6, s * 1.1, p.len, sg * (w + 0.1), 0, 0)))), finish: "stripe" });
         const z1 = zc0 - p.canLen * 0.8 - 0.4;
-        if (z1 - zN > 0.6) {
+        if (z1 - zN > 0.6 && !FR) {
           let st = fusBody(0.04).intersect(R.makeCompound([-1, 1].map((sx) => box(0.4, 6, z1 - zN + 1, sx * 0.45, top, (zN - 1 + z1) / 2))));
           if (gr) st = st.cut(gr);
           out.push({ shape: st, finish: "stripe" });
@@ -439,6 +459,7 @@ export const model = {
       id: "canopy", label: "Cockpit window", finish: "glass", uses: [...BODY, "canLen", "canIn"], params: ["canZ", "canLen", "canIn"],
       drag: { z: { id: "canZ", k: 1 } },
       make: () => {
+        if (FR) return FR.cockpit();
         const za = Math.max(zN + 0.3, zc0 - p.canLen * 0.8), zb = za + p.canLen;
         const yLo = nTop - 0.3, yHi = top + 2;
         const half = (z) => { const f = fus(z); return f.wb * 0.86 - fusC(f) - p.canIn; };
@@ -452,13 +473,61 @@ export const model = {
       id: "fin", label: "Cockpit fin", finish: "metal", uses: [...BODY, "canLen", "dorsal", "dorsalRun", "spoilRun", "spoilOut", "spoilUp"], params: ["canZ", "dorsal", "dorsalRun"],
       drag: { y: { id: "dorsal", k: 1 } },
       make: () => {
-        const z0 = Math.max(zN + 0.3, zc0 - p.canLen * 0.8) + p.canLen + 0.5, hh = 0.55;
+        const z0 = FR ? FR.zE + 2 : Math.max(zN + 0.3, zc0 - p.canLen * 0.8) + p.canLen + 0.5, hh = 0.55;
         if (p.dorsal < 0.05) return [chamfer(sidePlate([[z0, top - 0.05], [z0 + 2.2, top - 0.05], [z0 + 2.2, top + hh * 0.6], [z0 + 1.2, top + hh]], 0.16), 0.03)];
         // a dorsal fin (a proposal): low at the front, swept, its trailing edge raked back over the spoiler
         const za = Math.min(z0 - 0.5 + p.dorsalRun, zT - 3), d = p.dorsal, zb = zT + p.spoilOut * 0.6, wt = 0.3;
         const prof = [[za, top - 0.1], [zb - 1.2, top - 0.1], [zb, top + p.spoilUp * 0.4], [zb + d * 0.45, top + d], [zb - Math.max(1.2, (zb - za) * 0.22), top + d], [za + (zb - za) * 0.25, top + 0.35]];
         const cap = [[zb - Math.max(1.2, (zb - za) * 0.22), top + d], [zb + d * 0.45, top + d], [zb + d * 0.45 * 0.86, top + d * 0.86], [zb - Math.max(1.2, (zb - za) * 0.22) - 0.15, top + d * 0.86]];
         return [{ shape: chamfer(sidePlate(prof, wt), 0.06), finish: "paint" }, { shape: sidePlate(cap, wt + 0.04), finish: "stripe" }];
+      },
+    });
+
+    // ── fittings (revision 9): the small things a ship like this has, all following the hull's own skin ──
+    if (p.detail > 0.5) parts.push({
+      id: "fittings", label: "Fittings", uses: [...BODY, ...BACK, ...GUN, ...CELL, "intakeR", "intakePos", "canLen", "canIn", "radLen", "smooth", "detail"], params: ["detail"],
+      make: () => {
+        const out = [], add = (finish, ...sh) => sh.forEach((shape) => out.push({ shape, finish }));
+        /** Panels lying on the skin: the hull a little larger, kept only inside these boxes. */
+        const skin = (body, g, boxes, finish) => boxes.length && add(finish, body(g).intersect(R.makeCompound(boxes)));
+        const za = Math.max(zN + 0.3, zc0 - p.canLen * 0.8), zb = za + p.canLen, rib = 0.11;
+        // the canopy's frame: two hoops and a centre bar
+        if (!FR) skin(fusBody, 0.085, [...[0.36, 0.7].map((q) => box(2 * fw, 3, rib, 0, top + 0.6, lerp(za, zb, q))), box(rib, 3, p.canLen * 0.36, 0, top + 0.6, lerp(za, zb, 0.18))], "metal");
+        // crew hatch on each side behind the cockpit, with a rail and a step
+        const zh = Math.min(zc0 + (FR ? 3 : 1.3), zS - 1), ym = (fus(zh).hi + fus(zh).lo) / 2;
+        skin(fusBody, 0.045, [-1, 1].map((sg) => box(1.4, 1.75, 1.2, sg * fw, ym + 0.1, zh)), "plate");
+        skin(fusBody, 0.07, [-1, 1].map((sg) => box(1.4, 0.32, 0.4, sg * fw, ym + 0.45, zh)), "glass");
+        for (const sg of [-1, 1]) add("metal", R.makeCylinder(0.035, 1.5, [sg * (fw + 0.1), ym - 0.75, zh + 0.85], [0, 1, 0]), box(0.3, 0.07, 0.8, sg * (fw + 0.05), ym - 1.0, zh));
+        // inspection covers on the nose and along the back
+        if (!FR) skin(fusBody, 0.03, [...[-1, 1].flatMap((sg) => [box(0.9, 0.9, 1.3, sg * fus(zN + 2.6).wb, p.noseY + 0.1, zN + 2.6), box(0.9, 0.6, 0.8, sg * fus(zN + 4.5).wb, p.noseY - 0.1, zN + 4.6)])], "plate");
+        const zq = Math.max(...cells(1).map(([, z]) => z)) + p.rkR + 0.9, zr = zT - 2.1;
+        skin((g) => loft(bodySecs(g)), 0.035, [-1, 1].flatMap((sg) => [1, -1].flatMap((up) => [box(0.95, 0.5, 1.5, sg * (w - c - 0.75), up * h, lerp(zq, zr, 0.25)), box(0.7, 0.5, 2.0, sg * (w - c - 0.85), up * h, lerp(zq, zr, 0.72))])), "plate");
+        // thrusters for turning: two at the nose, two at the back, each a plate with two small nozzles
+        for (const sg of [-1, 1]) for (const [z, x, y] of [FR ? (([x, y, z]) => [z, x, y])(FR.thrusters()[0]) : [zN + 3.55, fus(zN + 3.55).wb * 0.95, p.noseY + 0.42], [zT - 1.0, w - c * 0.02, 0]]) {
+          add("metal", box(0.16, 0.5, 0.62, sg * x, y, z)); add("dark", ...[-0.15, 0.15].map((q) => R.makeCylinder(0.09, 0.14, [sg * (x + 0.02), y, z + q], [sg, 0, 0])));
+        }
+        // intake fans
+        for (const [x, y, r] of intakes()) {
+          add("metal", loft([{ z: zS - 0.15, pts: ngon(12, r * 0.05, x, y) }, { z: zS + 0.35, pts: ngon(12, r * 0.3, x, y) }]));
+          for (let k = 0; k < 9; k++) add("metal", box(0.05, r * 0.72, 0.3, 0, r * 0.62, zS + 0.5).rotate(k * 40, [0, 0, 0], [0, 0, 1]).translate(x, y, 0));
+        }
+        // cooling slats along the spine, a pipe down each shoulder of the centre body
+        const sz0 = Math.max(zB + 0.4, zb + 3), sn = 9;
+        add("dark", box(0.9, 0.06, sn * 0.34 + 0.16, 0, top + 0.005, sz0 + (sn * 0.34) / 2));
+        for (let k = 0; k < sn; k++) add("metal", box(0.84, 0.05, 0.2, 0, 0, 0).rotate(24, [0, 0, 0], [1, 0, 0]).translate(0, top + 0.06, sz0 + 0.17 + k * 0.34));
+        for (const sg of [-1, 1]) {
+          const zp0 = zq, zp1 = zT - 1.6, x = sg * (fw + 0.17);
+          add("metal", R.makeCylinder(0.075, zp1 - zp0, [x, h + 0.03, zp0], [0, 0, 1]), R.makeCylinder(0.05, zp1 - zp0 - 1.2, [x + sg * 0.15, h + 0.02, zp0 + 0.6], [0, 0, 1]));
+          for (let z = zp0 + 0.8; z < zp1; z += 1.7) add("metal", box(0.42, 0.16, 0.14, x + sg * 0.05, h + 0.03, z));
+        }
+        // the set-in back: ribs and lines between the drive and the thrusters
+        for (const sg of [-1, 1]) add("metal", ...[-1, 1].map((q) => box(0.16, 0.9, 0.36, sg * (wi - 0.75), q * 0.0 + q * 0.62, zf + 0.12)), box(0.1, 2 * hi - 0.3, 0.22, sg * (rimR + 0.12), 0, zf + 0.08));
+        // eyes and ears: chin sensor, pitot tubes, a blade aerial
+        const zs = (FR ? FR.tip + 2.6 : zN + 1.9), fy = fus(zs).lo;
+        add("metal", loft([{ z: zs - 0.5, pts: ngon(12, 0.16, 0, fy - 0.02) }, { z: zs - 0.1, pts: ngon(12, 0.32, 0, fy - 0.04) }, { z: zs + 0.7, pts: ngon(12, 0.12, 0, fy + 0.06) }])); add("glass", loft([{ z: zs - 0.62, pts: ngon(12, 0.05, 0, fy - 0.02) }, { z: zs - 0.45, pts: ngon(12, 0.17, 0, fy - 0.02) }]));
+        if (!FR) for (const sg of [-1, 1]) add("metal", R.makeCylinder(0.03, 1.5, [sg * (p.noseW / 2 + 0.12), p.noseY - 0.1, zN + 0.9], [0, 0, -1]), box(0.22, 0.08, 0.3, sg * (p.noseW / 2 + 0.04), p.noseY - 0.1, zN + 0.8));
+        add("metal", sidePlate([[3.4, -0.05], [4.1, -0.05], [4.3, 0.75], [4.1, 0.75]].map(([z, y]) => [(FR ? FR.zE + 1.5 : zb) + z, top + y]), 0.06));
+        return out;
       },
     });
 
@@ -556,7 +625,7 @@ export const model = {
       const pivR = pt([0, yp, zc + gl * 0.1]);
       const tilt = (pose, k) => turn(pose, u.concat(0), pivR, A * k, -A * k);
       parts.push({
-        id: `gun.${b.id}.receiver`, label: `Gun receiver (${b.name})`, parent: `gun.${b.id}.fork`, uses: [...BODY, ...GUN], params: GP,
+        id: `gun.${b.id}.receiver`, label: `Gun receiver (${b.name})`, parent: `gun.${b.id}.fork`, uses: [...BODY, ...GUN, "barrelR", "detail"], params: GP,
         make: () => {
           const zf = zc - gl / 2, zr = zc + gl / 2;
           const body = loft([
@@ -569,7 +638,11 @@ export const model = {
           const sensor = along(ngon(14, gh * 0.22, gw * 0.5 + 0.02, yp + gh * 0.1), zf + 0.25, zf + 0.5);
           return [{ shape: place(body), finish: "metal" }, { shape: place(chamber), finish: "paint" },
             { shape: place(box(gw * 0.72, 0.06, 0.12, 0, yp + gh * 0.55, zc + gl * 0.12 - gl * 0.1)), finish: "stripe" },
-            { shape: place(sensor), finish: "glass" }];
+            { shape: place(sensor), finish: "glass" },
+            // the refined ship's guns are as heavy as the Bulwark's: a shroud round the barrel's root, cooling plates, a dark ammunition slot
+            ...(p.detail > 0.5 ? [...[0, 1, 2, 3, 4].map((k) => ({ shape: place(box(gw * 1.12, gh * 1.16, 0.08, 0, yp, zc - gl * 0.24 + k * 0.2)), finish: "metal" })),
+              { shape: place(box(gw * 1.03, gh * 0.2, gl * 0.5, 0, yp - gh * 0.12, zc + gl * 0.05)), finish: "dark" },
+              { shape: place(along(ngon(14, bR * 2.1, 0, yp), zf - 0.42, zf + 0.3).cut(along(ngon(12, bR * 1.15, 0, yp), zf - 0.6, zf + 0.6))), finish: "metal" }] : [])];
         },
         motions: [tilt("aimX", n[0]), tilt("aimY", n[1])],
       });
@@ -577,9 +650,10 @@ export const model = {
       const zf = zc - gl / 2, bl2 = p.barrelLen, front = pt([0, yp, zf]);
       parts.push({
         id: `gun.${b.id}.barrel`, label: `Gun barrel (${b.name})`, parent: `gun.${b.id}.receiver`, finish: "metal",
-        uses: [...BODY, ...GUN, "barrelLen", "barrelR"], params: ["barrelLen", "barrelR"],
+        uses: [...BODY, ...GUN, "barrelLen", "barrelR", "detail"], params: ["barrelLen", "barrelR"],
         make: () => [place(along(ngon(12, bR, 0, yp), zf - bl2, zf + 0.5)),
-          ...[0.25, 0.4, 0.55].map((t) => place(along(ngon(12, bR * 1.35, 0, yp), zf - bl2 * t - 0.06, zf - bl2 * t + 0.06)))],
+          ...[0.25, 0.4, 0.55].map((t) => place(along(ngon(12, bR * 1.35, 0, yp), zf - bl2 * t - (p.detail > 0.5 ? 0.1 : 0.06), zf - bl2 * t + (p.detail > 0.5 ? 0.1 : 0.06)))),
+          ...(p.detail > 0.5 ? [0, 90].map((a) => ({ shape: place(box(bR * 2.9, bR * 0.5, bl2 * 0.15, 0, 0, 0).rotate(a, [0, 0, 0], [0, 0, 1]).translate(0, yp, zf - bl2 * 0.82)), finish: "dark" })) : [])],
         motions: [stretch("barrel", front, [1, 1, 0.02], [1, 1, 1])],
       });
       parts.push({
@@ -676,6 +750,11 @@ export const model = {
         drag: { x: { id: "stubLen", k: sg }, z: { id: "wingBack", k: -1 } },
         make: () => {
           const za = le(dh) + 0.25, zb = le(dh) + chord(dh) - 0.25;
+          if (p.smooth > 0.01) { // a rounded stub that grows out of the hull
+            const T2 = Math.min(p.stubT, p.sideS + 0.4) / 2, at = (d, k, m) => ({ d, pts: [[0, 0.1], [0.03, 0.55], [0.1, 0.9], [0.25, 1], [0.75, 0.95], [1, 0.35]].flatMap(([q, y]) => [[q, y]]).reduce((o, [q, y]) => { const z = le(d) - m + (chord(d) + 2 * m) * q; o.a.push([y * T2 * k, z]); o.b.unshift([-y * T2 * k, z]); return o; }, { a: [], b: [] }) });
+            const sec = [at(0, 1.75, 0.5), at(0.45, 1.3, 0.25), at(0.9, 1.06, 0.06), at(dh, 1, 0)].map(({ d, pts }) => poly([...pts.a, ...pts.b]).sketchOnPlane("YZ", sg * (wx + d)));
+            return tilt([{ shape: sec[0].loftWith(sec.slice(1), { ruled: true }), finish: "paint" }, { shape: along(ngon(16, t * 1.2, sg * xh, 0), za, zb), finish: "metal" }]);
+          }
           return tilt([
             { shape: chamfer(topPlate([wp(0, 0), wp(dh, 0), wp(dh, 1), wp(0, 1)], Math.min(p.stubT, p.sideS + 0.4), 0), 0.08), finish: "paint" },
             { shape: along(ngon(10, t * 1.2, sg * xh, 0), za, zb), finish: "metal" },
@@ -696,7 +775,13 @@ export const model = {
           id: `flap.${W}.${up > 0 ? "upper" : "lower"}`, label: `Wing flap, ${up > 0 ? "upper" : "lower"} (${side})`, uses: WING, params: WP,
           drag: { x: { id: "wingSpan", k: sg }, z: { id: "wingBack", k: -1 } },
           make: () => {
-            const out = [
+            // softened: a wing section, thick near the front, thin at the back; flat where the two flaps meet
+            const foil = (d0, d1, g = 0) => { const sk = [d0, d1].map((d) => poly([[0, 0.0], [0, 0.18], [0.05, 0.6], [0.16, 0.92], [0.34, 1], [0.68, 0.72], [1, 0.16], [1, 0]].map(([q, y]) => [up * (y * t * 1.25 + (y > 0 ? g : 0)), le(d) + chord(d) * (0.02 + 0.96 * q) + (q === 0 ? -g : q === 1 ? g : 0)])).sketchOnPlane("YZ", sg * (wx + d))); return sk[0].loftWith(sk.slice(1), { ruled: true }); };
+            const out = p.smooth > 0.01 ? [
+              { shape: foil(d0, S + 0.3), finish: "paint" }, { shape: foil(S + 0.3 - p.wingSpan * 0.3, S + 0.3 - p.wingSpan * 0.2, 0.02), finish: "stripe" },
+              ...(p.detail > 0.5 ? [{ shape: topPlate([wp(d0 + 0.5, 0.8), wp(S - 0.6, 0.8), wp(S - 0.6, 0.812), wp(d0 + 0.5, 0.812)], t * 1.4, up * t * 0.4), finish: "dark" },
+                { shape: box(0.1, 0.1, 0.36, sg * (wx + S + 0.27), up * t * 0.5, le(S + 0.3) + 0.5), finish: sg > 0 ? "ready" : "port" }] : []),
+            ] : [
               { shape: chamfer(topPlate(flap, t, (up * t) / 2), Math.min(0.05, t * 0.25)), finish: "paint" },
               { shape: topPlate(stripe, t + 0.04, (up * t) / 2), finish: "stripe" },
             ];

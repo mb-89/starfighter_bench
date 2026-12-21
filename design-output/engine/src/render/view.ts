@@ -4,10 +4,12 @@
 // always looks the same, and the frame tool can render any frame headless.
 
 import type { V3 } from "../core/math.ts";
-import { lerp, lerpAngle, clamp } from "../core/math.ts";
+import { lerp, lerpAngle, clamp, wobble } from "../core/math.ts";
 import type { World, SceneId } from "../sim/world.ts";
+import type { Mission } from "../sim/mission/types.ts";
 import { T } from "../sim/tuning.ts";
 import { chaseRest } from "../sim/camera.ts";
+import { insideAt } from "../sim/mission/level1.ts";
 import * as P from "../core/params.ts";
 import { titleView, warpOutView, warpInView, physics, planetFrom } from "../systems/warp/timeline.ts";
 
@@ -30,6 +32,10 @@ export interface View {
   warp: number; // the ship's switchover: 0 = battle, 1 = warp (guns in, flaps up, iris open)
   burn: number; // afterburner 0…1 (boost; leaving for the warp)
   throttle: number; // how hard the drives push, 0…1
+  /** The mission and how far between its last two ticks we are; null when there is none to see. */
+  level: { m: Mission; a: number; d: number } | null;
+  inside: number; // a roof overhead: no sun
+  fade: number; hurt: number; ab: number; // black, red at the edges, colour split
   wake: [number, number, number]; // where the exhaust goes in the world: back (+z), slanted by sideways speed
 }
 
@@ -46,6 +52,7 @@ export function base(): View {
     sky: { x: 0, y: 0, travel: 0 },
     title: 0,
     warp: 0, burn: 0, throttle: 0.8, wake: [0, 0, 1],
+    level: null, inside: 0, fade: 0, hurt: 0, ab: 0,
   };
 }
 
@@ -57,13 +64,54 @@ export function viewOf(w: World, alpha: number, warpVariant: string): View {
     case "title": v = titleView(base(), t); break;
     case "warpout": v = warpOutView(base(), t, warpVariant, w, alpha); break;
     case "warpin": v = warpInView(base(), t, warpVariant, w, alpha); break;
+    case "level": v = levelView(base(), w, alpha); break;
     default: v = trainingView(base(), w, alpha);
   }
+  // you drop into a fight that is already there: it shows once real space is all round you
+  if (w.m && w.scene === "warpout" && v.cap.theta >= Math.PI) v.level = { m: w.m, a: alpha, d: lerp(w.m.pd, w.m.d, alpha) };
   v.scene = w.scene;
   v.frame = w.sceneTick;
   v.t = w.sceneTick === 0 ? 0 : t;
   return v;
 }
+
+function levelView(v: View, w: World, a: number): View {
+  const m = w.m!, s = w.ship;
+  trainingView(v, w, a);
+  const d = lerp(m.pd, m.d, a), T = (m.t - 1 + a) / 120;
+  v.level = { m, a, d };
+  v.inside = insideAt(d);
+  v.phase = m.mode === 1 ? "lost" : m.mode === 2 ? `reactor ${m.boss.phase}` : m.mode === 3 ? "escape" : m.mode === 4 ? "out" : `level ${Math.round(m.d)}`;
+  // the ship points where it aims
+  v.ship.yaw = -lerp(m.aim.px, m.aim.x, a) * 0.75;
+  v.ship.pitch = lerp(m.aim.py, m.aim.y, a) * 0.7 + v.ship.pitch * 0.45;
+  const boost = clamp((w.speed - 66) / 60);
+  v.burn = m.mode === 1 ? 0 : boost;
+  v.throttle = 0.75 + 0.25 * boost;
+  v.ship.glow = 1.6 + boost * 2.4;
+  // shake: from hits, blasts, the ship coming apart round you
+  const k = m.shake * 0.62;
+  v.cam.pos = [v.cam.pos[0] + wobble(T * 1.3, 1) * k * 0.6, v.cam.pos[1] + wobble(T * 1.3, 2) * k * 0.6, v.cam.pos[2]];
+  v.cam.target = [v.cam.target[0] + wobble(T * 1.3, 4) * k * 2.2 + lerp(m.aim.px, m.aim.x, a) * 5, v.cam.target[1] + wobble(T * 1.3, 5) * k * 2.2 + lerp(m.aim.py, m.aim.y, a) * 4, v.cam.target[2]];
+  v.cam.roll = -lerp(s.proll, s.rolling ? 0 : s.roll, a) * (s.rolling ? 0 : 0.05) + wobble(T, 3) * k * 0.05;
+  v.cam.fov += clamp((w.speed - 115) / 70) * 14;
+  if (m.mode === 4) {
+    // out: the camera drops back in front of you, to watch it go
+    const t = (m.mt - 1 + a) / 120, q = ease(clamp((t - 0.5) / 1.8)), back = ease(clamp((t - 11.2) / 1.6)), k2 = q * (1 - back);
+    const ang = k2 * 2.72, x = v.ship.pos[0], y = v.ship.pos[1], R = 12 + k2 * 7;
+    const p: V3 = [x + Math.sin(ang) * R, y + 1.65 + k2 * 1.2, Math.cos(ang) * R];
+    const tg: V3 = [x - Math.sin(ang) * 40, y + 0.9 + k2 * 6, -Math.cos(ang) * 40];
+    v.cam.pos = p.map((n, i) => lerp(v.cam.pos[i], n, q)) as V3; v.cam.target = tg.map((n, i) => lerp(v.cam.target[i], n, q)) as V3;
+    v.cam.fov = lerp(v.cam.fov, 58, k2);
+  }
+  const hit = (m.inv > 0 && m.inv <= 110 && m.mode !== 4 ? m.inv / 42 : 0);
+  v.hurt = Math.min(0.9, hit * 0.5) + (m.mode === 1 ? 0.6 : 0) + (m.hull < 0.31 && m.mode !== 4 ? 0.22 + 0.1 * Math.sin(T * 7) : 0);
+  v.ab = Math.min(1, Math.max(0, m.shake - 0.25) * 0.5); // only when something really hits: the picture stays sharp
+  if (m.mode === 1) v.fade = clamp((m.mt / 120 - 1.75) / 0.45);
+  else if (m.deaths > 0 && m.mt < 50 && m.mode !== 4 && m.inv > 0) v.fade = 1 - clamp((m.mt + a) / 45);
+  return v;
+}
+const ease = (x: number) => x * x * x * (x * (x * 6 - 15) + 10);
 
 function trainingView(v: View, w: World, a: number): View {
   const s = w.ship, c = w.cam;

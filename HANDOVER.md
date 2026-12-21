@@ -364,7 +364,7 @@ Findings for series 3 are in `results/findings.json` and at the top of series 3 
   switches (db `work/<model>`, dropped when a model's `rev` in
   models/index.json goes up, i.e. when Claude has worked them in: always copy
   the owner's values into the file before bumping `rev`).
-- The game flies the latest export: `node tools/export.mjs draftc --game`,
+- The game flies its exports (one file per design): `node tools/export.mjs draftc --game`,
   then build and update the engine artifact (design-output/engine/src/systems/ship/imported.ts).
 - Next: the barrel feed (owner will draw), gun firing rules (1 gun, 2 over 70 %
   heat, 4 in overdrive), rockets and drones in play, a smaller ship file.
@@ -433,7 +433,7 @@ $4.1 more up to 16:26 UTC, plus the closing turns, about $5 in all; not in the t
   "10. The ship" to the end), and their marked screenshots are in `design-input/marks/`.
   The proposal pages are `design-output/proposals/ship-refinement/` and `design-output/proposals/ship-silhouette/`.
 - **Game ship:** `node tools/export.mjs draftc --game` (run in `design-output/cad-workbench/`) writes
-  `design-output/engine/public/ships/ship.mesh.json`; the game flies whatever is there. The flames are in
+  `design-output/engine/public/ships/<model>.mesh.json` and lists it in `index.json`; the variant "Ship" picks one. The flames are in
   `design-output/engine/src/systems/ship/flames.ts`, and `design-output/cad-workbench/src/flames.ts` is a copy with its own
   header: change both.
 - **Checks:** `npm run -s test:sim` in `design-output/engine/` (195 seeks), plus renders:

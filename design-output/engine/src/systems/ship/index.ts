@@ -1,8 +1,8 @@
 // ship — the ship you fly, plus two light rigs: the sun for real space and a
-// tired fluorescent tube for the void. The renderer blends them.
+// tired, colourless tube for the void. The renderer blends them.
 //
-// Ships: the latest one from the CAD workbench (public/ships/, swapped in while
-// you fly when a new one is exported), Draft A (built here by the forge), and
+// Ships: three designs from the CAD workbench (public/ships/; a new export is swapped
+// in while you fly), Draft A (built here by the forge), and
 // the seed's cone-and-wings.
 
 import * as THREE from "three";
@@ -14,14 +14,21 @@ import * as params from "../../core/params.ts";
 import { buildModel, type Model } from "../../forge/model.ts";
 import { wearU, studioEnv } from "../../forge/material.ts";
 import { design, POSE_IDS, PAINT_IDS, DESIGN_LEN } from "./draftA.ts";
-import { loadShip, buildShip, type ShipModel } from "./imported.ts";
+import { loadShip, buildShip, type ShipModel, type Pose } from "./imported.ts";
+import { F } from "../../sim/mission/types.ts";
 
 /** Metres to world units: the same for every ship, so sizes compare (Draft A: 46 m → 5.2). */
 const METRE = 5.2 / 46;
 const SHIPS = "./ships/";
 
 register("ship", "Ship", [
-  { id: "latest", label: "Latest from the workbench", note: "the newest ship exported from the CAD workbench (now Draft C); swapped in while you fly" },
+  { id: "draftc", label: "Draft C", note: "your sketch: the interceptor, wide octagon body, one iris" },
+  { id: "draftc2", label: "Draft C, chisel", note: "refined: a low wedge, a raked mouth with gill slats, a slit visor under a brow, heavy guns" },
+  { id: "draftc2b", label: "Draft C, ram", note: "refined: a broad blunt bow, a frowning grille, a framed greenhouse, heavy guns" },
+  { id: "draftc2c", label: "Draft C, fork", note: "refined: a split bow with the grille between its prongs, a narrow canopy, heavy guns" },
+  { id: "bulwark2", label: "Bulwark II", note: "the gunship in one piece: guns behind shutters in its cheeks, radiators let into the deck" },
+  { id: "heron", label: "Heron", note: "the racer: a long beak, two drives in nacelles, wings that swing back for speed" },
+  { id: "bulwark", label: "Bulwark", note: "the gunship: twin cannon in the shoulders, armour slabs that close in front" },
   { id: "draftA", label: "Draft A", note: "the forge's first ship: big, worn, heavy guns" },
   { id: "seed", label: "Seed", note: "the seed's cone-and-wings ship" },
 ]);
@@ -39,6 +46,8 @@ const FLIGHT_LEN = 5.2;
 
 export interface Ship {
   scene: THREE.Scene;
+  /** the sun, for the level's shadows and dimming */
+  sun: THREE.DirectionalLight;
   update(v: View): void;
 }
 
@@ -91,17 +100,19 @@ export function createShip(renderer?: THREE.WebGLRenderer): Ship {
   w.rotation.order = "YXZ";
   w.scale.setScalar(METRE);
   scene.add(w);
-  let latest: ShipModel | null = null, latestAt = 0, checking = false;
+  let latest: ShipModel | null = null, latestKey = "", checking = false;
+  const fromCAD = () => !["draftA", "seed"].includes(active("ship"));
   async function checkLatest() {
-    if (checking || active("ship") !== "latest") return;
+    if (checking || !fromCAD()) return;
     checking = true;
     try {
       const idx = await fetch(SHIPS + "index.json", { cache: "no-store" }).then((r) => r.json());
-      if (idx.at !== latestAt) {
-        const ship = buildShip(await loadShip(SHIPS + idx.file + "?at=" + idx.at));
+      const id = active("ship"), e = idx.ships[id];
+      if (e && id + e.at !== latestKey) {
+        const ship = buildShip(await loadShip(SHIPS + e.file));
         if (latest) { w.remove(latest.root); latest.dispose(); }
         latest = ship;
-        latestAt = idx.at;
+        latestKey = id + e.at;
         w.add(ship.root);
         console.info(`ship: ${ship.name} (${ship.triangles} triangles, ${ship.length.toFixed(1)} m)`);
       }
@@ -110,6 +121,7 @@ export function createShip(renderer?: THREE.WebGLRenderer): Ship {
     } finally {
       checking = false;
     }
+    if (fromCAD() && !latestKey.startsWith(active("ship"))) setTimeout(checkLatest, 300); // chosen again meanwhile
   }
   checkLatest();
   setInterval(checkLatest, 4000);
@@ -130,10 +142,11 @@ export function createShip(renderer?: THREE.WebGLRenderer): Ship {
   scene.add(sun, sun.target, bounce, bounce.target, amb, tube, tube.target, rim, rim.target);
 
   return {
-    scene,
+    scene, sun,
     update(v) {
+      const out = 1 - v.inside; // indoors the sun and the planet's light are gone
       if (dirty) rebuildA();
-      const useA = !!model, useW = active("ship") === "latest" && !!latest;
+      const useA = !!model, useW = fromCAD() && !!latest;
       g.visible = !useA && !useW;
       a.visible = useA;
       w.visible = useW;
@@ -142,8 +155,22 @@ export function createShip(renderer?: THREE.WebGLRenderer): Ship {
         w.rotation.set(-v.ship.pitch, v.ship.yaw, v.ship.roll);
         // battle in real space, warp round a warp (sim/warp.ts times the switchover); boosting only
         // lights the afterburners; the energy in the drives opens the iris and keeps the thrusters lit
-        const energy = params.get("drive.energy");
-        latest.place({ warp: v.warp, iris: irisFor(energy), t: v.t, throttle: v.throttle, burn: v.burn, energy, wake: v.wake });
+        const m = v.level?.m;
+        if (!m) { const energy = params.get("drive.energy"); latest.place({ warp: v.warp, iris: irisFor(energy), t: v.t, throttle: v.throttle, burn: v.burn, energy, wake: v.wake }); }
+        else {
+          // in a mission the ship is a picture of the power split: all drives folds it up for speed,
+          // all shields closes it, all weapons opens it; heat, rockets, lance and drones are the real ones
+          const [dr, sh, we, rail] = m.shape, soft = (x: number) => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c); };
+          const a = v.level!.a, ax = m.aim.px + (m.aim.x - m.aim.px) * a, ay = m.aim.py + (m.aim.y - m.aim.py) * a;
+          const guns = 1 - soft(Math.max(dr, sh) * 2 - 0.9), barrel = Math.min(guns, 1 - soft(Math.max(dr, sh) * 2.4 - 0.2));
+          const extra: Pose = v.warp > 0.001 ? {} : {
+            wings: soft(dr), iris: Math.max(irisFor(m.pw[0]), soft(dr)), doors: soft(guns * 3), guns, barrel, aimX: Math.min(1, Math.max(0, 0.5 + ax * 1.6)), aimY: Math.min(1, Math.max(0, 0.5 + ay * 2)),
+            heat: Math.max(m.heat, we), ready: m.mis / 6, launch: m.r.reduce((x, q) => Math.max(x, soft((q.t + 30) / 24) * soft((46 - q.t) / 24)), 0), drones: m.dr.length ? 1 : 0,
+            lance: Math.max(1 - soft(dr * 2), rail), shield: m.pw[1] > 0.03 && m.shield > 0.02 ? 1 : 0, rail: Math.max(rail, m.rail > 0 ? 0.4 : 0), armour: soft(sh), over: soft(we),
+          };
+          const e = m.fx.filter((f) => f.k === F.hullHit || f.k === F.crash).pop(), age = e ? (m.t - e.t) / 120 : 9;
+          latest.place({ warp: v.warp, iris: irisFor(m.pw[0]), t: v.t, throttle: v.throttle, burn: v.burn, energy: m.pw[0], wake: v.wake, extra, flash: age < 0.22 ? 1 - age / 0.22 : 0, hurt: Math.max(0, 0.72 - m.hull) });
+        }
         wearU.uWear.value = params.get("a.wear");
         wearU.uDirt.value = params.get("a.dirt");
         wearU.uPanel.value = params.get("a.panel");
@@ -165,12 +192,12 @@ export function createShip(renderer?: THREE.WebGLRenderer): Ship {
         wearU.uGlow.value = v.ship.glow / 1.6;
       }
       const k = v.voidLight;
-      sun.intensity = 2.6 * (1 - k);
-      bounce.intensity = 0.5 * (1 - k);
-      amb.intensity = 0.35 * (1 - k) + 0.04 * k;
+      sun.intensity = 2.6 * (1 - k) * out;
+      bounce.intensity = 0.5 * (1 - k) * out;
+      amb.intensity = (0.35 - 0.13 * v.inside) * (1 - k) + 0.04 * k;
       tube.intensity = 2.2 * k * flicker(v.t);
       rim.intensity = 0.9 * k * (0.4 + v.points.behind * 0.6);
-      scene.environmentIntensity = 0.45 * (1 - k);
+      scene.environmentIntensity = (0.45 - 0.3 * v.inside) * (1 - k);
     },
   };
 }

@@ -1,6 +1,39 @@
 {
-  "file": "ship.mesh.json",
-  "model": "draftc",
-  "name": "Starfighter: Draft C (owner's sketch)",
-  "at": 1797783806091
+  "ships": {
+    "bulwark": {
+      "file": "bulwark.mesh.json",
+      "name": "Starfighter: Bulwark (gunship)",
+      "at": 1797890558224
+    },
+    "heron": {
+      "file": "heron.mesh.json",
+      "name": "Starfighter: Heron (racer)",
+      "at": 1797890559228
+    },
+    "draftc": {
+      "file": "draftc.mesh.json",
+      "name": "Starfighter: Draft C (owner's sketch)",
+      "at": 1797890582695
+    },
+    "bulwark2": {
+      "file": "bulwark2.mesh.json",
+      "name": "Starfighter: Bulwark II (one hull)",
+      "at": 1797894700085
+    },
+    "draftc2": {
+      "file": "draftc2.mesh.json",
+      "name": "Starfighter: Draft C, refined (Chisel)",
+      "at": 1797894751669
+    },
+    "draftc2b": {
+      "file": "draftc2b.mesh.json",
+      "name": "Starfighter: Draft C, refined (Ram)",
+      "at": 1797894751754
+    },
+    "draftc2c": {
+      "file": "draftc2c.mesh.json",
+      "name": "Starfighter: Draft C, refined (Fork)",
+      "at": 1797894752590
+    }
+  }
 }

@@ -2,14 +2,12 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Starfighter engine</title>
-    <meta name="claude:search" content="A workbench for a 3D space-shooter: a title screen inside a warp, the drop out of warp, and a training ground where you fly freely above a planet. A side panel steps the frames back and forward, scrubs the last minute, switches between variants of the sky and the warp camera, and takes screenshots. Dark, cinematic, three.js." />
-    <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.168.0/build/three.module.min.js" } }</script>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@300;500&display=swap" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>Starfighter</title>
+    <meta name="claude:search" content="Starfighter: a 3D rail shooter. Drop out of warp into a fight above a planet, break through the defence line, fly down the canyon of a dreadnought, destroy its reactor and race out. Split your power between drives, shields and weapons. Keyboard, gamepad or touch." />
     <style>
-      :root { color-scheme: dark; --ink: #e8edf2; --dim: #8d97a3; --line: #262c33; --panel: rgba(11, 13, 16, 0.9); --accent: #7fd4ff; }
+      :root { color-scheme: dark; --ink: #e8edf2; --dim: #8d97a3; --line: #262c33; --panel: rgba(11, 13, 16, 0.9); --accent: #7fd4ff;
+        --sat: env(safe-area-inset-top, 0px); --sar: env(safe-area-inset-right, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); }
       * { box-sizing: border-box; min-width: 0; }
       html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: var(--ink); font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
       #app { position: fixed; inset: 0; }
@@ -82,13 +80,65 @@
       #dev .cr b { text-align: right; font-weight: 400; font-variant-numeric: tabular-nums; }
       #dev .cr.tot { border-top: 1px solid var(--line); margin-top: 3px; padding-top: 3px; }
       #dev .cr.tot i { background: none; }
+      #hud { position: fixed; inset: 0; pointer-events: none; }
+      #menu { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(4, 6, 9, 0.8); overflow: auto; padding: 16px; font: 500 15px/1.35 Saira, system-ui, sans-serif; }
+      #menu[hidden] { display: none; }
+      #menu .box { width: min(680px, 100%); }
+      #menu table { width: 100%; border-collapse: collapse; }
+      #menu th { text-align: left; font-weight: 300; color: #cfd8df; padding: 6px 14px 6px 0; }
+      #menu td { padding: 6px 6px 6px 0; white-space: nowrap; }
+      #menu tr + tr { border-top: 1px solid rgba(200, 212, 222, 0.13); }
+      #menu kbd { display: inline-block; min-width: 27px; text-align: center; font: inherit; font-size: 13px; padding: 2px 7px; margin-right: 4px; border: 1px solid rgba(223, 230, 234, 0.7); border-radius: 5px; background: rgba(8, 11, 15, 0.6); }
+      #menu i { font-style: normal; color: var(--dim); margin: 0 5px 0 1px; }
+      #menu button { font: inherit; color: var(--ink); background: rgba(10, 14, 18, 0.7); border: 1px solid rgba(200, 212, 222, 0.3); border-radius: 6px; padding: 8px 15px; cursor: pointer; }
+      #menu button:hover { background: #1d252d; }
+      #menu button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      #menu button[aria-pressed="true"] { border-color: #fff; color: #fff; }
+      #menu .main { background: #dfe6ea; color: #0a0d10; border-color: #dfe6ea; }
+      #menu .main:hover { background: #fff; }
+      #menu .pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
+      #menu .pick span { width: 74px; font-weight: 300; color: #cfd8df; }
+      #menu .pick button { padding: 5px 11px; font-size: 14px; }
+      #menu .go { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 22px; }
+      #dev-open { opacity: 0.55; }
+      #dev-open:hover, #dev-open:focus-visible { opacity: 1; }
+      body.flying #dev-open { display: none; }
+      body.flying { cursor: none; }
+      body.flying.menu { cursor: auto; }
+      /* thumbs (core/touch.ts) */
+      body.touch { touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+      body.touch #dev-open, body.touch #frame { display: none; }
+      body.touch #title { left: 48px; bottom: 44px; }
+      #touch { position: fixed; inset: 0; pointer-events: none; }
+      #touch[hidden], #touch [hidden] { display: none; }
+      #touch svg, #menu .pic svg { width: 54%; height: 54%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      #touch .pad { position: absolute; display: grid; place-items: center; border-radius: 50%; color: rgba(232, 238, 242, 0.82); border: 1.5px solid rgba(223, 230, 234, 0.34); background: rgba(8, 11, 15, 0.26); }
+      #touch .fire { border-color: rgba(255, 150, 130, 0.6); }
+      #touch .pad.down { background: rgba(223, 230, 234, 0.3); border-color: #fff; color: #fff; }
+      #touch .pad.empty { opacity: 0.4; }
+      #touch .pad.hot { color: #ff5a42; border-color: #ff5a42; }
+      #touch .pad.locked { color: #ff6a55; border-color: #ff6a55; }
+      #touch .shield { color: #7fb8ff; } #touch .shield.violet { color: #c08bff; }
+      #touch .shield .d, #touch .shield.violet .c { display: none; } #touch .shield.violet .d { display: inline; }
+      #menu .shield .d { display: none; }
+      #touch .pad.call { animation: call 0.7s ease-in-out infinite alternate; }
+      @keyframes call { to { box-shadow: 0 0 0 9px rgba(255, 255, 255, 0.3); border-color: #fff; color: #fff; } }
+      #touch .stick { position: absolute; left: -62px; top: -62px; width: 124px; height: 124px; border-radius: 50%; border: 1.5px solid rgba(223, 230, 234, 0.3); background: rgba(8, 11, 15, 0.16); }
+      #touch .stick i { position: absolute; left: 35px; top: 35px; width: 54px; height: 54px; border-radius: 50%; background: rgba(223, 230, 234, 0.36); }
+      #touch .pause { position: absolute; width: 46px; height: 46px; padding: 0; display: grid; place-items: center; pointer-events: auto; color: rgba(232, 238, 242, 0.8); background: none; border: 0; }
+      #menu .pic { display: inline-grid; place-items: center; width: 34px; height: 34px; border: 1.5px solid rgba(223, 230, 234, 0.5); border-radius: 50%; }
+      body.touch #menu { background: rgba(5, 7, 10, 0.88); touch-action: pan-x pan-y; padding: 10px max(16px, 7%); font-size: 13px; place-items: safe center; }
+      body.touch #menu .box { width: min(760px, 100%); }
+      body.touch #menu th { padding: 3px 10px 3px 0; width: 34%; } body.touch #menu td { padding: 3px 14px 3px 0; }
+      body.touch #menu button { min-height: 40px; } body.touch #menu .pick { margin-top: 8px; } body.touch #menu .go { margin-top: 12px; }
       body.noui #frame, body.noui #dev, body.noui #dev-open { display: none; }
 
     </style>
   </head>
   <body>
     <div id="app"></div>
-    <div id="title"><h1>STARFIGHTER</h1><p>ENTER · Ⓐ</p></div>
+    <div id="title"><h1>STARFIGHTER</h1><p>ENTER</p></div>
+    <div id="menu" hidden></div>
     <div id="frame"></div>
     <button id="dev-open" hidden title="Show the workbench (`)">Workbench</button>
     <div id="dev" hidden>
@@ -126,8 +176,8 @@
         <summary>Keys</summary>
         <dl>
           <dt><kbd>WASD</kbd></dt><dd>fly · <kbd>Shift</kbd> boost · <kbd>Ctrl</kbd> brake · <kbd>Q</kbd><kbd>E</kbd> roll</dd>
-          <dt><kbd>Enter</kbd></dt><dd>launch from the title</dd>
-          <dt><kbd>Esc</kbd></dt><dd>warp back to the title</dd>
+          <dt><kbd>Enter</kbd></dt><dd>launch into the level from the title; <kbd>T</kbd> free flight</dd>
+          <dt><kbd>Esc</kbd></dt><dd>pause (in free flight: warp back)</dd>
           <dt><kbd>P</kbd></dt><dd>pause</dd>
           <dt><kbd>,</kbd> <kbd>.</kbd></dt><dd>one frame back / forward, hold to scrub, Shift ×10</dd>
           <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>slower / faster · <kbd>1</kbd> realtime</dd>

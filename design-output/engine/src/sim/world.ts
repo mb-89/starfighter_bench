@@ -4,12 +4,13 @@
 
 import { T } from "./tuning.ts";
 import { chaseRest } from "./camera.ts";
+import type { Mission } from "./mission/types.ts";
 import { type Approach, settled, type Tear, noTear } from "./warp.ts";
 
-export const WORLD_V = 6;
+export const WORLD_V = 7;
 
-export type SceneId = "title" | "warpout" | "training" | "warpin";
-export const SCENES: SceneId[] = ["title", "warpout", "training", "warpin"];
+export type SceneId = "title" | "warpout" | "training" | "level" | "warpin";
+export const SCENES: SceneId[] = ["title", "warpout", "training", "level", "warpin"];
 
 export interface Ship {
   x: number; y: number; vx: number; vy: number;
@@ -38,6 +39,8 @@ export interface World {
   pfold: number;
   ship: Ship;
   cam: Cam;
+  /** The mission (scene "level", and the drop into it), or null. */
+  m: Mission | null;
   /** Pose handed from one scene to the next (warp in starts where you were). */
   from: {
     x: number; y: number; vx: number; vy: number; roll: number; pitch: number; speed: number; titleT: number;
@@ -60,7 +63,7 @@ export function newWorld(scene: SceneId = "title", tick = 0): World {
   return {
     v: WORLD_V, tick, scene, sceneTick: 0,
     speed: T.cruiseSpeed, dist: 0, pdist: 0, spin: 0, pspin: 0, tear: noTear(), ap: settled(), fold: 1, pfold: 1,
-    ship: newShip(), cam: newCam(),
+    ship: newShip(), cam: newCam(), m: null,
     from: { x: 0, y: 0, vx: 0, vy: 0, roll: 0, pitch: 0, speed: T.cruiseSpeed, titleT: 0, cx: 0, cy: 0, cz: 0, fov: T.fovBase },
   };
 }

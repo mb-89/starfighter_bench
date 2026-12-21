@@ -5,6 +5,36 @@
     "rev": 8
   },
   {
+    "file": "draftc2",
+    "name": "Starfighter: Draft C, refined (Chisel)",
+    "rev": 1
+  },
+  {
+    "file": "draftc2b",
+    "name": "Starfighter: Draft C, refined (Ram)",
+    "rev": 1
+  },
+  {
+    "file": "draftc2c",
+    "name": "Starfighter: Draft C, refined (Fork)",
+    "rev": 1
+  },
+  {
+    "file": "bulwark2",
+    "name": "Starfighter: Bulwark II (one hull)",
+    "rev": 2
+  },
+  {
+    "file": "heron",
+    "name": "Starfighter: Heron (racer)",
+    "rev": 1
+  },
+  {
+    "file": "bulwark",
+    "name": "Starfighter: Bulwark (gunship)",
+    "rev": 1
+  },
+  {
     "file": "draftc-base",
     "name": "Starfighter: Draft C baseline (A + C)",
     "rev": 1
@@ -22,6 +52,46 @@
   {
     "file": "bracket",
     "name": "Sample: angle bracket",
+    "rev": 1
+  },
+  {
+    "file": "interceptor",
+    "name": "Fleet: interceptor",
+    "rev": 1
+  },
+  {
+    "file": "swarmer",
+    "name": "Fleet: swarmer",
+    "rev": 1
+  },
+  {
+    "file": "turret",
+    "name": "Fleet: turret",
+    "rev": 1
+  },
+  {
+    "file": "platform",
+    "name": "Fleet: gun platform",
+    "rev": 1
+  },
+  {
+    "file": "frigate",
+    "name": "Fleet: frigate",
+    "rev": 1
+  },
+  {
+    "file": "wreck",
+    "name": "Fleet: wreck",
+    "rev": 1
+  },
+  {
+    "file": "dread",
+    "name": "Fleet: dreadnought (hull and kit)",
+    "rev": 1
+  },
+  {
+    "file": "reactor",
+    "name": "Fleet: reactor",
     "rev": 1
   }
 ]

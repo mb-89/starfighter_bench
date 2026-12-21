@@ -1,35 +1,38 @@
 # Starfighter engine
 
-The workbench for series 2 (see `../../design-input/DESIGN.md`).
-It grew from the seed: the flight model and the ship are the seed's; the
-rest is new. Today it holds the title, the warp out, a training ground
-where you only fly, and the warp back in.
+The game and its workbench. The title drops you out of warp into the first level: a fight above a
+planet, a defence line, the canyon of a dreadnought, its reactor, and the race out. A free-flight
+training ground and the frame-by-frame workbench are still here for development.
 
 ## Run it
 
 ```bash
-npm install
-npm run dev          # local, http://localhost:5173
-npm run build        # dist/, stable file names, unminified
-npm run test:sim     # the recorder rebuilds exactly what was played
-npm run frame -- warpout 0 120 240    # render frames headless to out/
+npm ci
+npm run dev                 # local, http://localhost:5173 (add ?dev for the workbench panel)
+npm run build               # dist/, stable file names
+npm run test:sim            # the recorder rebuilds exactly what was played
+npm run test:level -- 1,2   # a pilot with human limits flies the level with these seeds
+npm run test:sound          # measures every sound: peak, loudness, share under 120 Hz
+node tools/play.mjs         # the built page in a headless browser, played by the pilot
+node tools/look.mjs 9000+200 11440+700:2   # pictures at distance+ticks[:boss phase]
+node tools/gallery.mjs ship/heron:q frigate:close   # models under the game's light
 ```
 
-The owner plays it as a private claude.ai artifact, published from `dist/`.
+In the address: `?dev` panel open and the place is remembered · `?demo` it plays itself ·
+`?mute` · `?ship=heron` (draftc, heron, bulwark) · `?hud=left` (right, ship, centre) · `?planet=first`.
 
 ## Keys
 
 | Key | Does |
 | --- | --- |
-| WASD / arrows | fly · Shift boost · Ctrl brake · Q/E barrel roll |
-| Enter / Space / A | launch from the title |
-| Esc / Backspace | warp back to the title |
-| P | pause |
-| , and . | one frame back / forward · hold to scrub · Shift = 10 frames |
-| [ and ] | slower / faster · 1 = realtime |
-| C | screenshot (clipboard, plus assets + db on claude.ai) |
-| V | next sky variant |
-| ` | show / hide the workbench panel |
+| WASD / arrows | steer, aim · Space fire · Shift boost · Q/E barrel roll |
+| J (X) | shield: tap turns its colour, hold loads the railgun |
+| K (C) | missiles: hold and sweep to lock, press again to fire |
+| L (Z) | power: tap toggles centre and last split, hold and steer moves it, with Shift / J / Space it jumps to a corner |
+| Esc | pause: every control, the ship, where the triangle sits |
+
+With the workbench panel open (`` ` ``): P pause · , and . one frame (hold to scrub, Shift = 10) ·
+[ and ] speed · 1 realtime · C screenshot · V next sky · T then Enter: free flight.
 
 ## How it is built
 
@@ -50,12 +53,25 @@ The owner plays it as a private claude.ai artifact, published from `dist/`.
   its own file (`dist/js/sys-<name>.js`).
 - **Variants** (`src/core/variants.ts`): a system registers variants; the
   panel flips them while you play. Today: sky (galaxy band / seed stars),
-  warp camera (swing / cut), ship (seed). Presentation only; a variant that
+  warp camera (swing / cut), ship (three designs and two old ones), planet (crisp / first),
+  power triangle (four places). Presentation only; a variant that
   changes the sim must live in the world so replays stay exact.
 - **Host** (`src/core/host.ts`): on claude.ai, `claude.hot` keeps world,
   recorder, clock and variants across a republish; `db` gets `state/current`
   (where the owner is, written on pause and steps) and `shots/<id>`; `assets`
   holds the screenshots. Locally, sessionStorage stands in for hot.
+
+- **Mission** (`src/sim/mission/`): the level as data (`level1.ts`), energy, guns, enemies, the
+  reactor, the escape, and `pilot.ts`, which plays with a 250 ms delay and digital keys.
+- **Fleet** (`src/systems/fleet/`): enemy hulls from the CAD workbench (`node
+  ../cad-workbench/tools/export-fleet.mjs`) and the material all hulls and ships share: plating in
+  three sizes, seams one pixel wide, paint worn off exactly along the solid's real edges.
+- **Planet** (`src/systems/planet/crisp.ts`): the large shapes are baked once into two cube maps,
+  everything finer is computed per pixel, down to the pixel, at any distance.
+- **Sound** (`src/systems/audio/`): no samples. `dsp.ts` and `kit.ts` make the effects, `music.ts`
+  the score's layers; a worker computes them while the title shows.
+- **Picture** (`src/render/post.ts`): HDR, bloom only from what is brighter than white. The
+  resolution gives way before the frame rate does (`renderer.ts`, params `res.*`).
 
 ## The forge
 
@@ -73,6 +89,6 @@ The ship is a parametric model, not a drawing or a file. `src/forge/`:
   (one pixel wide at any distance), paint chips, grime streaks blown backwards, scratched
   edges. No textures.
 The design itself is `src/systems/ship/draftA.ts`: its numbers and the parts built from them.
-The ship is now shaped in the CAD workbench (`../cad-workbench/`); the game will load its
-exported mesh in place of this. In flight, the ship variant "Draft A" uses the same model,
+The ships you fly are shaped in the CAD workbench (`../cad-workbench/`: draftc, heron, bulwark;
+`node tools/export.mjs heron --game`). In flight, the ship variant "Draft A" uses the same model,
 scaled to the seed ship's size on screen; boosting opens the main thruster.

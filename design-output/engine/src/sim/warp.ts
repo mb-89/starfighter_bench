@@ -18,7 +18,8 @@ P.group("warp", "Warp timing", [
   { id: "warp.rip1", label: "First rip: size", min: 0.01, max: 0.5, step: 0.005, def: 0.09, unit: "rad" },
   { id: "warp.contract", label: "First rip: pulls back by", min: 0, max: 0.9, step: 0.05, def: 0.05 },
   { id: "warp.gap", label: "First rip → full opening", min: 0.1, max: 2, step: 0.05, def: 0.6, unit: "s" },
-  { id: "warp.open", label: "Opens fully, wraps round you", min: 0.2, max: 2.5, step: 0.05, def: 1.1, unit: "s" },
+  { id: "warp.open", label: "Opens fully, wraps round you", min: 0.2, max: 2.5, step: 0.05, def: 1.7, unit: "s" },
+  { id: "warp.grow", label: "Growth: steady ↔ runs away at the end", min: 0, max: 1, step: 0.05, def: 0.8 },
   { id: "warp.vary", label: "Variation per warp", min: 0, max: 0.5, step: 0.05, def: 0.15 },
   { id: "warp.switch", label: "Switchover: guns and flaps in / out", min: 0.3, max: 4, step: 0.05, def: 1.5, unit: "s" },
   { id: "warp.slow", label: "After the drop: slow down first for", min: 0, max: 2, step: 0.05, def: 0.4, unit: "s" },
@@ -51,7 +52,7 @@ export function outTimes(seed = 0) {
 //   First rip: a damped spring kicked to "rip1", then pulled back to rip1·(1 − contract):
 //       r'' = −K (r − target) − C r'
 //   Full opening: the edge gives and it runs away until it is all of space:
-//       dr/dt = g r,   g chosen so r reaches π at the end.
+//       dr/dt = g r^k,   g chosen so r reaches π at the end (k = 0 steady, 1 exponential).
 // Every warp gets a small seeded variation (size, timing, the edge's shape).
 export interface Tear { r: number; pr: number; v: number; g: number; seed: number }
 export const noTear = (seed = 0): Tear => ({ r: 0, pr: 0, v: 0, g: 0, seed });
@@ -86,15 +87,22 @@ export function tearStep(tr: Tear, t: number, dt: number, start: number) {
     tr.r = Math.max(0.002, tr.r + tr.v * dt);
     return;
   }
-  if (tr.g === 0) tr.g = Math.log(Math.PI / Math.max(tr.r, 0.002)) / Math.max(0.05, O.full - t);
-  tr.r = Math.min(Math.PI, tr.r * Math.exp(tr.g * dt));
+  // exact steps: for k < 1, r^(1−k) grows by the same amount every second
+  const k = P.get("warp.grow"), left = Math.max(0.05, O.full - t), r0 = Math.max(tr.r, 0.002);
+  if (k > 0.98) {
+    if (tr.g === 0) tr.g = Math.log(Math.PI / r0) / left;
+    tr.r = Math.min(Math.PI, r0 * Math.exp(tr.g * dt));
+  } else {
+    if (tr.g === 0) tr.g = (Math.PI ** (1 - k) - r0 ** (1 - k)) / left;
+    tr.r = Math.min(Math.PI, (r0 ** (1 - k) + tr.g * dt) ** (1 / (1 - k)));
+  }
 }
 
 /** The ship's switchover (0 = battle … 1 = warp), one tick: before a warp it folds up while still
  *  in real space; after the drop it first slows down, then unfolds. */
 export function foldStep(w: { fold: number; pfold: number; scene: string }, sceneT: number, seed: number) {
   w.pfold = w.fold;
-  const target = w.scene === "training" ? 0 : w.scene === "warpout" && sceneT >= outTimes(seed).drop + P.get("warp.slow") ? 0 : 1;
+  const target = w.scene === "training" || w.scene === "level" ? 0 : w.scene === "warpout" && sceneT >= outTimes(seed).drop + P.get("warp.slow") ? 0 : 1;
   const d = 1 / (120 * P.get("warp.switch"));
   w.fold = target > w.fold ? Math.min(target, w.fold + d) : Math.max(target, w.fold - d);
 }
@@ -102,7 +110,7 @@ export function foldStep(w: { fold: number; pfold: number; scene: string }, scen
 /** Warp in, in seconds: the ship folds up first ("fold"), then the same opening, the void's this time. */
 export function inTimes(seed = 0) {
   const go = P.get("warp.switch"); // folded up: now it accelerates
-  const c0 = go + 0.7;
+  const c0 = go + 0.15; // at once, so there is still a world to eat
   const { ripAt, full } = openTimes(c0, seed);
   // the camera keeps behind the ship until the void is all round you, then turns ("swing")
   const turn0 = full, turn1 = full + 0.75;
@@ -119,7 +127,7 @@ P.setSceneLength("warpin", (seed?: number) => inTimes(seed).end);
 
 export const PLANET_R = 20000; // world units per planet radius (dust, orbit spin)
 export const WARP_VIS = 9000; // fastest the dust streaks are drawn (units/s)
-export const WARP_ACCEL_TAU = 0.2; // warp in: speed grows e-fold every 0.2 s
+export const WARP_ACCEL_TAU = 0.34; // warp in: speed grows e-fold every 0.34 s
 export const ORBIT_SIDE = 0.3; // in orbit, the planet centre sits this far (rad) right of straight down
 export interface Approach { L: number; pL: number; v: number }
 export const settled = (): Approach => ({ L: 0, pL: 0, v: 0 });
