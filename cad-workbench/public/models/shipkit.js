@@ -14,7 +14,7 @@ const DEG = Math.PI / 180;
 export const hsl = (h, s, l) => ({ h: h / 360, s, l });
 export const palette = (o) => ({
   paint: o.paint, plate: o.plate, stripe: o.stripe, metal: hsl(210, 0.06, 0.24), dark: hsl(210, 0.05, 0.035), glass: hsl(215, 0.35, 0.05),
-  glow: hsl(200, 1, 0.75), hot: hsl(20, 0.8, 0.45), heat: hsl(14, 1, 0.45), ready: hsl(140, 0.95, 0.45), charge: hsl(205, 1, 0.62), shield: hsl(180, 0.9, 0.55),
+  glow: hsl(200, 1, 0.75), hot: hsl(20, 0.8, 0.45), heat: hsl(14, 1, 0.45), ready: hsl(140, 0.95, 0.45), port: hsl(0, 1, 0.42), charge: hsl(205, 1, 0.62), shield: hsl(180, 0.9, 0.55),
 });
 
 export function shipkit(R) {

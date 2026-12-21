@@ -12,6 +12,8 @@ import * as THREE from "three";
 export interface HullOpts {
   /** metres per panel, metres per window (0 = none), wear width in metres, grime 0…1 */
   panel?: number; windows?: number; edge?: number; grime?: number; seed?: number; relief?: number;
+  /** Use the mesh's own normals, so curved plates look curved (else every triangle is flat). */
+  smooth?: boolean;
 }
 export interface HullU {
   uPanel: { value: number }; uWin: { value: number }; uEdge: { value: number }; uGrime: { value: number }; uSeed: { value: number }; uRelief: { value: number };
@@ -59,10 +61,10 @@ vec4 plates(vec2 uv, float salt, out vec2 slope) {
   slope = sx ? vec2(f.x < .5 ? -1. : 1., 0.) : vec2(0., f.y < .5 ? -1. : 1.);
   return vec4(min(px.x, px.y), min(dd.x * wx, dd.y), id, max(w.x, w.y));
 }
-vec3 gHullEmit; float gChip, gScr, gSeam, gRough; vec2 gTilt; 
+vec3 gFin; vec3 gHullEmit; float gChip, gScr, gSeam, gRough; vec2 gTilt; 
 `;
 const FRAG_COLOR = /* glsl */ `
-vec3 an = abs(vObjN);
+vec3 an = abs(normalize(cross(dFdx(vObj), dFdy(vObj)))); // the flat face, also where the light is smooth
 bool ax = an.x > an.y && an.x > an.z, ay = !ax && an.y > an.z;
 vec2 uvm = ax ? vObj.zy : ay ? vObj.zx : vObj.xy;            // metres on the face, long side along the hull
 float kind = vSurf.w, painted = step(vSurf.y, .45) * (1. - step(.01, kind));
@@ -97,7 +99,10 @@ float grime = uGrime * (crisp(streak, .56) * .3 + smoothstep(.35, .8, fbm(vObj /
 diffuseColor.rgb *= 1. - grime;
 gRough = grime;
 diffuseColor.rgb *= 1. - gSeam * .62;
-diffuseColor.rgb *= mix(1., .07, step(1.2, kind)); // lamps and fins that are off are dark
+diffuseColor.rgb *= mix(1., .07, step(1.2, kind)); // lamps that are off are dark
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075, .08, .088), step(1.35, kind)); // radiator fins are bare metal until they glow
+// radiator fins: dull red that creeps along them, orange only where they are hottest
+{ float n = vnoise(vec3(uvm.x * 1.7, uvm.y * 14., uTime * .5)) * .65 + vnoise(vec3(uvm.x * 5., uvm.y * 31., uTime * .8)) * .45; gFin = mix(vec3(.07, .006, .003), vec3(.95, .15, .02), smoothstep(.42, .95, n * (.55 + .5 * uGlow))); }
 // windows: short rows of lit squares on some panels of the big hulls
 if (uWin > 0.) {
   vec2 wv = uvm / uWin, wi = floor(wv), wf = fract(wv), ww = fwidth(wv);
@@ -126,7 +131,7 @@ export function hullMaterial(o: HullOpts = {}): THREE.MeshStandardMaterial & { u
     uPanel: { value: o.panel ?? 3 }, uWin: { value: o.windows ?? 0 }, uEdge: { value: o.edge ?? 0.12 }, uGrime: { value: o.grime ?? 0.6 }, uSeed: { value: o.seed ?? 1 }, uRelief: { value: o.relief ?? 0.5 },
     uFlash: { value: 0 }, uBurn: { value: 0 }, uGlow: { value: 1 }, uTime: { value: 0 }, uLight: { value: 1 }, uTint: { value: new THREE.Color(1, 1, 1) },
   };
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1, flatShading: true }) as THREE.MeshStandardMaterial & { u: HullU };
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1, flatShading: !o.smooth }) as THREE.MeshStandardMaterial & { u: HullU };
   m.u = u;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
@@ -139,7 +144,7 @@ export function hullMaterial(o: HullOpts = {}): THREE.MeshStandardMaterial & { u
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
         { vec3 du = ax ? vec3(0,0,1) : ay ? vec3(0,0,1) : vec3(1,0,0), dv = ax ? vec3(0,1,0) : ay ? vec3(1,0,0) : vec3(0,1,0);
           normal = normalize(normal + (viewMatrix * vec4(gHullM * (du * gTilt.x + dv * gTilt.y), 0.)).xyz); }`)
-      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += mix(vec3(1.9, .74, .17), vColor.rgb * 2.4, step(1.2, vSurf.w)) * step(.01, vSurf.w) * uGlow + gHullEmit;\n{ float rf = pow(1. - abs(dot(normalize(vViewPosition), normal)), 1.6); totalEmissiveRadiance += vec3(1., .58, .26) * uFlash * (.10 + 1.1*rf); }");
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += mix(mix(vec3(1.9, .74, .17), vColor.rgb * 2.4, step(1.2, vSurf.w)), gFin, step(1.35, vSurf.w)) * step(.01, vSurf.w) * uGlow + gHullEmit;\n{ float rf = pow(1. - abs(dot(normalize(vViewPosition), normal)), 1.6); totalEmissiveRadiance += vec3(1., .58, .26) * uFlash * (.10 + 1.1*rf); }");
     // the object's own axes in the world, for the relief
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying mat3 gHullM;").replace("#include <begin_vertex>", `#include <begin_vertex>
       #ifdef USE_INSTANCING
@@ -150,6 +155,6 @@ export function hullMaterial(o: HullOpts = {}): THREE.MeshStandardMaterial & { u
       gHullM[0] = normalize(gHullM[0]); gHullM[1] = normalize(gHullM[1]); gHullM[2] = normalize(gHullM[2]);`);
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying mat3 gHullM;");
   };
-  m.customProgramCacheKey = () => "hull-v4";
+  m.customProgramCacheKey = () => (o.smooth ? "hull-v7s" : "hull-v7");
   return m;
 }

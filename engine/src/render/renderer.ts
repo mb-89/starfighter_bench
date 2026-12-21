@@ -87,6 +87,7 @@ export function createRenderer(parent: HTMLElement): Renderer {
   addEventListener("resize", () => resize());
   P.onChange((id) => { if (!id || id.startsWith("res.")) { scale = 1; resize(); } });
 
+  let real: THREE.WebGLRenderTarget | null = null;
   let slow = 0, fast = 0, avg = 16.7;
   const up = new THREE.Vector3(0, 1, 0);
   const tgt = new THREE.Vector3();
@@ -125,7 +126,10 @@ export function createRenderer(parent: HTMLElement): Renderer {
       gl.info.reset();
       level.update(v, cam, pix);
       ship.update(v);
-      gl.setRenderTarget(post.target);
+      // one side of the warp is eating the other: real space goes into a picture of its own, to be bent
+      const eaten = vd.needsReal(v);
+      if (eaten) { real ??= new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: false }); real.setSize(gl.domElement.width, gl.domElement.height); }
+      gl.setRenderTarget(eaten ? real : post.target);
       gl.clear();
       if (!level.enclosed) {
         sky.update(v);
@@ -138,7 +142,8 @@ export function createRenderer(parent: HTMLElement): Renderer {
         gl.clearDepth();
         gl.render(dustScene, cam);
       }
-      vd.update(v, cam, gl.domElement.height, tick);
+      if (eaten) { gl.setRenderTarget(post.target); gl.clear(); }
+      vd.update(v, cam, gl.domElement.height, tick, eaten ? real!.texture : undefined);
       gl.render(vd.scene, cam);
       gl.clearDepth();
       gl.render(ship.scene, cam);

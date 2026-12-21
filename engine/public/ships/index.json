@@ -14,6 +14,16 @@
       "file": "draftc.mesh.json",
       "name": "Starfighter: Draft C (owner's sketch)",
       "at": 1797890582695
+    },
+    "bulwark2": {
+      "file": "bulwark2.mesh.json",
+      "name": "Starfighter: Bulwark II (one hull)",
+      "at": 1797894105610
+    },
+    "draftc2": {
+      "file": "draftc2.mesh.json",
+      "name": "Starfighter: Draft C, refined",
+      "at": 1797894120878
     }
   }
 }

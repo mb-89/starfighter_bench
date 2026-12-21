@@ -79,7 +79,7 @@ export interface ShipModel {
 // finish → metalness, roughness, glow (0 none; over 1.2: it glows in its own colour)
 const FINISH: Record<string, [number, number, number]> = {
   paint: [0.12, 0.56, 0], plate: [0.12, 0.52, 0], stripe: [0.1, 0.5, 0], metal: [0.82, 0.4, 0], dark: [0.6, 0.85, 0],
-  glass: [0.9, 0.06, 0], glow: [0, 1, 1.3], hot: [0, 1, 1.3], heat: [0, 1, 1.3], ready: [0, 1, 1.3], charge: [0, 1, 1.3], shield: [0, 1, 1.3],
+  glass: [0.9, 0.06, 0], glow: [0, 1, 1.3], hot: [0, 1, 1.3], heat: [0.75, 0.45, 1.4], ready: [0, 1, 1.3], port: [0, 1, 1.3], charge: [0, 1, 1.3], shield: [0, 1, 1.3],
 };
 const FAR = 1e4;
 
@@ -108,11 +108,21 @@ function geometry(p: PartFile, palette: MeshFile["palette"]): THREE.BufferGeomet
   const dot = (a: number, b: number) => nor[a * 9] * nor[b * 9] + nor[a * 9 + 1] * nor[b * 9 + 1] + nor[a * 9 + 2] * nor[b * 9 + 2];
   for (let t = 0; t < T; t++) for (let e = 0; e < 3; e++) {
     const o = sides.get(key(t, e))!;
-    if (o.length > 1 && !o.every((x) => x === t || dot(x, t) < 0.94)) continue; // flat on into the next one
+    if (o.length > 1 && !o.every((x) => x === t || dot(x, t) < 0.88)) continue; // flat on into the next one
     for (let k = 0; k < 3; k++) edge[(t * 3 + k) * 3 + e] = k === (e + 2) % 3 ? area[t] / (len[t * 3 + e] || 1e-9) : 0;
   }
+  // curved plates: a corner's normal is the mean of the faces round it that bend less than 32°
+  // away (weighted by area, so big flat plates stay flat); sharper creases stay sharp
+  const at: number[][] = Array.from({ length: N }, () => []);
+  for (let i = 0; i < n; i++) at[w[I[i]]].push((i / 3) | 0);
+  const soft = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const t = (i / 3) | 0; u.set(0, 0, 0);
+    for (const x of at[w[I[i]]]) if (x === t || dot(x, t) > 0.848) u.addScaledVector(v.fromArray(nor, x * 9), area[x]);
+    u.normalize().toArray(soft, i * 3);
+  }
   const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(soft, 3));
   g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.setAttribute("surf", new THREE.BufferAttribute(surf, 4)); g.setAttribute("edge3", new THREE.BufferAttribute(edge, 3));
   g.computeBoundingSphere();
   return g;
@@ -164,7 +174,7 @@ export async function loadShip(url: string): Promise<MeshFile> {
 export function buildShip(file: MeshFile): ShipModel {
   const root = new THREE.Group();
   const mats: { u: HullU; m: THREE.Material; glow: PartFile["glow"] }[] = [];
-  const mat = (glow: PartFile["glow"]) => { const m = hullMaterial({ panel: 1.5, edge: 0.05, grime: 0.5, relief: 0.35, seed: 3 }); m.side = THREE.DoubleSide; mats.push({ u: m.u, m, glow }); return m; };
+  const mat = (glow: PartFile["glow"]) => { const m = hullMaterial({ panel: 1.5, edge: 0.05, grime: 0.5, relief: 0.35, seed: 3, smooth: true }); m.side = THREE.DoubleSide; mats.push({ u: m.u, m, glow }); return m; };
   const shared = mat(null);
   const groups = new Map<string, THREE.Group>();
   const geos: THREE.BufferGeometry[] = [];
@@ -204,7 +214,7 @@ export function buildShip(file: MeshFile): ShipModel {
       for (const p of file.parts) groups.get(p.id)!.matrix.copy(motionMatrix(p.motions, q, M));
       const scale = wearU.uWear.value * 2;
       for (const { u, glow } of mats) {
-        u.uGlow.value = glow ? 0.03 + 1.1 * along(glow, q) ** 1.5 : 1;
+        u.uGlow.value = glow ? (glow.finish === "heat" ? 0 : 0.03) + 1.1 * along(glow, q) ** 1.5 : 1;
         u.uEdge.value = 0.055 * scale + 0.001; u.uGrime.value = wearU.uDirt.value; u.uPanel.value = wearU.uPanel.value * 0.62; u.uSeed.value = wearU.uSeed.value;
         u.uFlash.value = s.flash ?? 0; u.uBurn.value = s.hurt ?? 0; u.uTime.value = s.t;
       }

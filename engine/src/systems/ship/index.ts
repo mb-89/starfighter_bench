@@ -23,6 +23,8 @@ const SHIPS = "./ships/";
 
 register("ship", "Ship", [
   { id: "draftc", label: "Draft C", note: "your sketch: the interceptor, wide octagon body, one iris" },
+  { id: "draftc2", label: "Draft C, refined", note: "the same ship with softened lines, wing sections and fittings" },
+  { id: "bulwark2", label: "Bulwark II", note: "the gunship in one piece: guns behind shutters in its cheeks, radiators let into the deck" },
   { id: "heron", label: "Heron", note: "the racer: a long beak, two drives in nacelles, wings that swing back for speed" },
   { id: "bulwark", label: "Bulwark", note: "the gunship: twin cannon in the shoulders, armour slabs that close in front" },
   { id: "draftA", label: "Draft A", note: "the forge's first ship: big, worn, heavy guns" },
