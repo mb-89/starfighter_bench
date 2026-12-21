@@ -11,17 +11,19 @@ const area = (f) =>
 
 export default {
   id: "size",
-  version: 1,
+  version: 2,
   describe: "lines of code in src, tests, tools; files; dependencies; launchers and docs present",
-  async run({ dir }) {
+  async run({ dir, meta }) {
+    // the game's folder: where the build lands ("engine/dist" → engine), so an entry built inside a larger repository is counted right
+    const root = path.dirname(meta?.commands?.dist ?? "dist"), game = root === "." ? dir : path.join(dir, root);
     const loc = { src: 0, tests: 0, tools: 0, other: 0 };
     const files = { src: 0, tests: 0, tools: 0, other: 0 };
-    for (const f of walk(dir)) {
+    for (const f of walk(game)) {
       if (!CODE.test(f) || f === "package-lock.json") continue;
-      const n = fs.readFileSync(path.join(dir, f), "utf8").split("\n").length;
+      const n = fs.readFileSync(path.join(game, f), "utf8").split("\n").length;
       loc[area(f)] += n; files[area(f)] += 1;
     }
-    const pkg = readJson(path.join(dir, "package.json"), {});
+    const pkg = readJson(path.join(game, "package.json"), {});
     const exists = (f) => fs.existsSync(path.join(dir, f));
     return {
       status: "ok",

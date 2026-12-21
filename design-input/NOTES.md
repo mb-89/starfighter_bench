@@ -497,3 +497,19 @@ game, not only to that entry.
   destroyers. Then fly toward the big ship and fight on it (run 3.1's carrier approach and the
   run over its deck were liked). Then the boss: incapacitating or destroying the big ship
   itself.
+
+## After run 3.2: ships, warp, phone (owner, 2026-12-21)
+
+- **Bulwark** (run 3.2's gunship): liked "quite a lot". But nacelles set apart from the core make no sense
+  and make it too busy: move it all in. The yellow boxes on the deck: remove them or make them what they are
+  supposed to be (they were radiators). The armour plates make no sense. The style is utilitarian. Keep the
+  chunky guns: "we can make them easily the same chunkiness on Model C".
+  - The first answer to that (Bulwark II, 10 m wide) was "too chunky", "too bulky"; it is now 8 m and lower.
+- **Draft C:** keep the overall shape; smoother lines, more details. What is not good is the front: "the front
+  window just doesn't look proper", and the nose's shape. A grille up front is a good idea, but it should look
+  more aggressive. A few iterations, especially on the window.
+  - Built: three fronts to choose from (chisel, ram, fork), each with a framed cockpit. Not chosen yet.
+- **Warp:** it eats real space when you go in, and real space eats it when you come out. No green tint (said
+  before; run 3.2 had lost it because it started from an older commit).
+- **Crisp:** the planet and the whole look, without breaking 60 frames a second.
+- **Phone:** the game is playable by touch.

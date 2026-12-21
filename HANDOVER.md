@@ -2,25 +2,21 @@
 
 **Read `design-input/PRINCIPLES.md` first:** every principle the owner has set, in one file.
 
-For the next agent (or person) who works on the benchmark. Last updated 2026-12-20 (end of the ship design session: Draft C rev 8, the interceptor).
+For the next agent (or person) who works on the benchmark. Last updated 2026-12-21 (after run 3.2: its game, the new ships, touch controls and the warp that eats).
 
 ## State
 
-- Benchmark built and run once over all three series 1 entries: `results/summary.md`.
-  All three install, type-check, build, pass their own checks and load without page errors.
-- Each entry branch got a retrofitted `bench.json` (commit "bench.json: machine-readable entry
-  record ..."). No game code was changed on any entry.
-- Owner's play-test remarks are recorded without scores in `ratings/` (31 best; 530 too hard on
-  a keyboard). No scored play test exists yet.
+- The benchmark runs; what the entries did, their play tests and the lessons are in `judging/`
+  (**not for a run that builds an entry**).
 - This branch is `main` (made the repository's default branch by the owner).
 - Branch `seed` holds the seed: the feel-spike prototype from the owner's `starfighter.zip`,
   unchanged. It was the starting point and the only design input of all three series 1 entries,
   and is the starting point of later series. The benchmark measures it as a baseline
   (`baselines` in `bench/config.json`), so the report shows what each entry added.
-- Series 2 is drafted in `briefs/v2-design/`. The owner's design input was collected on
-  2026-12-20: `NOTES.md` is the raw, sorted brain dump with the owner's references (keep them
-  as named); `DESIGN.md` is the brief written from it (owner to review). **No series 2 run has
-  been started; the owner wants to start runs later, not in the session that wrote the input.**
+- Which series gets what: `briefs/README.md`. Series 1 and 2 get the seed only, series 3 and later the
+  design input too. Series 3 is closed after run 3.2; the next one is series 4, once the owner has
+  added the new design input (`briefs/v4/README.md`).
+- A new run: a new session with `/bench-build <series>`, nothing else to explain.
 - Reticle drafts (the power triangle) are on the owner's claude.ai design canvas; their source
   and status are in `design-output/proposals/reticle-drafts/` (draft D is the current direction).
 - The engine workbench (owner-directed, not an entry) is in `design-output/engine/`, playable as a private
@@ -229,9 +225,32 @@ compacted the context (it leaves no usage line), so the real total is a little h
 So the warp system as it stands (engine v1 plus the tuning rounds) cost about **$17.4**.
 Cost by kind for the whole session: cache reads $16.90, output $10.18, cache writes $8.53.
 
+## After run 3.2 (2026-12-21): the game on `main`
+
+`design-output/engine/` now holds the whole game: run 3.2's level, sound, fleet and rules, merged with
+the planet system that `main` had meanwhile, plus what the owner asked for after playing.
+
+- **Artifact (private to the owner):** "Starfighter", https://claude.ai/artifact/C2ASMwmkBupvZzKtE347e2,
+  slug `593e15bf-2c26-46db-8001-5f3d848499b3`.
+- **Ships** (pause menu, or `?ship=<id>`): `draftc` (as drawn); `draftc2`, `draftc2b`, `draftc2c` (the same hull
+  with softened lines, heavy guns and a new front: chisel, ram, fork); `bulwark2` (one lean hull, no
+  nacelles, no slabs); `heron`; `bulwark`. The fronts are `cad-workbench/public/models/fronts.js`, chosen by
+  the "Front" slider of `draftc.js`. The owner has not picked one yet.
+- **Warp:** variant "eaten" (default): the void bites into real space and drags it in, and real space
+  bites back coming out. Real space is drawn into a picture of its own for that (`render/renderer.ts`). The
+  void has **no colour**: no tint in its shader nor in its light on the ship.
+- **Touch** (`src/core/touch.ts`): stick under the left thumb, buttons under the right, the triangle is a
+  control itself (tap a corner, tap the middle, drag). It produces the same packed input as the keys. Held
+  upright, the page lies on its side. Test: `node tools/phone.mjs` (`--size=390x844` for upright).
+- **Not checked:** on a real phone, a real graphics card, a gamepad, by ear.
+
 ## Rules
 
-- This branch holds the benchmark only. Entries live on `entry-*` branches and are never
+- **What goes where (owner, 2026-12-21):** a run's result lives on its own `entry-*` branch, unchanged.
+  Everything that can stay goes on `main`: design input, design work, systems worth keeping, lessons.
+  A design session is not finished before it is on `main`. Before a run or a session starts from an
+  older commit, check what `main` decided since (`git log <start>..origin/main -- design-input`).
+- Entries live on `entry-*` branches and are never
   checked out in this folder (the runner uses `.bench-work/`).
 - On an entry branch, the only change allowed is its `bench.json` (and only to add records,
   marked `retrofitted`). Never change an entry's game code: that would change what is measured.
@@ -247,92 +266,25 @@ Cost by kind for the whole session: cache reads $16.90, output $10.18, cache wri
 
 - Run: skill `bench-run`, or `node bench/run.mjs`.
 - Add a measurement: `bench/README.md`, "Adding a measurement".
-- Start a new run of series 2: `briefs/v2-design/PROMPT.md` (after the open decisions below).
-- Record a play test: `ratings/README.md`.
+- Start a new run: `/bench-build <series>` in a new session (skill `bench-build`).
+- Record a play test: `judging/ratings/README.md`.
 
 ## Open decisions (owner)
 
 1. **Review `design-input/DESIGN.md`.** Written from the owner's notes (`NOTES.md`);
    the scope order at its end is a proposal. Owner also confirms the keyboard layout is the
    run's call.
-2. **Budget and run matrix for series 2.** Proposal: cap $40 per run; one run each of
-   Opus 5.5 high, Fable 5.2 high and Sonnet 5.5 high, single agent; then a second run of the best
-   setup to see the spread. About $100 in all. Multi-agent only as its own variable, with the
-   same cap.
+2. **Freeze series 4:** when the design input is complete, set the start commit in `briefs/v4/README.md`.
 
-3. **System tasks after series 2.** The owner wants to tune the game system by system on a
+3. **System tasks.** The owner wants to tune the game system by system on a
    shared engine and reuse what works (`briefs/README.md`, "Where this is going"). Decide what a
    series of system tasks looks like: which engine commit is frozen as the start, one brief per
    system, the same budget for each setup.
 
-4. **Budget or no budget: decided, no cap** (see "Owner's decisions" under run 3.1). Series 1 had no cap: one run spent
+4. **Budget or no budget: decided, no cap** (`design-input/PRINCIPLES.md` §8). Series 1 had no cap: one run spent
    $31, another $535. Run 3.1 has a $40 cap. Once its result is in, compare and decide whether
    a cap belongs in the brief at all. Same discussion: the brief as baseline plus "make a cool
    game" (`design-input/PRINCIPLES.md` §8), with no unbuilt design in it.
-   Result of run 3.1 (`entry-10usd`): it spent $10.28 of the $40 cap in 37 min and stopped
-   because every item of the brief's list was built and checked, not because of the cap
-   (its REPORT.md, field report). So the brief's scope, not the budget, set how much it did:
-   the owner felt it under-delivered. Next time: an open brief ("make a cool game") and
-   perhaps no cap, or a cap with "use it".
-
-## Run 3.1 (2026-12-20): `entry-10usd`
-
-Opus 5.5 high, one agent, brief `v3-level`, from `main` @ 444f4b7 (before the procedural planets
-were merged, so it flies the old planet). Level 1 "The carrier": drop mid-fight, a carrier seen
-from the start, flak screen, its flank and deck, an arch sealed by a barrier only the shields tip
-gets through, the warden boss; power triangle with energy rules and overload, heat, hull, score,
-railgun and polarity, missile ping with trails and locks, salvage drones, synthesized percussion.
-All benchmark checks pass; its human-limited pilot wins 5 of 5 seeds (4:06-4:25). Playable:
-https://claude.ai/artifact/RpBxWmZTtJk95T9SNSFkep (slug `c8f209a0-0401-4ca1-840f-5f056ce5d2bd`,
-private to the owner; made by the manager session, the entry did not make one). Not play-tested
-by a person yet.
-
-Benchmark rows that read wrong for an entry built on `main`: `src kLOC` 0 (the `size` collector
-only counts `src/` at the root, the game is in `engine/src/`), `commits` 46 and `commit span h`
-61.65 (the `git` collector counts main's history too; the run made 4 commits and added about
-2,300 lines to `engine/`). The collectors need an entry `root` and a base commit.
-
-### Owner's play test of run 3.1, and what we learn from it
-
-The owner's remarks are in `ratings/entry-10usd/owner-2026-12-20.json`; what they mean for the
-game is in `design-input/NOTES.md` ("Play test of run 3.1") and `PRINCIPLES.md` (UI off the
-centre, Esc pauses, the ship's fidelity for everything, sound with heft). Short version: not
-very good; fidelity far too low; sound and music worse than earlier builds; liked the railgun
-with the gun and the carrier-then-boss shape.
-
-Lessons for the benchmark:
-1. **All checks green, the game still poor.** Every automatic row passed and the bot won 5 of 5,
-   yet the owner's verdict is "not useful". The automatic rows show that an entry works, not
-   that it is good; the play test is the score. Rate each entry before discussing it.
-2. **A feature list gets ticked, not made good.** The brief listed features; the run built each
-   one at the lowest fidelity that passes, ticked the list and stopped at a quarter of the
-   budget. A brief should set the bar (the ship's fidelity for everything, sound with heft) and
-   ask for the budget to go into quality, or have no cap at all.
-3. **The run never saw or heard its game at speed.** Headless Chromium draws at about 6 fps and
-   plays no sound, so the run judged visuals from single frames and never listened at all. It
-   cannot get sound or feel right blind. Options: give it references to match (the earlier
-   builds' sound as a starting module, a render of the ship beside each new model), or let the
-   owner play mid-run (that is human input and must be recorded as such).
-4. **What the engine lacks is built cheaply.** The ship looks right because it came out of the
-   CAD workbench and a $50 design session; the enemies and the carrier had no such tool and came
-   out as boxes. The systems on `main` set the quality bar: before the next run, enemies and
-   structures should come from the CAD workbench too, and the engine should get a sound system
-   with heft.
-5. **Engine shortcuts leak into the game.** Esc → warp was the training ground's shortcut; the
-   run kept it in the mission. Decide engine behaviour on purpose and write it in the design input.
-6. **A run is a cheap way to test the design input.** The centred reticle looked right on paper
-   and failed in play: that is the design input's fault, found for $10.
-7. **Functional requirements were met, quality requirements were not understood.** That is what
-   functional and non-functional requirements are for; the brief had only the first kind. A
-   proper spec comes later. The open question stays the benchmark's question: how much design
-   input does an agent need to do something well.
-
-**Owner's decisions (2026-12-20, after run 3.1):** no more $10 runs; no budget cap in the brief
-(cost is measured, not capped); the next run with Fable 5.2 (the $31 series 1 run was Fable);
-where the owner has no design, the run looks online for inspiration and builds with our tools
-(enemies and structures in the CAD workbench); difficulty is tuned once the systems work.
-Findings for series 3 are in `results/findings.json` and at the top of series 3 in
-`results/index.html`.
 
 ## Ideas for the next measurements
 

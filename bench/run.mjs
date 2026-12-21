@@ -5,8 +5,8 @@
 //   node bench/run.mjs --entries entry-31usd --only browser --force
 //   node bench/run.mjs --skip browser,install --no-fetch
 //
-// Results: results/<entry>/result.json (one per entry, for its current commit), then
-// results/summary.md and results/summary.csv via bench/report.mjs.
+// Results: judging/results/<entry>/result.json (one per entry, for its current commit), then
+// judging/results/summary.md and judging/results/summary.csv via bench/report.mjs.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";

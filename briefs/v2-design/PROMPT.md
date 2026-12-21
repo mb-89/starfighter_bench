@@ -1,5 +1,7 @@
 # Message to start a series 2 run
 
+> Never used. A run now starts with `/bench-build <series>`.
+
 Start a new Claude Code cloud session on `mb-89/starfighter_bench` (default branch: the
 benchmark), with the model and effort below, and send this message unchanged except for the
 three values in brackets.

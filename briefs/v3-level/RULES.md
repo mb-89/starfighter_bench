@@ -1,5 +1,7 @@
 # Rules for every series 3 run
 
+> Closed series: the current rules are `../RULES.md`.
+
 (As given to run 3.1. The owner has since decided: no budget cap, and web search for
 inspiration is allowed where the owner has no design; see `design-input/PRINCIPLES.md` §8.)
 

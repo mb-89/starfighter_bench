@@ -1,5 +1,7 @@
 # Rules for every series 2 run
 
+> Never used: the current rules are `../RULES.md`.
+
 ## Budget
 - Hard cap: **$[40]** at list price, measured with `node bench/count-cost.mjs`.
 - Stop building at about 85 % of the cap and finish the entry (bench.json, REPORT.md, push).

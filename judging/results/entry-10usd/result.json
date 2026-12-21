@@ -122,48 +122,59 @@
       }
     },
     "git": {
-      "version": 2,
+      "version": 3,
       "status": "ok",
-      "ms": 51,
-      "at": "2026-12-20T19:39:04.371Z",
+      "ms": 20,
+      "at": "2026-12-21T23:19:09.961Z",
       "data": {
-        "commits": 46,
+        "commits": 3,
         "recordCommits": 1,
-        "first": "2026-12-17T23:15:49+00:00",
-        "last": "2026-12-20T12:55:04+00:00",
-        "spanHours": 61.65,
+        "first": "2026-12-20T19:22:32+00:00",
+        "last": "2026-12-20T19:35:00+00:00",
+        "spanHours": 0.21,
         "sessions": [
-          "https://claude.ai/code/session_01HPuFoH6L6Vgc7ERjNnXNsf",
-          "https://claude.ai/code/session_01HPuFoJaCv1Ns6UryKM29uL",
-          "https://claude.ai/code/session_01HPuFoL6v9faaJ4v46A14NS"
+          "https://claude.ai/code/session_01HPuFoGppSbHXPfmxfKxma1"
         ],
         "coAuthors": [
-          "Claude Opus 5.5",
-          "Claude Fable 5.2"
+          "Claude Opus 5.5"
         ]
       }
     },
     "size": {
-      "version": 1,
+      "version": 2,
       "status": "ok",
-      "ms": 5,
-      "at": "2026-12-20T19:39:04.377Z",
+      "ms": 3,
+      "at": "2026-12-21T23:19:09.965Z",
       "data": {
         "loc": {
-          "src": 0,
+          "src": 6122,
           "tests": 0,
-          "tools": 0,
-          "other": 12361
+          "tools": 322,
+          "other": 33
         },
         "files": {
-          "src": 0,
+          "src": 43,
           "tests": 0,
-          "tools": 0,
-          "other": 89
+          "tools": 6,
+          "other": 1
         },
-        "deps": [],
-        "devDeps": [],
-        "scripts": [],
+        "deps": [
+          "@types/three",
+          "three"
+        ],
+        "devDeps": [
+          "typescript",
+          "vite"
+        ],
+        "scripts": [
+          "dev",
+          "build",
+          "preview",
+          "typecheck",
+          "test:sim",
+          "frame",
+          "test:level"
+        ],
         "launchers": [
           "Play (Windows).bat",
           "Play (Mac).command",
@@ -355,11 +366,11 @@
     },
     "ratings": {
       "version": 1,
-      "status": "skip",
-      "ms": 0,
-      "at": "2026-12-20T19:40:39.466Z",
+      "status": "ok",
+      "ms": 1,
+      "at": "2026-12-21T23:19:09.967Z",
       "data": {
-        "count": 0,
+        "count": 1,
         "mean": {
           "fun": null,
           "feel": null,
@@ -369,7 +380,13 @@
           "difficulty_fit": null
         },
         "overall": null,
-        "notes": []
+        "notes": [
+          {
+            "rater": "owner",
+            "date": "2026-12-20",
+            "notes": "Not very good overall. Fidelity far too low: enemies and the carrier look nothing like the level of the ship. Sound terrible, no heft; music worse than the earlier builds' (also synthesized). Esc warps back to the title mid-mission instead of pausing; the controls shown are scattered across the screen and hard to find. The centred reticle UI blocks aiming (design input's fault, not the run's). Good: the interplay of railgun and gun; flying over a big carrier with a boss after it. Missiles replenish too often. The systems are there but were not used much (may be the systems' design). Spending only $10 on it was not useful."
+          }
+        ]
       }
     }
   }

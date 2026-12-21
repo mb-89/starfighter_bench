@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds results/summary.md and results/summary.csv from results/<entry>/result.json.
+// Builds judging/results/summary.md and judging/results/summary.csv from judging/results/<entry>/result.json.
 // Each collector's summary(data) gives its rows; DERIVED below adds rows computed across collectors.
 import fs from "node:fs";
 import path from "node:path";
@@ -82,4 +82,4 @@ const csv = [["metric", ...names], ["commit", ...results.map((r) => r.sha)], ...
 fs.writeFileSync(path.join(resultsDir, "summary.csv"), csv);
 const findings = readJson(path.join(resultsDir, "findings.json"), {});
 fs.writeFileSync(path.join(resultsDir, "index.html"), renderHtml({ results, table, rowNames, resultsDir, findings }));
-console.log(`\n[bench] wrote results/index.html, summary.md and summary.csv (${results.length} entries)`);
+console.log(`\n[bench] wrote judging/results/index.html, summary.md and summary.csv (${results.length} entries)`);

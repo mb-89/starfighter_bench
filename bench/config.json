@@ -1,8 +1,8 @@
 {
   "entryPattern": "^(entry-|seed$)",
   "workDir": ".bench-work",
-  "resultsDir": "results",
-  "ratingsDir": "ratings",
+  "resultsDir": "judging/results",
+  "ratingsDir": "judging/ratings",
   "defaults": {
     "install": "npm ci --no-audit --no-fund",
     "typecheck": "npx tsc --noEmit",

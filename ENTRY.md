@@ -25,12 +25,12 @@ through it.
   "title": "Name of the game",
   "summary": "One sentence: what a player gets.",
   "brief": "v2-design",              // folder or file name under briefs/
-  "started_from": "seed @ <sha>",
+  "started_from": "seed @ <sha>",       // the sha is needed: commits up to it are not counted as yours
   "human_input": "none during the build",   // or what the person said, briefly
   "harness": {
     "tool": "claude-code",
     "surface": "cloud session",
-    "model": "claude-opus-5-5",       // exact model id
+    "model": "claude-opus-5-6",       // exact model id, as the session reports it
     "effort": "high",
     "multi_agent": false,             // true if sub-agents or workflows did part of the work
     "plugins": []
@@ -68,8 +68,7 @@ them. From series 2 on, a headless run of the whole mission should print one per
 BENCH_RESULT {"kind":"run","pilot":"human-limited","seed":1,"won":true,"seconds":212,"deaths":1,"score":48000}
 ```
 
-The pilot for that run is the one the brief describes (for series 2: a bot with human limits,
-see the brief). A bot with perfect aim says nothing about whether a person can win.
+The pilot for that run is the human-limited one of `briefs/RULES.md`. A bot with perfect aim says nothing about whether a person can win.
 
 ## 3. `REPORT.md` at the root
 

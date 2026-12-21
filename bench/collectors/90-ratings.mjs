@@ -1,4 +1,4 @@
-// Human play-test ratings, kept on the bench branch under ratings/<entry>/*.json (see ratings/README.md).
+// Human play-test ratings, kept on the bench branch under judging/ratings/<entry>/*.json (see judging/ratings/README.md).
 import fs from "node:fs";
 import path from "node:path";
 import { readJson } from "../lib/util.mjs";

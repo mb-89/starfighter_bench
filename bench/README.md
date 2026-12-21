@@ -2,8 +2,8 @@
 
 ```
 bench/
-  run.mjs          runner: entries x collectors -> results/<entry>/result.json, then the report
-  report.mjs       results/*/result.json -> results/index.html, summary.md and summary.csv
+  run.mjs          runner: entries x collectors -> judging/results/<entry>/result.json, then the report
+  report.mjs       judging/results/*/result.json -> judging/results/index.html, summary.md and summary.csv
   html.mjs         the HTML page (one self-contained file, screenshots inlined, grouped by series)
   count-cost.mjs   tokens and list-price cost of a Claude Code session, from its transcripts
   prices.json      list prices per model, used by count-cost.mjs
@@ -16,9 +16,9 @@ bench/
 
 1. `git fetch`, then every remote branch matching `entryPattern` in `config.json` (`^entry-`) is an entry.
 2. Each entry is checked out at its commit under `.bench-work/<entry>/` (git-ignored).
-3. Each collector runs unless `results/<entry>/result.json` already holds its result for this
+3. Each collector runs unless `judging/results/<entry>/result.json` already holds its result for this
    commit and this collector version. A new commit on the entry archives the old result under
-   `results/<entry>/history/` and runs everything again.
+   `judging/results/<entry>/history/` and runs everything again.
 4. `report.mjs` turns every result into one table: each collector's `summary()` gives rows.
 
 Options:
@@ -31,8 +31,8 @@ Options:
 | `--no-fetch` | use the local refs |
 | `--no-report` | do not rebuild the summary |
 
-`node bench/report.mjs` rebuilds the summary alone. `results/index.html` is the page to look at;
-`results/findings.json` holds the headline and points shown at the top of each series, written
+`node bench/report.mjs` rebuilds the summary alone. `judging/results/index.html` is the page to look at;
+`judging/results/findings.json` holds the headline and points shown at the top of each series, written
 by whoever reads the results (the `bench-run` skill updates it).
 
 ## The collectors and their rows
@@ -46,14 +46,14 @@ by whoever reads the results (the `bench-run` skill updates it).
 | `typecheck` | typecheck | `npx tsc --noEmit` or the entry's own command; error count on failure |
 | `build` | build, js gz kB | production build; gzipped size of the shipped JavaScript |
 | `selfcheck` | own checks | each command under `checks` in `bench.json` (tests, headless bot runs); lines `BENCH_RESULT {json}` in their output are kept as structured results |
-| `browser` | page errors, starts (Δ%), steer (Δ%) | headless Chromium loads the build, presses the start keys, then holds steer and fire. Δ% is how much the picture changed (0 = frozen). Screenshots in `results/<entry>/shots/` |
-| `ratings` | ratings, rating (1-7) | human play tests from `ratings/<entry>/`; re-read on every run |
+| `browser` | page errors, starts (Δ%), steer (Δ%) | headless Chromium loads the build, presses the start keys, then holds steer and fire. Δ% is how much the picture changed (0 = frozen). Screenshots in `judging/results/<entry>/shots/` |
+| `ratings` | ratings, rating (1-7) | human play tests from `judging/ratings/<entry>/`; re-read on every run |
 
 Rows computed across collectors (`$ per src kLOC`, `rating per $10`) are in `DERIVED` in `report.mjs`.
 
 What the automatic rows cannot tell: whether the game is fun, how it feels in the hand, frame
 rate on a real GPU (headless Chromium renders in software at a few frames per second, so game
-time in the screenshots runs slow), sound. Those come from play tests (`ratings/`).
+time in the screenshots runs slow), sound. Those come from play tests (`judging/ratings/`).
 
 ## Adding a measurement
 
@@ -71,7 +71,7 @@ export default {
     // ctx.cmd(name) a command from bench.json "commands", else config.json "defaults"
     // ctx.sh(cmd, { cwd, timeoutMs })  -> { code, ms, out }, never throws
     // await ctx.ensureInstalled(), await ctx.ensureBuilt()  (shared, run at most once)
-    // ctx.outDir    results/<entry>/, for files such as screenshots
+    // ctx.outDir    judging/results/<entry>/, for files such as screenshots
     return { status: "ok" | "fail" | "skip", data: { /* anything JSON */ } };
   },
   summary: (data) => ({ "lint errors": data.errors }), // rows for the summary table

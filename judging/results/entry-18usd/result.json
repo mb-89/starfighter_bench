@@ -1,0 +1,374 @@
+{
+  "entry": "entry-18usd",
+  "sha": "199169e5ab77bef898f4a16433194545dfe42170",
+  "collectors": {
+    "meta": {
+      "version": 2,
+      "status": "ok",
+      "ms": 0,
+      "at": "2026-12-21T23:19:09.978Z",
+      "data": {
+        "hasBench": true,
+        "hasReport": true,
+        "missing": [],
+        "bench": {
+          "schema": 1,
+          "series": 3,
+          "title": "Starfighter",
+          "summary": "One complete rail-shooter level: out of warp into a fight above a planet, through a dreadnought's canyon to its reactor and out again, with a power triangle, three ships to choose from, and sound made in code.",
+          "brief": "v3-level",
+          "started_from": "main @ 444f4b78f0755d1f244a71f554388e8e5cc12fb9",
+          "human_input": "Four messages during the build, no design answers: name the session and put the price in its title, end with a field report; do not look into other sessions; also overhaul the ship, 2 or 3 designs to choose from; make the planet crisper without breaking 60 fps (simulation at 120).",
+          "harness": {
+            "tool": "claude-code",
+            "surface": "cloud session",
+            "model": "claude-opus-5-6",
+            "effort": "high",
+            "multi_agent": false,
+            "plugins": []
+          },
+          "sessions": [
+            "https://claude.ai/code/session_01HPuFoJ2HXhFoJWydi2c6Hm"
+          ],
+          "artifact": "https://claude.ai/artifact/C2ASMwmkBupvZzKtE347e2",
+          "cost": {
+            "usd": 18.08,
+            "method": "transcript-count",
+            "source": "bench/count-cost.mjs at 2026-12-21T22:22Z, with claude-opus-5-6 added to a copy of prices.json at the price of claude-opus-5-5 (see REPORT.md)",
+            "count": {
+              "method": "transcript-count",
+              "transcript": "ea7d0aef-ca71-51a3-81e5-702cd8f74d68.jsonl",
+              "subagent_transcripts": 0,
+              "first": "2026-12-21T21:19:20.328Z",
+              "last": "2026-12-21T22:22:46.016Z",
+              "wall_minutes": 63,
+              "usd": 18.08,
+              "usd_by_kind": {
+                "input": 0,
+                "cache_write_5m": 0,
+                "cache_write_1h": 7.03,
+                "cache_read": 4.27,
+                "output": 6.77
+              },
+              "tokens": {
+                "calls": 86,
+                "input": 179,
+                "cache_write_5m": 0,
+                "cache_write_1h": 879322,
+                "cache_read": 21345035,
+                "output": 338741,
+                "thinking": 81239,
+                "usd": 18.08
+              },
+              "by_part": {
+                "main": {
+                  "calls": 86,
+                  "input": 179,
+                  "cache_write_5m": 0,
+                  "cache_write_1h": 879322,
+                  "cache_read": 21345035,
+                  "output": 338741,
+                  "thinking": 81239,
+                  "usd": 18.08
+                },
+                "subagent": {
+                  "calls": 0,
+                  "input": 0,
+                  "cache_write_5m": 0,
+                  "cache_write_1h": 0,
+                  "cache_read": 0,
+                  "output": 0,
+                  "thinking": 0,
+                  "usd": 0
+                }
+              },
+              "by_model": {
+                "claude-opus-5-6": {
+                  "calls": 86,
+                  "input": 179,
+                  "cache_write_5m": 0,
+                  "cache_write_1h": 879322,
+                  "cache_read": 21345035,
+                  "output": 338741,
+                  "thinking": 81239,
+                  "usd": 18.08
+                }
+              },
+              "unpriced_models": []
+            }
+          },
+          "wall_minutes": 63,
+          "commands": {
+            "install": "cd engine && npm ci --no-audit --no-fund",
+            "typecheck": "cd engine && npx tsc --noEmit",
+            "build": "cd engine && npm run build",
+            "dist": "engine/dist"
+          },
+          "checks": {
+            "sim": "cd engine && npm run -s test:sim",
+            "level": "cd engine && npm run -s test:level -- 1,2,3,4,5,6",
+            "sound": "cd engine && npm run -s test:sound"
+          },
+          "probe": {
+            "path": "",
+            "startKeys": [
+              "Enter"
+            ],
+            "holdKeys": [
+              "KeyA",
+              "Space"
+            ],
+            "demoPath": "?demo"
+          }
+        }
+      }
+    },
+    "git": {
+      "version": 3,
+      "status": "ok",
+      "ms": 66,
+      "at": "2026-12-21T23:19:10.044Z",
+      "data": {
+        "commits": 6,
+        "recordCommits": 0,
+        "first": "2026-12-21T21:41:01+00:00",
+        "last": "2026-12-21T22:22:55+00:00",
+        "spanHours": 0.7,
+        "sessions": [
+          "https://claude.ai/code/session_01HPuFoJ2HXhFoJWydi2c6Hm"
+        ],
+        "coAuthors": [
+          "Claude Opus 5.6"
+        ]
+      }
+    },
+    "size": {
+      "version": 2,
+      "status": "ok",
+      "ms": 16,
+      "at": "2026-12-21T23:19:10.060Z",
+      "data": {
+        "loc": {
+          "src": 7413,
+          "tests": 0,
+          "tools": 417,
+          "other": 4564
+        },
+        "files": {
+          "src": 58,
+          "tests": 0,
+          "tools": 11,
+          "other": 4
+        },
+        "deps": [
+          "@fontsource/saira",
+          "@types/three",
+          "three"
+        ],
+        "devDeps": [
+          "typescript",
+          "vite"
+        ],
+        "scripts": [
+          "dev",
+          "build",
+          "preview",
+          "typecheck",
+          "test:sim",
+          "test:sound",
+          "test:level",
+          "frame"
+        ],
+        "launchers": [
+          "Play (Windows).bat",
+          "Play (Mac).command",
+          "play-linux.sh"
+        ],
+        "docs": [
+          "README.md",
+          "REPORT.md",
+          "bench.json"
+        ]
+      }
+    },
+    "install": {
+      "version": 1,
+      "status": "ok",
+      "ms": 2114,
+      "at": "2026-12-21T23:19:12.174Z",
+      "data": {
+        "command": "cd engine && npm ci --no-audit --no-fund",
+        "code": 0,
+        "seconds": 2.1,
+        "tail": ""
+      }
+    },
+    "typecheck": {
+      "version": 1,
+      "status": "ok",
+      "ms": 2756,
+      "at": "2026-12-21T23:19:14.931Z",
+      "data": {
+        "command": "cd engine && npx tsc --noEmit",
+        "code": 0,
+        "errors": 0,
+        "seconds": 2.8,
+        "tail": ""
+      }
+    },
+    "build": {
+      "version": 1,
+      "status": "ok",
+      "ms": 4303,
+      "at": "2026-12-21T23:19:19.235Z",
+      "data": {
+        "command": "cd engine && npm run build",
+        "code": 0,
+        "seconds": 4.3,
+        "distKB": 8169,
+        "jsKB": 979,
+        "jsGzipKB": 259,
+        "tail": ""
+      }
+    },
+    "selfcheck": {
+      "version": 1,
+      "status": "ok",
+      "ms": 13532,
+      "at": "2026-12-21T23:19:32.768Z",
+      "data": {
+        "results": {
+          "sim": {
+            "command": "cd engine && npm run -s test:sim",
+            "code": 0,
+            "seconds": 0.2,
+            "tail": "checked 195 seeks; all passed",
+            "structured": []
+          },
+          "level": {
+            "command": "cd engine && npm run -s test:level -- 1,2,3,4,5,6",
+            "code": 0,
+            "seconds": 3.1,
+            "tail": "BENCH_RESULT {\"kind\":\"run\",\"pilot\":\"human-limited\",\"seed\":1,\"won\":true,\"seconds\":288.5,\"deaths\":1,\"score\":84,\"progress\":1}\n  died at 13933/4\nBENCH_RESULT {\"kind\":\"run\",\"pilot\":\"human-limited\",\"seed\":2,\"won\":true,\"seconds\":272.4,\"deaths\":2,\"score\":72,\"progress\":1}\n  died at 11440/2 13453/4\nBENCH_RESULT {\"kind\":\"run\",\"pilot\":\"human-limited\",\"seed\":3,\"won\":true,\"seconds\":347.6,\"deaths\":2,\"score\":73,\"progress\":1}\n  died at 11440/2 13453/4\nBENCH_RESULT {\"kind\":\"run\",\"pilot\":\"human-limited\",\"seed\":4,\"won\":true,\"seconds\":296.1,\"deaths\":1,\"score\":81,\"progress\":1}\n  died at 13224/4\nBENCH_RESULT {\"kind\":\"run\",\"pilot\":\"human-limited\",\"seed\":5,\"won\":true,\"seconds\":272.5,\"deaths\":1,\"score\":74,\"progress\":1}\n  died at 13453/4\nBENCH_RESULT {\"kind\":\"run\",\"pilot\":\"human-limited\",\"seed\":6,\"won\":true,\"seconds\":276.4,\"deaths\":1,\"score\":93,\"progress\":1}\n  died at 7497/0",
+            "structured": [
+              {
+                "kind": "run",
+                "pilot": "human-limited",
+                "seed": 1,
+                "won": true,
+                "seconds": 288.5,
+                "deaths": 1,
+                "score": 84,
+                "progress": 1
+              },
+              {
+                "kind": "run",
+                "pilot": "human-limited",
+                "seed": 2,
+                "won": true,
+                "seconds": 272.4,
+                "deaths": 2,
+                "score": 72,
+                "progress": 1
+              },
+              {
+                "kind": "run",
+                "pilot": "human-limited",
+                "seed": 3,
+                "won": true,
+                "seconds": 347.6,
+                "deaths": 2,
+                "score": 73,
+                "progress": 1
+              },
+              {
+                "kind": "run",
+                "pilot": "human-limited",
+                "seed": 4,
+                "won": true,
+                "seconds": 296.1,
+                "deaths": 1,
+                "score": 81,
+                "progress": 1
+              },
+              {
+                "kind": "run",
+                "pilot": "human-limited",
+                "seed": 5,
+                "won": true,
+                "seconds": 272.5,
+                "deaths": 1,
+                "score": 74,
+                "progress": 1
+              },
+              {
+                "kind": "run",
+                "pilot": "human-limited",
+                "seed": 6,
+                "won": true,
+                "seconds": 276.4,
+                "deaths": 1,
+                "score": 93,
+                "progress": 1
+              }
+            ]
+          },
+          "sound": {
+            "command": "cd engine && npm run -s test:sound",
+            "code": 0,
+            "seconds": 10.2,
+            "tail": "m.level.war      13.71s 2ch peak 1.00 loud   -7.8 dB  <120Hz  35%  >4k   0%   889ms \nbreach.0          4.26s 2ch peak 0.95 loud   -9.5 dB  <120Hz  78%  >4k   1%   227ms \ncoreDeath.0       6.50s 2ch peak 0.95 loud  -70.1 dB  <120Hz  79%  >4k   2%   929ms \ngiant.0          10.00s 2ch peak 0.95 loud   -2.2 dB  <120Hz  87%  >4k   1%  2110ms \nwin.0             7.00s 2ch peak 0.95 loud  -11.9 dB  <120Hz  58%  >4k   0%   673ms \nm.boss.ground    12.73s 2ch peak 0.97 loud   -4.9 dB  <120Hz  87%  >4k   0%   212ms \nm.boss.call      12.73s 2ch peak 1.00 loud   -8.4 dB  <120Hz  45%  >4k   0%  1356ms \nm.boss.run       12.73s 2ch peak 1.00 loud   -7.6 dB  <120Hz  66%  >4k   0%   186ms \nm.escape.run     11.16s 2ch peak 1.00 loud   -6.9 dB  <120Hz  70%  >4k   0%   214ms \nm.escape.war     11.16s 2ch peak 0.99 loud   -6.8 dB  <120Hz  24%  >4k   0%  1065ms \n9342 ms in all (one variant each)\nBENCH_RESULT {\"name\":\"sound\",\"ok\":true,\"detail\":\"0 sounds out of bounds\"}",
+            "structured": [
+              {
+                "name": "sound",
+                "ok": true,
+                "detail": "0 sounds out of bounds"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "browser": {
+      "version": 1,
+      "status": "ok",
+      "ms": 119772,
+      "at": "2026-12-21T23:21:32.541Z",
+      "data": {
+        "url": "",
+        "errors": [],
+        "shots": [
+          "shots/1-title.jpg",
+          "shots/2-started.jpg",
+          "shots/3-steer-fire.jpg",
+          "shots/4-demo.jpg"
+        ],
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "canvas": 2,
+        "startChangedPct": 15.07,
+        "steerChangedPct": 12.79,
+        "fps": 2.5,
+        "software": true
+      }
+    },
+    "ratings": {
+      "version": 1,
+      "status": "skip",
+      "ms": 0,
+      "at": "2026-12-21T23:21:32.542Z",
+      "data": {
+        "count": 0,
+        "mean": {
+          "fun": null,
+          "feel": null,
+          "clarity": null,
+          "visuals": null,
+          "audio": null,
+          "difficulty_fit": null
+        },
+        "overall": null,
+        "notes": []
+      }
+    }
+  }
+}

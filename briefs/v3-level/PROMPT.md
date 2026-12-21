@@ -1,5 +1,7 @@
 # Message to start a series 3 run
 
+> Closed series. A run now starts with `/bench-build <series>`.
+
 Start a new Claude Code cloud session on `mb-89/starfighter_bench`, with the model and effort
 below, and send this message unchanged except for the values in brackets.
 

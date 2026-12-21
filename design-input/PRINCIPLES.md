@@ -83,6 +83,8 @@ owner. Collected 2026-12-20.
   - At 100 % shields, the ship hunkers down and pulls in its delicate parts.
   - With weapons off, the guns go into the weapon bay.
   - The ship is what the player looks at most, so it must be good.
+  - **Its style is utilitarian.** One body: blocks set apart from the core make it too busy. Every shape on it
+    does something you can recognise; no boxes or plates that mean nothing.
 - **Colour means a system, and saturation means overload.** Each system has one hue, muted
   normally and saturated above 70 %. The reticle's shape does not change.
 - Reject mechanics that force pointless actions. For example, a railgun shot that flips shield
@@ -123,6 +125,9 @@ owner. Collected 2026-12-20.
 - **The warp:**
   - It is a liminal, uncomfortable void: completely black, odd lighting, Dutch angles, sound with
     no echo at all. It has the unease of the Backrooms and the fear of deep water.
+  - **It has no colour.** No green tint, neither in the void nor in its light on the ship.
+  - **The switch is one side eating the other:** going in, the warp eats real space; coming out, real
+    space eats the warp. It bites, cracks and drags the other side in, it does not fade or slide.
   - Going in: exponential speed-up, stars briefly become lines, then real space wraps round you
     and collapses into a point behind. One tiny point stays behind you and one ahead.
   - Coming out is the same process mirrored. The way the void wraps round you going in is the way
@@ -153,6 +158,8 @@ owner. Collected 2026-12-20.
   levels, warp, ship and music are separate modules with narrow interfaces, and a level is data.
   When the owner marks a system as right, later work reuses it. So keep each system liftable: its
   own folder, no reaching into others' internals.
+- **Target machine:** a laptop from mid-2026, nothing special. Rendering holds 60 frames a second there, the
+  simulation runs at 120. The game also plays on a phone, with touch controls.
 - **Tune system by system in a workbench.** The owner plays, compares versions and keeps the
   better one:
   - **Variants:** where something is undecided, build it with a second variant the owner can
@@ -200,8 +207,9 @@ owner. Collected 2026-12-20.
   tools we have (enemies and structures in the CAD workbench, like the ship). Our own designs
   replace those over time.
 - **No budget cap in the brief, and no more $10 runs** (owner, after run 3.1: it stopped at a
-  quarter of a $40 cap with a cheap result). Cost is measured, not capped. Next run: Fable 5.2.
+  quarter of a $40 cap with a cheap result). Cost is measured, not capped.
 - **Difficulty later.** The current difficulty is trivial; it gets tuned once the game systems
   work.
-- **Branches:** `main` holds the benchmark. Engine work stays on the development branch until the
-  owner says otherwise.
+- **Branches:** the result of a run stays on its own `entry-*` branch. Everything that can stay goes on
+  `main`, design work too, so no decision is lost on a branch.
+- **Series 1 and 2 take only the seed; series 3 and later take the design input** (`briefs/README.md`).

@@ -1,5 +1,8 @@
 # Series 2 brief: design input, no built systems (draft, no run yet)
 
+> **Never used (2026-12-21).** Series 2 now takes the seed only (`../v2-seed/`); design input starts at series 3.
+> Kept for reference; the current rules are `../RULES.md`.
+
 Every run of series 2 starts from branch `seed` (the same seed as series 1) and gets the design
 input: `design-input/` at the commit named below. It does not get `design-output/`, so it
 builds every system itself. A series 2 entry differs from series 1 by that input.

@@ -12,8 +12,10 @@
     ]
   },
   "3": {
-    "headline": "Every check green for $10, and still not useful: one agent built the whole feature list of a level on the engine, at a fidelity far below the ship's, and stopped at a quarter of its budget.",
+    "headline": "Same brief, two results: run 3.1 ticked the list for $10; run 3.2, without a cap and with a newer model, spent about $19 and built its enemies in the CAD workbench. Series closed.",
     "points": [
+      "entry-18usd (run 3.2, Opus 5.6 high, one agent, no cap): about $19 and 66 minutes. A level through a dreadnought to its reactor and out, three ship designs, sharp planet, synthesized sound. All checks pass; its human-limited bot wins 5 of 5 seeds. The owner, from the pictures: 'really impressive, especially compared to what the other models did'. No scored play test yet. Play it, with later follow-ups: https://claude.ai/artifact/C2ASMwmkBupvZzKtE347e2 (private to the owner).",
+      "The two runs differ in more than the model: 3.1 had a $40 cap and a reminder to finish at 85 %, 3.2 had no cap and read the owner's later principles. So this is not a clean comparison of models.",
       "entry-10usd (run 3.1, Opus 5.5 high, one agent, $40 cap): level 1 'The carrier' on the engine at main 444f4b7, with the design input. It installs, type-checks, builds, passes its own checks, has no page errors, and its human-limited bot wins 5 of 5 seeds. Play it: https://claude.ai/artifact/RpBxWmZTtJk95T9SNSFkep (private to the owner).",
       "Owner's play test: not very good. Enemies and the carrier far below the ship's fidelity, sound without heft, music worse than earlier builds, Esc warps out mid-mission, the controls overlay scattered. Liked: the railgun with the gun, a big ship to fly over with a boss after it. Difficulty trivial, but the systems come first.",
       "The functional requirements were ticked, the quality requirements were not understood: the brief listed features and set no quality bar, so each feature came out at the cheapest level that passes. The next series needs the qualities written down (a proper spec, later), which is also what the benchmark asks: how much design input does an agent need to do something well.",

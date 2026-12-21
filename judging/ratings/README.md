@@ -1,6 +1,6 @@
 # Play-test ratings
 
-One file per player and entry: `ratings/<entry branch>/<player>-<date>.json`. The benchmark
+One file per player and entry: `judging/ratings/<entry branch>/<player>-<date>.json`. The benchmark
 averages the scores into the summary (`rating (1-7)`); notes appear in the entry's section.
 
 Play each entry for at least ten minutes, on the input the brief names as primary. If you rate

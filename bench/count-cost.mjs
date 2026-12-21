@@ -9,7 +9,8 @@
 // Transcripts live in ~/.claude/projects/<working folder with / replaced by ->/<id>.jsonl, the
 // sub-agents' in ~/.claude/projects/<...>/<id>/subagents/*.jsonl. Usage is summed once per
 // API message id. Not counted: requests that left no transcript line (some compactions,
-// a container that died mid-request). Prices: bench/prices.json.
+// a container that died mid-request). Prices: bench/prices.json. A model without a price there
+// stops the count with exit code 2: a run must never look cheaper than it was.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -64,6 +65,11 @@ for (const [part, file] of sources) {
   }
 }
 
+if (unpriced.size) {
+  console.error(`count-cost: no price for ${[...unpriced].join(", ")}. Look up the list price, add it to bench/prices.json, and run again.`);
+  process.exit(2);
+}
+
 const total = zero();
 for (const p of Object.values(byPart)) for (const k of Object.keys(total)) total[k] += p[k];
 const usdOf = (r) => {
@@ -87,5 +93,4 @@ console.log(JSON.stringify({
   tokens: round(total),
   by_part: { main: round(byPart.main), subagent: round(byPart.subagent) },
   by_model: Object.fromEntries(Object.entries(byModel).map(([k, v]) => [k, round(v)])),
-  unpriced_models: [...unpriced],
 }, null, 2));

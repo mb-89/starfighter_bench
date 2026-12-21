@@ -1,5 +1,5 @@
 // Black-box smoke test in a headless browser: does the built game load, render, start and
-// answer the keyboard without errors? Screenshots land in results/<entry>/shots/.
+// answer the keyboard without errors? Screenshots land in judging/results/<entry>/shots/.
 //
 // Headless Chromium renders WebGL in software (a few frames per second), so this shows
 // whether it works and how it looks, never how it performs or feels. Frame rate is only

@@ -1,5 +1,9 @@
 # Series 3 brief: one level on the engine
 
+> **Closed after run 3.2 (2026-12-21).** Kept as the runs got it. Later owner decisions that override it are in
+> `../RULES.md` (no cap, web inspiration allowed, `judging/` instead of `results/` and `ratings/`) and in
+> `design-input/PRINCIPLES.md` (the power triangle is not in the centre, Esc pauses).
+
 Paths in this brief are those of commit 444f4b7, before the design files moved to
 `design-input/` and `design-output/` (2026-12-20): there, `DESIGN-PRINCIPLES.md` is at the root,
 `DESIGN.md` and `NOTES.md` in `briefs/v2-design/`, and `engine/` and `cad-workbench/` at the root.
