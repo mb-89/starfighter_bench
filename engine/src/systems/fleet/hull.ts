@@ -97,6 +97,7 @@ float grime = uGrime * (crisp(streak, .56) * .3 + smoothstep(.35, .8, fbm(vObj /
 diffuseColor.rgb *= 1. - grime;
 gRough = grime;
 diffuseColor.rgb *= 1. - gSeam * .62;
+diffuseColor.rgb *= mix(1., .07, step(1.2, kind)); // lamps and fins that are off are dark
 // windows: short rows of lit squares on some panels of the big hulls
 if (uWin > 0.) {
   vec2 wv = uvm / uWin, wi = floor(wv), wf = fract(wv), ww = fwidth(wv);
@@ -112,7 +113,9 @@ if (uBurn > 0.) {
   float bn = fbm(vObj * (2.6 / uPanel) + 3.) ;
   float b = smoothstep(1. - uBurn * .75, 1. - uBurn * .75 + .12, bn + .25);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.012), b * .85 * step(kind, .01));
-  gHullEmit += vec3(1.6, .42, .08) * b * smoothstep(.055, .0, abs(vnoise(vObj * (7. / uPanel)) - .5)) * uBurn * (.6 + .4 * sin(uTime * 9. + vObj.x));
+  // embers: small patches deep in the soot, not lines
+  float em = vnoise(vObj * (5. / uPanel) + 11.) * .7 + vnoise(vObj * (17. / uPanel)) * .3;
+  gHullEmit += vec3(1.5, .36, .06) * b * smoothstep(.68, .84, em) * uBurn * (.65 + .35 * sin(uTime * 7. + vObj.x * 3. + vObj.z));
 }
 `;
 
@@ -147,6 +150,6 @@ export function hullMaterial(o: HullOpts = {}): THREE.MeshStandardMaterial & { u
       gHullM[0] = normalize(gHullM[0]); gHullM[1] = normalize(gHullM[1]); gHullM[2] = normalize(gHullM[2]);`);
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying mat3 gHullM;");
   };
-  m.customProgramCacheKey = () => "hull-v2";
+  m.customProgramCacheKey = () => "hull-v4";
   return m;
 }

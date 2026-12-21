@@ -1,7 +1,7 @@
 // imported.ts — a ship made in the CAD workbench (../cad-workbench), loaded from
-// the mesh file it exports (format "cad-workbench/mesh", v1). The game always
-// flies the latest one: public/ships/index.json names it, and is checked every
-// few seconds, so a new export swaps the ship in while you fly.
+// the mesh file it exports (format "cad-workbench/mesh", v1). public/ships/index.json
+// lists the designs; it is checked every few seconds, so a new export of the one you
+// fly swaps it in while you fly.
 //
 // The file carries, per part: triangles (base64), which finish each triangle
 // has, its parent, and its motions (turn / slide / stretch, each driven by a
@@ -12,7 +12,8 @@
 // after the wings are out. Boosting changes nothing but the afterburners.
 
 import * as THREE from "three";
-import { forgeMaterial } from "../../forge/material.ts";
+import { wearU } from "../../forge/material.ts";
+import { hullMaterial, type HullU } from "../fleet/hull.ts";
 import { createFlames, type Exhaust } from "./flames.ts";
 
 export type Pose = Record<string, number>;
@@ -60,6 +61,8 @@ export interface Placing {
   wake?: [number, number, number];
   /** Single poses on top (aim, heat, …). */
   extra?: Pose;
+  /** A hit (flash 0…1), and how worn down the hull is (soot and embers, 0…1). */
+  flash?: number; hurt?: number;
 }
 
 export interface ShipModel {
@@ -73,11 +76,47 @@ export interface ShipModel {
   dispose(): void;
 }
 
-// finish → metalness, roughness, glow (the forge shader reads these per vertex; metal ≤ 0.45 counts as paint)
+// finish → metalness, roughness, glow (0 none; over 1.2: it glows in its own colour)
 const FINISH: Record<string, [number, number, number]> = {
-  paint: [0.1, 0.62, 0], stripe: [0.1, 0.55, 0], metal: [0.8, 0.42, 0], dark: [0.6, 0.85, 0],
-  glass: [0.7, 0.12, 0], glow: [0, 1, 1], hot: [0.5, 0.7, 0.6], heat: [0.6, 0.5, 1], ready: [0.6, 0.5, 1], charge: [0.5, 0.4, 1], shield: [0.5, 0.4, 1],
+  paint: [0.12, 0.56, 0], plate: [0.12, 0.52, 0], stripe: [0.1, 0.5, 0], metal: [0.82, 0.4, 0], dark: [0.6, 0.85, 0],
+  glass: [0.9, 0.06, 0], glow: [0, 1, 1.3], hot: [0, 1, 1.3], heat: [0, 1, 1.3], ready: [0, 1, 1.3], charge: [0, 1, 1.3], shield: [0, 1, 1.3],
 };
+const FAR = 1e4;
+
+/** Triangles on their own, each corner with its distance to the triangle's real edges (a crease of
+ *  the solid, not a seam the mesher left): the hull shader wears the paint off exactly there. */
+function geometry(p: PartFile, palette: MeshFile["palette"]): THREE.BufferGeometry {
+  const P = new Float32Array(bytes(p.position)), I = new Uint32Array(bytes(p.index)), n = I.length, T = n / 3;
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), surf = new Float32Array(n * 4), edge = new Float32Array(n * 3).fill(FAR);
+  const ids = new Map<string, number>(), w = new Uint32Array(P.length / 3);
+  for (let i = 0; i < w.length; i++) { const k = `${Math.round(P[i * 3] * 500)},${Math.round(P[i * 3 + 1] * 500)},${Math.round(P[i * 3 + 2] * 500)}`; let v = ids.get(k); if (v === undefined) ids.set(k, (v = ids.size)); w[i] = v; }
+  const c = new THREE.Color();
+  for (const g of p.groups) {
+    const h = palette?.[g.finish] ?? { h: 0, s: 0, l: 0.6 }, f = FINISH[g.finish] ?? [0.2, 0.6, 0];
+    c.setHSL(h.h, h.s, h.l); // sRGB → linear by three
+    for (let i = g.start; i < g.start + g.count; i++) { col.set([c.r, c.g, c.b], i * 3); surf.set([0, ...f], i * 4); }
+  }
+  const N = ids.size, sides = new Map<number, number[]>(), area = new Float32Array(T), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), u = new THREE.Vector3(), v = new THREE.Vector3();
+  const len = new Float32Array(n), key = (t: number, e: number) => { const x = w[I[t * 3 + e]], y = w[I[t * 3 + ((e + 1) % 3)]]; return x < y ? x * N + y : y * N + x; };
+  for (let t = 0; t < T; t++) {
+    [A, B, C].forEach((q, k) => { q.fromArray(P, I[t * 3 + k] * 3); q.toArray(pos, (t * 3 + k) * 3); });
+    u.subVectors(B, A); v.subVectors(C, A); u.cross(v); area[t] = u.length() || 1e-9; u.divideScalar(area[t]);
+    for (let k = 0; k < 3; k++) u.toArray(nor, (t * 3 + k) * 3);
+    len[t * 3] = A.distanceTo(B); len[t * 3 + 1] = B.distanceTo(C); len[t * 3 + 2] = C.distanceTo(A);
+    for (let e = 0; e < 3; e++) { const k = key(t, e), l = sides.get(k); if (l) l.push(t); else sides.set(k, [t]); }
+  }
+  const dot = (a: number, b: number) => nor[a * 9] * nor[b * 9] + nor[a * 9 + 1] * nor[b * 9 + 1] + nor[a * 9 + 2] * nor[b * 9 + 2];
+  for (let t = 0; t < T; t++) for (let e = 0; e < 3; e++) {
+    const o = sides.get(key(t, e))!;
+    if (o.length > 1 && !o.every((x) => x === t || dot(x, t) < 0.94)) continue; // flat on into the next one
+    for (let k = 0; k < 3; k++) edge[(t * 3 + k) * 3 + e] = k === (e + 2) % 3 ? area[t] / (len[t * 3 + e] || 1e-9) : 0;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.setAttribute("surf", new THREE.BufferAttribute(surf, 4)); g.setAttribute("edge3", new THREE.BufferAttribute(edge, 3));
+  g.computeBoundingSphere();
+  return g;
+}
 
 const bytes = (b64: string) => { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer; };
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
@@ -124,48 +163,25 @@ export async function loadShip(url: string): Promise<MeshFile> {
 
 export function buildShip(file: MeshFile): ShipModel {
   const root = new THREE.Group();
-  const shared = forgeMaterial();
-  const own: THREE.Material[] = [];
-  const glows: { part: PartFile; u: { value: number } }[] = [];
+  const mats: { u: HullU; m: THREE.Material; glow: PartFile["glow"] }[] = [];
+  const mat = (glow: PartFile["glow"]) => { const m = hullMaterial({ panel: 1.5, edge: 0.05, grime: 0.5, relief: 0.35, seed: 3 }); m.side = THREE.DoubleSide; mats.push({ u: m.u, m, glow }); return m; };
+  const shared = mat(null);
   const groups = new Map<string, THREE.Group>();
   const geos: THREE.BufferGeometry[] = [];
-  const col = new THREE.Color();
   let triangles = 0, zMin = Infinity, zMax = -Infinity;
-
   for (const p of file.parts) {
-    const pos = new Float32Array(bytes(p.position)), nor = new Float32Array(bytes(p.normal)), idx = new Uint32Array(bytes(p.index));
-    const n = pos.length / 3, color = new Float32Array(n * 3), surf = new Float32Array(n * 4);
-    for (const gr of p.groups) {
-      const c = file.palette?.[gr.finish] ?? { h: 0, s: 0, l: 0.6 };
-      col.setHSL(c.h, c.s, gr.finish === "heat" || gr.finish === "ready" ? c.l : c.l); // sRGB → linear by three
-      const [metal, rough, glow] = FINISH[gr.finish] ?? [0.2, 0.6, 0];
-      for (let i = gr.start; i < gr.start + gr.count; i++) {
-        const v = idx[i];
-        color.set([col.r, col.g, col.b], v * 3);
-        surf.set([0, metal, rough, glow], v * 4);
-      }
-    }
-    for (let i = 2; i < pos.length; i += 3) { zMin = Math.min(zMin, pos[i]); zMax = Math.max(zMax, pos[i]); }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
-    geo.setAttribute("color", new THREE.BufferAttribute(color, 3));
-    geo.setAttribute("surf", new THREE.BufferAttribute(surf, 4));
-    geo.setIndex(new THREE.BufferAttribute(idx, 1));
+    const geo = geometry(p, file.palette);
+    geo.computeBoundingBox();
+    zMin = Math.min(zMin, geo.boundingBox!.min.z); zMax = Math.max(zMax, geo.boundingBox!.max.z);
     geos.push(geo);
-    triangles += idx.length / 3;
-    // a part that glows with a pose (radiators, ready lights) gets its own glow level
-    let mat: THREE.Material = shared;
-    if (p.glow) {
-      const u = { value: 0 };
-      mat = forgeMaterial({ uGlow: u });
-      own.push(mat);
-      glows.push({ part: p, u });
-    }
+    triangles += geo.getAttribute("position").count / 3;
     const g = new THREE.Group();
     g.name = p.id;
     g.matrixAutoUpdate = false;
-    g.add(new THREE.Mesh(geo, mat));
+    const mesh = new THREE.Mesh(geo, p.glow ? mat(p.glow) : shared); // what glows with a pose has its own glow level
+    const size = geo.boundingSphere!.radius;
+    mesh.castShadow = size > 1.6; mesh.receiveShadow = true; // small lids and blades throw no shadow anyone would see
+    g.add(mesh);
     groups.set(p.id, g);
   }
   for (const p of file.parts) (groups.get(p.parent ?? "") ?? root).add(groups.get(p.id)!);
@@ -186,13 +202,17 @@ export function buildShip(file: MeshFile): ShipModel {
       Object.assign(q, s.extra ?? {});
       flames.update({ t: s.t, throttle: s.throttle, burn: s.burn, energy: s.energy, wake: s.wake, open: (id) => q[id] ?? 0 });
       for (const p of file.parts) groups.get(p.id)!.matrix.copy(motionMatrix(p.motions, q, M));
-      for (const g of glows) g.u.value = 0.05 + 0.95 * along(g.part.glow!, q) ** 1.5;
+      const scale = wearU.uWear.value * 2;
+      for (const { u, glow } of mats) {
+        u.uGlow.value = glow ? 0.03 + 1.1 * along(glow, q) ** 1.5 : 1;
+        u.uEdge.value = 0.055 * scale + 0.001; u.uGrime.value = wearU.uDirt.value; u.uPanel.value = wearU.uPanel.value * 0.62; u.uSeed.value = wearU.uSeed.value;
+        u.uFlash.value = s.flash ?? 0; u.uBurn.value = s.hurt ?? 0; u.uTime.value = s.t;
+      }
       root.updateMatrixWorld(true);
     },
     dispose() {
       for (const g of geos) g.dispose();
-      shared.dispose();
-      for (const m of own) m.dispose();
+      for (const q of mats) q.m.dispose();
       flames.dispose();
     },
   };

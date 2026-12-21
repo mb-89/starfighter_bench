@@ -2,11 +2,11 @@
 //
 //   node tools/export.mjs drafta [--p=podX:10,gunLen:16] [--out=out] [--game]
 //
-// --game also writes ../engine/public/ships/ship.mesh.json: the ship the game flies.
+// --game also writes ../engine/public/ships/<model>.mesh.json: the ship as the game flies it.
 //
 // Prints build time, triangles, errors and each part's size, so a change can
 // be checked without a browser.
-import { writeFile, mkdir } from "node:fs/promises";
+import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadCAD } from "./occ-node.mjs";
@@ -42,8 +42,12 @@ if ("game" in opt) {
   const dir = resolve("../engine/public/ships");
   await mkdir(dir, { recursive: true });
   const g = JSON.stringify(j);
-  await writeFile(resolve(dir, "ship.mesh.json"), g);
-  // the game checks this every few seconds and swaps the ship in when `at` changes
-  await writeFile(resolve(dir, "index.json"), JSON.stringify({ file: "ship.mesh.json", model: file, name: model.name, at: j.at }, null, 2) + "\n");
-  console.log(`wrote engine/public/ships/ship.mesh.json (${(g.length / 1024).toFixed(0)} KB): the game flies this`);
+  await writeFile(resolve(dir, `${file}.mesh.json`), g);
+  // the game checks this every few seconds and swaps the ship in when its `at` changes; each design keeps its own entry
+  const ix = resolve(dir, "index.json");
+  let idx = { ships: {} };
+  try { const o = JSON.parse(await readFile(ix, "utf8")); if (o.ships) idx = o; } catch { /* first one */ }
+  idx.ships[file] = { file: `${file}.mesh.json`, name: model.name, at: j.at };
+  await writeFile(ix, JSON.stringify(idx, null, 2) + "\n");
+  console.log(`wrote engine/public/ships/${file}.mesh.json (${(g.length / 1024).toFixed(0)} KB): the game flies this`);
 }

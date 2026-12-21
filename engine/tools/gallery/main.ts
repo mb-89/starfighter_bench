@@ -29,3 +29,16 @@ let root = new THREE.Group(); scene.add(root);
   gl.render(scene, cam);
 };
 (window as any).ready = true;
+// our ships, posed: showShip("heron", view, { mode poses })
+import { loadShip, buildShip } from "../../src/systems/ship/imported.ts";
+(window as any).showShip = async (id: string, view: number[], pose: Record<string, number>, warp = 0) => {
+  const s = buildShip(await loadShip(`/ships/${id}.mesh.json`));
+  scene.remove(root); root = s.root as any; scene.add(root);
+  s.place({ warp, iris: pose.iris ?? 0.4, t: 1, throttle: 0.3, burn: 0, energy: 0.5, extra: pose });
+  const c = new THREE.Vector3(0, 0, 0), r = 17, d = new THREE.Vector3(view[0], view[1], view[2]).normalize();
+  cam.near = 0.5; cam.far = 400; cam.position.copy(c).addScaledVector(d, r * 2.5 * (view[3] ?? 1)); cam.lookAt(c); cam.updateProjectionMatrix();
+  sun.position.set(...SUN_DIR).multiplyScalar(r * 2); sun.target.position.copy(c); sun.castShadow = true;
+  Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 90 }); sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = 0.03; sun.shadow.map?.dispose(); sun.shadow.map = null as any;
+  gl.render(scene, cam);
+};

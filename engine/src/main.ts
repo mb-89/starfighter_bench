@@ -243,7 +243,7 @@ const start = (data: Saved) => {
       get world() { return world; },
       get ready() { return renderer.ready; },
       get info() { return renderer.info; },
-      goto, jump, set: variants.set, ref,
+      goto, jump, set: variants.set, ref, audio,
       onClaude,
       neutral: NEUTRAL,
     },

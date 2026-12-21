@@ -1,6 +1,19 @@
 {
-  "file": "ship.mesh.json",
-  "model": "draftc",
-  "name": "Starfighter: Draft C (owner's sketch)",
-  "at": 1797783806091
+  "ships": {
+    "bulwark": {
+      "file": "bulwark.mesh.json",
+      "name": "Starfighter: Bulwark (gunship)",
+      "at": 1797890558224
+    },
+    "heron": {
+      "file": "heron.mesh.json",
+      "name": "Starfighter: Heron (racer)",
+      "at": 1797890559228
+    },
+    "draftc": {
+      "file": "draftc.mesh.json",
+      "name": "Starfighter: Draft C (owner's sketch)",
+      "at": 1797890582695
+    }
+  }
 }

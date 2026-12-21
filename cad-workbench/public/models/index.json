@@ -5,6 +5,16 @@
     "rev": 8
   },
   {
+    "file": "heron",
+    "name": "Starfighter: Heron (racer)",
+    "rev": 1
+  },
+  {
+    "file": "bulwark",
+    "name": "Starfighter: Bulwark (gunship)",
+    "rev": 1
+  },
+  {
     "file": "draftc-base",
     "name": "Starfighter: Draft C baseline (A + C)",
     "rev": 1
