@@ -106,7 +106,7 @@ function levelView(v: View, w: World, a: number): View {
   }
   const hit = (m.inv > 0 && m.inv <= 110 && m.mode !== 4 ? m.inv / 42 : 0);
   v.hurt = Math.min(0.9, hit * 0.5) + (m.mode === 1 ? 0.6 : 0) + (m.hull < 0.31 && m.mode !== 4 ? 0.22 + 0.1 * Math.sin(T * 7) : 0);
-  v.ab = Math.min(1.5, m.shake * 0.8 + clamp((w.speed - 115) / 70) * 0.5);
+  v.ab = Math.min(1, Math.max(0, m.shake - 0.25) * 0.5); // only when something really hits: the picture stays sharp
   if (m.mode === 1) v.fade = clamp((m.mt / 120 - 1.75) / 0.45);
   else if (m.deaths > 0 && m.mt < 50 && m.mode !== 4 && m.inv > 0) v.fade = 1 - clamp((m.mt + a) / 45);
   return v;

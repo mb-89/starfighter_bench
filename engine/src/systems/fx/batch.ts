@@ -127,13 +127,15 @@ export class Sprites {
     this.mesh = new THREE.Mesh(this.geo, mat);
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 19;
   }
-  begin() { this.order.length = 0; }
+  /** The camera looks back (after the win): what is behind the ship shows, far is the other way. */
+  back = false;
+  begin(back = false) { this.order.length = 0; this.back = back; }
   add(kind: number, x: number, y: number, z: number, size: number, age: number, seed: number, turn: number, c: RGB, g = 1, al = 1) {
-    if (this.order.length >= this.max || z > 14 || size <= 0) return;
+    if (this.order.length >= this.max || (z > 14 && !this.back) || size <= 0) return;
     this.order.push({ z, d: [x, y, z, size, kind, age, seed, turn, c[0] * g, c[1] * g, c[2] * g, al] });
   }
   end() {
-    this.order.sort((a, b) => a.z - b.z); // far first
+    this.order.sort((a, b) => (this.back ? b.z - a.z : a.z - b.z)); // far first
     this.order.forEach(({ d }, i) => { const j = i * 4; for (let k = 0; k < 4; k++) { this.p[j + k] = d[k]; this.q[j + k] = d[4 + k]; this.c[j + k] = d[8 + k]; } });
     const n = this.order.length;
     this.geo.instanceCount = n; for (const q of this.attrs) { q.clearUpdateRanges(); q.addUpdateRange(0, n * 4); q.needsUpdate = true; } this.mesh.visible = n > 0;

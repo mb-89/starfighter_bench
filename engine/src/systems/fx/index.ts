@@ -108,7 +108,7 @@ export function createFx(): FxSystem {
       if (!L) return;
       const m: Mission = L.m, a = L.a, T = m.t - 1 + a, sec = T / 120;
       const Z = (d: number) => L.d - d, Zi = (pd: number, d: number) => L.d - lerp(pd, d, a);
-      lines.begin(pix); sprites.begin();
+      lines.begin(pix); sprites.begin(m.mode === 4);
       const sx = v.ship.pos[0], sy = v.ship.pos[1];
 
       // ── your bolts: red, straight, white-hot in overload ──
