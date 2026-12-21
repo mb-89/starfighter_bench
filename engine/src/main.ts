@@ -4,8 +4,13 @@
 // View, interpolated between the last two ticks. Every live tick goes through
 // the recorder first, so the last minute can be stepped, scrubbed and replayed.
 
+import "@fontsource/saira/latin-300.css";
+import "@fontsource/saira/latin-500.css";
 import { boot, keepState, put, onClaude } from "./core/host.ts";
-import { initInput, sampleInput, held, active, NEUTRAL, type Packed } from "./core/input.ts";
+import { initInput, sampleInput, held, active, setMission, keyNames, NEUTRAL, BTN, type Packed } from "./core/input.ts";
+import { createMenu } from "./core/menu.ts";
+import { createHud } from "./systems/hud/index.ts";
+import { createAudio } from "./systems/audio/index.ts";
 import { Recorder, type RecorderJSON } from "./core/recorder.ts";
 import * as variants from "./core/variants.ts";
 import * as params from "./core/params.ts";
@@ -14,11 +19,13 @@ import { takeShot } from "./core/shot.ts";
 import { DT } from "./sim/tuning.ts";
 import { type World, type SceneId, SCENES, WORLD_V, newWorld } from "./sim/world.ts";
 import { step, worldAt } from "./sim/step.ts";
+import { jumpTo, progress } from "./sim/mission/index.ts";
+import { createPilot } from "./sim/mission/pilot.ts";
 import { createRenderer } from "./render/renderer.ts";
 import { viewOf, type View } from "./render/view.ts";
 
 const SPEEDS = [0.05, 0.1, 0.25, 0.5, 1, 2];
-const EDGE_BITS = 0xff;
+const EDGE_BITS = BTN.rollL | BTN.rollR | BTN.start | BTN.back | BTN.game | BTN.quit | BTN.fire | BTN.shield | BTN.missile | BTN.power;
 
 interface Saved {
   world?: World;
@@ -37,7 +44,9 @@ function parseGo(s: string): { scene: SceneId; frame: number } | null {
 
 const start = (data: Saved) => {
   const qs = new URLSearchParams(location.search);
-  const ui = qs.get("ui") !== "0";
+  // ?dev: the workbench panel is open and the page remembers where you were. ?demo: it plays itself.
+  const ui = qs.get("ui") !== "0", devMode = qs.has("dev"), demo = qs.has("demo");
+  if (!devMode && !onClaude) data = { variants: data.variants, params: data.params };
   initInput();
   variants.restore(data.variants);
   params.restore(data.params);
@@ -45,7 +54,7 @@ const start = (data: Saved) => {
     const [k, v] = kv.split(":");
     params.set(k, +v);
   }
-  for (const sys of ["sky", "warp", "border", "ship"]) {
+  for (const sys of ["sky", "warp", "border", "ship", "planet", "hud"]) {
     const v = qs.get(sys);
     if (v) variants.set(sys, v);
   }
@@ -83,6 +92,13 @@ const start = (data: Saved) => {
     world = w;
     clock.paused = true;
     changed();
+  }
+  /** Stand at distance d of the level and let the pilot fly for some ticks (for looking at it). */
+  function jump(d: number, ticks = 0, phase = 1) {
+    const w = worldAt("level", 0), pilot = createPilot(4);
+    jumpTo(w, d, phase);
+    for (let i = 0; i < ticks; i++) step(w, pilot(w));
+    rec.cut(w); world = w; clock.paused = true; changed();
   }
   const ref = () =>
     `${world.scene} ${String(world.sceneTick).padStart(3, "0")} (${view.phase}) · tick ${world.tick} · ` +
@@ -132,9 +148,7 @@ const start = (data: Saved) => {
     ref,
   };
 
-  let open = true;
-  try { open = (localStorage.getItem("sf-engine.panel") ?? "1") === "1"; } catch { /* ignore */ }
-  const dev = ui ? createDev(ctl, data.panel ?? open) : null;
+  const dev = ui ? createDev(ctl, data.panel ?? devMode) : null;
   document.body.classList.toggle("noui", !ui);
 
   // a link to a frame: ?scene=warpout&frame=17 locally, #warpout-17 on claude.ai
@@ -147,17 +161,42 @@ const start = (data: Saved) => {
     variants: variants.summary(), params: params.summary(), panel: dev?.open,
   }));
 
+  // ── the game round the engine: pause, HUD, sound, the pilot of ?demo ──
+  const hud = createHud(document.body), audio = createAudio({ mute: qs.has("mute") });
+  const pilot = demo ? createPilot(+(qs.get("seed") ?? 1)) : null;
+  let send = 0; // buttons the menu presses
+  const menu = createMenu({
+    resume: () => pause(false),
+    quit: () => { pause(false); send |= BTN.quit; },
+    restart: () => { pause(false); const w = worldAt("level", 0); rec.cut(w); world = w; },
+  });
+  function pause(on: boolean) { menu.show(on); document.body.classList.toggle("menu", on); }
+  keyNames().then((f) => { hud.key(f); menu.names(f); });
+  const size = () => hud.resize(W || innerWidth, H || innerHeight);
+  size(); addEventListener("resize", size);
+  addEventListener("keydown", (e) => {
+    if ((e.target as HTMLElement).tagName === "INPUT") return;
+    if (e.code === "Escape" && world.scene === "level" && world.m!.mode !== 4 && !e.repeat) { pause(!menu.open); e.preventDefault(); }
+    if (e.code === "KeyT" && world.scene === "title" && dev?.open) freeFlight = true;
+  });
+  document.addEventListener("visibilitychange", () => { if (document.hidden && world.scene === "level" && !demo) pause(true); });
+  let freeFlight = false, padWas = false;
+
   // ── loop ──
   const titleEl = document.getElementById("title")!;
-  let last = performance.now(), acc = 0, carry = 0;
+  let last = performance.now(), acc = 0, carry = 0, lastDraw = last;
   function frame(now: number) {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
+    setMission(world.scene === "level");
     const input = sampleInput();
-    input[4] |= carry;
-    carry = 0;
+    input[4] |= carry | send;
+    carry = send = 0;
+    if (world.scene === "title" && input[4] & BTN.start) { if (!freeFlight) input[4] |= BTN.game; freeFlight = false; }
+    { const st = !!(navigator.getGamepads?.() ?? []).find((q) => q?.connected)?.buttons[9]?.pressed; if (st && !padWas && world.scene === "level" && world.m!.mode !== 4) pause(!menu.open); padWas = st; }
+    if (menu.open) acc = 0;
     let alpha = 1;
-    if (!clock.paused) {
+    if (!clock.paused && !menu.open) {
       acc += dt * clock.scale;
       let first = true, n = 0;
       while (acc >= DT && n < 30) {
@@ -167,7 +206,7 @@ const start = (data: Saved) => {
           if (active(input)) rec.truncate(); // take over from the replay
           else { world = rec.forward(world) ?? world; continue; }
         }
-        liveTick(first ? input : held(input));
+        liveTick(pilot ? pilot(world) : first ? input : held(input));
         first = false;
       }
       if (n >= 30) acc = 0;
@@ -177,19 +216,34 @@ const start = (data: Saved) => {
     dev?.update(now);
     view = viewOf(world, alpha, variants.active("warp"));
     renderer.draw(view, world.tick);
+    hud.draw(view, world, renderer.camera, dt);
+    audio.update(world, view, dt, menu.open || clock.paused);
+    renderer.pace(now - lastDraw); lastDraw = now;
+    document.body.classList.toggle("flying", world.scene !== "title" && !clock.paused);
     titleEl.style.opacity = String(view.title);
     draws++;
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
 
+  // what the benchmark reads
+  Object.assign(window, {
+    __bench: {
+      state: () => {
+        const m = world.m, lv = world.scene === "level" && !!m;
+        return { mode: world.scene === "title" ? "title" : lv ? (m!.mode === 4 ? "won" : m!.mode === 1 ? "dead" : "play") : world.scene, missionTime: m ? m.t / 120 : 0, score: m?.kills ?? 0, health: m ? m.hull : 1, progress: m ? progress(m) : 0, won: !!m && m.mode === 4, lost: false };
+      },
+    },
+  });
   // handle for the headless frame tool and for poking from the console
   Object.assign(window, {
     __engine: {
       get draws() { return draws; },
       get view() { return view; },
       get world() { return world; },
-      goto, set: variants.set, ref,
+      get ready() { return renderer.ready; },
+      get info() { return renderer.info; },
+      goto, jump, set: variants.set, ref,
       onClaude,
       neutral: NEUTRAL,
     },

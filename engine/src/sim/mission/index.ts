@@ -13,7 +13,7 @@ export function newMission(seed = 1): Mission {
   return {
     t: 0, d: -70, pd: -70, seed: (seed * 7919 + 17) >>> 0, ids: 0, next: 0, cp: 0, mode: 0, mt: 0, pb: 0,
     aim: { x: 0, y: 0, px: 0, py: 0, on: -1 },
-    pw: [...CENTRE], last: [0.1, 0.1, 0.8], hold: 0, chord: 0, free: 0,
+    pw: [...CENTRE], last: [0.1, 0.1, 0.8], hold: 0, chord: 0, free: 0, shape: [0, 0, 0, 0],
     boost: 1, shield: 1, heat: 0, dry: 0, jam: 0, quiet: 999, hull: 1, inv: 0, shake: 0,
     gun: 0, gi: 0, shots: 0, rail: 0, pol: 0, polT: 999,
     mis: G.missiles, ping: 0, locks: [], lockT: 0, launchT: 0, dwell: 0, dwellId: -1,
@@ -124,6 +124,11 @@ export function missionStep(w: World, p: Packed, live = true) {
   if (!live) { m.d += 60 * DT; w.speed = 60; }
   else flyShip(w, m.mode === 4 ? [p[0], p[1], 0, 0, 0] : p);
 
+  // the ship's shape: open drives, hunkered down, guns out; full only at a tip
+  const goal = (i: number) => clamp((m.pw[i] - 0.4) / 0.4, 0, 1) * 0.75 + (m.pw[i] > 0.99 ? 0.25 : 0);
+  for (let i = 0; i < 3; i++) m.shape[i] += (goal(i) - m.shape[i]) * (1 - Math.exp(-DT * 9));
+  m.shape[3] += ((m.dwell > 0 ? 1 : 0) - m.shape[3]) * (1 - Math.exp(-DT * (m.dwell > 0 ? 10 : 5)));
+
   while (m.mode === 0 && m.next < SCRIPT.length && SCRIPT[m.next].at <= m.d) {
     const ev: Ev = SCRIPT[m.next++];
     if ("cp" in ev) { if (ev.cp > m.cp) { m.cp = ev.cp; m.kcp = m.kills; } } else spawn(w, ev);
@@ -155,3 +160,13 @@ export function missionStep(w: World, p: Packed, live = true) {
 }
 export const progress = (m: Mission) => clamp(m.mode === 4 ? 1 : m.d / EXIT, 0, 1);
 void K; void rs;
+
+/** Stand somewhere in the level (for looking at it): distance, and the boss's phase if it is there. */
+export function jumpTo(w: World, d: number, phase = 1) {
+  let cp = 0; CHECKPOINTS.forEach((c, i) => { if (d >= c - 1) cp = i; });
+  if (d < ARENA - 130) cp = Math.min(cp, 6);
+  w.m = newMission(w.tick + 3); w.m.cp = cp; w.m.boss.phase = phase; w.m.t = 1200;
+  respawn(w); w.m.fx = []; w.m.inv = 0;
+  if (cp < 7) { w.m.d = w.m.pd = d; w.m.next = SCRIPT.findIndex((ev) => ev.at >= d - 500); }
+  if (cp === 8) { w.m.d = w.m.pd = d; w.m.fire = d - 300; w.m.zone = 0; w.m.pw = [1, 0, 0]; w.speed = 172; }
+}

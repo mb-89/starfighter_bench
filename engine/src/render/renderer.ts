@@ -1,35 +1,57 @@
-// renderer.ts — draws a View in five passes:
+// renderer.ts — draws a View:
 //   1. sky    (camera at the origin: never gets closer)
-//   2. planet (same camera, its own pass so sky points never draw over it)
+//   2. planet (same camera; one pass over its own pixels)
 //   3. dust   (the real camera)
 //   4. void   (full-screen layer, real space shows through its window)
-//   5. ship   (always on top, lit by the sun or by the void)
+//   5. ship, and in a mission the level round it (one scene: they share lights and shadows)
+// into a target with edge smoothing and room above white; post.ts turns that into the picture.
+//
+// Budget: 60 frames a second. If the machine cannot hold it, the resolution steps down a
+// little at a time, and back up when there is room; the picture is never dropped otherwise.
 
 import * as THREE from "three";
+import { createPost } from "./post.ts"; // first: it changes how three's materials encode colour
 import type { View } from "./view.ts";
 import * as variants from "../core/variants.ts";
+import * as P from "../core/params.ts";
 import { createSky, type SkyImpl } from "../systems/sky/index.ts";
 import { createPlanet } from "../systems/planet/index.ts";
 import { setAspect } from "../sim/camera.ts";
 import { createDust } from "../systems/dust/index.ts";
 import { createVoid } from "../systems/warp/void.ts";
 import { createShip } from "../systems/ship/index.ts";
+import { createLevel } from "../systems/level/index.ts";
 
 export interface Renderer {
   canvas: HTMLCanvasElement;
+  camera: THREE.PerspectiveCamera;
   draw(v: View, tick: number): void;
   resize(w?: number, h?: number): void;
+  /** Tell it how long frames take (ms); it keeps the resolution where 60 a second holds. */
+  pace(ms: number): void;
+  readonly scale: number;
+  /** The level's models are loaded. */
+  readonly ready: boolean;
+  readonly info: { calls: number; triangles: number };
 }
 
+P.group("res", "Resolution", [
+  { id: "res.max", label: "Sharpest (screen pixels per pixel drawn)", min: 0.5, max: 2, step: 0.05, def: 2 },
+  { id: "res.auto", label: "Hold 60 per second by stepping down (0 = off)", min: 0, max: 1, step: 1, def: 1 },
+]);
+
 export function createRenderer(parent: HTMLElement): Renderer {
-  const gl = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: "high-performance" });
-  gl.setPixelRatio(Math.min(devicePixelRatio, 2));
+  const gl = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, powerPreference: "high-performance", alpha: false });
   gl.autoClear = false;
   gl.setClearColor(0x000000, 1);
+  gl.shadowMap.enabled = true;
+  gl.shadowMap.type = THREE.PCFShadowMap;
+  gl.info.autoReset = false;
   parent.appendChild(gl.domElement);
 
   const cam = new THREE.PerspectiveCamera(68, 1, 0.1, 6000);
   const skyCam = new THREE.PerspectiveCamera(68, 1, 1, 20000);
+  const post = createPost(gl);
 
   const skyScene = new THREE.Scene();
   let sky: SkyImpl = createSky(variants.active("sky"));
@@ -42,30 +64,51 @@ export function createRenderer(parent: HTMLElement): Renderer {
     skyScene.add(sky.object);
   });
 
-  const planet = createPlanet();
+  const planet = createPlanet(gl);
   const dustScene = new THREE.Scene();
   const dust = createDust();
   dustScene.add(dust.object);
   const vd = createVoid();
   const ship = createShip(gl);
+  const level = createLevel(gl, ship.scene, ship.sun);
 
-  let fixed: [number, number] | null = null;
+  let fixed: [number, number] | null = null, scale = 1;
+  const ratio = () => Math.max(0.5, Math.min(devicePixelRatio, P.get("res.max")) * scale);
   function resize(w?: number, h?: number) {
     if (w && h) fixed = [w, h];
     const [W, H] = fixed ?? [parent.clientWidth || innerWidth, parent.clientHeight || innerHeight];
+    gl.setPixelRatio(ratio());
     gl.setSize(W, H);
+    post.resize(gl.domElement.width, gl.domElement.height);
     cam.aspect = skyCam.aspect = W / H;
     setAspect(W / H); // the ship may fly to the edge of this window
   }
   resize();
   addEventListener("resize", () => resize());
+  P.onChange((id) => { if (!id || id.startsWith("res.")) { scale = 1; resize(); } });
 
+  let slow = 0, fast = 0, avg = 16.7;
   const up = new THREE.Vector3(0, 1, 0);
   const tgt = new THREE.Vector3();
   return {
     canvas: gl.domElement,
+    camera: cam,
     resize,
+    get scale() { return scale; },
+    get ready() { return level.ready; },
+    get info() { return { calls: gl.info.render.calls, triangles: gl.info.render.triangles }; },
+    pace(ms) {
+      if (P.get("res.auto") < 0.5 || ms > 250) return;
+      avg += (ms - avg) * 0.08;
+      slow = avg > 18.6 ? slow + 1 : 0;
+      fast = avg < 17.2 ? fast + 1 : 0;
+      if (slow > 40 && scale > 0.5) { scale = Math.max(0.5, scale * 0.88); slow = 0; avg = 16.7; resize(); }
+      // it is held to 60 by the screen, so "fast" only says there may be room: try rarely
+      else if (fast > 900 && scale < 1) { scale = Math.min(1, scale * 1.08); fast = 0; resize(); }
+    },
     draw(v, tick) {
+      const inLevel = !!v.level;
+      cam.near = inLevel ? 0.6 : 0.1; cam.far = inLevel ? 17000 : 6000;
       cam.position.set(...v.cam.pos);
       cam.up.copy(up);
       cam.lookAt(tgt.set(...v.cam.target));
@@ -77,22 +120,29 @@ export function createRenderer(parent: HTMLElement): Renderer {
       skyCam.fov = cam.fov;
       skyCam.updateProjectionMatrix();
       skyCam.updateMatrixWorld();
+      const pix = (2 * Math.tan((cam.fov * Math.PI) / 360)) / Math.max(1, gl.domElement.height);
 
-      sky.update(v);
-      planet.update(v);
-      dust.update(v);
-      vd.update(v, cam, gl.domElement.height, tick);
+      gl.info.reset();
+      level.update(v, cam, pix);
       ship.update(v);
-
+      gl.setRenderTarget(post.target);
       gl.clear();
-      gl.render(skyScene, skyCam);
-      gl.clearDepth();
-      gl.render(planet.scene, skyCam);
-      gl.clearDepth();
-      gl.render(dustScene, cam);
+      if (!level.enclosed) {
+        sky.update(v);
+        planet.update(v, pix);
+        dust.update(v);
+        gl.render(skyScene, skyCam);
+        post.clampWhite();
+        gl.clearDepth();
+        gl.render(planet.scene, skyCam);
+        gl.clearDepth();
+        gl.render(dustScene, cam);
+      }
+      vd.update(v, cam, gl.domElement.height, tick);
       gl.render(vd.scene, cam);
       gl.clearDepth();
       gl.render(ship.scene, cam);
+      post.finish({ fade: v.fade, hurt: v.hurt, ab: v.ab });
     },
   };
 }

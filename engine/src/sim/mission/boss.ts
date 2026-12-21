@@ -13,7 +13,7 @@ import { foe, shootAt, wave } from "./foes.ts";
 import { hurt } from "./player.ts";
 import { closeTip } from "./energy.ts";
 
-export const B = { emitterR: 88, turn: 0.2, core: 430, sweep: 3.1, rest: 2.5, two: 190 };
+export const B = { emitterR: 88, turn: 0.2, core: 430, sweep: 3.1, rest: 2.5, two: 150 };
 /** The sheet of light: how far across it is (x where it meets you), or null while it rests. */
 export function beamAt(t: number): { x: number; on: number; warn: number } {
   const P = B.sweep + B.rest, u = t % P, dir = Math.floor(t / P) % 2 ? -1 : 1;
@@ -74,7 +74,7 @@ export function bossStep(w: World) {
     if (q.on) b.beam = 2; else if (q.warn === 0) b.beam = 0;
     if (q.on && Math.abs(q.x - s.x) < 7) {
       if (b.beamPol === m.pol && m.rail === 0) { m.shield = Math.min(1, m.shield + (DT * 0.9) / m.pw[1]); if (b.t % 14 === 0) emit(m, F.absorb, s.x, s.y, m.d, { a: m.pol, s: 1.4 }); }
-      else if (b.t % 14 === 0) hurt(m, 0.06, "charged", 1 - m.pol, s, s);
+      else if (b.t % 14 === 0) hurt(m, 0.045, "charged", 1 - m.pol, s, s);
     }
     if (b.t % 1500 === 700) wave(w, K.swarmer, 6, 7, { gap: 0.25, dx: 8, x: -20 });
     if (core.hp <= B.core - B.two) { begin(w, 3); emit(m, F.breach, 0, 0, CORE, { s: 1.8 }); m.shake = 1; }

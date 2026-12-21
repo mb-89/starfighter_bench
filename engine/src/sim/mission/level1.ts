@@ -121,7 +121,7 @@ function build(): Solid[] {
   // the wreck: bow to the left, stern to the right and further on, the way between them
   o.push({ t: "bow", d: 4960, hd: 95, x: -50, y: 2, hw: 22, hh: 24 }, { t: "stern", d: 5130, hd: 90, x: 52, y: -6, hw: 22, hh: 28 });
   // girders over the canyon
-  for (const [d, y] of [[250, 6], [480, -20], [690, 20], [880, -16], [900, 30], [1080, 4], [1290, -14]]) o.push({ t: "girder", d: DREAD + d, hd: 5, x: 0, y, hw: 70, hh: 5.5 });
+  for (const [d, y] of [[250, 6], [480, -20], [690, 20], [880, -16], [900, 30], [1080, 4], [1290, -14]]) o.push({ t: "girder", d: DREAD + d, hd: 5, x: 0, y, hw: 70, hh: 7.5 });
   // the tunnel in: slow doors, some moving
   o.push(...doors(10480, -6, 17, "y"), ...doors(10740, 12, 16, "x"), ...doors(10960, 0, 16, "y", { ax: "y", amp: 12, w: 0.9, ph: 0 }), ...doors(11180, 0, 17, "x", { ax: "x", amp: 20, w: 0.8, ph: 1 }));
   // the way out, fast: beams come down, doors stand half shut
@@ -142,3 +142,9 @@ export const ROOM: [number, number, number, number][] = [
 export const SPEEDS: [number, number][] = [[0, 60], [THROAT - 700, 62], [THROAT - 200, 74], [THROAT + 300, 60], [TUNNEL_END, 60]];
 /** Where a tip of the triangle opens (axis 0 drives, 1 shields, 2 weapons); the boss and the escape open theirs by state. */
 export const BREACH_ZONE: [number, number] = [THROAT - 470, THROAT + 60];
+
+/** 0 in the open, 1 with a roof overhead. */
+export function insideAt(d: number): number {
+  const s = (a: number, b: number) => { const t = Math.min(1, Math.max(0, (d - a) / (b - a))); return t * t * (3 - 2 * t); };
+  return s(THROAT - 60, THROAT + 30) * (1 - s(EXIT - 10, EXIT + 40));
+}

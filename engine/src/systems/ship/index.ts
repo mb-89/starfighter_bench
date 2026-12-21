@@ -39,6 +39,8 @@ const FLIGHT_LEN = 5.2;
 
 export interface Ship {
   scene: THREE.Scene;
+  /** the sun, for the level's shadows and dimming */
+  sun: THREE.DirectionalLight;
   update(v: View): void;
 }
 
@@ -129,8 +131,9 @@ export function createShip(renderer?: THREE.WebGLRenderer): Ship {
   scene.add(sun, sun.target, bounce, bounce.target, amb, tube, tube.target, rim, rim.target);
 
   return {
-    scene,
+    scene, sun,
     update(v) {
+      const out = 1 - v.inside; // indoors the sun and the planet's light are gone
       if (dirty) rebuildA();
       const useA = !!model, useW = active("ship") === "latest" && !!latest;
       g.visible = !useA && !useW;
@@ -164,12 +167,12 @@ export function createShip(renderer?: THREE.WebGLRenderer): Ship {
         wearU.uGlow.value = v.ship.glow / 1.6;
       }
       const k = v.voidLight;
-      sun.intensity = 2.6 * (1 - k);
-      bounce.intensity = 0.5 * (1 - k);
-      amb.intensity = 0.35 * (1 - k) + 0.04 * k;
+      sun.intensity = 2.6 * (1 - k) * out;
+      bounce.intensity = 0.5 * (1 - k) * out;
+      amb.intensity = (0.35 - 0.13 * v.inside) * (1 - k) + 0.04 * k;
       tube.intensity = 2.2 * k * flicker(v.t);
       rim.intensity = 0.9 * k * (0.4 + v.points.behind * 0.6);
-      scene.environmentIntensity = 0.45 * (1 - k);
+      scene.environmentIntensity = (0.45 - 0.3 * v.inside) * (1 - k);
     },
   };
 }

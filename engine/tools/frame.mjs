@@ -19,7 +19,7 @@ const { chromium } = require("playwright");
 const args = process.argv.slice(2);
 const opt = Object.fromEntries(args.filter((a) => a.startsWith("--")).map((a) => { const i = a.indexOf("="); return i < 0 ? [a.slice(2), ""] : [a.slice(2, i), a.slice(i + 1)]; }));
 const items = args.filter((a) => !a.startsWith("--"));
-const SCENES = ["title", "warpout", "training", "warpin"];
+const SCENES = ["title", "warpout", "training", "level", "warpin"];
 const jobs = [];
 let scene = "warpout";
 for (const a of items) {
@@ -33,7 +33,7 @@ const out = resolve(opt.out ?? "out");
 const [W, H] = (opt.size ?? "1280x720").split("x").map(Number);
 await mkdir(out, { recursive: true });
 
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png" };
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".json": "application/json", ".woff2": "font/woff2" };
 const server = createServer(async (req, res) => {
   const p = join(root, decodeURIComponent(new URL(req.url, "http://x").pathname));
   try {
@@ -46,19 +46,16 @@ const port = server.address().port;
 
 const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
-// the page loads three.js from jsdelivr; serve the same version from node_modules
-await page.route("https://cdn.jsdelivr.net/npm/three@*/**", async (route) => {
-  route.fulfill({ contentType: "text/javascript", body: await readFile(resolve("node_modules/three/build/three.module.min.js")) });
-});
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
 page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
-const q = new URLSearchParams({ ui: opt.ui ?? "0", w: String(W), h: String(H) });
+const q = new URLSearchParams({ lowbake: "1", ui: opt.ui ?? "0", w: String(W), h: String(H) });
 q.set("scene", jobs[0][0]);
 q.set("frame", String(jobs[0][1]));
 if (opt.sky) q.set("sky", opt.sky);
 if (opt.warp) q.set("warp", opt.warp);
 if (opt.p) q.set("p", opt.p);
+for (const k of ["ship", "planet", "hud"]) if (opt[k]) q.set(k, opt[k]);
 if (opt.border) q.set("border", opt.border);
 await page.goto(`http://localhost:${port}/index.html?${q}`);
 await page.waitForFunction(() => window.__engine && window.__engine.draws > 2, null, { timeout: 60000 }).catch(async (e) => { console.log(errors.join("\n")); throw e; });

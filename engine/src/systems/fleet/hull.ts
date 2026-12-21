@@ -104,17 +104,16 @@ if (uWin > 0.) {
   float m = step(.22, wf.x) * step(wf.x, .78) * step(.34, wf.y) * step(wf.y, .66);
   float far = smoothstep(.25, .7, max(ww.x, ww.y));
   float lit = mix(m * rowOn, .013, far) * painted * (1. - step(.5, gChip));
-  vec3 wc = mix(vec3(1., .72, .36), vec3(.75, .9, 1.), step(.86, h21(wi + 9.)));
+  vec3 wc = mix(vec3(1., .56, .20), vec3(.62, .84, 1.), step(.86, h21(wi + 9.)));
   gHullEmit += wc * lit * (1.1 + .9 * h21(wi + 2.)) * uLight;
 }
 // damage: soot spreads, its cracks glow
 if (uBurn > 0.) {
-  float bn = fbm(vObj * (.35 / uEdge) + 3.) ;
+  float bn = fbm(vObj * (2.6 / uPanel) + 3.) ;
   float b = smoothstep(1. - uBurn * .75, 1. - uBurn * .75 + .12, bn + .25);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.012), b * .85 * step(kind, .01));
-  gHullEmit += vec3(1.6, .42, .08) * b * smoothstep(.06, .0, abs(vnoise(vObj * (.9 / uEdge)) - .5)) * uBurn * (.6 + .4 * sin(uTime * 9. + vObj.x));
+  gHullEmit += vec3(1.6, .42, .08) * b * smoothstep(.055, .0, abs(vnoise(vObj * (7. / uPanel)) - .5)) * uBurn * (.6 + .4 * sin(uTime * 9. + vObj.x));
 }
-gHullEmit += vec3(1., .82, .6) * uFlash * (.35 + .65 * step(kind, .01));
 `;
 
 let kit: THREE.IUniform | null = null; void kit;
@@ -137,7 +136,7 @@ export function hullMaterial(o: HullOpts = {}): THREE.MeshStandardMaterial & { u
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
         { vec3 du = ax ? vec3(0,0,1) : ay ? vec3(0,0,1) : vec3(1,0,0), dv = ax ? vec3(0,1,0) : ay ? vec3(1,0,0) : vec3(0,1,0);
           normal = normalize(normal + (viewMatrix * vec4(gHullM * (du * gTilt.x + dv * gTilt.y), 0.)).xyz); }`)
-      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vSurf.w * uGlow * 1.9 + gHullEmit;");
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += mix(vec3(1.9, .74, .17), vColor.rgb * 2.4, step(1.2, vSurf.w)) * step(.01, vSurf.w) * uGlow + gHullEmit;\n{ float rf = pow(1. - abs(dot(normalize(vViewPosition), normal)), 1.6); totalEmissiveRadiance += vec3(1., .58, .26) * uFlash * (.10 + 1.1*rf); }");
     // the object's own axes in the world, for the relief
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying mat3 gHullM;").replace("#include <begin_vertex>", `#include <begin_vertex>
       #ifdef USE_INSTANCING
@@ -148,6 +147,6 @@ export function hullMaterial(o: HullOpts = {}): THREE.MeshStandardMaterial & { u
       gHullM[0] = normalize(gHullM[0]); gHullM[1] = normalize(gHullM[1]); gHullM[2] = normalize(gHullM[2]);`);
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying mat3 gHullM;");
   };
-  m.customProgramCacheKey = () => "hull-v1";
+  m.customProgramCacheKey = () => "hull-v2";
   return m;
 }

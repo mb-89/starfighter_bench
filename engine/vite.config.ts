@@ -1,18 +1,20 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 
 // Stable, readable output: one file per system, no hashes, no minifying.
-// three.js is not bundled: index.html maps "three" to jsdelivr (pinned), so a
-// publish only carries this project's own files.
+// three.js is bundled as its own file, already minified by its authors: nothing is loaded
+// from another server, so the build runs offline.
 export default defineConfig({
   base: "./",
+  resolve: { alias: [{ find: /^three$/, replacement: fileURLToPath(new URL("./node_modules/three/build/three.module.min.js", import.meta.url)) }] },
   server: { host: true },
   build: {
     target: "es2020",
     outDir: "dist",
+    chunkSizeWarningLimit: 4000,
     minify: false,
     modulePreload: { polyfill: false },
     rollupOptions: {
-      external: ["three"],
       output: {
         entryFileNames: "js/[name].js",
         chunkFileNames: "js/[name].js",
@@ -20,6 +22,7 @@ export default defineConfig({
         minifyInternalExports: false,
         manualChunks(id) {
           const sys = /src\/systems\/([^/]+)\//.exec(id);
+          if (id.includes("node_modules/three")) return "three";
           if (sys) return `sys-${sys[1]}`;
           if (id.includes("/src/forge/")) return "forge";
           if (id.includes("/src/sim/")) return "sim";

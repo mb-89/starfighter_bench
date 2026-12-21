@@ -29,7 +29,7 @@ export interface Enemy {
 }
 export interface Shot { x: number; y: number; d: number; vx: number; vy: number; vd: number; k: number; t: number; id: number }
 export interface Bolt { x: number; y: number; d: number; vx: number; vy: number; vd: number; t: number; dmg: number; g: number; hv: number }
-export interface Rocket { x: number; y: number; d: number; vx: number; vy: number; vd: number; t: number; to: number; cell: number }
+export interface Rocket { x: number; y: number; d: number; vx: number; vy: number; vd: number; t: number; to: number; cell: number; tr: number[] }
 export interface Salvage { x: number; y: number; d: number; vx: number; vy: number; vd: number; t: number; tx: number; ty: number; td: number; back: number; pay: [number, number, number]; big: number }
 export interface Fx { id: number; k: number; x: number; y: number; d: number; vx: number; vy: number; vd: number; t: number; s: number; a: number; b: number; c: number }
 
@@ -49,6 +49,8 @@ export interface Mission {
   aim: { x: number; y: number; px: number; py: number; on: number };
   // power
   pw: Split; last: Split; hold: number; chord: number; free: number; // free: the point is being moved by steering
+  /** the ship's shape follows the split, with some lag: drives, shields, weapons, rail (0…1) */
+  shape: [number, number, number, number];
   boost: number; shield: number; heat: number; // relative, 0…1 of their share
   dry: number; // boost ran out: needs a little charge before it lights again
   jam: number; // overheated: locked until cool

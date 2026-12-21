@@ -84,6 +84,7 @@ export function createDev(ctl: Ctl, open: boolean) {
   const setOpen = (o: boolean) => {
     open = o;
     panel.hidden = !o;
+    frame.hidden = !o;
     $("dev-open").hidden = o;
     try { localStorage.setItem("sf-engine.panel", o ? "1" : "0"); } catch { /* ignore */ }
   };
@@ -120,6 +121,7 @@ export function createDev(ctl: Ctl, open: boolean) {
   addEventListener("keydown", (e) => {
     if (typing(e)) return;
     const n = e.shiftKey ? 10 : 1;
+    if (!open && e.code !== "Backquote") return; // the panel's keys work only while it is open: the game needs the rest
     switch (e.code) {
       case "Backquote": setOpen(!open); break;
       case "KeyP": ctl.togglePause(); break;

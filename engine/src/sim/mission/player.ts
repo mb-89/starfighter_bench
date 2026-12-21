@@ -37,7 +37,7 @@ export function hurt(m: Mission, amt: number, kind: "small" | "heavy" | "charged
   else {
     if (have > 0.004) emit(m, F.noShield, p.x, p.y, m.d);
     m.shield = 0;
-    const seg = Math.max(1, Math.round((amt - have) / 0.06));
+    const seg = Math.min(3, Math.max(1, Math.round((amt - have) / 0.06)));
     m.hull = Math.max(0, Math.round((m.hull - seg * 0.1) * 100) / 100);
     m.inv = 42; m.shake = Math.max(m.shake, 0.7);
     emit(m, F.hullHit, p.x, p.y, m.d, { s: seg });
@@ -212,7 +212,7 @@ function missiles(w: World, down: boolean) {
       if (m.mis < 1) return;
       m.mis -= 1;
       const side = i % 2 ? 1 : -1;
-      m.r.push({ x: s.x + side * 1.2, y: s.y - 0.4, d: m.d, vx: side * (20 + rnd(m) * 16) + s.vx, vy: 14 + rnd(m) * 16 + s.vy, vd: w.speed + 24, t: -i * 7, to: id, cell: i });
+      m.r.push({ x: s.x + side * 1.2, y: s.y - 0.4, d: m.d, vx: side * (20 + rnd(m) * 16) + s.vx, vy: 14 + rnd(m) * 16 + s.vy, vd: w.speed + 24, t: -i * 7, to: id, cell: i, tr: [] });
       emit(m, F.launch, s.x, s.y, m.d, { a: i, t: m.t + i * 7 });
     });
     m.locks = []; m.ping = -1; m.used |= USED.missile;
@@ -250,6 +250,7 @@ function missiles(w: World, down: boolean) {
       r.vx += ((gx / L) * spd - r.vx) * k; r.vy += ((gy / L) * spd - r.vy) * k; r.vd += ((gd / L) * spd - r.vd) * k;
     }
     r.x += r.vx * DT; r.y += r.vy * DT; r.d += r.vd * DT;
+    if (r.t % 5 === 0) { r.tr.push(r.x, r.y, r.d); if (r.tr.length > 54) r.tr.splice(0, 3); }
     if (e && Math.hypot(e.x - r.x, e.y - r.y, e.d - r.d) < SIZE[e.k] + 3.5) {
       emit(m, F.boom, r.x, r.y, r.d, { s: 0.8, a: 1 });
       for (const q of [...m.e]) { const c = Math.hypot(q.x - r.x, q.y - r.y, q.d - r.d) - SIZE[q.k]; if (c < 9) damage(w, q, q === e ? 15 : 5, r.x, r.y, r.d); }
