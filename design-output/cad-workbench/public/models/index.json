@@ -98,5 +98,10 @@
     "file": "reactor",
     "name": "Fleet: reactor",
     "rev": 1
+  },
+  {
+    "file": "hunter",
+    "name": "Fleet: hunter (second boss)",
+    "rev": 1
   }
 ]
