@@ -219,7 +219,7 @@ export function shots(w: World) {
     if ((room ? Math.hypot(b.x, b.d - CORE) > 250 : down ? r > 20 : r < -14) || b.t > 720) return false;
     const big = b.k === S.small ? 1.7 : 2.3;
     if (m.mode === 1 || Math.abs(r) > 2.6 || Math.hypot(b.x - s.x, b.y - s.y) > big) return true;
-    const res = hurt(m, down || (room && tipped(m) === 2) ? 0.06 : DMG[b.k], b.k === S.small ? "small" : b.k === S.heavy ? "heavy" : "charged", b.k - S.blue, b, s);
+    const res = hurt(m, down ? 0.045 : room && tipped(m) === 2 ? 0.06 : DMG[b.k], b.k === S.small ? "small" : b.k === S.heavy ? "heavy" : "charged", b.k - S.blue, b, s);
     if (res === "bounced") { b.vx = (b.x - s.x) * 60 + rs(m) * 60; b.vy = (b.y - s.y) * 60 + rs(m) * 60; b.vd = drift(w)[2] + 160; b.t = 660; return true; }
     return res === "none";
   });

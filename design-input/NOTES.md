@@ -711,3 +711,19 @@ shoot at the rear", not: the ship looks at what chases it.
 - "The ship avoids something: we move in a corner, and then a bit of debris or an asteroid flies past us from the bottom and
   crashes into an enemy."
 - **Trails** "still have these dots where they stop. We just want trails that end at some point."
+
+- **Loading during the fall (owner, 2026-12-22):** "we can probably use the time where we fall down to load the shaders for the
+  planet … we don't need anything that has to do with the asteroid field anymore. So we can unload that. And a lot of the
+  interior of the ship … And instead we can load everything we need for the planet."
+  - Next message: "a streaming system makes sense … We stream stuff when we need it and not earlier than that. The whole interior of
+    the spaceship, we probably wouldn't have to stream in the title. But I'm going to leave that to you. If at any point we run
+    into stutter, we know what to do." So far only the fall does it (`systems/level` unload, `systems/air` begin); the ship's
+    inside, loaded while you fly along the flank, is the next candidate.
+
+- **Gun bay (owner, 2026-12-22):** the guns come out so far to the front that shooting to the rear looks wrong: "the lower guns,
+  they would just shoot into ourselves … we need to make the gun bay bigger. We need to put the heat exchanger somewhere else, and
+  then the guns can slide forward and back in the gun bay, and they can rotate with their gimbal 180 degrees. And so they come out
+  in the middle when the bay opens, and then they slide forward when we shoot forward, and they slide backward when we shoot
+  backward. And because we make the bay bigger, we can also make the guns even more chunky. … maybe we put the rocket rings more
+  into the center of the craft, … into that section in the center. It's higher up. … And then we just don't have a heat exchanger.
+  We just make the barrels glow."

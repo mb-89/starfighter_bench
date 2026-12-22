@@ -100,6 +100,10 @@ With the workbench panel open (`` ` ``): P pause · , and . one frame (hold to s
   three sizes, seams one pixel wide, paint worn off exactly along the solid's real edges.
 - **Planet** (`src/systems/planet/crisp.ts`): the large shapes are baked once into two cube maps,
   everything finer is computed per pixel, down to the pixel, at any distance.
+- **Loading on the way** : the air's shaders and clouds load during the fall (`systems/air`, `begin`): the driver builds them on
+  the side, the air fades in when they are there (at the latest at k = 0.16). When the escape leaves the carrier, `systems/level`
+  (`unload`) throws the asteroids, the fleet and the ship's inside off the graphics card. A browser without
+  KHR_parallel_shader_compile builds the shaders on the title, never in flight.
 - **The way down** (`src/systems/air/`): drawn when `View.air` is there: `{ k, dist, back }`. `haze.ts` says what the air
   does at each k (height, colours, fog, light; `airAt(k)`, `fade(k, metres)` for others), `bake.ts` makes the clouds'
   block, their small relief and the land once at the title, `shaders.ts` draws. Look at it without the game: sliders

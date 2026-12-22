@@ -263,3 +263,5 @@ owner. Collected 2026-12-20.
 - **Trails just end.** They thin out to nothing; no dot where they stop.
 - **What matters is bigger and outside** (reticle: shield and guns), what is easy to understand is small and inside.
 - **A formation is something you work your way through.** Large ships do not stand still round a carrier; they fly with it.
+- **Load a thing when it is needed, not earlier, and drop what lies behind you.** Loading happens where nothing much moves or
+  where it cannot be seen, and it never stops the picture (owner, 2026-12-22).

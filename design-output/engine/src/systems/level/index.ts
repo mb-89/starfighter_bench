@@ -58,7 +58,7 @@ class Pool {
   done() { for (let i = this.free; i < this.units.length; i++) this.units[i].g.visible = false; this.free = 0; }
 }
 
-export interface Level { readonly enclosed: boolean; readonly ready: boolean; update(v: View, cam: THREE.PerspectiveCamera, pix: number): void;
+export interface Level { readonly enclosed: boolean; freed: number; readonly ready: boolean; update(v: View, cam: THREE.PerspectiveCamera, pix: number): void;
   /** Off for the picture of the ship alone in the void, while the place it leaves is being eaten. */
   show(on: boolean): void }
 
@@ -282,13 +282,30 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
     void b; void F;
   }
 
+  // On the way down nothing of what lies behind you is needed any more: the asteroids, the fleet, the ship's inside, the reactor.
+  // Their meshes leave the graphics card, which makes room for the planet (systems/air loads then). They stay in the
+  // computer's memory and go back up while the title is shown.
+  let unloaded = false;
+  function unload() {
+    const b = build!, keep = new Set<THREE.BufferGeometry>(), out: THREE.Object3D[] = [b.field.group, b.hangar, b.gateWall, b.plug, b.bend1, b.bend2, b.cham, b.core, b.ring1, b.ring2, b.fleet, ...b.wrecks.map((w) => w.g), ...Object.values(b.c).map((c) => c.mesh), ...b.rocks.map((c) => c.mesh), ...b.farRocks.map((c) => c.mesh)];
+    const gone = new Set<THREE.Object3D>(); for (const o of out) o.traverse((q) => gone.add(q));
+    scene.traverse((q) => { if (!gone.has(q) && (q as THREE.Mesh).isMesh) keep.add((q as THREE.Mesh).geometry); });
+    const done = new Set<unknown>(); let bytes = 0;
+    for (const q of gone as Set<THREE.Mesh>) { if (!q.isMesh) continue; if ((q as unknown as THREE.InstancedMesh).isInstancedMesh) (q as unknown as THREE.InstancedMesh).dispose(); if (keep.has(q.geometry) || done.has(q.geometry)) continue; done.add(q.geometry); for (const a of Object.values(q.geometry.attributes)) bytes += (a as THREE.BufferAttribute).array.byteLength; q.geometry.dispose(); }
+    return bytes;
+  }
+
   return {
+    /** Bytes the last unloading freed on the graphics card (for tools). */
+    freed: 0,
     get enclosed() { return enclosed; },
     get ready() { return !!build; },
     show(on) { root.visible = fx.group.visible = on; },
     update(v, cam, pix) {
       const L = v.level;
       root.visible = !!L && !!build;
+      if (build && L && L.m.mode === 5 && L.m.mt > 30 && !unloaded) { unloaded = true; this.freed = unload(); }
+      if (unloaded && !L) { unloaded = false; compiled = false; }
       if (build && !compiled) { compiled = true; root.visible = true; warm(cam); root.visible = !!L; }
       fx.update(v, pix);
       gl.getDrawingBufferSize(markU.uView.value); markU.uWide.value = Math.max(1.1, markU.uView.value.y / 700);

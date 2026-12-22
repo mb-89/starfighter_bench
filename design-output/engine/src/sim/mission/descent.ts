@@ -122,7 +122,7 @@ export function descentStep(w: World) {
   if (D.phase === 1 && !left) {
     if (D.t > 90 || D.wave < 0) {
       D.wave++; D.t = 0;
-      if (D.wave >= WAVES.length) { D.phase = 2; m.cp = 10; m.kcp = m.kills; startHunter(w); }
+      if (D.wave >= WAVES.length) { D.phase = 2; m.hull = 1; m.cp = 10; m.kcp = m.kills; startHunter(w); }
       else come(w, WAVES[D.wave]);
     }
   } else if (D.phase === 1) D.t = 0;

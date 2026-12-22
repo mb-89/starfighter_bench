@@ -11,6 +11,7 @@ import { atCarrier, rail, mapped, wreck } from "../../render/bend.ts";
 import { ARENA, CLEAR, CORE, EXIT, MOUTH } from "../../sim/mission/level1.ts";
 import { cadence } from "../../sim/mission/energy.ts";
 import { createSheets } from "./sheets.ts";
+import { fade } from "../air/haze.ts";
 import { fires, leaver, LEAVING, onHalf } from "../level/fall.ts";
 import { astern, BACK, barrel } from "../../sim/mission/attitude.ts";
 import { CRUISERS, CRUISER_DRIVES, onCruiser } from "../../sim/mission/fleet.ts";
@@ -105,7 +106,8 @@ export function createFx(): FxSystem {
   function dying(air: number) {
     const sec = wreck.sec; if (sec < 0) return;
     lines.bend = sprites.bend = null;
-    fires(sec, (id, x, y, z, t, s) => { onHalf(x, y, z, sec, W); const q = atCarrier(W[0], W[1], W[2], W); if (air < 1) boom({ id, k: 1, x: q[0], y: q[1], d: 0, t: 0, vx: 0, vy: 0, vd: 0, a: 0, s: s * (1 + sec * 0.012) } as unknown as Fx, t, q[2], 1); });
+    fires(sec, (id, x, y, z, t, s) => { onHalf(x, y, z, sec, W); const q = atCarrier(W[0], W[1], W[2], W); lines.clear = sprites.clear = air > 0.05 ? 1 - fade(air, Math.hypot(q[0], q[1], q[2])) : 1; if (sprites.clear > 0.02) boom({ id, k: 1, x: q[0], y: q[1], d: 0, t: 0, vx: 0, vy: 0, vd: 0, a: 0, s: s * (1 + sec * 0.012) } as unknown as Fx, t, q[2], 1); });
+    lines.clear = sprites.clear = 1;
     for (let i = 0; i < LEAVING; i++) {
       const e = leaver(i, sec); if (!e) continue;
       const p = atCarrier(e.p[0], e.p[1], e.p[2], W), L = e.kind ? 0.5 : 0.9, q = atCarrier(e.p[0] - e.v[0] * L, e.p[1] - e.v[1] * L, e.p[2] - e.v[2] * L, Q), g = clamp(e.t * 2) * clamp((14 - e.t) / 2);

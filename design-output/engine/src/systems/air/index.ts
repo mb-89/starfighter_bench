@@ -111,7 +111,19 @@ export function createAir(gl: THREE.WebGLRenderer, ships: THREE.Scene, sun: THRE
 
   // the lights of the ships' scene, as they are in space
   const amb = ships.children.find((o) => (o as THREE.AmbientLight).isAmbientLight) as THREE.AmbientLight | undefined, bounce = ships.children.find((o) => (o as THREE.DirectionalLight).isDirectionalLight && o !== sun) as THREE.DirectionalLight | undefined;
-  const was = { sun: sun.color.clone(), amb: amb?.color.clone(), bounce: bounce?.color.clone() }; let mine = false, warm = false;
+  const was = { sun: sun.color.clone(), amb: amb?.color.clone(), bounce: bounce?.color.clone() }; let mine = false, warm = false, asked = false, ready = false, frames = 0;
+  // All of this is large and needed last of all. The fall towards the planet is where it is loaded: you are still in space then,
+  // and the asteroids and the ship's inside have just been thrown out (systems/level). The graphics driver builds the shaders on
+  // the side, the clouds' data comes in slices, and the air fades in when it is there.
+  const aside = !!gl.getContext().getSupportedExtensions()?.includes("KHR_parallel_shader_compile"), EARLY = 0.16; let held = 1, last = 0;
+  const begin = () => { if (asked) return; asked = true; maps(); const done = () => { ready = true; }; if (!aside) return done(); gl.compileAsync(back, cam0).then(() => gl.compileAsync(march, cam0)).then(done, done); };
+  /** The flat maps. */
+  const maps = () => { if (u.tLand.value) return; const f = flat(gl, lowbake); u.tLand.value = f.land; u.tWisp.value = f.wisp; };
+  /** Everything drawn once, tiny: what the driver still puts off until then happens here. */
+  const build = () => {
+    maps(); const tiny = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }), old = gl.getRenderTarget(); u.uOn.value = u.uCir.value = 1; u.uTan.value.set(1, 1);
+    rt.setSize(4, 4); gl.setRenderTarget(rt); gl.render(march, cam0); gl.setRenderTarget(tiny); gl.render(back, cam0); gl.setRenderTarget(old); tiny.dispose();
+  };
   let now: AirNow | null = null, ball = 1.5;
 
   /** Everything here in the frame of the air: the flight goes to −z. */
@@ -159,6 +171,11 @@ export function createAir(gl: THREE.WebGLRenderer, ships: THREE.Scene, sun: THRE
         const spin = (q: V3): V3 => { const x = q[0] - sx, c = Math.cos(turnCam), s = Math.sin(turnCam); return [sx + x * c + q[2] * s, q[1], -x * s + q[2] * c]; };
         const d = 40 * Math.tan(tilt); v.cam.pos = spin([v.cam.pos[0], v.cam.pos[1] - d * 0.05, v.cam.pos[2]]); v.cam.target = spin([v.cam.target[0], v.cam.target[1] + d * 1.15, v.cam.target[2]]);
       }
+      else if (v.air && v.level && !warm) {
+        begin(); if (ready && !work) { warm = true; build(); held = 0; } else if (v.air.k < EARLY) { v.air = null; return; } else { warm = true; build(); held = 0; } // (this deep it has to be there)
+      }
+      if (v.air && held < 1) { held = Math.min(1, held + clamp(v.t - last, 0, 0.1) / 5); v.air = { ...v.air, k: v.air.k * held * held * (3 - 2 * held) }; }
+      last = v.t;
       const a = v.air; if (!a) return;
       // The planet comes up under you: from where it is in space to straight down, and so large that its rim is a horizon.
       const k = clamp(a.k / 0.24), e = k * k * (3 - 2 * k), n = airAt(a.k), dip = Math.sqrt((2 * n.height) / RADIUS), wide = Math.PI / 2 - dip;
@@ -167,12 +184,10 @@ export function createAir(gl: THREE.WebGLRenderer, ships: THREE.Scene, sun: THRE
       v.planet = { ...v.planet, dir: [from.x, from.y, from.z], theta: a.k >= GROUND_FULL ? 0 : ball }; // (0: not drawn, the ground covers it)
     },
     update(v, cam, pix) {
-      if (!warm) { // the materials and the flat maps at once, with the first picture of the title; the rest in slices
-        warm = true; const f = flat(gl, lowbake); u.tLand.value = f.land; u.tWisp.value = f.wisp;
-        const tiny = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }), old = gl.getRenderTarget(); u.uOn.value = u.uCir.value = 1; u.uTan.value.set(1, 1);
-        rt.setSize(4, 4); gl.setRenderTarget(rt); gl.render(march, cam0); gl.setRenderTarget(tiny); gl.render(back, cam0); gl.setRenderTarget(old); tiny.dispose();
-      }
-      if (work && !v.air) push(lowbake ? 60 : v.scene === "title" ? 8 : 2);
+      // a browser that cannot build shaders on the side does it on the title, where nothing moves
+      if (!aside && !asked && !v.level && ++frames > 40) begin();
+      if (ready && !warm && !v.level) { warm = true; build(); }
+      if (work && asked && !v.air) push(lowbake ? 60 : v.scene === "title" ? 8 : 3);
       const fog = ships.fog as THREE.Fog;
       overQ.visible = veilQ.visible = run.visible = !!v.air;
       hills.visible = !!v.air && heightAt(v.air.k) < BASE;
