@@ -58,29 +58,36 @@ function haloTexture() {
 // sideways slants and curves it; boosting makes it much longer. It runs off the screen.
 const TRAIL_VERT = /* glsl */ `
 uniform float uW0, uW1;
-uniform vec3 uA, uB, uSide;
+uniform vec3 uA, uB;
 varying vec2 vUv;
 void main() {
   vUv = uv;
   float t = uv.y, u = 1.0 - t;
-  vec3 p = 2.0 * u * t * uA + t * t * uB + uSide * (uv.x - 0.5) * mix(uW0, uW1, t);
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+  // turned to the camera at every point, not once for all of it: where it passes close by you would see it edge-on, and
+  // it would seem to stop in the middle of the screen. Close by it also gets no wider on the screen.
+  vec3 p = (modelViewMatrix * vec4(2.0 * u * t * uA + t * t * uB, 1.0)).xyz, along = (modelViewMatrix * vec4(u * uA + t * (uB - uA), 0.0)).xyz;
+  // one that comes straight at the camera goes round it, so that it leaves over the edge of the screen like all others
+  float r = length(p.xy); p.xy += (r > 0.02 ? p.xy / r : vec2(0.0, -1.0)) * max(0.0, 1.5 - r) * (1.0 - smoothstep(0.7, 5.0, -p.z));
+  vec3 side = cross(normalize(along), normalize(p)); float k = length(side), scale = length(modelViewMatrix[0].xyz);
+  side = k > 1e-4 ? side / k : vec3(1.0, 0.0, 0.0);
+  p += side * (uv.x - 0.5) * min(mix(uW0, uW1, t) * scale, 0.09 * max(length(p), 0.2));
+  gl_Position = projectionMatrix * vec4(p, 1.0);
 }`;
 const TRAIL_FRAG = /* glsl */ `
 uniform vec3 uOuter, uCore;
-uniform float uPower, uT;
+uniform float uPower, uT, uFade;
 varying vec2 vUv;
 void main() {
   float x = abs(vUv.x - 0.5) * 2.0, t = vUv.y;
   float across = pow(1.0 - x * x, 2.0);
-  float along = smoothstep(0.0, 0.06, t) * pow(1.0 - t, 1.4);
+  float along = smoothstep(0.0, 0.06, t) * pow(1.0 - t, uFade);
   float flow = 0.82 + 0.18 * sin(t * 70.0 - uT * 38.0) * sin(t * 23.0 - uT * 17.0); // gas streaming away
   vec3 c = mix(uOuter, uCore, pow(1.0 - x, 3.0) * (1.0 - t) * 0.8);
   gl_FragColor = vec4(c * uPower * across * along * flow, 1.0);
 }`;
 
 function trailGeometry() {
-  const n = 40, pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  const n = 90, pos: number[] = [], uv: number[] = [], idx: number[] = [];
   for (let i = 0; i <= n; i++) {
     const t = i / n;
     pos.push(-0.5, 0, t, 0.5, 0, t);
@@ -156,7 +163,7 @@ export function createFlames(list: Exhaust[]): Flames {
       vertexShader: TRAIL_VERT, fragmentShader: TRAIL_FRAG,
       uniforms: {
         uW0: { value: 1 }, uW1: { value: 1 }, uPower: { value: 0 }, uT: { value: 0 }, uOuter: { value: new THREE.Vector3(...col.outer) }, uCore: { value: new THREE.Vector3(...col.core) },
-        uA: { value: new THREE.Vector3() }, uB: { value: new THREE.Vector3() }, uSide: { value: new THREE.Vector3(1, 0, 0) }, uLen: { value: 1 },
+        uA: { value: new THREE.Vector3() }, uB: { value: new THREE.Vector3() }, uLen: { value: 1 }, uFade: { value: 1.4 },
       },
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     });
@@ -164,19 +171,19 @@ export function createFlames(list: Exhaust[]): Flames {
     const trail = new THREE.Mesh(tgeo, tm);
     trail.frustumCulled = false;
     trail.renderOrder = 9;
-    // bend the ribbon into the wake and turn it to face the camera (matrices are current here)
-    const dir = new THREE.Vector3(), mid = new THREE.Vector3();
+    // bend the ribbon into the wake (matrices are current here)
+    const dir = new THREE.Vector3();
     trail.onBeforeRender = (_r, _s, camera) => {
-      const u = tm.uniforms, L = u.uLen.value as number;
+      cam.setFromMatrixPosition(camera.matrixWorld); trail.worldToLocal(cam);
       dir.copy(wake);
       if (wakeWorld) dir.transformDirection(inv.copy(trail.matrixWorld).invert());
       dir.normalize();
+      // it always leaves the screen: well past the camera. Seen from in front it runs away from you instead, and all of
+      // it is in the picture: then it is shorter and thins out to nothing long before its end
+      const u = tm.uniforms, D = cam.length(), away = 1 - clamp01((dir.dot(cam) / (D || 1) + 0.1) / 0.5), own = u.uLen.value as number, L = Math.max(own, D * 3.2) * (1 - away) + Math.min(own, 80) * away;
+      u.uFade.value = 1.4 + 2.6 * away;
       (u.uA.value as THREE.Vector3).set(0, 0, L * 0.3); // leaves along the nozzle
       (u.uB.value as THREE.Vector3).set(0, 0, L * 0.3).addScaledVector(dir, L * 0.7); // ends in the wake
-      cam.setFromMatrixPosition(camera.matrixWorld);
-      trail.worldToLocal(cam);
-      mid.copy(u.uB.value as THREE.Vector3).multiplyScalar(0.5);
-      (u.uSide.value as THREE.Vector3).crossVectors(u.uB.value as THREE.Vector3, cam.sub(mid)).normalize();
     };
     g.add(trail);
     root.add(g);

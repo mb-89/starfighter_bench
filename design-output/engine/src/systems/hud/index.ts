@@ -162,10 +162,9 @@ export function createHud(parent: HTMLElement): Hud {
   /**
    * The state round the aim point. In the middle the hull, a full circle. Left the shield and the boost, right
    * the weapons and the missiles: arcs that fill from the bottom, in steps of a fifth, each with its button
-   * where it starts and its icon where it ends. quiet: 1 while a warning lies behind it, which then has the word.
+   * where it starts and its icon where it ends.
    */
-  function reticle(m: Mission, x: number, y: number, u: number, t: number, al: number, quiet: number) {
-    al *= 1 - 0.45 * quiet;
+  function reticle(m: Mission, x: number, y: number, u: number, t: number, al: number) {
     const span = 1.05, lw = 9.5 * u, inner = 118 * u, outer = 153 * u, lvl = [m.boost, m.shield, m.heat], hue = (i: number) => (i === 0 ? HUES.d : i === 1 ? (m.pol ? HUES.sV : HUES.sB) : HUES.w)[m.pw[i] >= E.over ? 1 : 0];
     // side −1 left, 1 right; 0 is the arc's lower end, 1 its upper one
     const ang = (side: number, v: number) => (side > 0 ? span - 2 * span * v : Math.PI - span + 2 * span * v);
@@ -187,9 +186,7 @@ export function createHud(parent: HTMLElement): Hud {
         if (i === 1 && m.dwell > 0) cut(side, r, Math.max(0, full - m.dwell), full, "#fff"); // what the rail has taken
         arc(side, r, on - 0.01, on + 0.01, c, lw * 1.7); // its share: it fills only up to here
       }
-      if (quiet > 0.98) continue;
       const p = end(side, r, 1 + (15 * u) / (2 * span * r)), q = end(side, r, (-17 * u) / (2 * span * r)), n = name(key), s = SHORT[n] ?? n, h = 12.5 * u;
-      g.globalAlpha = al * (1 - quiet);
       icon(i, p[0], p[1], 8.5 * u, i === 4 ? INK : hue(i), m);
       g.fillStyle = "rgba(5,8,11,.55)"; g.beginPath(); g.arc(q[0], q[1], h, 0, 7); g.fill(); ring(q[0], q[1], h, "rgba(223,230,234,.75)", Math.max(1, u));
       g.fillStyle = INK; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `600 ${15 * u}px Saira, system-ui, sans-serif`;
@@ -199,14 +196,21 @@ export function createHud(parent: HTMLElement): Hud {
     g.shadowBlur = 0; g.globalAlpha = 1;
   }
 
-  /** Where the danger is that the level warns of: x, y, distance along the way; null when it is behind you. */
-  function danger(m: Mission, a: number): [number, number, number] | null {
-    if (m.risk === 4) return null; // the fire
-    const e = m.rid >= 0 && m.e.find((q) => q.id === m.rid); if (e) return [e.x, e.y, lerp(e.pd, e.d, a)]; // a frigate takes its flak along
-    if (m.risk === 5) return [beamAt((m.boss.t - 1 + a) / 120).x * 0.55, 0, lerp(CORE, ARENA, 0.55)]; // on the wall of light, and with it
-    if (m.mode === 2) return [0, 0, CORE];
-    if (m.zone === 1) return [0, 0, THROAT];
-    return [0, 0, Math.max((FLAK.at + FLAK.to) / 2, m.d + 150)]; // the middle of the field, and once past that, what is left of it
+  /** Something that hangs at a place in the world, r metres large, and always faces you: where it is on the screen, how
+   *  large there, how strong. It grows as you come closer, thins out just before you reach it, and once you are past it
+   *  is gone. Nothing is ever pushed to the edge of the screen. */
+  function hang(cam: THREE.PerspectiveCamera, at: [number, number, number], r: number, d: number): { x: number; y: number; s: number; al: number } | null {
+    const p = on(cam, at[0], at[1], d - at[2]), al = clamp(((at[2] - d) / r - 2.6) / 2.1);
+    return p && al > 0 ? { x: p[0], y: p[1], s: r * p[2], al } : null;
+  }
+  /** Where the hazard's sign hangs, and how large it is there. */
+  function sign(m: Mission, a: number, d: number): { at: [number, number, number]; r: number } | null {
+    const e = m.rid >= 0 && m.e.find((q) => q.id === m.rid); if (e) return { at: [e.x, e.y + 36, lerp(e.pd, e.d, a)], r: 32 }; // over the frigate, and with it
+    if (m.risk === 5) return { at: [beamAt((m.boss.t - 1 + a) / 120).x * 0.55, 0, lerp(CORE, ARENA, 0.55)], r: 9 }; // on the wall of light, and with it
+    if (m.risk === 4) return { at: [0, 0, Math.ceil((d + 60) / 320) * 320], r: 15 }; // the fire is behind you: signs along the way out
+    if (m.mode === 2) return { at: [0, 0, CORE], r: 18 };
+    if (m.zone === 1) return { at: [0, 0, THROAT], r: 26 };
+    const D = [FLAK.at, (FLAK.at + FLAK.to) / 2].find((q) => q > d + 90); return D ? { at: [0, 0, D], r: 34 } : null; // where the field begins, and in the middle of it
   }
   /**
    * Something is about to kill you, and what saves you: a warning triangle projected onto the danger, as on the
@@ -289,12 +293,11 @@ export function createHud(parent: HTMLElement): Hud {
       else cluster(m, 26 * u, 26 * u, u, t, pop);
       if (m.mode === 1) return;
 
-      let quiet = 0;
-      // ── the warning, on the danger; first, so that everything else lies over it ──
+      // ── the hazard's sign, where the hazard is; first, so that everything else lies over it ──
       if (m.risk >= 2) {
-        const ok = m.safeT > 0, show = clamp(m.riskT / 12) * (ok ? lerp(1, m.risk === 4 ? 0 : 1, clamp((m.safeT - 100) / 60)) : 1), at = danger(m, a), b = m.risk === 5 ? beamAt((m.boss.t - 1 + a) / 120) : null, past = b && b.on ? clamp((Math.sign(Math.floor((m.boss.t / 120) / (B.sweep + B.rest)) % 2 ? -1 : 1) * (sx - b.x) + 12) / 10) : 1, /* a wall that has gone by is no danger */ q = at && on(cam, at[0], at[1], (v.level?.d ?? m.d) - at[2]), s = 235 * u * (at ? 1 + 0.2 * clamp(1 - (at[2] - m.d) / 500) : 0.6), edge = s * 1.05;
-        const f = on(cam, sx + lerp(m.aim.px, m.aim.x, a) * 260, sy + lerp(m.aim.py, m.aim.y, a) * 260, -260); if (q && f && Math.hypot(q[0] - f[0], q[1] - f[1]) < s * 0.95) quiet = ok ? 0 : clamp(m.riskT / 12) * past * (1 - up);
-        warning(m, q ? clamp(q[0], edge, W - edge) : W / 2, q ? clamp(q[1], edge, H - edge) : H - s * 0.85, s, t, show * past * (1 - 0.75 * up), T ? null : this.stick ? "stick" : "key"); // what is behind you: at the lower edge
+        const ok = m.safeT > 0, D = v.level?.d ?? m.d, show = clamp(m.riskT / 12) * (ok && m.risk === 4 ? 1 - clamp((m.safeT - 60) / 60) : 1), w0 = sign(m, a, D), q = w0 && hang(cam, w0.at, w0.r, D);
+        const b = m.risk === 5 ? beamAt((m.boss.t - 1 + a) / 120) : null, past = b && b.on ? clamp((Math.sign(Math.floor((m.boss.t / 120) / (B.sweep + B.rest)) % 2 ? -1 : 1) * (sx - b.x) + 12) / 10) : 1; // a wall that has gone by is no danger
+        if (q) warning(m, q.x, q.y, q.s, t, q.al * show * past * (1 - 0.75 * up), T ? null : this.stick ? "stick" : "key");
       }
 
       // ── on the enemies ──
@@ -329,7 +332,7 @@ export function createHud(parent: HTMLElement): Hud {
       else {
         if (m.pw.some((q, i) => Math.abs(q - was[i]) > 1e-4)) stay = 0.6; else stay -= dt; was = [...m.pw];
         up = clamp(up + (this.choice || stay > 0 || m.hold > 0 ? dt / 0.07 : -dt / 0.18)); ss *= 0.9 + 0.1 * up;
-        if (round) reticle(m, free ? free[0] : cx, free ? free[1] : cy, u, t, 1 - 0.8 * up, quiet);
+        if (round) reticle(m, free ? free[0] : cx, free ? free[1] : cy, u, t, 1 - 0.8 * up);
         if (up > 0) chooser(m, cx, cy, ss, t, this.choice && settle(m, this.choice), up);
       }
       Object.assign(tri, { x: cx, y: cy, s: ss });

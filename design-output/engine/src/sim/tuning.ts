@@ -17,7 +17,7 @@ export const T = {
   edgeSoftness: 0.12,
 
   // bank, pitch, barrel roll
-  bankMaxRoll: 0.85,
+  bankMaxRoll: 0.4,
   bankResponse: 7.0,
   pitchFromInput: 0.32,
   rollDuration: 0.42,

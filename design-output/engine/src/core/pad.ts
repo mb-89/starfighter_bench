@@ -4,12 +4,15 @@
 // poll() runs once per rendered frame. input.ts turns the result into the same packed input as keys.
 import * as params from "./params.ts";
 import { binds, type PadAction, type Stick } from "./binds.ts";
+import { Flick, type Taken } from "./flick.ts";
 
 params.group("pad", "Controls: stick, double press", [
   { id: "pad.dead", label: "Dead zone in the middle", min: 0, max: 0.35, step: 0.01, def: 0.12 },
   { id: "pad.full", label: "Counts as fully pushed from", min: 0.6, max: 1, step: 0.01, def: 0.88, note: "some sticks never report 1" },
   { id: "pad.curve", label: "Finer near the middle", min: 1, max: 2.5, step: 0.05, def: 1.2 },
   { id: "pad.double", label: "Pressed twice within", min: 0.15, max: 0.6, step: 0.01, def: 0.3, unit: "s", note: "bank twice: barrel roll" },
+  { id: "pad.flick", label: "Power stick: a flick reaches the rim within", min: 50, max: 250, step: 5, def: 130, unit: "ms" },
+  { id: "pad.back", label: "Power stick: let go, back in the middle within", min: 40, max: 300, step: 5, def: 130, unit: "ms", note: "slower: moved back by hand, nothing is taken" },
 ]);
 
 // ── what is printed on it ──
@@ -76,7 +79,7 @@ export function poll() {
   if (!busy(g)) g = list.find((q) => q !== g && busy(q)) ?? g;
   if ((g?.index ?? -1) !== cur) { cur = g?.index ?? -1; pressed.clear(); muted.clear(); }
   fresh.clear();
-  if (!g) { pressed.clear(); name = ""; x = y = 0; sticks = [[0, 0], [0, 0]]; trail = []; values = []; if (lost) using = false; return; }
+  if (!g) { pressed.clear(); name = ""; x = y = 0; sticks = [[0, 0], [0, 0]]; flick.cancel(0); taken = null; values = []; if (lost) using = false; return; }
   name = g.id.replace(/\s*\(.*$/, "").replace(/^[0-9a-f]{1,4}-[0-9a-f]{1,4}-/i, "").trim() || "Controller";
   make = /057e|nintendo|pro controller|joy-?con/i.test(g.id) ? "nintendo" : /054c|dualsh|dualse|playstation/i.test(g.id) ? "sony" : "xbox";
   values = g.buttons;
@@ -87,32 +90,31 @@ export function poll() {
   const c = (i: number) => (pressed.has(i) ? 1 : 0);
   [x, y] = binds.stick === "cross" ? [c(15) - c(14), c(13) - c(12)] : sticks[binds.stick === "right" ? 1 : 0];
   const k = binds.stick === "right" ? 0 : 2, now = performance.now();
-  trail.push({ t: now, ...point(g.axes[k] ?? 0, g.axes[k + 1] ?? 0) });
-  while (trail[0].t < now - 80 && trail.length > 1) trail.shift();
-  if (fresh.size || trail[trail.length - 1].s || Math.hypot(x, y) > 0.3) using = true;
+  if (pressed.has(binds.pad.choose)) flick.cancel(now); // the click means the middle; what the stick does under it means nothing
+  const full = params.get("pad.full"); taken = shares(flick.step(now, (g.axes[k] ?? 0) / full, (g.axes[k + 1] ?? 0) / full, { out: params.get("pad.flick"), back: params.get("pad.back") }));
+  if (fresh.size || flick.shown || Math.hypot(x, y) > 0.3) using = true;
 }
 
 // ── the free stick on the power triangle ──
 type Shares = [number, number, number]; // drives, shields, weapons
-interface Point { r: number; s: Shares | null }
 /**
  * Where the stick stands on the triangle: its middle is even, fully pushed is the edge in that direction, in the
  * triangle's own directions (up drives, lower left shields, lower right weapons). Round each corner some
  * degrees all mean that corner; between two corners the power goes from one to the other.
  */
-function point(x: number, y: number): Point {
-  const dead = params.get("pad.dead"), r = Math.min(1, (Math.hypot(x, y) - dead) / (params.get("pad.full") - dead));
-  if (r < 0.15) return { r: 0, s: null }; // pressing a stick at rest moves it a little: that is not a choice
+function shares(q: Taken): Shares | null {
+  if (!q) return null;
+  const { x, y } = q, dead = params.get("pad.dead"), r = Math.max(0, Math.min(1, (Math.hypot(x, y) - dead) / (1 - dead)));
   const turn = ((Math.atan2(x, -y) * 180) / Math.PI + 360) % 360, from = Math.floor(turn / 120) % 3; // clockwise from up
   const next = Math.min(1, Math.max(0, (turn - from * 120 - 20) / 80)), ring = [0, 2, 1], s: Shares = [0, 0, 0];
   s[ring[from]] = 1 - next; s[ring[(from + 1) % 3]] = next;
-  return { r, s: s.map((v) => 1 / 3 + r * (v - 1 / 3)) as Shares };
+  return s.map((v) => 1 / 3 + r * (v - 1 / 3)) as Shares;
 }
-let trail: (Point & { t: number })[] = [];
+const flick = new Flick(); let taken: Shares | null = null;
 /** The point it shows now; null at rest. */
-export const showing = (): Shares | null => trail[trail.length - 1]?.s ?? null;
-/** The point a click means: the furthest of the last moments, as the click itself lets the stick slip. */
-export const chosen = (): Shares | null => trail.reduce<Point>((a, b) => (b.r > a.r ? b : a), { r: 0, s: null }).s;
+export const showing = (): Shares | null => shares(flick.shown);
+/** The point taken in this frame: flicked to, or let go at (flick.ts). */
+export const chosen = (): Shares | null => taken;
 
 // ── moving through a menu: the cross or the stick, again and again while held ──
 let dir = "", next = 0;

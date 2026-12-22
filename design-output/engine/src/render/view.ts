@@ -8,11 +8,14 @@ import { lerp, lerpAngle, clamp, wobble } from "../core/math.ts";
 import type { World, SceneId } from "../sim/world.ts";
 import type { Mission } from "../sim/mission/types.ts";
 import { T } from "../sim/tuning.ts";
+import { spin, toShip, turned } from "../sim/mission/attitude.ts";
 import { chaseRest, keepIn } from "../sim/camera.ts";
 import { insideAt } from "../sim/mission/level1.ts";
 import * as P from "../core/params.ts";
 import { titleView, warpOutView, warpInView, physics, planetFrom } from "../systems/warp/timeline.ts";
 
+/** The ship's acceleration in its own frame (right, up, back): of its middle (units/s²), and turning (radians/s²). */
+export interface Push { move: V3; turn: V3 }
 export interface View {
   scene: SceneId;
   frame: number; // sceneTick shown on screen
@@ -33,7 +36,7 @@ export interface View {
   burn: number; // afterburner 0…1 (boost; leaving for the warp)
   throttle: number; // how hard the drives push, 0…1
   /** The mission and how far between its last two ticks we are; null when there is none to see. */
-  level: { m: Mission; a: number; d: number } | null;
+  level: { m: Mission; a: number; d: number; push: Push | null } | null;
   inside: number; // a roof overhead: no sun
   fade: number; hurt: number; ab: number; // black, red at the edges, colour split
   wake: [number, number, number]; // where the exhaust goes in the world: back (+z), slanted by sideways speed
@@ -68,7 +71,7 @@ export function viewOf(w: World, alpha: number, warpVariant: string): View {
     default: v = trainingView(base(), w, alpha);
   }
   // you drop into a fight that is already there: it shows once real space is all round you
-  if (w.m && w.scene === "warpout" && v.cap.theta >= Math.PI) v.level = { m: w.m, a: alpha, d: lerp(w.m.pd, w.m.d, alpha) };
+  if (w.m && w.scene === "warpout" && v.cap.theta >= Math.PI) v.level = { m: w.m, a: alpha, d: lerp(w.m.pd, w.m.d, alpha), push: null };
   v.scene = w.scene;
   v.frame = w.sceneTick;
   v.t = w.sceneTick === 0 ? 0 : t;
@@ -79,12 +82,13 @@ function levelView(v: View, w: World, a: number): View {
   const m = w.m!, s = w.ship;
   trainingView(v, w, a);
   const d = lerp(m.pd, m.d, a), T = (m.t - 1 + a) / 120;
-  v.level = { m, a, d };
+  v.level = { m, a, d, push: null };
   v.inside = insideAt(d);
   v.phase = m.mode === 1 ? "lost" : m.mode === 2 ? `reactor ${m.boss.phase}` : m.mode === 3 ? "escape" : m.mode === 4 ? "out" : `level ${Math.round(m.d)}`;
-  // the ship points where it aims
-  v.ship.yaw = -lerp(m.aim.px, m.aim.x, a) * 0.75;
-  v.ship.pitch = lerp(m.aim.py, m.aim.y, a) * 0.7 + v.ship.pitch * 0.45;
+  const N = m.nose, lie = { yaw: lerp(N.pyaw, N.yaw, a), pitch: lerp(N.ppitch, N.pitch, a), roll: v.ship.roll };
+  v.ship.yaw = lie.yaw; v.ship.pitch = -lie.pitch; // (the ship systems turn it the other way round)
+  const A = m.acc.map((q, i) => lerp(m.pacc[i], q, a)); // the acceleration it has, in its own frame
+  if (m.mode !== 1 && m.mode !== 4) v.level.push = { move: toShip([A[0], A[1], 0], lie), turn: spin(A[2], A[3], A[4], lie) };
   const boost = clamp((w.speed - 66) / 60);
   v.burn = m.mode === 1 ? 0 : boost;
   v.throttle = 0.75 + 0.25 * boost;
@@ -93,7 +97,7 @@ function levelView(v: View, w: World, a: number): View {
   const k = m.shake * 0.62;
   v.cam.pos = [v.cam.pos[0] + wobble(T * 1.3, 1) * k * 0.6, v.cam.pos[1] + wobble(T * 1.3, 2) * k * 0.6, v.cam.pos[2]];
   v.cam.target = [v.cam.target[0] + wobble(T * 1.3, 4) * k * 2.2 + lerp(m.aim.px, m.aim.x, a) * 5, v.cam.target[1] + wobble(T * 1.3, 5) * k * 2.2 + lerp(m.aim.py, m.aim.y, a) * 4, v.cam.target[2]];
-  v.cam.roll = -(s.roll - (s.rolling ? s.rollDir * s.rollT * Math.PI * 2 : 0)) * 0.05 + wobble(T, 3) * k * 0.05;
+  v.cam.roll = -(s.roll - (s.rolling ? s.rollDir * turned(s.rollT) * Math.PI * 2 : 0)) * 0.05 + wobble(T, 3) * k * 0.05;
   v.cam.fov += clamp((w.speed - 115) / 70) * 14;
   if (m.mode === 4) {
     // out: the camera drops back in front of you, to watch it go

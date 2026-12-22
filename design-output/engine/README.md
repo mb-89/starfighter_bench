@@ -12,6 +12,7 @@ npm run dev                 # local, http://localhost:5173 (add ?dev for the wor
 npm run build               # dist/, stable file names
 npm run test:sim            # the recorder rebuilds exactly what was played
 npm run test:level -- 1,2   # a pilot with human limits flies the level with these seeds
+npm run test:flick          # the power stick: flicks and letting go, at several frame rates
 npm run test:rules          # what the level promises: full shield stops flak, shots can be dodged, frigates can be beaten
 npm run test:sound          # measures every sound: peak, loudness, share under 120 Hz
 node tools/play.mjs         # the built page in a headless browser, played by the pilot
@@ -36,7 +37,7 @@ press any button on it.
 | bank: hold, the ship turns on its side and is faster to the sides; press twice: barrel roll | ZL / ZR | Q / E |
 | shield: tap turns its colour, hold loads the railgun | Y | J (X) |
 | missiles: hold and sweep to lock, press again to fire | X | K (C) |
-| power: the triangle opens large in the middle while you push the stick; click to take the point, let go to leave it; a click alone toggles even and the last split | right stick (the one that does not steer) and its click | – |
+| power: the triangle opens large in the middle while you push the stick; let go to take the point (bring it back slowly to leave things as they are); flick to a corner for that corner at once; a click: even | right stick (the one that does not steer) and its click | – |
 | power by keys: tap toggles even and the last split, hold and steer moves it, with boost / shield / fire it jumps to a corner | – | L (Z) |
 | pause: every control, the ship, where the triangle sits | + | Esc |
 

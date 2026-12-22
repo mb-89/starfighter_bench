@@ -15,6 +15,7 @@ import * as THREE from "three";
 import { wearU } from "../../forge/material.ts";
 import { hullMaterial, type HullU } from "../fleet/hull.ts";
 import { createFlames, type Exhaust } from "./flames.ts";
+import { createThrusters, type Push } from "./thrusters.ts";
 
 export type Pose = Record<string, number>;
 
@@ -61,11 +62,14 @@ export interface Placing {
   wake?: [number, number, number];
   /** Single poses on top (aim, heat, …). */
   extra?: Pose;
+  /** The acceleration the thrusters give it (none: they are off). */
+  push?: Push;
   /** A hit (flash 0…1), and how worn down the hull is (soot and embers, 0…1). */
   flash?: number; hurt?: number;
 }
 
 export interface ShipModel {
+  aimMax: number; // how far its guns turn (radians)
   root: THREE.Group;
   name: string;
   at: number;
@@ -171,6 +175,12 @@ export async function loadShip(url: string): Promise<MeshFile> {
   return j;
 }
 
+/** How far its guns turn to each side (radians): one joint about the upright axis, or two crossed ones that share it. */
+function aimMax(file: MeshFile) {
+  const gun = file.parts.filter((p) => /^gun\.TR/.test(p.id)).flatMap((p) => p.motions.filter((m) => m.pose === "aimX" && m.rotate)).map((m) => Math.abs((m.rotate!.to ?? 0) - (m.rotate!.from ?? 0)) / 2);
+  return Math.hypot(...gun) || 0.17;
+}
+
 export function buildShip(file: MeshFile): ShipModel {
   const root = new THREE.Group();
   const mats: { u: HullU; m: THREE.Material; glow: PartFile["glow"] }[] = [];
@@ -199,11 +209,14 @@ export function buildShip(file: MeshFile): ShipModel {
   root.add(flames.root);
   flames.follow((id) => groups.get(id)); // wing-tip trails ride on their flaps
 
+  const thrusters = createThrusters(file.parts.map((p, i) => [p.id === "hull", geos[i]]), zMin, zMax);
+  root.add(thrusters.root);
+
   const defs: Pose = Object.fromEntries(file.poses.map((p) => [p.id, p.def]));
   const mode = (id: string) => file.modes.find((m) => m.id === id);
   const M = new THREE.Matrix4();
   return {
-    root, name: file.name, at: file.at, triangles, length: zMax - zMin,
+    root, name: file.name, at: file.at, aimMax: aimMax(file), triangles, length: zMax - zMin,
     place(s) {
       const q: Pose = { ...defs };
       playSteps(q, mode("battle"), 1);
@@ -211,6 +224,7 @@ export function buildShip(file: MeshFile): ShipModel {
       playSteps(q, mode("warp"), s.warp, 0.3);
       Object.assign(q, s.extra ?? {});
       flames.update({ t: s.t, throttle: s.throttle, burn: s.burn, energy: s.energy, wake: s.wake, open: (id) => q[id] ?? 0 });
+      thrusters.update(s.push, s.t);
       for (const p of file.parts) groups.get(p.id)!.matrix.copy(motionMatrix(p.motions, q, M));
       const scale = wearU.uWear.value * 2;
       for (const { u, glow } of mats) {
@@ -223,7 +237,7 @@ export function buildShip(file: MeshFile): ShipModel {
     dispose() {
       for (const g of geos) g.dispose();
       for (const q of mats) q.m.dispose();
-      flames.dispose();
+      flames.dispose(); thrusters.dispose();
     },
   };
 }

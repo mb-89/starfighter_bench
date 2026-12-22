@@ -7,6 +7,7 @@ import { F, S, K, type Fx, type Mission } from "../../sim/mission/types.ts";
 import { lerp, clamp, rng } from "../../core/math.ts";
 import { ARENA, CORE, EXIT, DREAD } from "../../sim/mission/level1.ts";
 import { beamAt } from "../../sim/mission/boss.ts";
+import { barrel } from "../../sim/mission/attitude.ts";
 import { flak, screen } from "./flak.ts";
 import { Lines, Sprites, SP, type RGB } from "./batch.ts";
 
@@ -117,8 +118,9 @@ export function createFx(): FxSystem {
         const k = 1 - a, x = b.x - b.vx * k / 120, y = b.y - b.vy * k / 120, z = Z(b.d - b.vd * k / 120), n = b.hv ? 7.5 : 5.2, q = n / 660;
         lines.add(x - b.vx * q, y - b.vy * q, z + (b.vd - v.speed) * q, x, y, z, b.hv ? 0.13 : 0.085, b.hv ? 0.24 : 0.15, HUE.weapon, 0.5, b.hv ? 3.6 : 2.6, b.hv ? 0.8 : 0.45);
       }
-      // the muzzles
-      if (m.gun > 0 && m.shots > 0) { const big = m.pw[2] >= 0.7, age = (big ? 12 : 13) - m.gun + a; if (age < 4) for (let i = 0; i < (big ? 4 : 1); i++) { const g = big ? i : (m.gi - 1) % 4; sprites.add(SP.flash, sx + (g % 2 ? 1 : -1) * (g < 2 ? 1.7 : 0.9), sy + (g < 2 ? -0.1 : 0.35), -2.4, big ? 1.5 : 1, age / 4, g * 0.3 + m.gi, 0, [1.8, 0.7, 0.4]); } }
+      // the muzzles: where the barrels end, as the ship lies now
+      const lie = { yaw: v.ship.yaw, pitch: -v.ship.pitch, roll: v.ship.roll };
+      if (m.gun > 0 && m.shots > 0) { const big = m.pw[2] >= 0.7, age = (big ? 12 : 13) - m.gun + a; if (age < 4) for (let i = 0; i < (big ? 4 : 1); i++) { const g = big ? i : (m.gi - 1) % 4; const q = barrel(g, lie); sprites.add(SP.flash, sx + q[0], sy + q[1], q[2] - 0.1, big ? 0.8 : 0.55, age / 4, g * 0.3 + m.gi, 0, [1.8, 0.7, 0.4]); } }
 
       // ── theirs: orbs; round and blue or cornered and violet when charged ──
       for (const b of m.b) {

@@ -110,7 +110,7 @@ export function sampleInput(): Packed {
   const powerKey = down("power");
   pressed.clear();
   if (!mission || powerKey) want = null; // the keyboard's power button has the word
-  else if (pad.name && hit("choose")) { want = chosen(); wantTill = now + 250; wantFrames = 16; if (!want) btn |= BTN.toggle; }
+  else if (pad.name && (hit("choose") || chosen())) { want = hit("choose") ? [1, 1, 1] : chosen(); wantTill = now + 250; wantFrames = 16; } // the click: back to the middle
   if (want && (now < wantTill || wantFrames > 0)) { wantFrames--; btn |= splitBits(want); } else want = null;
   const f = fingers?.();
   if (f) { if (f.x || f.y) { x = f.x; y = f.y; } b = Math.max(b, f.boost); if (f.btn & BTN.split) btn &= BTN.split - 1; /* one split at a time */ btn |= f.btn; }

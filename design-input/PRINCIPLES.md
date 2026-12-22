@@ -237,3 +237,11 @@ owner. Collected 2026-12-20.
 - **Branches:** the result of a run stays on its own `entry-*` branch. Everything that can stay goes on
   `main`, design work too, so no decision is lost on a branch.
 - **Series 1 and 2 take only the seed; series 3 and later take the design input** (`briefs/README.md`).
+- **Guns point where they shoot.** A shot leaves along the barrel, never beside it. The barrels go to the target first,
+  the nose follows until they are straight again (owner, 2026-12-22).
+- **Movement is computed, never acted.** Thrusters, nose and guns come from the kinematics: a thruster fires if its push
+  helps the motion at its own place on the hull. "It shouldn't be estimated, because then it just looks weird."
+- **The ship does not bank by itself.** It moves on its thrusters. Lying on its side is something you do.
+- **Moving parts have two places.** Wings are closed or open (open only with the drives in overload), never between.
+- **Markers belong to the world.** A marker is a sprite at a place in the world, or on what it marks, and always faces
+  you. It grows as you come closer, and once you are past it, it is gone. Nothing is pushed to the edge of the screen.

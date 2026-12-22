@@ -441,6 +441,23 @@ $4.1 more up to 16:26 UTC, plus the closing turns, about $5 in all; not in the t
   - a smaller ship file (about 1.6 MB).
 
 
+## Second play test (2026-12-22): how the ship moves, power stick, world markers
+
+- **Attitude** (`src/sim/mission/attitude.ts`, used by simulation, picture, muzzle flashes and tests): the barrels go to
+  the target at once within their joints (0.17 rad), the nose is a critically damped mass that follows them (`nose.slow`,
+  `nose.fast`), shots leave along the barrels (`boresight`). No lean by itself (`bank.lean` 0). `WORLD_V` 9.
+- **Thrusters** (`src/systems/ship/thrusters.ts`): 8 nozzles, found on the hull's diagonal surfaces at the rear and in the
+  middle, for any ship. `fire = push · (a + c v + α × r)` from `m.acc` (c is `thr.drag`). Not in the ship file yet.
+- **Wings and guns** (`m.wings`, `m.arms`): two places each. Guns that are not out do not fire.
+- **Power stick** (`src/core/flick.ts`): let go = take the point, flick to a corner = at once, slow return = nothing, click
+  = even. Timing `pad.flick`, `pad.back`, tuned with simulated springs, not with the owner's stick.
+- **Hazard signs** (`hang`, `sign` in `systems/hud/index.ts`): placed in the world. `hang` is meant for enemy markers too.
+- **The freeze at the reactor's door** came from switching the sun's shadow off, which rebuilt every shader in flight. It
+  stays on and only stops updating (`level/index.ts`), and `warm()` draws everything once on the title.
+- Checks: `npm run test:rules` (guns, lean, wings, thrusters), `npm run test:flick`.
+- **Next, from the owner:** free flight in the reactor and a battle designed for it; the escape more like F-Zero; danger
+  zones with a red border; feel and sound after the UI; a way to look into the owner's gameplay.
+
 ## Planet system (2026-12-20): proposal and workbench
 
 - **What:** `design-output/planets/` is a standalone WebGL workbench. Planets, moons, rings, belts and stars

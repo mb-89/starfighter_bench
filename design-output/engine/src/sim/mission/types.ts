@@ -47,15 +47,22 @@ export interface Mission {
   mt: number; // ticks in this mode
   pb: number; // last tick's buttons
   // aim: tangents from the ship's nose, right and up; `on` = id of the target the guns lead (−1 none)
-  aim: { x: number; y: number; px: number; py: number; on: number };
+  // gx, gy: where the guns are to point, the same way: at the target they lead, else at the aim point
+  aim: { x: number; y: number; px: number; py: number; on: number; gx: number; gy: number; pgx: number; pgy: number };
   // power
   pw: Split; last: Split; hold: number; chord: number; free: number; // free: the point is being moved by steering
   /** the ship's shape follows the split, with some lag: drives, shields, weapons, rail (0…1) */
   shape: [number, number, number, number];
+  /** the wings and the guns know two places only, and swing from one to the other: wings 0 closed, 1 open (drives in
+   *  overload); guns 0 stowed (all in the drives or the shields: they do not fire then), 1 out */
+  wings: number; arms: number;
   boost: number; shield: number; heat: number; // relative, 0…1 of their share
   dry: number; // boost ran out: needs a little charge before it lights again
   jam: number; // overheated: locked until cool
   quiet: number; // ticks since the shield was last hit
+  // how the ship lies (yaw to the left, pitch up; the roll is ship.roll), how fast it turns, and the acceleration it
+  // is given: right, up, and of yaw, pitch and roll. The thrusters show that
+  nose: { yaw: number; pitch: number; pyaw: number; ppitch: number; wy: number; wp: number; wr: number }; acc: number[]; pacc: number[];
   hull: number; inv: number;
   shake: number;
   gun: number; gi: number; shots: number; // ticks to the next round, which gun, rounds fired

@@ -75,12 +75,12 @@ void main() {
 }`;
 const TRAIL_FRAG = /* glsl */ `
 uniform vec3 uOuter, uCore;
-uniform float uPower, uT;
+uniform float uPower, uT, uFade;
 varying vec2 vUv;
 void main() {
   float x = abs(vUv.x - 0.5) * 2.0, t = vUv.y;
   float across = pow(1.0 - x * x, 2.0);
-  float along = smoothstep(0.0, 0.06, t) * pow(1.0 - t, 1.4);
+  float along = smoothstep(0.0, 0.06, t) * pow(1.0 - t, uFade);
   float flow = 0.82 + 0.18 * sin(t * 70.0 - uT * 38.0) * sin(t * 23.0 - uT * 17.0); // gas streaming away
   vec3 c = mix(uOuter, uCore, pow(1.0 - x, 3.0) * (1.0 - t) * 0.8);
   gl_FragColor = vec4(c * uPower * across * along * flow, 1.0);
@@ -163,7 +163,7 @@ export function createFlames(list: Exhaust[]): Flames {
       vertexShader: TRAIL_VERT, fragmentShader: TRAIL_FRAG,
       uniforms: {
         uW0: { value: 1 }, uW1: { value: 1 }, uPower: { value: 0 }, uT: { value: 0 }, uOuter: { value: new THREE.Vector3(...col.outer) }, uCore: { value: new THREE.Vector3(...col.core) },
-        uA: { value: new THREE.Vector3() }, uB: { value: new THREE.Vector3() }, uLen: { value: 1 },
+        uA: { value: new THREE.Vector3() }, uB: { value: new THREE.Vector3() }, uLen: { value: 1 }, uFade: { value: 1.4 },
       },
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     });
@@ -175,10 +175,13 @@ export function createFlames(list: Exhaust[]): Flames {
     const dir = new THREE.Vector3();
     trail.onBeforeRender = (_r, _s, camera) => {
       cam.setFromMatrixPosition(camera.matrixWorld); trail.worldToLocal(cam);
-      const u = tm.uniforms, L = Math.max(u.uLen.value as number, cam.length() * 3.2); // it always leaves the screen: well past the camera
       dir.copy(wake);
       if (wakeWorld) dir.transformDirection(inv.copy(trail.matrixWorld).invert());
       dir.normalize();
+      // it always leaves the screen: well past the camera. Seen from in front it runs away from you instead, and all of
+      // it is in the picture: then it is shorter and thins out to nothing long before its end
+      const u = tm.uniforms, D = cam.length(), away = 1 - clamp01((dir.dot(cam) / (D || 1) + 0.1) / 0.5), own = u.uLen.value as number, L = Math.max(own, D * 3.2) * (1 - away) + Math.min(own, 80) * away;
+      u.uFade.value = 1.4 + 2.6 * away;
       (u.uA.value as THREE.Vector3).set(0, 0, L * 0.3); // leaves along the nozzle
       (u.uB.value as THREE.Vector3).set(0, 0, L * 0.3).addScaledVector(dir, L * 0.7); // ends in the wake
     };

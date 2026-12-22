@@ -1,5 +1,6 @@
 // player.ts — your ship in a mission: steering and the aim point, boost, guns and heat,
 // the railgun and polarity, missiles, salvage drones, and taking hits.
+import { barrel, boresight, heavy, JOINT, turned } from "./attitude.ts";
 import type { World } from "../world.ts";
 import { BTN, has, mx, my, type Packed } from "../../core/input.ts";
 import { type Mission, type Enemy, type Bolt, K, F, USED } from "./types.ts";
@@ -9,7 +10,13 @@ import * as params from "../../core/params.ts";
 import { ROOM, SPEEDS, SOLIDS, type Solid } from "./level1.ts";
 
 const TAU = Math.PI * 2;
+params.group("nose", "Nose (turns after the guns)", [
+  { id: "nose.slow", label: "How quick, for small movements", min: 2, max: 20, step: 0.5, def: 6, unit: "1/s" },
+  { id: "nose.fast", label: "How quick when the guns run out of joint", min: 6, max: 40, step: 1, def: 18, unit: "1/s" },
+]);
+params.group("thr", "Thrusters", [{ id: "thr.drag", label: "Drag they work against (0: they only start and stop it)", min: 0, max: 5, step: 0.1, def: 1.5, unit: "1/s" }]);
 params.group("bank", "Bank (ship on its side)", [
+  { id: "bank.lean", label: "Leans into a turn by itself", min: 0, max: 1, step: 0.02, def: 0, unit: "rad" },
   { id: "bank.side", label: "Faster to the sides", min: 1, max: 2, step: 0.05, def: 1.35, unit: "×" },
   { id: "bank.turn", label: "How quickly it turns over", min: 4, max: 24, step: 1, def: 12 },
 ]);
@@ -108,6 +115,7 @@ export function flyShip(w: World, p: Packed) {
   a.x += (ix * G.aimX - a.x) * ka(ix); a.y += (iy * G.aimY - a.y) * ka(iy);
   const acc = 235 * nim, top = 52 * nim;
   // on its side: the wings carry it left and right, so it is faster there
+  const v0x = s.vx, v0y = s.vy, n0 = { ...m.nose };
   const bank = alive ? +has(p, BTN.bankL) - +has(p, BTN.bankR) : 0, side = bank ? params.get("bank.side") : 1;
   s.vx += ix * acc * side * DT; s.vy += iy * acc * 0.86 * DT;
   const damp = Math.exp(-5.2 * DT);
@@ -117,9 +125,7 @@ export function flyShip(w: World, p: Packed) {
   s.x += s.vx * DT; s.y += s.vy * DT;
   const [hw, lo, hi] = along(ROOM, m.d);
   edge(s, "x", "vx", -hw, hw); edge(s, "y", "vy", lo, hi);
-  const rl = 1 - Math.exp(-8 * DT);
-  if (!s.rolling) s.roll += bank ? ((bank * TAU) / 4 - s.roll) * (1 - Math.exp(-params.get("bank.turn") * DT)) : (-(s.vx / 52) * 0.95 - s.roll) * rl;
-  s.pitch += ((s.vy / 52) * 0.34 - s.pitch) * rl;
+  if (!s.rolling) [s.roll, m.nose.wr] = heavy(s.roll, m.nose.wr, bank ? (bank * TAU) / 4 : -(s.vx / 52) * params.get("bank.lean"), params.get("bank.turn") * (bank ? 1.7 : 0.8), DT);
   if (s.rollCd > 0) s.rollCd -= DT;
   if (alive && !s.rolling && s.rollCd <= 0 && (has(p, BTN.rollL) || has(p, BTN.rollR))) {
     s.rolling = true; s.rollT = 0; s.rollDir = has(p, BTN.rollL) ? 1 : -1; s.vx -= s.rollDir * 46 * nim; emit(m, F.roll, s.x, s.y, m.d);
@@ -127,14 +133,27 @@ export function flyShip(w: World, p: Packed) {
   if (s.rolling) {
     // once round from however it lies now, so a roll out of a bank does not jump
     const more = Math.min(DT / 0.46, 1 - s.rollT);
-    s.rollT += more; s.roll += s.rollDir * more * TAU;
+    const by = s.rollDir * TAU * (turned(s.rollT + more) - turned(s.rollT));
+    s.rollT += more; s.roll += by; m.nose.wr = by / DT;
     if (s.rollT > 1 - 1e-9) { s.rolling = false; s.rollT = 0; s.rollCd = 0.25; s.roll = Math.atan2(Math.sin(s.roll), Math.cos(s.roll)); }
   }
 
   // ── guns ──
   const target = pick(w, tip === 2 ? 0.14 : 0.105);
   a.on = target?.id ?? -1;
-  const fire = alive && m.mode !== 4 && has(p, BTN.fire) && !pow.chord && tip !== 0 && tip !== 1;
+  {
+    const L = target ? lead(w, target) : a, k = 1 - Math.exp(-DT / 0.03), N = m.nose;
+    a.pgx = a.gx; a.pgy = a.gy; a.gx += (L.x - a.gx) * k; a.gy += (L.y - a.gy) * k;
+    // the nose after the guns: slowly, and the sooner the less joint they have left
+    const ty = -Math.atan(a.gx), tp = Math.atan2(a.gy, Math.hypot(1, a.gx)), far = Math.min(1, Math.max(Math.abs(ty - N.yaw), Math.abs(tp - N.pitch)) / JOINT), q = params.get("nose.slow") + (params.get("nose.fast") - params.get("nose.slow")) * far * far;
+    N.pyaw = N.yaw; N.ppitch = N.pitch;
+    [N.yaw, N.wy] = heavy(N.yaw, N.wy, ty, q, DT); [N.pitch, N.wp] = heavy(N.pitch, N.wp, tp, q, DT);
+    s.pitch = -N.pitch; // (as the ship systems take it: down)
+    // what push all this took: its acceleration, and what the drag eats while it moves; the valves take a moment
+    const drag = params.get("thr.drag"), now = [(s.vx - v0x) / DT + drag * s.vx, (s.vy - v0y) / DT + drag * s.vy, (N.wy - n0.wy) / DT, (N.wp - n0.wp) / DT, (N.wr - n0.wr) / DT], kv = 1 - Math.exp(-DT / 0.03);
+    m.pacc = m.acc; m.acc = m.acc.map((v, i) => v + (now[i] - v) * kv);
+  }
+  const fire = alive && m.mode !== 4 && has(p, BTN.fire) && !pow.chord && tip !== 0 && tip !== 1 && m.arms >= 1; // (only guns that are out can fire)
   if (m.gun > 0) m.gun--;
   if (fire && m.jam && !(m.pb & BTN.fire)) emit(m, F.empty, s.x, s.y, m.d);
   const shooting = fire && !m.jam;
@@ -142,16 +161,15 @@ export function flyShip(w: World, p: Packed) {
     m.used |= USED.fire;
     const hot = m.heat > 0.7, big = over(m, 2), n = big ? 4 : hot ? 2 : 1;
     m.gun = tip === 2 ? 9 : big ? 12 : 13;
-    let tx = a.x, ty = a.y;
-    if (target) { const L = lead(w, target); tx = L.x; ty = L.y; }
+    const lie = { yaw: m.nose.yaw, pitch: m.nose.pitch, roll: s.roll }, [tx, ty] = boresight(a.gx, a.gy, lie); // along the barrels
     const len = Math.hypot(tx, ty, 1);
     for (let i = 0; i < n; i++) {
       const g = n === 4 ? i : n === 2 ? (m.gi * 2 + i) % 4 : m.gi % 4;
       const jx = n > 1 ? rs(m) * 0.004 : 0, jy = n > 1 ? rs(m) * 0.004 : 0;
-      const ox = (g % 2 ? 1 : -1) * (g < 2 ? 1.7 : 0.9), oy = g < 2 ? -0.1 : 0.35;
+      const [ox, oy, oz] = barrel(g, lie);
       // the four barrels meet at the target
       const R = target ? Math.max(40, target.d - m.d) : 260;
-      m.p.push({ x: s.x + ox, y: s.y + oy, d: m.d + 2.5, vx: ((tx + jx - ox / R) * G.boltSpeed) / len, vy: ((ty + jy - oy / R) * G.boltSpeed) / len, vd: G.boltSpeed / len + w.speed, t: 0, dmg: big ? 1.5 : 1, g, hv: big ? 1 : 0 });
+      m.p.push({ x: s.x + ox, y: s.y + oy, d: m.d - oz, vx: ((tx + jx - ox / R) * G.boltSpeed) / len, vy: ((ty + jy - oy / R) * G.boltSpeed) / len, vd: G.boltSpeed / len + w.speed, t: 0, dmg: big ? 1.5 : 1, g, hv: big ? 1 : 0 });
     }
     m.gi++; m.shots++;
     if (tip !== 2) m.heat += (n === 1 ? 0.0095 : n === 2 ? 0.0135 : 0.0185) / Math.max(0.06, m.pw[2]);

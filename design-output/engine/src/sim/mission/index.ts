@@ -12,9 +12,9 @@ import { CENTRE, E, closeTip, over, tipped } from "./energy.ts";
 export function newMission(seed = 1): Mission {
   return {
     t: 0, d: -70, pd: -70, seed: (seed * 7919 + 17) >>> 0, ids: 0, next: 0, cp: 0, mode: 0, mt: 0, pb: 0,
-    aim: { x: 0, y: 0, px: 0, py: 0, on: -1 },
-    pw: [...CENTRE], last: [0.1, 0.1, 0.8], hold: 0, chord: 0, free: 0, shape: [0, 0, 0, 0],
-    boost: 1, shield: 1, heat: 0, dry: 0, jam: 0, quiet: 999, hull: 1, inv: 0, shake: 0,
+    aim: { x: 0, y: 0, px: 0, py: 0, on: -1, gx: 0, gy: 0, pgx: 0, pgy: 0 },
+    pw: [...CENTRE], last: [0.1, 0.1, 0.8], hold: 0, chord: 0, free: 0, shape: [0, 0, 0, 0], wings: 0, arms: 1,
+    nose: { yaw: 0, pitch: 0, pyaw: 0, ppitch: 0, wy: 0, wp: 0, wr: 0 }, acc: [0, 0, 0, 0, 0], pacc: [0, 0, 0, 0, 0], boost: 1, shield: 1, heat: 0, dry: 0, jam: 0, quiet: 999, hull: 1, inv: 0, shake: 0,
     gun: 0, gi: 0, shots: 0, rail: 0, pol: 0, polT: 999,
     mis: G.missiles, ping: 0, locks: [], lockT: 0, launchT: 0, dwell: 0, dwellId: -1,
     e: [], b: [], p: [], r: [], dr: [], fx: [], kills: 0, deaths: 0, kcp: 0, rk: [],
@@ -152,6 +152,8 @@ export function missionStep(w: World, p: Packed, live = true) {
   // the ship's shape: open drives, hunkered down, guns out; full only at a tip
   const goal = (i: number) => clamp((m.pw[i] - 0.4) / 0.4, 0, 1) * 0.75 + (m.pw[i] > 0.99 ? 0.25 : 0);
   for (let i = 0; i < 3; i++) m.shape[i] += (goal(i) - m.shape[i]) * (1 - Math.exp(-DT * 9));
+  const swing = (q: number, open: boolean, s: number) => clamp(q + (open ? DT : -DT) / s, 0, 1), tip = tipped(m);
+  m.wings = swing(m.wings, over(m, 0), 0.28); m.arms = swing(m.arms, tip !== 0 && tip !== 1, 0.35);
   m.shape[3] += ((m.dwell > 0 ? 1 : 0) - m.shape[3]) * (1 - Math.exp(-DT * (m.dwell > 0 ? 10 : 5)));
 
   while (m.mode === 0 && m.next < SCRIPT.length && SCRIPT[m.next].at <= m.d) {

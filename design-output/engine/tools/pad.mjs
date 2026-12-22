@@ -55,13 +55,16 @@ await down(ZL); await until((q) => near1(q.lie, Q), "ZL held: on its left side")
 await page.evaluate(() => { window.__engine.param("pad.double", 0.6); }); // frames are slow here
 await page.waitForTimeout(700); await flick(ZL); ok(!(await S()).roll, "pressed once: no roll"); await page.waitForTimeout(700); await flick(ZL); ok((await flick(ZL)).roll, "twice in quick succession: a barrel roll");
 await page.waitForTimeout(700); await until((q) => !q.roll, "it ends"); await page.keyboard.press("KeyE"); await page.keyboard.press("KeyE"); await until((q) => q.roll, "E twice on the keyboard as well");
-const near = (p, q) => p.every((v, i) => Math.abs(v - q[i]) < 0.012), T = 1 / 3, even = [T, T, T];
-s = await S(); await stick(0, -1, 2); await frames(4); let q = await S(); ok(q.tri.s > 50 && Math.abs(q.tri.x - 240) < 1 && near(q.pw, s.pw), "pushing the right stick opens the triangle in the middle and changes nothing yet");
-await stick(0, 0, 2); await frames(4); ok(near((await S()).pw, s.pw), "let go without a click: nothing has changed");
-for (const [x, y, to, n] of [[0, -1, [0.8, 0.1, 0.1], "up: drives"], [-0.87, 0.5, [0.1, 0.8, 0.1], "lower left: shields"], [0.7, 0.7, [0.1, 0.1, 0.8], "lower right, not exactly: weapons"], [0, -0.5, [0.667, 0.167, 0.167], "half way up: a point between even and drives"]]) {
-  await stick(x, y, 2); await tap(CLICK); await stick(0, 0, 2); await until((s) => near(s.pw, to), "click at " + n); }
-await frames(12); ok(near((await S()).pw, [0.667, 0.167, 0.167]), "it stays there");
-await tap(CLICK); await until((s) => near(s.pw, even), "a click alone: even"); await tap(CLICK); await until((s) => near(s.pw, [0.667, 0.167, 0.167]), "again: back to the last one");
+/** Moved by a thumb, not by the spring. */
+const glide = (x, y, w, from, to) => page.evaluate(([x, y, w, from, to]) => new Promise((r) => { const t0 = performance.now(), f = () => { const k = Math.min(1, (performance.now() - t0) / 700), q = from + (to - from) * k; __pad.axes[w] = x * q; __pad.axes[w + 1] = y * q; k < 1 ? requestAnimationFrame(f) : setTimeout(r, 350); }; f(); }), [x, y, w, from, to]);
+const slow = (x, y, w) => glide(x, y, w, 1, 0), out = (x, y, w) => glide(x, y, w, 0, 1);
+const near = (p, q) => p.every((v, i) => Math.abs(v - q[i]) < 0.02), T = 1 / 3, even = [T, T, T];
+s = await S(); await out(0, -0.8, 2); await frames(4); let q = await S(); ok(q.tri.s > 50 && Math.abs(q.tri.x - 240) < 1 && near(q.pw, s.pw), "pushing the right stick opens the triangle in the middle and changes nothing yet");
+await slow(0, -0.8, 2); await frames(6); ok(near((await S()).pw, s.pw), "brought back slowly: nothing has changed");
+for (const [x, y, to, n] of [[-0.87, 0.5, [0.1, 0.8, 0.1], "flick lower left: shields, at once"], [0.7, 0.7, [0.1, 0.1, 0.8], "flick lower right, not exactly: weapons"], [0, -1, [0.8, 0.1, 0.1], "flick up: drives"]]) {
+  await stick(x, y, 2); await until((s) => near(s.pw, to), n); await stick(0, 0, 2); await frames(14); ok(near((await S()).pw, to), "it stays there"); }
+await out(0, -0.5, 2); await stick(0, 0, 2); await until((s) => near(s.pw, [0.66, 0.17, 0.17]), "pushed half way up and let go: a point between even and drives");
+await frames(12); await tap(CLICK); await until((s) => near(s.pw, even), "a click: even"); await tap(CLICK); await frames(12); ok(near((await S()).pw, even), "and again: still even");
 await page.keyboard.down("KeyL"); await page.keyboard.down("KeyJ"); await until((s) => near(s.pw, [0.1, 0.8, 0.1]), "keys keep their shortcut: L + J"); await page.keyboard.up("KeyJ"); await page.keyboard.up("KeyL");
 const die = () => page.evaluate(() => { window.__engine.world.m.inv = 0; window.__engine.world.m.hull = 0; }), dead = () => page.evaluate(() => window.__engine.world.m?.deaths ?? -1);
 for (let n = 1; n <= 2; n++) { await die(); await until((q) => !q.menu, `ship ${n} is lost`); await page.waitForFunction((n) => { const m = window.__engine.world.m; return m && m.deaths === n && m.mode !== 1; }, n, { timeout: 20000 }); }

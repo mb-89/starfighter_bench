@@ -8,7 +8,7 @@ const STEER = ["up", "down", "left", "right"] as const;
 const ON_PAD = ["fire", "boost", "shield", "missile", "choose", "bankL", "bankR", "pause"] as const;
 const ON_KEYS = ["fire", "boost", "shield", "missile", "power", "bankL", "bankR", "pause"] as const;
 export type Steer = (typeof STEER)[number];
-/** choose: takes the point the free stick shows on the power triangle; keys have a button and steer instead. */
+/** choose: the click of the power stick, back to even; the stick itself is in flick.ts. Keys have a button and steer instead. */
 export type PadAction = (typeof ON_PAD)[number];
 export type KeyAction = (typeof ON_KEYS)[number];
 export type Key = string | null;

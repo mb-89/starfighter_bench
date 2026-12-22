@@ -47,7 +47,7 @@ export function createMenu(o: { resume(): void; quit(): void; restart(): void; t
         ${row("Bank: hold, faster to the sides; press twice to roll", "bankL", "bankR")}
         ${row("Shield: tap turns its colour, hold loads the railgun", "shield")}
         ${row("Missiles: hold and sweep to lock, press again to fire", "missile")}
-        ${pads.pad.name ? line("Power: push to a point, click to take it; click alone: even or last", `<kbd>${pads.triLabel()}</kbd>${btn("choose")}`, "", "") : ""}
+        ${pads.pad.name ? line("Power: push to a point and let go; flick to a corner; click: even", `<kbd>${pads.triLabel()}</kbd>${btn("choose")}`, "", "") : ""}
         ${line("Power: tap for even or last, hold and steer", "", key(0, "power"), key(1, "power"))}
         ${chord("Power to drives", "boost")}
         ${chord("Power to shields", "shield")}

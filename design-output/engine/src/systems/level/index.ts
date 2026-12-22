@@ -113,6 +113,16 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
   const wreckAxis = new THREE.Vector3(0.3, 1, 0.2).normalize();
   let enclosed = false, compiled = false;
 
+  /** Everything drawn once, unseen, while the title is up: shaders built, meshes on the graphics card. What is first
+   *  drawn in the middle of a fight stops the picture. */
+  function warm(cam: THREE.Camera) {
+    gl.compile(scene, cam);
+    const tiny = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }), was: [THREE.Object3D, boolean, boolean, number][] = [], old = gl.getRenderTarget();
+    scene.traverse((o) => { const i = o as THREE.InstancedMesh; was.push([o, o.visible, o.frustumCulled, i.isInstancedMesh ? i.count : -1]); if (!(o as THREE.Light).isLight) o.visible = true; o.frustumCulled = false; if (i.isInstancedMesh && !i.count) i.count = 1; });
+    gl.setRenderTarget(tiny); gl.render(scene, cam); gl.setRenderTarget(old); tiny.dispose();
+    for (const [o, v, f, n] of was) { o.visible = v; o.frustumCulled = f; if (n >= 0) (o as THREE.InstancedMesh).count = n; }
+  }
+
   function place(v: View, m: Mission, a: number, d: number) {
     const b = build!, sec = (m.t - 1 + a) / 120, z = (D: number) => d - D, dead = m.mode === 4 && m.mt > 372;
     const seen = d > DREAD - 9000;
@@ -227,7 +237,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
     update(v, cam, pix) {
       const L = v.level;
       root.visible = !!L && !!build;
-      if (build && !compiled) { compiled = true; root.visible = true; gl.compile(scene, cam); root.visible = !!L; }
+      if (build && !compiled) { compiled = true; root.visible = true; warm(cam); root.visible = !!L; }
       fx.update(v, pix);
       gl.getDrawingBufferSize(markU.uView.value); markU.uWide.value = Math.max(1.1, markU.uView.value.y / 700);
       if (!L) { enclosed = false; for (const l of lamps) l.intensity = 0; head.intensity = 0; const f = scene.fog as THREE.Fog; f.near = 1e5; f.far = 1e6; sun.castShadow = true; return; }
@@ -237,7 +247,9 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
       light(v, L.m, d);
       // shadows follow you, in steps of a texel so their edges do not crawl
       const t = 260 / 2048 * 4; sun.target.position.set(Math.round(v.ship.pos[0] * 0.5 / t) * t, 0, -70); sun.position.copy(sun.target.position).addScaledVector(sunDir, 420);
-      sun.castShadow = insideAt(d) < 0.98;
+      // Indoors there is no sun to cast any. Never by sun.castShadow: with another number of shadows every shader is
+      // built anew, and the game stood still in the middle of the breach. The old picture just stays unused.
+      sun.shadow.autoUpdate = insideAt(d) < 0.98;
     },
   };
 }

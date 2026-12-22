@@ -618,3 +618,28 @@ While it was being built (owner):
 - The red borders "are a bit too strong. Make it a bit weaker."
 - Hazards: "Make a not mitigated hazard red, and when it's mitigated, yellow. But not a check mark. That's not something we would put into a military cockpit."
 - "What the random B in the screenshots is for? It just floats around in the middle at the bottom. Let's not do that. Everything needs to be context sensitive. We already have the B in the middle, and it indicates that it shoots. That's enough." (floating key hints are gone)
+
+## Second play test of the day (owner, 2026-12-22)
+
+- **The stick confirms by itself:** "One thing that we did wrong was saying that you have to press the stick to apply a change … I position the stick somewhere, and then I let it flick back, and the flick back is me confirming what I want to do. If I want to reset, I can always just press it … You need to be able to differentiate between the flick back and the user moving the stick. If I flick it into one corner, that would instantly change that." Press = back to the middle.
+- What it is for, "a bit of a cheat code": shield half full, flick to shields, that is half of the big shield, "so I win some shield", then charge the railgun: "a very powerful shot … to destroy big enemies, if I get it to work. But the flicking needs to work."
+- "Crashing through the door made the game freeze."
+- "It's a bit weird how much the ship banks when I go up and down and left and right. It seems to me like the guns don't point where they shoot. They really need to point where they shoot. The ship can't bank too much, so it points in the direction where the guns then can't shoot at the target."
+- **Reactor, later:** "a bit weird because we basically flew around it with a stationary object. That's not how this works. We need to add free flight mode and then design the battle differently, so you're actually making use of the free flight mode. And when we switch into escape mode it should feel a bit more like F-Zero, but we can work on that later. In principle, it's all good. Let's get the UI finished first." Then feel and sound.
+- **Markers belong to the world:** the warnings "didn't feel like they are connected to the world. The idea is that the warning is a sprite that is located at a place in the universe, always oriented towards you, like in an old game. If you fly past it, it's gone. And they were too big." The same for anything marked: "attached to something in the world, a sprite that always faces you"; an enemy could get one that points down on it with an arrow and moves with it. Hazard markers red, yellow when mitigated.
+- At the end, when the view flips after flying out, "we saw again the end of our trails. That just looks weird. They should just fade out."
+- **Thrusters:** "for moving up and down and left and right, we actually have thrusters on the body, and they fire when we move, like small thruster rockets. So we don't need to point our nose up or down. We just activate the thrusters, we move up, and the nose stays oriented towards where we shoot at."
+- **Thrusters, exactly:** not one per push direction. "We have these diagonal surfaces (C design). One on each of those at the rear and one on each of those more or less in the middle of the ship, so 8 in total. They fire depending on how much that point would move. The nose would always be halfway oriented towards where we shoot at. Small, quick movements are first seen only in the barrels, at some point the nose reflects that, and then the barrels are straight again. The strafing is done by the thrusters. All of this you should be able to compute with kinematics. It shouldn't be estimated, because then it just looks weird."
+- **Wings:** "Why do we look like an X-wing? They are either fully closed or fully open, and only fully opened in the speed overload mode. They don't go like this X thing."
+- **Thrusters, physics:** "Really make this physics-based. You know the vector in which you're flying. If a thruster would help with it, you activate it. It's really just an equation."
+
+### Level 1, redesigned (owner, 2026-12-22, dictated while play-testing)
+
+- "It seems like you removed the asteroid field. We fly into the asteroid field. The asteroid field and the wreckage there kind of hide the carrier." Start in the field with some debris; "when the asteroid field clears at some point, we see: behind it there's actually this carrier."
+- Now, "if we leave the warp, it pops in, it looks weird, and we don't have a good perspective on it because it's straight towards us. It's just not that interesting."
+- The field is **to the side of the carrier, so we see the side profile.** The carrier is flying towards the planet and we see that.
+- "Flying through that narrow thing is really cheesy, just a generic Star Wars thing." No open channel: "a carrier like that wouldn't have an open channel." **You can redesign the carrier.**
+- **Route:** along its side → into one of its hangar doors, shooting the fighters that come out of it → through its insides, cargo bays and so on → the generator, destroy it → ride the wave out → out where the big thrusters are, or rather: "we fly through it and we don't leave to the rear": **in through a bay on one side, out on the other side**, and it blows up. "The way we fly through it has to make sense in terms of where the reactor is and where the bays are."
+- At the end we travel **towards the planet**; the next level starts there, flying towards the planet.
+- **Warp animation:** "rework the animation of the warp. We talked about it: the whole bubbles and lightning on the side. Please rework that."
+- "Feel free to spawn agents for this."

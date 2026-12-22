@@ -1,0 +1,40 @@
+// attitude.ts — how the ship lies while you fly it, where its guns point, and what moves it. One rule for the
+// simulation, the ship on the screen, the muzzle flashes and the thrusters, so that they agree:
+//   · the barrels go to the target at once, as far as their joints let them
+//   · the nose is heavy: it turns after them until the barrels are straight again. A quick small movement is over before
+//     it has begun to; when the barrels run out of joint it hurries
+//   · a shot leaves along the barrel. It never goes where the barrel does not point
+//   · nothing jumps: turning and rolling speed up and slow down, and that acceleration is what the thrusters show
+type V = [number, number, number];
+export interface Attitude { yaw: number; pitch: number; roll: number } // yaw to the left, pitch up, roll to the left
+
+/** How far the guns' joints turn, each way (radians). */
+export const JOINT = 0.17;
+/** The barrels' ends, in the ship's own frame (Draft C at flight size): right, up, ahead. The other three are its mirror images. */
+export const MUZZLE: V = [0.465, 0.09, 0.7];
+
+const clamp = (v: number, m: number) => Math.max(-m, Math.min(m, v));
+const turn = (a: number, b: number, q: number): [number, number] => { const c = Math.cos(q), s = Math.sin(q); return [a * c - b * s, a * s + b * c]; };
+/** From the ship's frame (x right, y up, −z ahead) to the world, and back. Order: roll, pitch, yaw. */
+export function toWorld([x, y, z]: V, q: Attitude): V { [x, y] = turn(x, y, q.roll); [y, z] = turn(y, z, q.pitch); [z, x] = turn(z, x, q.yaw); return [x, y, z]; }
+export function toShip([x, y, z]: V, q: Attitude): V { [z, x] = turn(z, x, -q.yaw); [y, z] = turn(y, z, -q.pitch); [x, y] = turn(x, y, -q.roll); return [x, y, z]; }
+
+/** Where barrel g ends, from the ship's middle: 0, 1 the upper pair (left, right), 2, 3 the lower. */
+export const barrel = (g: number, q: Attitude, at: V = MUZZLE): V => toWorld([g % 2 ? at[0] : -at[0], g < 2 ? at[1] : -at[1], -at[2]], q);
+/** How the guns' joints stand to point along (x, y) per unit ahead: right and up, in radians, as far as they go. */
+export function gunTurn(x: number, y: number, q: Attitude): [number, number] { const [a, b, c] = toShip([x, y, -1], q); return [clamp(Math.atan2(a, -c), JOINT), clamp(Math.atan2(b, Math.hypot(a, c)), JOINT)]; }
+/** Where the barrels then really point, per unit ahead: the shots go there. */
+export function boresight(x: number, y: number, q: Attitude): [number, number] {
+  const [r, u] = gunTurn(x, y, q), d = toWorld([Math.sin(r) * Math.cos(u), Math.sin(u), -Math.cos(r) * Math.cos(u)], q);
+  return [d[0] / -d[2], d[1] / -d[2]];
+}
+
+/** One step of something heavy that turns to where it should be and stops there without swinging over. w: how quick it is. */
+export function heavy(q: number, rate: number, to: number, w: number, dt: number): [number, number] {
+  const r = (rate + w * w * (to - q) * dt) / (1 + 2 * w * dt + w * w * dt * dt); // (stable at any step)
+  return [q + r * dt, r];
+}
+/** How far round a barrel roll is after the share t of its time: it speeds up, then slows down. */
+export const turned = (t: number) => t * t * (3 - 2 * t);
+/** The ship's angular acceleration in its own frame, from that of its yaw, pitch and roll. */
+export function spin(yaw: number, pitch: number, roll: number, q: Attitude): V { const [x, y, z] = toShip([pitch, yaw, 0], { yaw: 0, pitch: q.pitch, roll: q.roll }); return [x, y, z + roll]; }

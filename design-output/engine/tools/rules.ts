@@ -3,6 +3,7 @@
 //   2. whatever is shot at you gives you time to dodge it
 //   3. past both frigates on the full shield, without a dodge or a shot, and the ship is still whole
 //   4. a full rail shot and all six missiles bring a frigate down
+//   6. the guns point where they shoot
 //   5. the two frigates and the large field do not run into each other
 import { step, worldAt } from "../src/sim/step.ts";
 import { jumpTo } from "../src/sim/mission/index.ts";
@@ -11,6 +12,7 @@ import { K } from "../src/sim/mission/types.ts";
 import { DODGE } from "../src/sim/mission/foes.ts";
 import { FLAK } from "../src/sim/mission/level1.ts";
 import { FRIGATE } from "../src/sim/mission/player.ts";
+import { gunTurn, toWorld } from "../src/sim/mission/attitude.ts";
 import type { World } from "../src/sim/world.ts";
 import type { Packed } from "../src/core/input.ts";
 
@@ -62,5 +64,46 @@ for (const which of [0, 1]) for (const [name, split] of [["full", SHIELD], ["bal
   while (m.d < FLAK.at && m.mode === 0) { m.hull = 1; m.inv = 9; go(w); for (const e of m.e) if (e.k === K.frigate && Math.abs(e.d - m.d) < FRIGATE.flak.z) { const q = now.get(e.id) ?? [m.d, m.d]; q[1] = m.d; now.set(e.id, q); } }
   spans.push(...now.values(), [FLAK.at, FLAK.to]); const gaps = spans.slice(1).map((q, i) => q[0] - spans[i][1]);
   say(spans.length === 3 && gaps.every((g) => g > 120), `room between the fields: ${gaps.map((g) => Math.round(g) + " m").join(", ")}`);
+}
+// 6. steer about hard, on the side too, and fire at whatever is there: the barrels as they are drawn (nose, lean and
+//    joints) against the shot, and the shot against where it was meant to go
+{
+  let most = 0, n = 0, miss = 0, far = 0, lean = 0, jump = 0;
+  for (const seed of [1, 2, 3]) {
+    const w = at(400, seed), m = w.m!, s = w.ship; let had = new Set<unknown>(), was = [0, 0, 0];
+    for (let i = 0; i < 120 * 22 && m.mode === 0; i++) {
+      m.hull = 1; m.inv = 9; m.heat = 0; m.jam = 0;
+      const x = Math.round(127 * Math.sin(i / 47 + seed)), y = Math.round(127 * Math.sin(i / 71)), bank = i % 900 > 700 ? BTN.bankL : 0;
+      go(w, x, y, BTN.fire | bank); if (!bank) lean = Math.max(lean, i % 900 > 120 ? Math.abs(s.roll) : 0);
+      const rate = [m.nose.wy, m.nose.wp, m.nose.wr]; jump = Math.max(jump, ...rate.map((q, k) => Math.abs(q - was[k]))); was = rate;
+      for (const b of m.p) if (!had.has(b)) {
+        const lie = { yaw: m.nose.yaw, pitch: m.nose.pitch, roll: s.roll }, j = gunTurn(m.aim.gx, m.aim.gy, lie), want = [m.aim.gx, m.aim.gy, -1], W = Math.hypot(...want);
+        const d = toWorld([Math.sin(j[0]) * Math.cos(j[1]), Math.sin(j[1]), -Math.cos(j[0]) * Math.cos(j[1])], lie), v = [b.vx, b.vy, -(b.vd - w.speed)], L = Math.hypot(...v);
+        const deg = (q: number[], Q: number) => Math.acos(Math.min(1, (q[0] * v[0] + q[1] * v[1] + q[2] * v[2]) / L / Q)) * 57.3, off = deg(d, 1);
+        most = Math.max(most, off); n++; const o = deg(want, W); miss = Math.max(miss, o); if (o > 2) far++;
+      }
+      had = new Set(m.p);
+    }
+  }
+  say(most < 1.2, `the guns point where they shoot: ${most.toFixed(1)}° off at most in ${n} shots`);
+  say(far / n < 0.05, `the joints reach: ${far} of ${n} shots more than 2° beside where they were meant to go (${miss.toFixed(1)}° at most)`);
+  say(lean < 0.05, `it does not lean by itself: ${Math.round(lean * 57.3)}°`);
+  say(jump < 6, `turning never jumps: ${jump.toFixed(1)} rad/s in one step at most`);
+}
+// 7. wings and guns rest closed or open, never between; the wings open only with the drives in overload
+{
+  const bad7: string[] = [];
+  for (let a = 0; a <= 100; a += 5) for (let b = 0; a + b <= 100; b += 5) {
+    const w = at(400, 1), m = w.m!, pw = [a / 100, b / 100, 1 - (a + b) / 100]; m.zone = pw.findIndex((q) => q > 0.99);
+    for (let i = 0; i < 60; i++) { m.pw = pw as typeof m.pw; m.hull = 1; go(w, 0, 0, 0); }
+    if (m.wings !== (m.pw[0] >= 0.7 ? 1 : 0) || (m.arms !== 0 && m.arms !== 1)) bad7.push(`${a}/${b}: wings ${m.wings} guns ${m.arms}`);
+  }
+  say(!bad7.length, `wings and guns rest only closed or open, at every split ${bad7.slice(0, 3).join(", ")}`);
+}
+// 8. the thrusters: hardest when it starts to move, on while it moves, the other way when it stops, off at rest
+{
+  const w = at(400, 1), m = w.m!, run = (n: number, y: number) => { let lo = 1e9, hi = -1e9; for (let i = 0; i < n; i++) { m.hull = 1; go(w, 0, y, 0); lo = Math.min(lo, m.acc[1]); hi = Math.max(hi, m.acc[1]); } return [lo, hi, m.acc[1]]; };
+  run(120, 0); w.ship.y = 0; const rest0 = m.acc[1], up = run(40, -127), down = run(14, 0), rest = run(120, 0);
+  say(Math.abs(rest0) < 1 && up[1] > 120 && up[2] > 40 && up[2] < up[1] && down[0] < -40 && Math.abs(rest[2]) < 3, `thrusters going up: ${up[1].toFixed(0)} at the start, ${up[2].toFixed(0)} while it moves, ${down[0].toFixed(0)} when it stops, ${rest[2].toFixed(0)} at rest`);
 }
 process.exit(bad ? 1 : 0);

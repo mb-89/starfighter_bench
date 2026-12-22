@@ -130,7 +130,7 @@ function flight(w: World, p: Packed) {
   edgeStop(s, "y", "vy", box.yLo, box.yHi);
 
   const targetRoll = -(s.vx / T.lateralMaxSpeed) * T.bankMaxRoll;
-  const targetPitch = (s.vy / T.lateralMaxSpeed) * T.pitchFromInput;
+  const targetPitch = -(s.vy / T.lateralMaxSpeed) * T.pitchFromInput;
   const rl = 1 - Math.exp(-T.bankResponse * dt);
   if (!s.rolling) s.roll += (targetRoll - s.roll) * rl;
   s.pitch += (targetPitch - s.pitch) * rl;
