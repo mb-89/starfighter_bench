@@ -85,6 +85,16 @@ With the workbench panel open (`` ` ``): P pause · , and . one frame (hold to s
   `src/render/bend.ts` puts everything that is drawn there: level, effects, dust, marks on the glass. The sky, the planet
   and the sun turn by `View.turn`. What is built round the way goes through `railMatrix`/`onRail`, what stands in the
   world through `inWorld`.
+- **The formation** (`src/sim/mission/fleet.ts`): cruisers and gun batteries in the carrier's frame, and along your way.
+  `src/render/guns.ts` says where each great gun points; the picture of the turret and the fire that leaves it
+  (`src/systems/fx/flak.ts`) both ask there, so nothing is fired from where no gun is.
+- **Free flight and the way down**: in the reactor (`m.arena`) and behind the carrier (mode 5, `descent.ts`) the picture
+  is not the rail's: `m.look` says where you look, `see.ts` and `bend.ts` turn sim places into picture places. On the way
+  down the ship flies by itself, the course swings (`rail.ts`, turns behind `HOME`), the guns point backwards, and
+  `m.dv.tr` remembers where you were (your trail). `hunter.ts` (sim) and `systems/level/hunter.ts` (picture) are the
+  second boss: which parts it still has, and how they come off.
+- **Guns** (`energy.ts`, `cadence`): rounds per barrel and minute, by power and heat; sound (`guns`, `shells` in `kit.ts`)
+  is one second of the real burst, looped at the pace they fire.
 - **Fleet** (`src/systems/fleet/`): enemy hulls from the CAD workbench (`node
   ../cad-workbench/tools/export-fleet.mjs`) and the material all hulls and ships share: plating in
   three sizes, seams one pixel wide, paint worn off exactly along the solid's real edges.

@@ -8,7 +8,7 @@ import { drift } from "../../sim/mission/see.ts";
 import { F, S, K, type Fx, type Mission } from "../../sim/mission/types.ts";
 import { lerp, clamp, rng } from "../../core/math.ts";
 import { atCarrier, rail, mapped, wreck } from "../../render/bend.ts";
-import { ARENA, CORE, EXIT, MOUTH } from "../../sim/mission/level1.ts";
+import { ARENA, CLEAR, CORE, EXIT, MOUTH } from "../../sim/mission/level1.ts";
 import { cadence } from "../../sim/mission/energy.ts";
 import { createSheets } from "./sheets.ts";
 import { fires, leaver, LEAVING, onHalf } from "../level/fall.ts";
@@ -241,7 +241,7 @@ export function createFx(): FxSystem {
 
       if (m.mode === 0 || (m.mode === 1 && !m.arena && !m.out)) { flak(L.d, sx, sy, sec, lines, sprites, flashes); barrage(L.d, sx, sy, 62, lines, sprites, flashes); for (const e of m.e) if (e.k === K.frigate && e.hp > 0) screen(e, m.e.filter((q) => q.par === e.id && q.k === K.turret && q.hp > 0 && !q.s && !q.n), Z(lerp(e.pd, e.d, a)), sx, sy, sec, lines, sprites, flashes); }
       // the fleet's engines
-      if (L.d < MOUTH + 500) {
+      if (L.d > CLEAR - 1400 && L.d < MOUTH + 500) {
         const bend = lines.bend; lines.bend = sprites.bend = null;
         for (let i = 0; i < CRUISERS.length; i++) for (const q of CRUISER_DRIVES) { const c = onCruiser(i, q), p = rail.world(c[0], c[1], c[2], u3); if (p[2] > 60) continue; const x = p[0], y = p[1], z = p[2], w = rail.world(c[0] - q[3] * 9, c[1], c[2], u3), f = 0.9 + 0.1 * Math.sin(sec * 31 + i + q[0]); sprites.add(SP.glow, x, y, z, q[3] * 2.6, 0, 0, 0, [0.7, 0.85, 1.2], 0.9 * f); lines.add(x, y, z, w[0], w[1], w[2], q[3] * 0.85, q[3] * 0.2, [0.45, 0.65, 1.1], 1.1 * f, 0, 0.3); }
         lines.bend = sprites.bend = bend;

@@ -2,7 +2,7 @@
 
 **Read `design-input/PRINCIPLES.md` first:** every principle the owner has set, in one file.
 
-For the next agent (or person) who works on the benchmark. Last updated 2026-12-21 (after run 3.2: its game, the new ships, touch controls and the warp that eats).
+For the next agent (or person) who works on the benchmark. Last updated 2026-12-22 (the formation, the reactor in free flight, the way down).
 
 ## State
 
@@ -486,6 +486,24 @@ $4.1 more up to 16:26 UTC, plus the closing turns, about $5 in all; not in the t
 - **The boss is not what the owner meant** (`design-input/NOTES.md`, "The boss, as the owner means it"): the two gimbal rings
   should each span a plane of plasma outward from their own rim, in a free-flight battle with turrets and fighters. The two
   upright walls (`rays`, `heads`) go when that is built. After it: the escape with drifting, braking and corners.
+
+## The formation, the reactor in free flight, the way down (2026-12-22, third play test)
+
+What the owner asked for is in `design-input/NOTES.md` (last section); how it is built in the engine's README ("The formation",
+"Free flight and the way down", "Guns"). `WORLD_V` 11.
+
+- **Order of the level now:** asteroids with three gun platforms, the fleet (two rows of cruisers, two frigates, gunships,
+  flak), along the carrier's flank under its batteries, the bay (the hunter hangs in its clamp on the left), gate, hall, reactor
+  (two rings throw sheets of plasma: full shield or a gap; full weapons on the open core), the way out, then backwards: the
+  carrier breaks up behind you, five waves, the hunter, down to the clouds. After that the level ends; **the next level is not
+  to be designed yet** (owner).
+- **Turret mode works with Draft C only** (`imported.ts`, `swing`): the Bulwark's guns cannot turn round yet; it flies tail first.
+- **Models:** `gunship`, `cruiser`, `pod`, `hunter` in the CAD workbench; places on them are copied by hand to `mounts.ts` and
+  `fleet.ts` when a model changes.
+- **Tests:** `npm run test:rules` now also flies `tools/rules2.ts` (straight shots, cadence and heat, sheets, flak needs a gun).
+  `tools/pad.mjs` has two halves (`--part=menu`, `--part=play`); the double tap in it fails when the machine is busy.
+- **Later, from the owner:** F-Zero feeling for the way out, the talk about sounds, danger zones with a red border, arrows on
+  enemies, a way to look into their play, turret mode for the Bulwark.
 
 ## Planet system (2026-12-20): proposal and workbench
 

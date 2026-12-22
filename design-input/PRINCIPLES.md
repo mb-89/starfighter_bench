@@ -252,3 +252,14 @@ owner. Collected 2026-12-20.
   the wings.
 - **Places make sense.** A ship has bays, halls and engines where they would be, and no open channel to fly along. The way
   through a level follows from that. What you arrive at is there before you arrive: nothing pops in.
+- **Whatever is fired comes out of a gun you can see.** Flak starts at a turret's muzzle, the turret points that way, and a
+  ship that has lost its turrets lays none (owner, 2026-12-22).
+- **Shots fly straight.** Where the way turns, the camera looks to the end of the curve; the shots do not turn with it.
+- **The guns are point defence guns:** very fast, tracers, one tearing sound. An even split has a sweet spot, holding on
+  overheats; most of the power on them never does; hot guns still fire a little.
+- **Full weapons is a mode of its own:** you are a defence platform. The ship flies itself, the guns turn to what is
+  behind, you only aim and fire. The ship lies low in the middle of the picture, its trails bend away behind it.
+- **An enemy is read from where you see it.** One that hunts you is built to be read from the front.
+- **Trails just end.** They thin out to nothing; no dot where they stop.
+- **What matters is bigger and outside** (reticle: shield and guns), what is easy to understand is small and inside.
+- **A formation is something you work your way through.** Large ships do not stand still round a carrier; they fly with it.
