@@ -19,7 +19,7 @@ node tools/gallery.mjs ship/heron:q frigate:close   # models under the game's li
 ```
 
 In the address: `?dev` panel open and the place is remembered · `?demo` it plays itself ·
-`?mute` · `?ship=heron` (draftc, heron, bulwark) · `?hud=left` (right, ship, centre) · `?planet=first`.
+`?mute` · `?ship=heron` (draftc, heron, bulwark) · `?display=corner` (ring) · `?planet=first`.
 
 ## Controls
 
@@ -31,17 +31,17 @@ press any button on it.
 | Does | Switch Pro (by place on others) | Keys |
 | --- | --- | --- |
 | steer, aim | left stick | WASD / arrows |
-| fire · boost | ZR · B | Space · Shift |
-| barrel roll | L / R | Q / E |
+| fire · boost | B · A | Space · Shift |
+| bank: hold, the ship turns on its side and is faster to the sides; press twice: barrel roll | ZL / ZR | Q / E |
 | shield: tap turns its colour, hold loads the railgun | Y | J (X) |
-| missiles: hold and sweep to lock, press again to fire | A | K (C) |
-| power: tap toggles centre and last split, hold and steer moves it, with boost / shield / fire it jumps to a corner | ZL | L (Z) |
-| power, directly: push toward the triangle's corner; the split stays when you let go · even | right stick (the one that does not steer) · click it | · |
+| missiles: hold and sweep to lock, press again to fire | X | K (C) |
+| power: the triangle opens large in the middle while you push the stick; click to take the point, let go to leave it; a click alone toggles even and the last split | right stick (the one that does not steer) and its click | – |
+| power by keys: tap toggles even and the last split, hold and steer moves it, with boost / shield / fire it jumps to a corner | – | L (Z) |
 | pause: every control, the ship, where the triangle sits | + | Esc |
 
 Code: `src/core/binds.ts` (what does what, as data), `src/core/pad.ts` (which controller, its stick, its
-button names), `src/core/input.ts` (all devices into one packed input). Sliders "Controller stick" are in the
-workbench panel. Test with a simulated controller: `node tools/pad.mjs --part=play` and `--part=menu`.
+button names), `src/core/input.ts` (all devices into one packed input). Sliders "Controls" and
+"Bank" are in the workbench panel. Test with a simulated controller: `node tools/pad.mjs --part=play` and `--part=menu`.
 
 With the workbench panel open (`` ` ``): P pause · , and . one frame (hold to scrub, Shift = 10) ·
 [ and ] speed · 1 realtime · C screenshot · V next sky · T then Enter: free flight.

@@ -3,12 +3,13 @@
 //
 // poll() runs once per rendered frame. input.ts turns the result into the same packed input as keys.
 import * as params from "./params.ts";
-import { binds, type Action, type Stick } from "./binds.ts";
+import { binds, type PadAction, type Stick } from "./binds.ts";
 
-params.group("pad", "Controller stick", [
+params.group("pad", "Controls: stick, double press", [
   { id: "pad.dead", label: "Dead zone in the middle", min: 0, max: 0.35, step: 0.01, def: 0.12 },
   { id: "pad.full", label: "Counts as fully pushed from", min: 0.6, max: 1, step: 0.01, def: 0.88, note: "some sticks never report 1" },
   { id: "pad.curve", label: "Finer near the middle", min: 1, max: 2.5, step: 0.05, def: 1.2 },
+  { id: "pad.double", label: "Pressed twice within", min: 0.15, max: 0.6, step: 0.01, def: 0.3, unit: "s", note: "bank twice: barrel roll" },
 ]);
 
 // ── what is printed on it ──
@@ -19,7 +20,7 @@ const PRINT = {
 };
 let make: keyof typeof PRINT = "xbox";
 const print = (i: number) => PRINT[make][i] ?? `#${i + 1}`;
-export const label = (a: Action) => print(binds.pad[a]);
+export const label = (a: PadAction) => print(binds.pad[a]);
 export const triLabel = () => (binds.stick === "right" ? "left stick" : "right stick");
 export const stickLabel = () => ({ left: "left stick", right: "right stick", cross: "cross" })[binds.stick];
 /** Yes and no in menus, where that maker's players expect them: Nintendo's A is on the right. */
@@ -41,14 +42,14 @@ export const pad = {
   get x() { return x; }, get y() { return y; },
 };
 const on = (i: number) => pressed.has(i) && !muted.has(i);
-export const held = (a: Action) => on(binds.pad[a]);
-export const hit = (a: Action) => fresh.has(binds.pad[a]);
+export const held = (a: PadAction) => on(binds.pad[a]);
+export const hit = (a: PadAction) => fresh.has(binds.pad[a]);
 export const hitButton = (i: number) => fresh.has(i);
 export const anyHit = () => [...fresh][0] ?? -1;
 /** The stick being pushed, or the cross: for choosing what steers. */
 export const pushed = (): Stick | null => (fresh.has(12) || fresh.has(13) || fresh.has(14) || fresh.has(15) ? "cross" : Math.hypot(...sticks[0]) > 0.7 ? "left" : Math.hypot(...sticks[1]) > 0.7 ? "right" : null);
 /** How far an analogue trigger is pulled; 1 for a plain button. */
-export const amount = (a: Action) => (held(a) ? Math.max(0.1, values[binds.pad[a]]?.value || 1) : 0);
+export const amount = (a: PadAction) => (held(a) ? Math.max(0.1, values[binds.pad[a]]?.value || 1) : 0);
 /** Buttons down now do nothing until they are let go: the press that closes a menu must not fire. */
 export function muteHeld() { for (const i of pressed) muted.add(i); fresh.clear(); }
 
@@ -75,7 +76,7 @@ export function poll() {
   if (!busy(g)) g = list.find((q) => q !== g && busy(q)) ?? g;
   if ((g?.index ?? -1) !== cur) { cur = g?.index ?? -1; pressed.clear(); muted.clear(); }
   fresh.clear();
-  if (!g) { pressed.clear(); name = ""; x = y = 0; sticks = [[0, 0], [0, 0]]; values = []; if (lost) using = false; return; }
+  if (!g) { pressed.clear(); name = ""; x = y = 0; sticks = [[0, 0], [0, 0]]; trail = []; values = []; if (lost) using = false; return; }
   name = g.id.replace(/\s*\(.*$/, "").replace(/^[0-9a-f]{1,4}-[0-9a-f]{1,4}-/i, "").trim() || "Controller";
   make = /057e|nintendo|pro controller|joy-?con/i.test(g.id) ? "nintendo" : /054c|dualsh|dualse|playstation/i.test(g.id) ? "sony" : "xbox";
   values = g.buttons;
@@ -85,23 +86,33 @@ export function poll() {
   sticks = [shape(g.axes[0] ?? 0, g.axes[1] ?? 0), shape(g.axes[2] ?? 0, g.axes[3] ?? 0)];
   const c = (i: number) => (pressed.has(i) ? 1 : 0);
   [x, y] = binds.stick === "cross" ? [c(15) - c(14), c(13) - c(12)] : sticks[binds.stick === "right" ? 1 : 0];
-  if (fresh.size || Math.hypot(x, y) > 0.3) using = true;
+  const k = binds.stick === "right" ? 0 : 2, now = performance.now();
+  trail.push({ t: now, ...point(g.axes[k] ?? 0, g.axes[k + 1] ?? 0) });
+  while (trail[0].t < now - 80 && trail.length > 1) trail.shift();
+  if (fresh.size || trail[trail.length - 1].s || Math.hypot(x, y) > 0.3) using = true;
 }
 
+// ── the free stick on the power triangle ──
+type Shares = [number, number, number]; // drives, shields, weapons
+interface Point { r: number; s: Shares | null }
 /**
- * The split that the free stick asks for, as shares of drives, shields, weapons; null while it rests.
- * Only its direction counts, and only well away from the middle: so letting go keeps the split instead
- * of dragging it back. The directions are the triangle's own (up drives, lower left shields, lower right
- * weapons). Near a corner is the corner; between two corners the power is shared by those two.
+ * Where the stick stands on the triangle: its middle is even, fully pushed is the edge in that direction, in the
+ * triangle's own directions (up drives, lower left shields, lower right weapons). Round each corner some
+ * degrees all mean that corner; between two corners the power goes from one to the other.
  */
-export function split(): [number, number, number] | null {
-  const [x, y] = sticks[binds.stick === "right" ? 0 : 1];
-  if (Math.max(Math.abs(x), Math.abs(y)) < 0.6) return null;
+function point(x: number, y: number): Point {
+  const dead = params.get("pad.dead"), r = Math.min(1, (Math.hypot(x, y) - dead) / (params.get("pad.full") - dead));
+  if (r < 0.15) return { r: 0, s: null }; // pressing a stick at rest moves it a little: that is not a choice
   const turn = ((Math.atan2(x, -y) * 180) / Math.PI + 360) % 360, from = Math.floor(turn / 120) % 3; // clockwise from up
-  const next = Math.min(1, Math.max(0, (turn - from * 120 - 28) / 64)), ring = [0, 2, 1], s: [number, number, number] = [0, 0, 0];
+  const next = Math.min(1, Math.max(0, (turn - from * 120 - 20) / 80)), ring = [0, 2, 1], s: Shares = [0, 0, 0];
   s[ring[from]] = 1 - next; s[ring[(from + 1) % 3]] = next;
-  return s;
+  return { r, s: s.map((v) => 1 / 3 + r * (v - 1 / 3)) as Shares };
 }
+let trail: (Point & { t: number })[] = [];
+/** The point it shows now; null at rest. */
+export const showing = (): Shares | null => trail[trail.length - 1]?.s ?? null;
+/** The point a click means: the furthest of the last moments, as the click itself lets the stick slip. */
+export const chosen = (): Shares | null => trail.reduce<Point>((a, b) => (b.r > a.r ? b : a), { r: 0, s: null }).s;
 
 // ── moving through a menu: the cross or the stick, again and again while held ──
 let dir = "", next = 0;

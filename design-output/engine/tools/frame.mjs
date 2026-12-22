@@ -56,7 +56,7 @@ q.set("frame", String(jobs[0][1]));
 if (opt.sky) q.set("sky", opt.sky);
 if (opt.warp) q.set("warp", opt.warp);
 if (opt.p) q.set("p", opt.p);
-for (const k of ["ship", "planet", "hud"]) if (opt[k]) q.set(k, opt[k]);
+for (const k of ["ship", "planet", "display"]) if (opt[k]) q.set(k, opt[k]);
 if (opt.border) q.set("border", opt.border);
 await page.goto(`http://localhost:${port}/index.html?${q}`);
 await page.waitForFunction(() => window.__engine && window.__engine.draws > 2, null, { timeout: 60000 }).catch(async (e) => { console.log(errors.join("\n")); throw e; });

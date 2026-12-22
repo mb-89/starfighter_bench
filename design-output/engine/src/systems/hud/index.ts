@@ -1,23 +1,24 @@
-// hud — one reticle: the power triangle (a ternary plot of drives, shields, weapons), and a
-// small mark that shows where you aim. Everything else sits on the thing it is about: locks
-// on the enemy, the reactor's health round the reactor. Lines only. The score, top right.
+// hud — what is drawn over the picture, as little of it as possible. Always: a small mark where you aim, and
+// the state: arcs round the aim point for what fills and empties, ships left and score top left (or, as the other
+// draft, all of it top left). Only while the power is being set: the triangle (a ternary plot of drives, shields, weapons), large, in
+// the middle, with nothing but what the choice needs. The rest sits on the thing it is about: locks on the
+// enemy, the reactor's health round the reactor. On a touch screen the whole triangle stays: it is a control there.
 //
-// Reading the triangle: the point is the split. From it a line of equal share runs to each
+// Reading the whole triangle: the point is the split. From it a line of equal share runs to each
 // side; where it lands is how much that side's bar can hold, and the bar fills up to it.
 import * as THREE from "three";
 import type { View } from "../../render/view.ts";
 import type { World } from "../../sim/world.ts";
-import { K, S, F, type Mission } from "../../sim/mission/types.ts";
+import { K, S, F, SHIPS, type Mission } from "../../sim/mission/types.ts";
 import { BTN } from "../../core/input.ts";
+import { settle, CENTRE, E } from "../../sim/mission/energy.ts";
 import { lead, G } from "../../sim/mission/player.ts";
 import { register, active } from "../../core/variants.ts";
 import { lerp, clamp } from "../../core/math.ts";
 
-register("hud", "Power triangle", [
-  { id: "left", label: "Bottom left", note: "out of the way, nearest to where the eye rests" },
-  { id: "right", label: "Bottom right" },
-  { id: "ship", label: "Under the ship", note: "follows the ship" },
-  { id: "centre", label: "Round the aim point", note: "the first design: everything in one place" },
+register("display", "Display", [
+  { id: "ring", label: "Round the aim point", note: "hull and shield on the left, boost and weapons on the right; ships and score top left" },
+  { id: "corner", label: "All top left", note: "everything in one small cluster" },
 ]);
 
 type P2 = [number, number];
@@ -30,6 +31,10 @@ export interface Hud { draw(v: View, w: World, cam: THREE.PerspectiveCamera, dt:
   touch: { k: number; inset: { l: number; r: number; t: number; b: number } } | null;
   /** Where the triangle is on screen. */
   readonly tri: { x: number; y: number; s: number };
+  /** A controller is in use: its free stick sets the power, and hints say so. */
+  stick: boolean;
+  /** The split its free stick shows but has not taken yet. */
+  choice: [number, number, number] | null;
   resize(w: number, h: number): void; key(f: (c: string) => string): void }
 
 export function createHud(parent: HTMLElement): Hud {
@@ -44,6 +49,7 @@ export function createHud(parent: HTMLElement): Hud {
   const ring = (x: number, y: number, r: number, c: string, w: number, a0 = 0, a1 = 6.2832) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(x, y, r, a0, a1); g.stroke(); };
   const mix = (a: P2, b: P2, t: number): P2 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 
+  /** to: a split that is only being looked at. All is drawn as it would be there, with the way from here. */
   function triangle(m: Mission, cx: number, cy: number, s: number, t: number) {
     // corners: drives up, shields lower left, weapons lower right
     const D: P2 = [cx, cy - s], Sh: P2 = [cx - s * 0.866, cy + s * 0.5], We: P2 = [cx + s * 0.866, cy + s * 0.5];
@@ -85,10 +91,112 @@ export function createHud(parent: HTMLElement): Hud {
     if (showing) ring(p[0], p[1], s * 0.075, INK, lw * 1.4);
     g.shadowBlur = 0;
   }
+  /**
+   * The triangle for choosing, and nothing else: its grid, where you are and where you would go with lines to
+   * the three percentages, the corners where a system goes into overload and behaves differently, and the
+   * tips: grey while they are switched off, in their colour while they are open.
+   */
+  function chooser(m: Mission, cx: number, cy: number, s: number, t: number, to: Mission["pw"] | null, al: number) {
+    const C: P2[] = [[cx, cy - s], [cx - s * 0.866, cy + s * 0.5], [cx + s * 0.866, cy + s * 0.5]], p = to ?? m.pw, lw = Math.max(1.2, s * 0.009);
+    const at = (q: number[]): P2 => [0, 1].map((k) => C[0][k] * q[0] + C[1][k] * q[1] + C[2][k] * q[2]) as P2;
+    const path = (...q: P2[]) => { g.beginPath(); q.forEach((c, i) => (i ? g.lineTo(c[0], c[1]) : g.moveTo(c[0], c[1]))); g.closePath(); };
+    // on the edge from corner j to corner i, at this share of i
+    const e = (i: number, j: number, share: number) => mix(C[j], C[i], share), hue = (i: number) => (i === 0 ? HUES.d : i === 1 ? (m.pol ? HUES.sV : HUES.sB) : HUES.w);
+    g.lineCap = "butt"; g.globalAlpha = al; path(...C); g.fillStyle = "rgba(5,8,11,.5)"; g.fill();
+    for (let i = 0; i < 3; i++) for (let k = 1; k < 10; k++) line(e(i, (i + 1) % 3, k / 10), e(i, (i + 2) % 3, k / 10), k % 2 ? "rgba(200,212,222,.07)" : "rgba(200,212,222,.17)", 1);
+    for (let i = 0; i < 3; i++) {
+      const j = (i + 1) % 3, k = (i + 2) % 3, open = m.zone === i, there = p[i] >= E.over, [mild, full] = hue(i), tip = [e(i, j, E.cap), C[i], e(i, k, E.cap)];
+      path(e(i, j, E.over), tip[0], tip[2], e(i, k, E.over)); g.globalAlpha = al * (there ? 0.55 : 0.2); g.fillStyle = there ? full : mild; g.fill();
+      if (open) { path(...tip); g.globalAlpha = al * (p[i] > 0.99 ? 0.8 : 0.25 + 0.4 * Math.abs(Math.sin(t * 6))); g.fillStyle = full; g.fill(); }
+      g.globalAlpha = al; line(e(i, j, E.over), e(i, k, E.over), there ? full : mild, lw * 1.4);
+      line(tip[0], tip[2], open ? full : DIM, lw); line(tip[0], C[i], open ? full : FAINT, open ? lw * 2 : lw); line(C[i], tip[2], open ? full : FAINT, open ? lw * 2 : lw);
+      line(tip[0], e(i, j, 1 - E.cap), DIM, lw); // the edge between two tips
+      icon(i, cx + (C[i][0] - cx) * 1.13, cy + (C[i][1] - cy) * 1.13, s * 0.075, there || open ? full : mild, m);
+    }
+    const a = at(m.pw), b = at(p);
+    if (to) { line(a, b, DIM, lw); g.fillStyle = DIM; g.beginPath(); g.arc(a[0], a[1], s * 0.026, 0, 7); g.fill(); }
+    // along the grid to each system's own edge; how much that is stands still, under the middle, a line each
+    g.font = `500 ${Math.max(12, s * 0.09)}px Saira, system-ui, sans-serif`; g.textBaseline = "middle"; g.textAlign = "right";
+    for (const [i, j] of [[0, 1], [1, 2], [2, 0]]) {
+      const c = hue(i)[p[i] >= E.over ? 1 : 0], y = cy + s * (0.17 + 0.115 * i); if (p[i] >= 0.005) line(b, e(i, j, p[i]), c, lw * 1.3);
+      g.shadowColor = "rgba(0,0,0,.9)"; g.shadowBlur = 5; icon(i, cx - s * 0.115, y, s * 0.036, c, m); g.fillStyle = c; g.fillText(String(Math.round(p[i] * 100)), cx + s * 0.12, y); g.shadowBlur = 0;
+    }
+    g.fillStyle = INK; g.beginPath(); g.arc(b[0], b[1], s * 0.03, 0, 7); g.fill(); ring(b[0], b[1], s * 0.06, INK, lw * 1.4); g.globalAlpha = 1;
+  }
+
+  /** All the state in one small place, top left: hull, the three bars, missiles, kills. */
+  function cluster(m: Mission, x: number, y: number, u: number, t: number, pop: number) {
+    const L = 168 * u, h = 5.5 * u, x0 = x + 24 * u, lvl = [m.boost, m.shield, m.heat], box = (a: number, b: number, yy: number, hh: number, c: string) => { if (b > a) { g.fillStyle = c; g.fillRect(x0 + a * L, yy, (b - a) * L, hh); } };
+    g.lineCap = "butt"; g.shadowColor = "rgba(0,0,0,.85)"; g.shadowBlur = 4 * u;
+    // the hull: ten segments
+    const n = Math.round(m.hull * 10), low = Math.sin(t * 9) > 0 ? "#ff5a42" : "#a3392b";
+    for (let i = 0; i < 10; i++) box(i * 0.1, i * 0.1 + 0.085, y, h, i < n ? (n <= 3 ? low : INK) : FAINT);
+    // a bar's whole length is all the power there is. The upright mark is its share now: it fills only up to there.
+    for (let i = 0; i < 3; i++) {
+      const yy = y + (17 + 15 * i) * u, on = m.pw[i], c = (i === 0 ? HUES.d : i === 1 ? (m.pol ? HUES.sV : HUES.sB) : HUES.w)[on >= E.over ? 1 : 0], full = on * lvl[i];
+      box(0, m.zone === i ? 1 : E.cap, yy + h * 0.36, h * 0.28, FAINT);
+      box(E.over - 0.004, E.over + 0.004, yy, h, DIM); // from here on it is in overload
+      box(0, full, yy, h, i === 2 && m.jam ? (Math.sin(t * 26) > 0 ? "#fff" : c) : c);
+      if (i === 0 && m.dry) box(0, Math.max(full, on * 0.04), yy, h, "rgba(255,255,255,.75)");
+      if (i === 1 && m.dwell > 0) box(Math.max(0, full - m.dwell), full, yy, h, "#fff"); // what the rail has taken
+      box(on - 0.007, on + 0.007, yy - 2.5 * u, h + 5 * u, c);
+      icon(i, x + 7 * u, yy + h / 2, 5.6 * u, c, m);
+    }
+    const yy = y + 62 * u; icon(4, x + 7 * u, yy + h / 2, 5.6 * u, INK, m);
+    for (let k = 0; k < G.missiles; k++) { const a = k * 0.0925, w = 0.07, f = clamp(m.mis - k); box(a, a + w, yy, h, FAINT); box(a, a + w * f, yy, h, f < 1 ? "rgba(223,230,234,.55)" : k < m.locks.length ? HUES.w[1] : INK); }
+    icon(3, x + 7 * u, y + h / 2, 6.5 * u, INK, m);
+    tally("×" + ships(m), x0 + L + 7 * u, y + h / 2, 14 * u); icon(5, x + 7 * u, y + 81 * u, 6 * u, INK, m); tally(String(m.kills), x0, y + 81 * u, (15 + 5 * pop) * u); g.shadowBlur = 0;
+  }
+  const ships = (m: Mission) => Math.max(0, SHIPS - m.deaths);
+  const tally = (s: string, x: number, y: number, h: number) => { g.fillStyle = INK; g.textAlign = "left"; g.textBaseline = "middle"; g.font = `500 ${h}px Saira, sans-serif`; g.fillText(s, x, y + h * 0.06); };
+  /** What does not change by the second: ships left and score. */
+  function counts(m: Mission, x: number, y: number, u: number, pop: number) {
+    g.shadowColor = "rgba(0,0,0,.85)"; g.shadowBlur = 4 * u;
+    icon(3, x + 9 * u, y + 9 * u, 9 * u, INK, m); tally("×" + ships(m), x + 26 * u, y + 9 * u, 19 * u);
+    icon(5, x + 9 * u, y + 35 * u, 8 * u, INK, m); tally(String(m.kills), x + 26 * u, y + 35 * u, (19 + 6 * pop) * u); g.shadowBlur = 0;
+  }
+
+  /** The same state round the aim point: four arcs that fill from the bottom, each with its button
+   *  where it starts and its icon where it ends. */
+  function reticle(m: Mission, x: number, y: number, u: number, t: number, al: number) {
+    const span = 1.12, lw = 4 * u, lvl = [m.boost, m.shield, m.heat], hue = (i: number) => (i === 0 ? HUES.d : i === 1 ? (m.pol ? HUES.sV : HUES.sB) : HUES.w)[m.pw[i] >= E.over ? 1 : 0];
+    // side −1 left, 1 right; 0 is the arc's lower end, 1 its upper one
+    const arc = (side: number, r: number, a: number, b: number, c: string, w = lw) => { if (b <= a) return; const q = (v: number) => (side > 0 ? span - 2 * span * v : Math.PI - span + 2 * span * v); g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(x, y, r, q(a), q(b), side > 0); g.stroke(); };
+    g.globalAlpha = al; g.lineCap = "butt"; g.shadowColor = "rgba(0,0,0,.9)"; g.shadowBlur = 3 * u;
+    const inner = 43 * u, outer = 57 * u, far = 71 * u, n = Math.round(m.hull * 10), low = Math.sin(t * 9) > 0 ? "#ff5a42" : "#a3392b";
+    for (let i = 0; i < 10; i++) arc(-1, outer, i * 0.1 + 0.01, i * 0.1 + 0.09, i < n ? (n <= 3 ? low : INK) : FAINT);
+    for (const [i, side, r] of [[1, -1, inner], [0, 1, inner], [2, 1, outer]]) {
+      const on = m.pw[i], c = hue(i), full = on * lvl[i];
+      arc(side, r, 0, m.zone === i ? 1 : E.cap, FAINT, lw * 0.35);
+      arc(side, r, E.over - 0.006, E.over + 0.006, DIM); // from here on it is in overload
+      arc(side, r, 0, full, i === 2 && m.jam ? (Math.sin(t * 26) > 0 ? "#fff" : c) : c);
+      if (i === 0 && m.dry) arc(side, r, 0, Math.max(full, on * 0.04), "rgba(255,255,255,.75)");
+      if (i === 1 && m.dwell > 0) arc(side, r, Math.max(0, full - m.dwell), full, "#fff"); // what the rail has taken
+      arc(side, r, on - 0.012, on + 0.012, c, lw * 1.7); // its share: it fills only up to here
+    }
+    for (let k = 0; k < G.missiles; k++) { const a = k * 0.1 + 0.01, f = clamp(m.mis - k); arc(1, far, a, a + 0.08, FAINT); arc(1, far, a, a + 0.08 * f, f < 1 ? "rgba(223,230,234,.55)" : k < m.locks.length ? HUES.w[1] : INK); }
+    // every arc: at its lower end the button in a small circle, at its upper end the icon
+    const end = (side: number, r: number, v: number): P2 => { const q = side > 0 ? span - 2 * span * v : Math.PI - span + 2 * span * v; return [x + Math.cos(q) * r, y + Math.sin(q) * r]; };
+    for (const [i, side, r, top, key] of [[3, -1, outer, 1, ""], [1, -1, inner, 1, "KeyJ"], [0, 1, inner, 1, "ShiftLeft"], [2, 1, outer, 1, "Space"], [4, 1, far, 0.6, "KeyK"]] as const) {
+      const p = end(side, r, top + (8 * u) / (2 * span * r)); icon(i, p[0], p[1], 5 * u, i > 2 ? INK : hue(i), m);
+      if (!key) continue;
+      const q = end(side, r, (-10 * u) / (2 * span * r)), n = name(key), s = SHORT[n] ?? n;
+      g.fillStyle = "rgba(5,8,11,.55)"; g.beginPath(); g.arc(q[0], q[1], 6.4 * u, 0, 7); g.fill(); ring(q[0], q[1], 6.4 * u, "rgba(223,230,234,.7)", Math.max(1, 0.9 * u));
+      g.fillStyle = INK; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `600 ${9 * u}px Saira, system-ui, sans-serif`;
+      const w = g.measureText(s).width; if (w > 10.5 * u) g.font = `600 ${(9 * u * 10.5 * u) / w}px Saira, system-ui, sans-serif`;
+      g.fillText(s, q[0], q[1] + 0.6 * u);
+    }
+    g.shadowBlur = 0; g.globalAlpha = 1;
+  }
+  /** Key names that would not fit in a small circle. */
+  const SHORT: Record<string, string> = { Space: "␣", Shift: "⇧", "R Shift": "⇧", Enter: "↵", Tab: "⇥" };
   function icon(i: number, x: number, y: number, r: number, c: string, m: Mission) {
     g.strokeStyle = c; g.lineWidth = Math.max(1.2, r * 0.2); g.beginPath();
     if (i === 0) { for (const o of [-0.45, 0.35]) { g.moveTo(x - r * 0.8, y + r * (o + 0.45)); g.lineTo(x, y + r * (o - 0.35)); g.lineTo(x + r * 0.8, y + r * (o + 0.45)); } }
     else if (i === 1) { if (m.pol) { g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); } else g.arc(x, y, r * 0.86, 0, 7); }
+    else if (i === 3) { for (const [k, [a, b]] of [[0, -1], [0.25, -0.1], [1, 0.55], [1, 0.8], [0.25, 0.6], [0.2, 0.95], [-0.2, 0.95], [-0.25, 0.6], [-1, 0.8], [-1, 0.55], [-0.25, -0.1]].entries()) { if (k) g.lineTo(x + r * a, y + r * b); else g.moveTo(x + r * a, y + r * b); } g.closePath(); g.fillStyle = c; g.fill(); return; } // the ship from above
+    else if (i === 4) { for (const [k, [a, b]] of [[0, -1.1], [0.3, -0.6], [0.3, 0.4], [0.75, 1], [0.25, 0.8], [-0.25, 0.8], [-0.75, 1], [-0.3, 0.4], [-0.3, -0.6]].entries()) { if (k) g.lineTo(x + r * a, y + r * b); else g.moveTo(x + r * a, y + r * b); } g.closePath(); g.fillStyle = c; g.fill(); return; } // a missile
+    else if (i === 5) { for (let k = 0; k < 8; k++) { const q = (k * Math.PI) / 4, o = k % 2 ? 0.75 : 1; g.moveTo(x + Math.cos(q) * r * 0.4, y + Math.sin(q) * r * 0.4); g.lineTo(x + Math.cos(q) * r * o, y + Math.sin(q) * r * o); } } // something blown up
     else { for (const o of [-0.5, 0, 0.5]) { g.moveTo(x + r * o * 1.3, y + r * 0.8); g.lineTo(x + r * o * 1.3, y - r * (o === 0 ? 0.95 : 0.5)); } }
     g.stroke();
   }
@@ -104,9 +212,9 @@ export function createHud(parent: HTMLElement): Hud {
   }
   const HINT: Record<number, string[]> = { 1: ["Space"], 2: ["KeyL", "+", "KeyJ"], 3: ["KeyL", "+", "Space"], 4: ["KeyL", "+", "ShiftLeft"], 5: ["KeyJ"], 6: ["KeyJ", "…"], 7: ["KeyK"] };
 
-  let pop = 0, lastKills = 0; const tri = { x: -999, y: 0, s: 1 };
+  let pop = 0, lastKills = 0, up = 0, stay = 0, was: number[] = [...CENTRE]; const tri = { x: -999, y: 0, s: 1 };
   return {
-    touch: null, tri,
+    touch: null, stick: false, choice: null, tri,
     resize, key(f) { name = f; },
     draw(v, w, cam, dt) {
       const m = w.m, live = !!m && w.scene === "level";
@@ -122,7 +230,10 @@ export function createHud(parent: HTMLElement): Hud {
         cols.forEach(([n, l], i) => { const x = W / 2 + (i - 1) * 250 * u, y = H * 0.8; g.fillStyle = "#eef3f5"; g.font = `300 ${84 * u}px Saira, sans-serif`; g.fillText(n, x, y); g.fillStyle = "rgba(223,230,234,.7)"; g.font = `500 ${15 * u}px Saira, sans-serif`; g.fillText(l.split("").join("\u200a"), x, y + 32 * u); });
         g.shadowBlur = 0; g.globalAlpha = 1; return;
       }
-      g.shadowColor = "rgba(0,0,0,.8)"; g.shadowBlur = 8 * u; g.textAlign = "right"; g.textBaseline = "top"; g.fillStyle = INK; g.font = `300 ${(46 + 12 * pop) * u}px Saira, sans-serif`; if (T) g.textAlign = "left"; g.fillText(String(m.kills), T ? T.inset.l + 68 : W - 34 * u, T ? T.inset.t + 14 : 24 * u - 6 * pop * u); g.shadowBlur = 0;
+      const round = !T && active("display") === "ring";
+      if (T) counts(m, T.inset.l + 66, T.inset.t + 12, Math.max(u, 0.8), pop);
+      else if (round) counts(m, 26 * u, 24 * u, u, pop);
+      else cluster(m, 26 * u, 26 * u, u, t, pop);
       if (m.mode === 1) return;
 
       // ── on the enemies ──
@@ -146,26 +257,29 @@ export function createHud(parent: HTMLElement): Hud {
       const free = on(cam, sx + ax * 260, sy + ay * 260, -260), aim = L ? on(cam, L.X, L.Y, -far) : free;
       if (free && m.zone !== 0 && m.pw[0] < 0.99) {
         if (aim) { const hot = !!tg, c = hot ? "#ffb9a8" : INK, r = (hot ? 9 : 7) * u; g.shadowColor = "#000"; g.shadowBlur = 4; ring(aim[0], aim[1], r, c, 1.8); g.fillStyle = c; g.beginPath(); g.arc(aim[0], aim[1], 1.7 * u, 0, 7); g.fill(); if (hot) { for (let k = 0; k < 4; k++) { const q = 0.785 + k * 1.5708; line([aim[0] + Math.cos(q) * r * 1.35, aim[1] + Math.sin(q) * r * 1.35], [aim[0] + Math.cos(q) * r * 1.9, aim[1] + Math.sin(q) * r * 1.9], c, 1.8); } line([free[0], free[1]], [aim[0], aim[1]], "rgba(255,185,168,.22)", 1); g.fillStyle = "rgba(223,230,234,.6)"; g.beginPath(); g.arc(free[0], free[1], 1.8 * u, 0, 7); g.fill(); } g.shadowBlur = 0; }
-        if (m.jam) ring((aim ?? free)[0], (aim ?? free)[1], 15 * u, Math.sin(t * 24) > 0 ? "#fff" : HUES.w[1], 2.2, -Math.PI / 2, -Math.PI / 2 + 6.2832 * m.heat);
+        if (round) { /* the ring shows the heat */ } else if (m.jam) ring((aim ?? free)[0], (aim ?? free)[1], 15 * u, Math.sin(t * 24) > 0 ? "#fff" : HUES.w[1], 2.2, -Math.PI / 2, -Math.PI / 2 + 6.2832 * m.heat);
         else if (m.heat > 0.7) ring((aim ?? free)[0], (aim ?? free)[1], 15 * u, HUES.w[1], 1.6, -Math.PI / 2, -Math.PI / 2 + 6.2832 * m.heat);
       }
 
-      // ── the triangle, where the variant puts it ──
-      const s = 96 * u, spot = active("hud");
-      let cx = 150 * u, cy = H - 124 * u, ss = s;
-      if (spot === "right") cx = W - 160 * u;
-      else if (spot === "ship") { const p = on(cam, sx, sy - 1.6, 0); if (p) { cx = clamp(p[0], 170 * u, W - 170 * u); cy = clamp(p[1] + 120 * u, 0, H - 110 * u); } ss = s * 0.8; }
-      else if (spot === "centre" && free) { cx = free[0]; cy = free[1]; ss = s * 1.1; }
-      if (T) { ss = 58 * T.k; cx = W - T.inset.r - ss * 1.5; cy = T.inset.t + ss * 1.22; }
+      // ── the triangle: on a touch screen a control that stays; else large in the middle while the power is
+      // being set, and a moment longer to show where it went ──
+      let cx = W / 2, cy = H * 0.5, ss = 235 * u;
+      if (T) { ss = 58 * T.k; cx = W - T.inset.r - ss * 1.5; cy = T.inset.t + ss * 1.22; triangle(m, cx, cy, ss, t); }
+      else {
+        if (m.pw.some((q, i) => Math.abs(q - was[i]) > 1e-4)) stay = 0.6; else stay -= dt; was = [...m.pw];
+        up = clamp(up + (this.choice || stay > 0 || m.hold > 0 ? dt / 0.07 : -dt / 0.18)); ss *= 0.9 + 0.1 * up;
+        if (round) reticle(m, free ? free[0] : cx, free ? free[1] : cy, u, t, 1 - 0.8 * up);
+        if (up > 0) chooser(m, cx, cy, ss, t, this.choice && settle(m, this.choice), up);
+      }
       Object.assign(tri, { x: cx, y: cy, s: ss });
-      triangle(m, cx, cy, ss, t);
-      if (T && m.hint >= 2 && m.hint <= 4 && m.hintT > 20) { // touch this corner
+      const push = this.stick && !T && m.hint >= 2 && m.hint <= 4;
+      if ((T || (push && up > 0.5)) && m.hint >= 2 && m.hint <= 4 && m.hintT > 20) { // this corner
         const i = [1, 2, 0][m.hint - 2], q = (t * 1.6) % 1, x = cx + [0, -0.866, 0.866][i] * ss, y = cy + [-1, 0.5, 0.5][i] * ss; g.globalAlpha = 1 - q; ring(x, y, ss * (0.12 + 0.42 * q), "#fff", 3); g.globalAlpha = 1; ring(x, y, ss * 0.12, "#fff", 2);
       }
 
       // ── the one hint: only while the level asks for something you are not doing ──
       if (!T && m.hint && m.hintT > (m.hint === 1 ? 0 : 20)) {
-        const keys = HINT[m.hint], h = 34 * u, gap = 9 * u, beat = Math.sin(t * 7) > 0; g.globalAlpha = clamp((m.hintT - 20) / 25);
+        const keys = push ? ["Stick", ["↙", "↘", "↑"][m.hint - 2], "Click"] : HINT[m.hint], h = 34 * u, gap = 9 * u, beat = Math.sin(t * 7) > 0; g.globalAlpha = clamp((m.hintT - 20) / 25);
         g.font = `500 ${h * 0.52}px Saira`; const ws = keys.map((k) => (k.length === 1 ? 14 * u : Math.max(h, g.measureText(name(k)).width + h * 0.7))); let x = W / 2 - (ws.reduce((p, q) => p + q, 0) + gap * (keys.length - 1)) / 2; const y = H * 0.84;
         keys.forEach((k, i) => { if (k.length === 1) { g.fillStyle = INK; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `500 ${h * 0.55}px Saira`; g.fillText(k, x + ws[i] / 2, y + h * 0.52); } else keycap(x, y, name(k), h, beat && (i === 2 || keys.length < 3)); x += ws[i] + gap; });
         g.globalAlpha = 1;

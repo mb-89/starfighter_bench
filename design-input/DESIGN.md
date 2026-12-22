@@ -124,10 +124,12 @@ A run cannot open it; this section describes it fully.
   green, weapons red, shields blue or violet by polarity. Overload changes colour only, never the
   reticle's shape.
 - **Missiles** are pips beside the weapons bar.
-- **Placement (changed after the play test of run 3.1):** not in the middle. The aim point is
+- **Placement (changed again by the owner, 2026-12-22; see `NOTES.md`, "Controls"):** shown only while the power is
+  set, large, in the middle, without bars; the bars, hull and missiles are arcs round the aim point, ships left and score small top left. Before
+  that, after the play test of run 3.1: not in the middle. The aim point is
   its own small mark that moves wherever you aim; the triangle sits elsewhere on screen
   (*open* where; keep the design). See `NOTES.md`, "Play test of run 3.1".
-- **Score** top right: one point per thing destroyed, nothing else scores. Small numbers.
+- **Score** top left, small: one point per thing destroyed, nothing else scores. Small numbers.
 
 ## Controls (settled unless marked)
 

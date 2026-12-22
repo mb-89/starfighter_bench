@@ -2,8 +2,9 @@
 // input: five integers. The sim only ever sees packed inputs, so what the
 // recorder stores is exactly what the sim used: replays are bit-identical.
 
-import { pad, held as padHeld, hit, hitButton, amount, split } from "./pad.ts";
-import { binds, boundKey, type Action, type Steer } from "./binds.ts";
+import { pad, held as padHeld, hit, hitButton, amount, chosen, yes } from "./pad.ts";
+import { get as param } from "./params.ts";
+import { binds, boundKey, type KeyAction, type Steer } from "./binds.ts";
 
 /** [moveX -127..127, moveY -127..127, boost 0..255, brake 0..255, buttons bitmask] */
 export type Packed = [number, number, number, number, number];
@@ -17,9 +18,11 @@ export const BTN = {
   game: 256, // edge, with start: launch into the level, not free flight
   quit: 512, // edge: leave the mission (from the pause screen)
   wasBoost: 1024, // never sent: the mission remembers last tick's boost in this bit
+  bankL: 1 << 24, bankR: 1 << 25, // held: the ship on its side, above the shares
+  toggle: 1 << 26, // edge: the split goes to the centre, or back to the last one
   split: 2048, // held: the split is set directly (a finger on the triangle); its shares are in the bits above
 } as const;
-const EDGES = BTN.rollL | BTN.rollR | BTN.start | BTN.back | BTN.game | BTN.quit;
+const EDGES = BTN.rollL | BTN.rollR | BTN.start | BTN.back | BTN.game | BTN.quit | BTN.toggle;
 
 /** The shares of drives and shields (weapons get the rest), six bits each, above the buttons. */
 export const splitBits = (s: number[]) => { const c = s.map((v) => Math.max(0, v)), n = c[0] + c[1] + c[2] || 1; return BTN.split | (Math.round((c[0] / n) * 63) << 12) | (Math.round((c[1] / n) * 63) << 18); };
@@ -66,8 +69,10 @@ const q = (v: number, n: number) => Math.round(Math.max(-1, Math.min(1, v)) * n)
 let mission = false;
 export const setMission = (on: boolean) => { mission = on; };
 
-/** A split asked for by a flick of the stick, kept up long enough for the point to get there. */
-let want: number[] | null = null, wantTill = 0;
+/** The split just chosen, kept up until the point is there: by time, and by frames in case the picture stalls. */
+let want: number[] | null = null, wantTill = 0, wantFrames = 0;
+
+const lastBank = { bankL: -1e9, bankR: -1e9 };
 
 /** Fingers on the screen (core/touch.ts), read once per frame like everything else. */
 let fingers: (() => { x: number; y: number; boost: number; btn: number } | null) | null = null;
@@ -78,34 +83,35 @@ export function sampleInput(): Packed {
   const k = (...c: string[]) => c.some((x) => keys.has(x) || pressed.has(x));
   const p = (...c: string[]) => c.some((x) => pressed.has(x));
 
-  const down = (a: Action | Steer) => binds.keys[a].some((c) => c !== null && (keys.has(c) || pressed.has(c)));
-  const tapped = (a: Action) => binds.keys[a].some((c) => c !== null && pressed.has(c));
+  const down = (a: KeyAction | Steer) => binds.keys[a].some((c) => c !== null && (keys.has(c) || pressed.has(c)));
+  const tapped = (a: KeyAction) => binds.keys[a].some((c) => c !== null && pressed.has(c));
 
   let x = +down("right") - +down("left"), y = +down("down") - +down("up");
   let b = +down("boost"), r = !mission && k("ControlLeft", "ControlRight") ? 1 : 0;
   let btn = 0;
-  if (tapped("rollL")) btn |= BTN.rollL;
-  if (tapped("rollR")) btn |= BTN.rollR;
   if (p("Enter") || (!mission && p("Space"))) btn |= BTN.start;
   if (!mission && p("Escape", "Backspace")) btn |= BTN.back;
   for (const a of ["fire", "shield", "missile", "power"] as const) if (down(a)) btn |= BTN[a];
-  pressed.clear();
 
   if (pad.name) {
     if (pad.x || pad.y) { x = pad.x; y = pad.y; }
     b = Math.max(b, amount("boost"));
-    if (!mission) r = Math.max(r, amount("power"));
-    else for (const a of ["fire", "shield", "missile", "power"] as const) if (padHeld(a)) btn |= BTN[a];
-    if (hit("rollL")) btn |= BTN.rollL;
-    if (hit("rollR")) btn |= BTN.rollR;
-    if (hit("pause") || hitButton(0) || hitButton(1)) btn |= BTN.start; // on the title, and after the end
+    if (!mission) r = Math.max(r, amount("bankL"));
+    else for (const a of ["fire", "shield", "missile"] as const) if (padHeld(a)) btn |= BTN[a];
+    if (hit("pause") || hitButton(yes()) || (!mission && hitButton(0))) btn |= BTN.start; // on the title, and after the end
     if (!mission && hitButton(8)) btn |= BTN.back;
   }
-  const now = performance.now(), ask = pad.name ? split() : null;
-  if (!mission || down("power") || (pad.name && padHeld("power"))) want = null; // the power button has the word
-  else if (ask) { want = ask; wantTill = now + 250; }
-  else if (tapped("even") || (pad.name && hit("even"))) { want = [1, 1, 1]; wantTill = now + 250; }
-  if (want && now < wantTill) btn |= splitBits(want); else want = null;
+  // bank while held; the second press in quick succession rolls (and holding on banks again after it)
+  const now = performance.now();
+  for (const [a, roll] of [["bankL", BTN.rollL], ["bankR", BTN.rollR]] as const) {
+    if (down(a) || (pad.name && padHeld(a))) btn |= BTN[a];
+    if (tapped(a) || (pad.name && hit(a))) { if (now - lastBank[a] < param("pad.double") * 1000) { btn |= roll; lastBank[a] = -1e9; } else lastBank[a] = now; }
+  }
+  const powerKey = down("power");
+  pressed.clear();
+  if (!mission || powerKey) want = null; // the keyboard's power button has the word
+  else if (pad.name && hit("choose")) { want = chosen(); wantTill = now + 250; wantFrames = 16; if (!want) btn |= BTN.toggle; }
+  if (want && (now < wantTill || wantFrames > 0)) { wantFrames--; btn |= splitBits(want); } else want = null;
   const f = fingers?.();
   if (f) { if (f.x || f.y) { x = f.x; y = f.y; } b = Math.max(b, f.boost); if (f.btn & BTN.split) btn &= BTN.split - 1; /* one split at a time */ btn |= f.btn; }
   return [q(x, 127), q(y, 127), Math.round(Math.max(0, Math.min(1, b)) * 255), Math.round(Math.max(0, Math.min(1, r)) * 255), btn];

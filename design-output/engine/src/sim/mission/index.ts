@@ -1,7 +1,7 @@
 // index.ts — one tick of the mission, and how it starts, ends and starts again.
 import type { World } from "../world.ts";
 import { type Packed, BTN } from "../../core/input.ts";
-import { type Mission, K, F, USED } from "./types.ts";
+import { type Mission, K, F, USED, SHIPS } from "./types.ts";
 import { DT, clamp, emit, lifeOf, rnd, rs } from "./util.ts";
 import { SCRIPT, CHECKPOINTS, SOLIDS, THROAT, ARENA, BREACH_ZONE, EXIT, type Ev } from "./level1.ts";
 import { flyShip, bolts, drones, hurt, solidAt, rockHits, G } from "./player.ts";
@@ -153,11 +153,13 @@ export function missionStep(w: World, p: Packed, live = true) {
     if (m.mt === 330) { emit(m, F.giant, 0, 0, EXIT - 1300, { s: 1 }); m.shake = 1.2; }
   }
   if (m.hull <= 0 && m.mode !== 1 && m.mode !== 4) die(w);
-  if (m.mode === 1 && m.mt > DEAD_FOR * 120) respawn(w);
+  if (m.mode === 1 && m.mt > DEAD_FOR * 120 && m.deaths < SHIPS) respawn(w);
   hints(m);
   m.fx = m.fx.filter((f) => m.t - f.t < lifeOf(f.k) * 120);
   m.pb = (p[4] & (BTN.fire | BTN.shield | BTN.missile | BTN.power | BTN.split)) | (p[2] > 0 ? BTN.wasBoost : 0);
 }
+/** The last ship is gone, and the picture is dark. */
+export const lost = (m: Mission) => m.mode === 1 && m.deaths >= SHIPS && m.mt > DEAD_FOR * 120;
 export const progress = (m: Mission) => clamp(m.mode === 4 ? 1 : m.d / EXIT, 0, 1);
 void K; void rs;
 

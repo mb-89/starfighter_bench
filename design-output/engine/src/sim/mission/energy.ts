@@ -42,17 +42,26 @@ function clampSplit(s: Split): Split {
   return v as Split;
 }
 
+/** Where a split that is asked for ends up: inside the cut corners, or in the tip that is open. */
+export const settle = (m: Mission, to: Split): Split => (m.zone >= 0 && to[m.zone] > 0.86 ? corner(m, m.zone) : clampSplit(to));
+/** Centre ↔ the last point. */
+function toggle(m: Mission) {
+  if (same(m.pw, CENTRE)) setSplit(m, m.last); else { m.last = [...m.pw]; setSplit(m, CENTRE); }
+  m.used |= USED.power;
+}
+
 /**
  * The power button. Returns what it took from the other controls: the chord keys do not fire,
  * boost or raise the shield while it is held, and in free setting steering moves the point.
  *   tap: centre ↔ last point · hold + fire / boost / shield: that corner, again: back · hold longer: steer the point
  */
 export function powerButton(m: Mission, p: Packed): { chord: boolean; steer: boolean } {
-  if (has(p, BTN.split)) { // a finger on the triangle: the point goes there, quickly; an open tip pulls it in
+  if (has(p, BTN.toggle)) { toggle(m); return { chord: false, steer: false }; }
+  if (has(p, BTN.split)) { // a finger on the triangle, or the stick's choice: the point goes there, quickly; an open tip pulls it in
     if (!(m.pb & BTN.split)) m.last = [...m.pw];
-    const to = splitOf(p), z = m.zone;
-    if (z >= 0 && to[z] > 0.86) { if (m.pw[z] < 0.99) setSplit(m, corner(m, z)); }
-    else { const c = clampSplit(to), k = 1 - Math.exp(-DT / 0.045), was = m.pw.findIndex((v) => v >= E.over); m.pw = m.pw.map((v, i) => v + (c[i] - v) * k) as Split; if (m.pw.every((v, i) => Math.abs(v - c[i]) < 0.004)) m.pw = c; const now = m.pw.findIndex((v) => v >= E.over); if (now >= 0 && now !== was) emit(m, F.overload, 0, 0, m.d, { a: now }); }
+    const to = splitOf(p), z = m.zone, c = settle(m, to);
+    if (z >= 0 && to[z] > 0.86) { if (m.pw[z] < 0.99) setSplit(m, c); }
+    else { const k = 1 - Math.exp(-DT / 0.045), was = m.pw.findIndex((v) => v >= E.over); m.pw = m.pw.map((v, i) => v + (c[i] - v) * k) as Split; if (m.pw.every((v, i) => Math.abs(v - c[i]) < 0.004)) m.pw = c; const now = m.pw.findIndex((v) => v >= E.over); if (now >= 0 && now !== was) emit(m, F.overload, 0, 0, m.d, { a: now }); }
     m.used |= USED.power;
     return { chord: false, steer: false };
   }
@@ -77,10 +86,7 @@ export function powerButton(m: Mission, p: Packed): { chord: boolean; steer: boo
       }
     }
   } else if (was) {
-    if (!m.chord && !m.free && m.hold < E.tap * 120 * 1.7) {
-      if (same(m.pw, CENTRE)) setSplit(m, m.last); else { m.last = [...m.pw]; setSplit(m, CENTRE); }
-      m.used |= USED.power;
-    }
+    if (!m.chord && !m.free && m.hold < E.tap * 120 * 1.7) toggle(m);
     m.hold = 0; m.chord = 0; m.free = 0;
   }
   return { chord: down, steer: m.free === 1 };

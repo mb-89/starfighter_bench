@@ -7,7 +7,7 @@ import { T, DT } from "./tuning.ts";
 import { type World, type SceneId, newShip, newCam, newWorld } from "./world.ts";
 import { sceneLength } from "../core/params.ts";
 import { chaseRest, screenBox } from "./camera.ts";
-import { missionStep, newMission, END } from "./mission/index.ts";
+import { missionStep, newMission, END, lost } from "./mission/index.ts";
 import { approachStep, approachStart, approachSpeed, tearStep, noTear, outTimes, inTimes, foldStep, PLANET_R, WARP_VIS, WARP_ACCEL_TAU } from "./warp.ts";
 
 const TAU = Math.PI * 2;
@@ -50,6 +50,7 @@ export function step(w: World, p: Packed) {
       w.dist = Math.max(0, w.dist + w.speed * DT);
       w.spin += w.speed * DT / PLANET_R;
       chaseCam(w);
+      if (lost(m)) { w.ship = newShip(); w.cam = newCam(); w.speed = T.cruiseSpeed; enter(w, "title"); break; }
       if (has(p, BTN.quit) || (m.mode === 4 && (m.mt > END.all * 120 || (m.mt > END.early * 120 && has(p, BTN.start))))) enter(w, "warpin");
       break;
     }

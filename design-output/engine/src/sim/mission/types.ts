@@ -72,4 +72,6 @@ export interface Mission {
   hint: number; hintT: number;
   flak: number; // density of the flak here, 0…1
 }
+/** Ships for one level. Losing the last one ends it. */
+export const SHIPS = 3;
 export const USED = { fire: 1, power: 2, missile: 4, rail: 8, boost: 16, polarity: 32, flickS: 64, flickD: 128, flickW: 256 } as const;

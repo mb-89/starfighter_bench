@@ -5,9 +5,14 @@ import { BTN, has, mx, my, type Packed } from "../../core/input.ts";
 import { type Mission, type Enemy, type Bolt, K, F, USED } from "./types.ts";
 import { DT, along, clamp, emit, rs, rnd } from "./util.ts";
 import { E, over, pay, powerButton, recharge, tipped } from "./energy.ts";
+import * as params from "../../core/params.ts";
 import { ROOM, SPEEDS, SOLIDS, type Solid } from "./level1.ts";
 
 const TAU = Math.PI * 2;
+params.group("bank", "Bank (ship on its side)", [
+  { id: "bank.side", label: "Faster to the sides", min: 1, max: 2, step: 0.05, def: 1.35, unit: "×" },
+  { id: "bank.turn", label: "How quickly it turns over", min: 4, max: 24, step: 1, def: 12 },
+]);
 export const G = {
   aimX: 0.36, aimY: 0.27, aimTau: 0.1, aimBack: 0.24,
   boltSpeed: 660, boltLife: 1.15,
@@ -99,25 +104,28 @@ export function flyShip(w: World, p: Packed) {
   const ka = (i: number) => 1 - Math.exp(-DT / (i ? G.aimTau : G.aimBack));
   a.x += (ix * G.aimX - a.x) * ka(ix); a.y += (iy * G.aimY - a.y) * ka(iy);
   const acc = 235 * nim, top = 52 * nim;
-  s.vx += ix * acc * DT; s.vy += iy * acc * 0.86 * DT;
+  // on its side: the wings carry it left and right, so it is faster there
+  const bank = alive ? +has(p, BTN.bankL) - +has(p, BTN.bankR) : 0, side = bank ? params.get("bank.side") : 1;
+  s.vx += ix * acc * side * DT; s.vy += iy * acc * 0.86 * DT;
   const damp = Math.exp(-5.2 * DT);
   s.vx *= damp; s.vy *= damp;
-  const sp = Math.hypot(s.vx, s.vy);
+  const sp = Math.hypot(s.vx / side, s.vy);
   if (sp > top && !s.rolling) { s.vx *= top / sp; s.vy *= top / sp; }
   s.x += s.vx * DT; s.y += s.vy * DT;
   const [hw, lo, hi] = along(ROOM, m.d);
   edge(s, "x", "vx", -hw, hw); edge(s, "y", "vy", lo, hi);
   const rl = 1 - Math.exp(-8 * DT);
-  if (!s.rolling) s.roll += (-(s.vx / 52) * 0.95 - s.roll) * rl;
+  if (!s.rolling) s.roll += bank ? ((bank * TAU) / 4 - s.roll) * (1 - Math.exp(-params.get("bank.turn") * DT)) : (-(s.vx / 52) * 0.95 - s.roll) * rl;
   s.pitch += ((s.vy / 52) * 0.34 - s.pitch) * rl;
   if (s.rollCd > 0) s.rollCd -= DT;
   if (alive && !s.rolling && s.rollCd <= 0 && (has(p, BTN.rollL) || has(p, BTN.rollR))) {
     s.rolling = true; s.rollT = 0; s.rollDir = has(p, BTN.rollL) ? 1 : -1; s.vx -= s.rollDir * 46 * nim; emit(m, F.roll, s.x, s.y, m.d);
   }
   if (s.rolling) {
-    s.rollT += DT / 0.46;
-    if (s.rollT >= 1) { s.rolling = false; s.rollT = 0; s.rollCd = 0.25; s.roll = Math.atan2(Math.sin(s.roll), Math.cos(s.roll)); }
-    else s.roll = s.rollDir * s.rollT * TAU;
+    // once round from however it lies now, so a roll out of a bank does not jump
+    const more = Math.min(DT / 0.46, 1 - s.rollT);
+    s.rollT += more; s.roll += s.rollDir * more * TAU;
+    if (s.rollT > 1 - 1e-9) { s.rolling = false; s.rollT = 0; s.rollCd = 0.25; s.roll = Math.atan2(Math.sin(s.roll), Math.cos(s.roll)); }
   }
 
   // ── guns ──

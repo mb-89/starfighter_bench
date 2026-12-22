@@ -543,4 +543,32 @@ series starts from it. What is not right yet:
 - One overall control system, and "everything needs to be mappable".
 - The layout itself is discussed after the owner has played with it.
 - The Switch Pro works. The power triangle goes on the unused stick (agreed the same day): push toward a corner,
-  the split stays when you let go. The power button stays as well, to compare. Button mapping: to be discussed.
+  the split stays when you let go. The power button stays as well, to compare. The first idea for the mapping came from the agent;
+  this is the owner's, by how they grip it:
+  - "I usually don't use both shoulder buttons, and so we shouldn't need to use both": only the bigger ones.
+  - **B** (bottom) "is something that we almost always press. So that's where the shooting goes". **Y**, where the hand
+    sits, is second most: flick for the shield switch, hold for the railgun. **X**, "because I can reach them with
+    one thumb": hold to lock missiles, press again to fire. **A** is left: boost.
+  - **ZL / ZR held: bank.** The ship "would go vertical" and "strafing through either side is a bit faster".
+    **Pressed twice: barrel roll.** (They have no analogue travel on a Switch Pro, only on and off.)
+- **The ternary plot is not shown in normal play.** Touching the free stick brings it up "in the middle and quite a bit
+  bigger", "so I can fine tune where I want to go". Move, press the stick to confirm. Pressing without moving
+  toggles between the centre and the last split. No power shortcuts with buttons on the controller: "if I'm using
+  the stick, I'm not using the buttons".
+  - Built so: letting go without pressing changes nothing. Keys keep their power button; the triangle comes up
+    for them too while they use it.
+- **The pop-up holds only what choosing needs:** "indicators on when some behavior changes or stuff like this".
+  **Everything else is one cluster top left:** the bars "with their cutoff that depends on the power mode" and
+  "everything we have in the UI", "so as little space as possible is blocked".
+- **It has "the usual grid"** of a ternary plot, with "lines that connect to the percentages" from the point. The
+  **tips are always shown**, "by default they don't have the color, so it's clear that they are switched off";
+  switched on, "they get the color".
+- **Two drafts of that display** (pause menu, "Display"): the cluster top left, and a round reticle with four arcs that
+  fill up: hull and shield on one side, boost and weapons on the other, shield (and boost) inside, pips for the
+  missiles in the weapons part, and "on top of every one of those, just very small, the button for it".
+  - **Chosen after a look at both:** the bars that fill and empty go in the reticle, "the score and number of ships
+    remaining" top left: "that would be pretty clean". The full cluster stays as the other choice for now.
+- **Every line of the UI gets an icon** (a ship for the hull): the row of missiles was taken for lives.
+- **The buttons sit at the bottom,** "at the start of the bar", "always in the same place", with "a small circle around
+  them". **The three percentages of the triangle stand still** in the middle, one per line: "they don't have to travel".
+- **Three ships per level, never more,** shown as ×3 at the ship. Built: losing the third leads back to the title.

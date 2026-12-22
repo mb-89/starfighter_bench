@@ -93,7 +93,7 @@ function levelView(v: View, w: World, a: number): View {
   const k = m.shake * 0.62;
   v.cam.pos = [v.cam.pos[0] + wobble(T * 1.3, 1) * k * 0.6, v.cam.pos[1] + wobble(T * 1.3, 2) * k * 0.6, v.cam.pos[2]];
   v.cam.target = [v.cam.target[0] + wobble(T * 1.3, 4) * k * 2.2 + lerp(m.aim.px, m.aim.x, a) * 5, v.cam.target[1] + wobble(T * 1.3, 5) * k * 2.2 + lerp(m.aim.py, m.aim.y, a) * 4, v.cam.target[2]];
-  v.cam.roll = -lerp(s.proll, s.rolling ? 0 : s.roll, a) * (s.rolling ? 0 : 0.05) + wobble(T, 3) * k * 0.05;
+  v.cam.roll = -(s.roll - (s.rolling ? s.rollDir * s.rollT * Math.PI * 2 : 0)) * 0.05 + wobble(T, 3) * k * 0.05;
   v.cam.fov += clamp((w.speed - 115) / 70) * 14;
   if (m.mode === 4) {
     // out: the camera drops back in front of you, to watch it go

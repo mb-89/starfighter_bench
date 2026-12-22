@@ -39,6 +39,7 @@ owner. Collected 2026-12-20.
   of ships that passed hours ago).
 - **Beatable on keyboard by a first-time player within a few tries.** A good player plays better,
   not just longer.
+- **Three ships per level, never more** (owner, 2026-12-22).
 - **Every timer and limit leaves a human margin:** at least twice what a human-limited pilot
   needs. (Series 1: a 48 s boss window that a perfect bot clears in 26 s was too tight for
   people.)
@@ -64,12 +65,14 @@ owner. Collected 2026-12-20.
 
 ## 4. Controls, UI and the ship
 
-- **The on-screen UI is the aim point and the power triangle, nothing else.** The aim point is
+- **The on-screen UI blocks as little of the screen as possible** (owner, 2026-12-22, replacing "the aim point and
+  the power triangle, nothing else"): the aim point, arcs round it for what fills and empties (hull, a bar
+  per system with its cutoff from the power split, missiles), ships left and score small top left, and the power triangle **only while the
+  power is being set**: large, in the middle, showing only what the choice needs, such as where a system's
+  behaviour changes. The aim point is
   a small mark of its own and moves wherever you aim: you must be able to aim at anything you
-  see. The power triangle (a ternary plot of drives, shields and weapons) is **not** in the
-  centre: if it moved with the aim it would be in the way (play test of run 3.1). Everything
-  else is shown on the ship itself or in the world: lock-ons sit on the enemy, the score sits
-  top right.
+  see. The triangle (a ternary plot of drives, shields and weapons) never moves with the aim. What can be
+  shown on the ship itself or in the world still is: lock-ons sit on the enemy.
 - **Esc in a mission pauses** and shows the controls in one place, at a glance. It never leaves
   the mission.
 - **Its point: power is 100 %, you split it, and you re-split it fast.** One button, never three.

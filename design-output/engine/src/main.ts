@@ -8,7 +8,7 @@ import "@fontsource/saira/latin-300.css";
 import "@fontsource/saira/latin-500.css";
 import { boot, keepState, put, onClaude } from "./core/host.ts";
 import { initInput, sampleInput, held, active, setMission, setFingers, keyNames, NEUTRAL, BTN, type Packed } from "./core/input.ts";
-import { binds, type Action } from "./core/binds.ts";
+import { binds, type KeyAction } from "./core/binds.ts";
 import * as pads from "./core/pad.ts";
 import { createTouch, mobile } from "./core/touch.ts";
 import { createMenu } from "./core/menu.ts";
@@ -28,7 +28,7 @@ import { createRenderer } from "./render/renderer.ts";
 import { viewOf, type View } from "./render/view.ts";
 
 const SPEEDS = [0.05, 0.1, 0.25, 0.5, 1, 2];
-const EDGE_BITS = BTN.rollL | BTN.rollR | BTN.start | BTN.back | BTN.game | BTN.quit | BTN.fire | BTN.shield | BTN.missile | BTN.power;
+const EDGE_BITS = BTN.rollL | BTN.rollR | BTN.start | BTN.back | BTN.game | BTN.quit | BTN.toggle | BTN.fire | BTN.shield | BTN.missile | BTN.power;
 
 interface Saved {
   world?: World;
@@ -57,7 +57,7 @@ const start = (data: Saved) => {
     const [k, v] = kv.split(":");
     params.set(k, +v);
   }
-  for (const sys of ["sky", "warp", "border", "ship", "planet", "hud"]) {
+  for (const sys of ["sky", "warp", "border", "ship", "planet", "display"]) {
     const v = qs.get(sys);
     if (v) variants.set(sys, v);
   }
@@ -181,9 +181,14 @@ const start = (data: Saved) => {
   function pause(on: boolean) { if (!on) pads.muteHeld(); menu.show(on); document.body.classList.toggle("menu", on); }
   pauseNow = () => { if (world.scene === "level" && world.m!.mode !== 4) pause(!menu.open); };
   // hints name the button of what is in your hands
-  const HINTS: Record<string, Action> = { Space: "fire", ShiftLeft: "boost", KeyJ: "shield", KeyK: "missile", KeyL: "power" };
+  const HINTS: Record<string, KeyAction> = { Space: "fire", ShiftLeft: "boost", KeyJ: "shield", KeyK: "missile", KeyL: "power" };
   const names = (f: (c: string) => string) => {
-    hud.key((c) => { const a = HINTS[c]; return !a ? f(c) : pads.pad.using ? pads.label(a) : f(binds.keys[a][0] ?? binds.keys[a][1] ?? c); });
+    hud.key((c) => {
+      if (c === "Stick") return pads.triLabel();
+      if (c === "Click") return pads.label("choose");
+      const a = HINTS[c]; if (!a) return f(c);
+      return pads.pad.using && a !== "power" ? pads.label(a) : f(binds.keys[a][0] ?? binds.keys[a][1] ?? c);
+    });
     menu.names(f);
   };
   names((c) => c.replace("Key", "")); keyNames().then(names);
@@ -244,7 +249,7 @@ const start = (data: Saved) => {
     dev?.update(now);
     view = viewOf(world, alpha, variants.active("warp"));
     renderer.draw(view, world.tick);
-    hud.touch = touch.on ? touch : null;
+    hud.touch = touch.on ? touch : null; hud.stick = pads.pad.using; hud.choice = menu.open ? null : pads.showing();
     hud.draw(view, world, renderer.camera, dt);
     touch.update({ scene: world.scene, m: world.m, menu: menu.open, tri: hud.tri, dt });
     audio.update(world, view, dt, menu.open || clock.paused);

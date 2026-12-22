@@ -249,7 +249,10 @@ the planet system that `main` had meanwhile, plus what the owner asked for after
 1. **Controls.** Started 2026-12-22: controller first, keys as the fallback, everything mappable in the pause menu
    (`src/core/binds.ts`, `src/core/pad.ts`; table in the engine's README). Chrome and Edge have their own driver
    for the Switch Pro Controller (USB and Bluetooth, sticks calibrated, rumble). The owner's real one
-   works on the game's page (2026-12-22); `tools/pad.mjs` tests with a simulated one. Next: the layout, with the owner. A controller press does
+   works on the game's page (2026-12-22); `tools/pad.mjs` tests with a simulated one. The owner's own layout
+   is in (B fire, Y shield, X missiles, A boost, ZL/ZR bank and double press to roll, power on the free stick in a
+   triangle that opens in the middle). Bars are in the
+   reticle, ships left (three per level) and score top left; the other draft is in the pause menu, "Display". A controller press does
    not unlock sound in every browser: one click or key does. Then the balance of heat (`E` in `src/sim/mission/energy.ts`, the
    heat per shot in `player.ts`).
 2. **No freezes.** The owner saw it when the big ship came into view: about half a second. Measured with
