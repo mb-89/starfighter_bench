@@ -10,11 +10,13 @@ export interface Attitude { yaw: number; pitch: number; roll: number } // yaw to
 
 /** How far the guns' joints turn, each way (radians). */
 export const JOINT = 0.17;
-/** The barrels' ends, in the ship's own frame (Draft C at flight size): right, up, ahead. The other three are its mirror images. */
-export const MUZZLE: V = [0.465, 0.09, 0.7];
-/** The same with the guns swung round, to shoot over the tail: how far their joints then go, and where the barrels end.
- *  Told as you see it when you look back: right, up, ahead (which is the ship's stern). */
-export const JOINT_BACK = 1, BACK: V = [0.465, 0.09, 1.11];
+/** Where a gun's joint sits, in the ship's own frame (Draft C at flight size): right, up, ahead. The other three are its mirror
+ *  images. They slide in their bays: at the front to shoot ahead, at the back, turned round, to shoot over the tail (told as you
+ *  see it when you look back: right, up, ahead, which is the ship's stern). LONG: from there to the muzzle.
+ *  Measured in the exported model (cad-workbench, draftc.js: gunPos, gunRun, barrelLen). */
+export const AHEAD: V = [0.56, 0.245, -0.277], ASTERN: V = [0.56, 0.245, 1.023], LONG = 1.054;
+/** How far the joints turn over the tail (the model's poses backX, backY). */
+export const JOINT_BACK = 1;
 
 /** How the ship lies then, told the same way: how far its stern is to the left of where you look; and its roll, from behind. */
 export const astern = (look: number, roll: number): Attitude => ({ yaw: Math.atan2(Math.sin(Math.PI - look), Math.cos(Math.PI - look)), pitch: 0, roll: -roll });
@@ -25,14 +27,18 @@ const turn = (a: number, b: number, q: number): [number, number] => { const c = 
 export function toWorld([x, y, z]: V, q: Attitude): V { [x, y] = turn(x, y, q.roll); [y, z] = turn(y, z, q.pitch); [z, x] = turn(z, x, q.yaw); return [x, y, z]; }
 export function toShip([x, y, z]: V, q: Attitude): V { [z, x] = turn(z, x, -q.yaw); [y, z] = turn(y, z, -q.pitch); [x, y] = turn(x, y, -q.roll); return [x, y, z]; }
 
-/** Where barrel g ends, from the ship's middle: 0, 1 the upper pair (left, right), 2, 3 the lower. */
-export const barrel = (g: number, q: Attitude, at: V = MUZZLE): V => toWorld([g % 2 ? at[0] : -at[0], g < 2 ? at[1] : -at[1], -at[2]], q);
 /** How the guns' joints stand to point along (x, y) per unit ahead: right and up, in radians, as far as they go. */
 export function gunTurn(x: number, y: number, q: Attitude, far = JOINT): [number, number] { const [a, b, c] = toShip([x, y, -1], q); return [clamp(Math.atan2(a, -c), far), clamp(Math.atan2(b, Math.hypot(a, c)), far)]; }
 /** Where the barrels then really point, per unit ahead: the shots go there. */
 export function boresight(x: number, y: number, q: Attitude, far = JOINT): [number, number] {
   const [r, u] = gunTurn(x, y, q, far), d = toWorld([Math.sin(r) * Math.cos(u), Math.sin(u), -Math.cos(r) * Math.cos(u)], q);
   return [d[0] / -d[2], d[1] / -d[2]];
+}
+
+/** Where barrel g ends when it points at (x, y) per unit ahead, from the ship's middle: 0, 1 the upper pair (left, right), 2, 3 the lower. */
+export function muzzle(g: number, x: number, y: number, q: Attitude, tail = false): V {
+  const [r, u] = gunTurn(x, y, q, tail ? JOINT_BACK : JOINT), at = tail ? ASTERN : AHEAD;
+  return toWorld([(g % 2 ? at[0] : -at[0]) + Math.sin(r) * Math.cos(u) * LONG, (g < 2 ? at[1] : -at[1]) + Math.sin(u) * LONG, -at[2] - Math.cos(r) * Math.cos(u) * LONG], q);
 }
 
 /** One step of something heavy that turns to where it should be and stops there without swinging over. w: how quick it is. */

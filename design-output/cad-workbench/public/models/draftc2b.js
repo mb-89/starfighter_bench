@@ -2,7 +2,7 @@
 // The design is draftc.js (hull, wings, guns, fittings) and fronts.js (the noses); this only sets the sliders.
 import { model as c } from "./draftc.js";
 
-const on = { front: 2, smooth: 0.4, detail: 1, frontSlope: 2.6, flare: 0.1, gunW: 0.92, gunH: 0.8, gunLen: 3.6, barrelR: 0.215, barrelLen: 6.4 };
+const on = { front: 2, smooth: 0.4, detail: 1, frontSlope: 2.6, flare: 0.1 };
 export const model = {
   ...c,
   name: "Starfighter: Draft C, refined (Ram)",

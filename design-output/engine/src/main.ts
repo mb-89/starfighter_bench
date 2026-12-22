@@ -22,7 +22,7 @@ import { takeShot } from "./core/shot.ts";
 import { DT } from "./sim/tuning.ts";
 import { type World, type SceneId, SCENES, WORLD_V, newWorld } from "./sim/world.ts";
 import { step, worldAt } from "./sim/step.ts";
-import { jumpTo, progress } from "./sim/mission/index.ts";
+import { jumpTo, PLACES, progress } from "./sim/mission/index.ts";
 import { createPilot } from "./sim/mission/pilot.ts";
 import { createRenderer } from "./render/renderer.ts";
 import { viewOf, type View } from "./render/view.ts";
@@ -106,6 +106,11 @@ const start = (data: Saved) => {
     for (let i = 0; i < ticks; i++) step(w, pilot(w));
     rec.cut(w); world = w; clock.paused = true; changed();
   }
+  /** The workbench's warp points: there at once, all three ships, and you fly. */
+  function warpTo(i: number) {
+    const w = worldAt("level", 0, true); jumpTo(w, PLACES[i].d);
+    rec.cut(w); world = w; clock.scale = 1; clock.paused = false; changed();
+  }
   const ref = () =>
     `${world.scene} ${String(world.sceneTick).padStart(3, "0")} (${view.phase}) · tick ${world.tick} · ` +
     Object.entries(variants.summary()).map(([a, b]) => `${a}=${b}`).join(" ");
@@ -144,7 +149,7 @@ const start = (data: Saved) => {
       changed();
     },
     realtime: () => { clock.scale = 1; clock.paused = false; changed(); },
-    goto,
+    goto, places: PLACES, warp: warpTo,
     shot: (note) => {
       takeShot(renderer.canvas, {
         scene: world.scene, frame: world.sceneTick, phase: view.phase, tick: world.tick, variants: variants.summary(), note,

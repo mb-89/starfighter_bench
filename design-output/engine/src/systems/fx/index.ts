@@ -13,7 +13,7 @@ import { cadence } from "../../sim/mission/energy.ts";
 import { createSheets } from "./sheets.ts";
 import { fade } from "../air/haze.ts";
 import { fires, leaver, LEAVING, onHalf } from "../level/fall.ts";
-import { astern, BACK, barrel } from "../../sim/mission/attitude.ts";
+import { astern, muzzle } from "../../sim/mission/attitude.ts";
 import { CRUISERS, CRUISER_DRIVES, onCruiser } from "../../sim/mission/fleet.ts";
 import { barrage, flak, screen } from "./flak.ts";
 import { Lines, Sprites, SP, type RGB } from "./batch.ts";
@@ -142,7 +142,7 @@ export function createFx(): FxSystem {
         const lie = m.mode === 5 ? astern(L.look, v.ship.roll) : { yaw: v.ship.yaw, pitch: -v.ship.pitch, roll: v.ship.roll }, per = (cadence(m) * 4) / 7200, shell = m.p.length > 0 && m.p[m.p.length - 1].hv === 2;
         if (T - m.fired < 6 && m.mode !== 1) for (let j = 0; j < 4; j++) {
           const age = T - m.fired + j / per, n = (((m.gi - 1 - j) % 4) + 4) % 4; if (age > (shell ? 5 : 3.2)) continue;
-          const q = barrel([0, 3, 1, 2][n], lie, m.mode === 5 ? BACK : undefined), k = age / (shell ? 5 : 3.2); sprites.add(SP.flash, px + q[0], py + q[1], pz + q[2] - 0.1, m.mode === 5 ? 0.6 : shell ? 1.25 : 0.55 + 0.25 * m.pw[2], k, (m.gi - j) * 0.37, 0, [2.2, 1, 0.5]);
+          const q = muzzle([0, 3, 1, 2][n], m.aim.gx, m.aim.gy, lie, m.mode === 5), k = age / (shell ? 5 : 3.2); sprites.add(SP.flash, px + q[0], py + q[1], pz + q[2] - 0.1, m.mode === 5 ? 0.6 : shell ? 1.25 : 0.55 + 0.25 * m.pw[2], k, (m.gi - j) * 0.37, 0, [2.2, 1, 0.5]);
         }
         if (T - m.fired < 3) flashes.push({ x: px, y: py, z: pz - 2, g: shell ? 0.05 : 0.02, c: FIRE });
       });

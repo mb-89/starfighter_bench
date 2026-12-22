@@ -99,7 +99,7 @@ export function createViewer(host: HTMLElement, hooks: Hooks) {
   }
 
   function setPalette(pal: Record<string, Hsl>) {
-    const look: Record<string, [number, number]> = { paint: [0.15, 0.62], stripe: [0.15, 0.55], metal: [0.7, 0.42], dark: [0.3, 0.85], glass: [0.25, 0.2], glow: [0, 1], hot: [0.2, 0.8], heat: [0.4, 0.5], ready: [0.1, 0.5], charge: [0.3, 0.4], shield: [0.3, 0.4] };
+    const look: Record<string, [number, number]> = { paint: [0.15, 0.62], stripe: [0.15, 0.55], metal: [0.7, 0.42], dark: [0.3, 0.85], glass: [0.25, 0.2], glow: [0, 1], hot: [0.2, 0.8], heat: [0.4, 0.5], barrel: [0.7, 0.42], ready: [0.1, 0.5], charge: [0.3, 0.4], shield: [0.3, 0.4] };
     for (const [finish, c] of Object.entries(pal)) {
       const m = material(finish);
       m.color.setHSL(c.h, c.s, c.l);
@@ -107,6 +107,7 @@ export function createViewer(host: HTMLElement, hooks: Hooks) {
       m.metalness = metal;
       m.roughness = rough;
       m.emissive.setHSL(c.h, c.s, finish === "glow" ? c.l * 0.9 : finish === "hot" ? c.l * 0.35 : 0);
+      if (finish === "barrel") { m.emissive.setHSL(0.045, 1, 0.5); m.emissiveIntensity = 1; } // cold it is bare metal
       if (finish === "heat" || finish === "ready" || finish === "charge" || finish === "shield") { m.color.setHSL(c.h, c.s * 0.2, 0.03); m.emissive.setHSL(c.h, c.s, c.l); m.emissiveIntensity = 1; }
     }
     applyPose();

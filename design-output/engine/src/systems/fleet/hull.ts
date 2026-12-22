@@ -109,6 +109,8 @@ diffuseColor.rgb *= mix(1., .07, step(1.2, kind)); // lamps that are off are dar
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075, .08, .088), step(1.35, kind)); // radiator fins are bare metal until they glow
 // radiator fins: dull red that creeps along them, orange only where they are hottest
 { float n = vnoise(vec3(uvm.x * 1.7, uvm.y * 14., uTime * .5)) * .65 + vnoise(vec3(uvm.x * 5., uvm.y * 31., uTime * .8)) * .45; gFin = mix(vec3(.07, .006, .003), vec3(.95, .15, .02), smoothstep(.42, .95, n * (.55 + .5 * uGlow))); }
+// a gun's barrel: dull red first, then orange, near white at its root (vColor.r: how hot this place gets)
+if (kind > 1.45) { float q = uGlow * vColor.r; diffuseColor.rgb = vec3(.26, .27, .285); gFin = (vec3(1.3, .1, .012) * smoothstep(.1, .6, q) + vec3(1.5, .75, .1) * smoothstep(.45, 1., q) + vec3(.5, .8, .6) * smoothstep(.85, 1.2, q)) / max(uGlow, .05); }
 // windows: short rows of lit squares on some panels of the big hulls
 if (uWin > 0.) {
   vec2 wv = uvm / uWin, wi = floor(wv), wf = fract(wv), ww = fwidth(wv);
@@ -163,6 +165,6 @@ export function hullMaterial(o: HullOpts = {}): THREE.MeshStandardMaterial & { u
       gHullM[0] = normalize(gHullM[0]); gHullM[1] = normalize(gHullM[1]); gHullM[2] = normalize(gHullM[2]);`);
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying mat3 gHullM;");
   };
-  m.customProgramCacheKey = () => (o.smooth ? "hull-v9s" : "hull-v9");
+  m.customProgramCacheKey = () => (o.smooth ? "hull-v10s" : "hull-v10");
   return m;
 }

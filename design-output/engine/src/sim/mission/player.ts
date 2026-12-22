@@ -1,6 +1,6 @@
 // player.ts — your ship in a mission: steering and the aim point, boost, guns and heat,
 // the railgun and polarity, missiles, salvage drones, and taking hits.
-import { astern, BACK, barrel, boresight, heavy, JOINT, JOINT_BACK, MUZZLE, turned } from "./attitude.ts";
+import { astern, boresight, heavy, JOINT, JOINT_BACK, muzzle, turned } from "./attitude.ts";
 import type { World } from "../world.ts";
 import { BTN, has, mx, my, type Packed } from "../../core/input.ts";
 import { type Mission, type Enemy, type Bolt, K, F, USED } from "./types.ts";
@@ -207,7 +207,7 @@ export function flyShip(w: World, p: Packed) {
     const lie = down ? astern(m.look, s.roll) : { yaw: m.nose.yaw, pitch: m.nose.pitch, roll: s.roll }, [tx, ty] = boresight(a.gx, a.gy, lie, down ? JOINT_BACK : JOINT); // along the barrels
     const len = Math.hypot(tx, ty, 1), V = drift(w), R = target ? Math.max(40, lead(w, target).r) : 260, P = [0, 0, 0], Q = [0, 0, 0], loose = shell ? 0.004 : 0.0022;
     for (m.gun += per; m.gun >= 1; m.gun--) {
-      const g = [0, 3, 1, 2][m.gi++ % 4], [ox, oy, oz] = barrel(g, lie, down ? BACK : MUZZLE), late = ((m.gun - 1) / per) * DT * G.boltSpeed; // it left a part of a tick ago
+      const g = [0, 3, 1, 2][m.gi++ % 4], [ox, oy, oz] = muzzle(g, a.gx, a.gy, lie, down), late = ((m.gun - 1) / per) * DT * G.boltSpeed; // it left a part of a tick ago
       // the four barrels meet at the target
       const dx = (tx + rs(m) * loose - ox / R) / len, dy = (ty + rs(m) * loose - oy / R) / len, dz = -1 / len;
       eye.toRail(ox + dx * late, oy + dy * late, oz + dz * late, m.d, P); eye.toRail(dx * G.boltSpeed, dy * G.boltSpeed, dz * G.boltSpeed, m.d, Q);

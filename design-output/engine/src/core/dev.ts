@@ -16,6 +16,8 @@ export interface Ctl {
   togglePause(): void; step(n: number): void; seek(tick: number): void;
   speed(dir: number): void; realtime(): void;
   goto(scene: SceneId, frame: number): void;
+  /** Places in the level to warp to and play on from. */
+  places: readonly { label: string; note: string }[]; warp(i: number): void;
   shot(note: string): void;
   ref(): string;
   passes: PassTimer;
@@ -135,6 +137,8 @@ export function createDev(ctl: Ctl, open: boolean) {
   });
   tape.addEventListener("input", () => ctl.seek(+tape.value));
   tape.addEventListener("change", () => tape.blur());
+  $("dv-warp").innerHTML = ctl.places.map((q, i) => `<button data-w="${i}" title="${q.note}">${q.label}</button>`).join("");
+  $("dv-warp").addEventListener("click", (e) => { const b = (e.target as HTMLElement).closest("button[data-w]") as HTMLButtonElement | null; if (b) { b.blur(); ctl.warp(+b.dataset.w!); } });
   sceneSel.addEventListener("change", () => { ctl.goto(sceneSel.value as SceneId, 0); sceneSel.blur(); });
 
   // ── keys ──

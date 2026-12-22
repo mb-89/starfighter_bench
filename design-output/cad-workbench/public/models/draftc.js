@@ -20,6 +20,9 @@
 // then the barrels are pushed out through the receivers and click in. The barrels are longer
 // than the hull they sit on. Overheating: the hot barrel goes back in and a fresh one comes out.
 // The gimbals follow the reticle a little (the two aim poses).
+// Revision 10 (owner): one long bay in each corner face. The guns come out in its middle, slide to its front to shoot ahead and to
+// its back, turned round, to shoot over the tail; they are heavier. No radiators any more: the barrels glow. The rocket cells
+// sit on the ridge of the centre body.
 // Revision 4: the bay doors slide in under the skin (out of the gimbals' way). Radiators behind
 // each gun glow with the guns' heat (overdrive: all of them, all the time). Six rocket cells on
 // top, three a side, in line with the gun bays: a light ring shows each one ready; a rocket pops
@@ -80,21 +83,20 @@ export const model = {
     { id: "spoilOut", label: "Spoilers: reach behind the back", group: "Back", min: 0, max: 4, step: 0.05, def: 1.2, unit: "m" },
     { id: "spoilUp", label: "Spoilers: rise (top up, bottom down)", group: "Back", min: 0, max: 2, step: 0.01, def: 0.5, unit: "m" },
     // guns
-    { id: "gunPos", label: "Gun bays: back from the side blocks' front", group: "Guns", min: 0, max: 12, step: 0.05, def: 1.2, unit: "m" },
-    { id: "gunLen", label: "Receiver length", group: "Guns", min: 1.5, max: 6, step: 0.05, def: 3.0, unit: "m" },
-    { id: "gunW", label: "Receiver width", group: "Guns", min: 0.3, max: 1.4, step: 0.01, def: 0.6, unit: "m" },
-    { id: "gunH", label: "Receiver height", group: "Guns", min: 0.3, max: 1.2, step: 0.01, def: 0.52, unit: "m" },
-    { id: "barrelLen", label: "Barrel length (out of the receiver)", group: "Guns", min: 1, max: 16, step: 0.05, def: 6.5, unit: "m" },
-    { id: "barrelR", label: "Barrel size", group: "Guns", min: 0.05, max: 0.4, step: 0.005, def: 0.12, unit: "m" },
+    { id: "gunPos", label: "Gun bays: back from the side blocks' front", group: "Guns", min: 0, max: 12, step: 0.05, def: 0.9, unit: "m" },
+    { id: "gunRun", label: "Guns slide by, to the front and to the back", group: "Guns", min: 0, max: 5, step: 0.05, def: 3.3, unit: "m" },
+    { id: "gunLen", label: "Receiver length", group: "Guns", min: 1.5, max: 6, step: 0.05, def: 4.0, unit: "m" },
+    { id: "gunW", label: "Receiver width", group: "Guns", min: 0.3, max: 1.4, step: 0.01, def: 1.14, unit: "m" },
+    { id: "gunH", label: "Receiver height", group: "Guns", min: 0.3, max: 1.2, step: 0.01, def: 1.0, unit: "m" },
+    { id: "barrelLen", label: "Barrel length (out of the receiver)", group: "Guns", min: 1, max: 16, step: 0.05, def: 6.4, unit: "m" },
+    { id: "barrelR", label: "Barrel size", group: "Guns", min: 0.05, max: 0.4, step: 0.005, def: 0.275, unit: "m" },
     { id: "aimMax", label: "Follows the reticle by up to", group: "Guns", min: 0, max: 20, step: 0.5, def: 10, unit: "°" },
-    { id: "radLen", label: "Radiators behind the guns: length", group: "Guns", min: 0.5, max: 8, step: 0.05, def: 3.2, unit: "m" },
-    { id: "radFins", label: "Radiator fins", group: "Guns", min: 2, max: 14, step: 1, def: 7 },
-    // rockets (top) and drones (bottom), three a side, in line with the gun bays
+    // rockets on the ridge of the centre body, drones under it, three a side
     { id: "rkR", label: "Rocket cell size", group: "Rockets and drones", min: 0.2, max: 0.7, step: 0.01, def: 0.36, unit: "m" },
     { id: "rkLen", label: "Rocket length", group: "Rockets and drones", min: 0.8, max: 3, step: 0.05, def: 1.6, unit: "m" },
     { id: "rkPos", label: "Cells: centre ↔ side", group: "Rockets and drones", min: 0, max: 1, step: 0.01, def: 0.5 },
     { id: "rkGap", label: "Cell spacing", group: "Rockets and drones", min: 0.6, max: 3, step: 0.01, def: 1.25, unit: "m" },
-    { id: "rkZ", label: "Cells fore / aft (from the gun bay's middle)", group: "Rockets and drones", min: -6, max: 6, step: 0.05, def: 0, unit: "m" },
+    { id: "rkZ", label: "Cells fore / aft", group: "Rockets and drones", min: -6, max: 6, step: 0.05, def: 0, unit: "m" },
     { id: "drSize", label: "Drone size", group: "Rockets and drones", min: 0.5, max: 2.5, step: 0.01, def: 1.6, unit: "m" },
     // the shield lance: under the hull, like a big underslung cannon; antenna and railgun in one
     { id: "lnLen", label: "Lance length (stowed)", group: "Shield lance", min: 6, max: 16, step: 0.1, def: 11, unit: "m" },
@@ -142,9 +144,13 @@ export const model = {
     { id: "doors", label: "Gun bay doors: closed ↔ open", def: 0 },
     { id: "guns", label: "Receivers: stowed ↔ out", def: 0 },
     { id: "barrel", label: "Barrels: in ↔ out", def: 0 },
+    { id: "run", label: "Guns in their bays: at the front ↔ at the back", def: 0.5 },
+    { id: "back", label: "Guns: pointing ahead ↔ over the tail", def: 0 },
     { id: "aimX", label: "Aim: left ↔ right (follows the reticle)", def: 0.5 },
     { id: "aimY", label: "Aim: down ↔ up (follows the reticle)", def: 0.5 },
-    { id: "heat", label: "Gun heat (radiators glow)", def: 0 },
+    { id: "backX", label: "Aim over the tail: left ↔ right", def: 0.5 },
+    { id: "backY", label: "Aim over the tail: down ↔ up", def: 0.5 },
+    { id: "heat", label: "Gun heat (the barrels glow)", def: 0 },
     { id: "ready", label: "Rockets ready (0 … 6)", def: 1 },
     { id: "launch", label: "Rockets: pop up, turn, go", def: 0 },
     { id: "drones", label: "Drones: docked ↔ out", def: 0 },
@@ -157,11 +163,12 @@ export const model = {
   /** The game's modes. `steps` play one after another. The shield lance comes out with the guns
    * (owner: for now the shield is always on in battle; later, switching the shield off keeps it in). */
   modes: [
-    { id: "battle", label: "Battle", steps: [{ wings: 0, iris: 0, doors: 1 }, { guns: 1, lance: 1 }, { barrel: 1, shield: 1 }] },
-    { id: "overdrive", label: "Overdrive", steps: [{ wings: 0, iris: 0, doors: 1 }, { guns: 1, lance: 1 }, { barrel: 1, shield: 1 }, { heat: 1 }] },
+    { id: "battle", label: "Battle", steps: [{ wings: 0, iris: 0, doors: 1 }, { guns: 1, lance: 1 }, { barrel: 1, run: 0, shield: 1 }] },
+    { id: "overdrive", label: "Overdrive", steps: [{ wings: 0, iris: 0, doors: 1 }, { guns: 1, lance: 1 }, { barrel: 1, run: 0, shield: 1 }, { heat: 1 }] },
     // the drives' configuration changes only for the warp: guns in, doors shut, flaps up, iris open, one
     // after another (the game plays them backward after the drop). Boosting only lights the afterburners.
-    { id: "warp", label: "Warp", steps: [{ barrel: 0, aimX: 0.5, aimY: 0.5, heat: 0, shield: 0, rail: 0 }, { guns: 0, lance: 0 }, { doors: 0 }, { wings: 1 }, { iris: 1 }] },
+    { id: "warp", label: "Warp", steps: [{ barrel: 0, run: 0.5, back: 0, aimX: 0.5, aimY: 0.5, heat: 0, shield: 0, rail: 0 }, { guns: 0, lance: 0 }, { doors: 0 }, { wings: 1 }, { iris: 1 }] },
+    { id: "rear", label: "Turret (over the tail)", steps: [{ wings: 0, doors: 1 }, { guns: 1 }, { barrel: 1, run: 1, back: 1 }, { heat: 1 }] },
     { id: "shield", label: "Shield", steps: [{ lance: 1 }, { shield: 1 }] },
     { id: "railgun", label: "Railgun", steps: [{ lance: 1 }, { shield: 1 }, { rail: 1 }] },
     { id: "stowLance", label: "Lance in", steps: [{ rail: 0, shield: 0 }, { lance: 0 }] },
@@ -179,7 +186,7 @@ export const model = {
       glass: hsl(215, 0.3, 0.05),
       glow: hsl(200, 1, 0.75),
       hot: hsl(20, 0.8, 0.45),
-      heat: hsl(14, 1, 0.45),
+      barrel: hsl(210, 0.06, 0.2),
       ready: hsl(140, 0.95, 0.45),
       port: hsl(0, 1, 0.42),
       charge: hsl(205, 1, 0.62),
@@ -324,7 +331,7 @@ export const model = {
 
     // ── gun bays: one in each angled corner face. Each is worked out in its own frame (x along the
     // face, y out of it, z along the ship) and placed on the face; motions are given in the ship's frame.
-    const GUN = ["gunPos", "gunLen", "gunW", "gunH"];
+    const GUN = ["gunPos", "gunRun", "gunLen", "gunW", "gunH"];
     const L = Math.hypot(c, h - s);
     const bays = [];
     for (const [sg, up] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
@@ -332,7 +339,7 @@ export const model = {
       const M = [sg * (w - c / 2), up * (h + s) / 2];
       const ang = Math.atan2(n[1], n[0]) - Math.PI / 2;
       const gw = p.gunW, gh = p.gunH, gl = p.gunLen;
-      const bw = Math.min(gw + 0.62, L - 0.3), bl = gl + 0.5, pd = gh + 0.5;
+      const bw = Math.min(gw + 0.62, L - 0.3), bl = gl + 0.5 + 2 * p.gunRun, pd = gh + 0.5;
       const zc = zS + fs + 0.3 + p.gunPos + bl / 2;
       const ca = Math.cos(ang), sa = Math.sin(ang);
       const pt = ([x, y, z]) => [M[0] + ca * x - sa * y, M[1] + sa * x + ca * y, z]; // frame → ship
@@ -341,13 +348,13 @@ export const model = {
       bays.push({ sg, up, n, u, M, bw, bl, pd, zc, gw, gh, gl, pt, dir, place, name: `${up > 0 ? "top" : "bottom"} ${sg > 0 ? "right" : "left"}`, id: `${up > 0 ? "T" : "B"}${sg > 0 ? "R" : "L"}` });
     }
 
-    const radZ = (b) => b.zc + b.bl / 2 + 0.3 + p.radLen / 2; // radiators sit right behind the bay
-    // rocket cells (top, up = 1) and drone docks (bottom, up = −1): three a side, in a line along the gun bay
+    // rocket cells (up = 1): two rows of three on the ridge of the centre body, on both sides of its slats;
+    // drone docks (up = −1): two rows of three beside the shield lance
     const CELL = ["rkR", "rkPos", "rkGap", "rkZ", "drSize", "rkLen"];
     const cells = (up) => {
-      const zc = bays[0].zc + p.rkZ, out = [];
-      const x = nac ? xp : lerp(fw + p.rkR + 0.2, w - c - p.rkR - 0.15, p.rkPos); // on a pod: along its top
-      for (const sg of [-1, 1]) for (let k = 0; k < 3; k++) out.push([sg * x, zc + (k - 1) * p.rkGap * (up > 0 ? 1 : Math.max(1, p.drSize * 1.15))]);
+      const zc = zB + 2.0 + p.rkZ, gap = p.rkGap * (up > 0 ? 1 : Math.max(1, p.drSize * 1.15)), out = [], ring = p.rkR * 1.5;
+      const f = fus(zc + gap + ring), x = up > 0 ? lerp(0.5 + ring, Math.max(0.5 + ring, f.wb * 0.86 - fusC(f) - ring - 0.05), p.rkPos) : p.lnW / 2 + 0.75 + p.drSize * 0.36;
+      for (const sg of [-1, 1]) for (let k = 0; k < 3; k++) out.push([sg * x, zc + (k - 1) * gap]);
       return out;
     };
     /** A drone's outline seen from above (x, z): an arrowhead pointing forward. */
@@ -372,7 +379,7 @@ export const model = {
     // ── the hull: body + centre body, the back set in, everything cut into it ──
     const BACK = ["rim", "recess", "driveR", "irisN", "smallR", "smallPos", "smallGap"];
     parts.push({
-      id: "hull", label: "Hull", uses: [...BODY, ...BACK, ...GUN, ...CELL, ...LANCE, "radLen", "intakeR", "intakePos", "canLen", "flare", "flareRun", "seams", "grille", "grilleRim", "grilleBars"],
+      id: "hull", label: "Hull", uses: [...BODY, ...BACK, ...GUN, ...CELL, ...LANCE, "intakeR", "intakePos", "canLen", "flare", "flareRun", "seams", "grille", "grilleRim", "grilleBars"],
       params: ["len", "bodyW", "bodyH", "sideS", "endC", "frontSlope", "noseOut", "noseW", "noseH", "noseY", "noseCurve", "fusW", "humpH", "spineW", "keelH"],
       drag: { x: { id: "bodyW", k: 2, side: true }, y: { id: "bodyH", k: 2, side: true }, z: { id: "noseOut", k: -1 } },
       make: () => {
@@ -400,8 +407,7 @@ export const model = {
         for (const [x, y, r] of intakes()) cuts.push(along(ngon(18, r, x, y), zS - 2, zS + fs + 0.9));
         hull = cutAll(hull, cuts);
         hull = cutAll(hull, bays.map((b) => b.place(box(b.bw, b.pd + 0.3, b.bl, 0, -b.pd / 2 + 0.15, b.zc)))); // the gun bays
-        hull = cutAll(hull, bays.map((b) => b.place(box(b.bw, 0.5, p.radLen, 0, -0.1, radZ(b))))); // radiators
-        hull = cutAll(hull, [...cells(1).map(([x, z]) => R.makeCylinder(p.rkR, p.rkLen + 0.5, [x, h - p.rkLen - 0.4, z], [0, 1, 0])),
+        hull = cutAll(hull, [...cells(1).map(([x, z]) => R.makeCylinder(p.rkR, p.rkLen + 0.5, [x, top - p.rkLen - 0.4, z], [0, 1, 0])),
           ...cells(-1).map(([x, z]) => topPlate(droneShape(x, z, 0.07), 0.6, -h))]); // rocket cells, drone docks
         // the lance's slot, and above it the slit the carriage's web sits in
         const sb = -h - 1.5, st = ln.top + 0.12;
@@ -427,7 +433,11 @@ export const model = {
         if (gr) hull = hull.cut(gr);
         if (FR) for (const q of FR.cuts) hull = hull.cut(q.clone()); // one by one: they overlap
         const out = [{ shape: hull, finish: "paint" }, ...(FR ? FR.hullParts() : [])];
-        for (const b of bays) out.push({ shape: b.place(box(b.bw - 0.02, 0.05, b.bl - 0.02, 0, -b.pd + 0.03, b.zc)), finish: "dark" });
+        for (const b of bays) out.push({ shape: b.place(box(b.bw - 0.02, 0.05, b.bl - 0.02, 0, -b.pd + 0.03, b.zc)), finish: "dark" },
+          // what the guns slide on: two rails along the bay's floor, sleepers under them, a dark strip of lamps along each wall
+          ...[-1, 1].map((sx) => ({ shape: b.place(box(0.1, 0.1, b.bl - 0.1, sx * b.bw * 0.3, -b.pd + 0.1, b.zc)), finish: "metal" })),
+          ...Array.from({ length: Math.floor(b.bl / 0.9) }, (_, k) => ({ shape: b.place(box(b.bw - 0.06, 0.05, 0.22, 0, -b.pd + 0.07, b.zc - b.bl / 2 + 0.5 + k * 0.9)), finish: "metal" })),
+          ...[-1, 1].map((sx) => ({ shape: b.place(box(0.06, 0.12, b.bl - 0.2, sx * (b.bw / 2 - 0.03), -b.pd * 0.55, b.zc)), finish: "stripe" })));
         out.push({ shape: along(ngon(40, R0 * 0.98, 0, 0), zf - 2.6, zf - 2.5), finish: "glow" });
         for (const [x, y] of smallSpots()) out.push({ shape: along(ngon(14, p.smallR, x, y), zf - 0.45, zf - 0.35), finish: "glow" });
         for (const [x, y, r] of intakes()) out.push({ shape: along(ngon(18, r, x, y), zS + fs + 0.8, zS + fs + 0.9), finish: "dark" });
@@ -485,7 +495,7 @@ export const model = {
 
     // ── fittings (revision 9): the small things a ship like this has, all following the hull's own skin ──
     if (p.detail > 0.5) parts.push({
-      id: "fittings", label: "Fittings", uses: [...BODY, ...BACK, ...GUN, ...CELL, "intakeR", "intakePos", "canLen", "canIn", "radLen", "smooth", "detail"], params: ["detail"],
+      id: "fittings", label: "Fittings", uses: [...BODY, ...BACK, ...GUN, ...CELL, "intakeR", "intakePos", "canLen", "canIn", "smooth", "detail"], params: ["detail"],
       make: () => {
         const out = [], add = (finish, ...sh) => sh.forEach((shape) => out.push({ shape, finish }));
         /** Panels lying on the skin: the hull a little larger, kept only inside these boxes. */
@@ -516,7 +526,7 @@ export const model = {
         add("dark", box(0.9, 0.06, sn * 0.34 + 0.16, 0, top + 0.005, sz0 + (sn * 0.34) / 2));
         for (let k = 0; k < sn; k++) add("metal", box(0.84, 0.05, 0.2, 0, 0, 0).rotate(24, [0, 0, 0], [1, 0, 0]).translate(0, top + 0.06, sz0 + 0.17 + k * 0.34));
         for (const sg of [-1, 1]) {
-          const zp0 = zq, zp1 = zT - 1.6, x = sg * (fw + 0.17);
+          const zp0 = zq, zp1 = zT - 1.6, x = sg * (w - c - 0.3);
           add("metal", R.makeCylinder(0.075, zp1 - zp0, [x, h + 0.03, zp0], [0, 0, 1]), R.makeCylinder(0.05, zp1 - zp0 - 1.2, [x + sg * 0.15, h + 0.02, zp0 + 0.6], [0, 0, 1]));
           for (let z = zp0 + 0.8; z < zp1; z += 1.7) add("metal", box(0.42, 0.16, 0.14, x + sg * 0.05, h + 0.03, z));
         }
@@ -579,7 +589,7 @@ export const model = {
     }
 
     // ── guns: doors, gimbal (turntable + fork), receiver, barrel ──
-    const A = p.aimMax * DEG, bR = p.barrelR, GP = ["gunPos", "gunLen", "gunW", "gunH"];
+    const A = p.aimMax * DEG, bR = p.barrelR, GP = ["gunPos", "gunRun", "gunLen", "gunW", "gunH"];
     for (const b of bays) {
       const { bw, bl, pd, zc, gw, gh, gl, pt, dir, place, n, u } = b;
       // doors: two halves flush with the face, hinged on the bay's long edges, swinging out
@@ -587,20 +597,22 @@ export const model = {
         parts.push({
           id: `door.${b.id}.${side > 0 ? "a" : "b"}`, label: `Gun bay door (${b.name})`, uses: [...BODY, ...GUN], params: GP,
           make: () => [{ shape: chamfer(place(box(bw / 2 - 0.02, 0.07, bl - 0.04, (side * bw) / 4, -0.04, zc)), 0.02), finish: "paint" },
-            { shape: place(box(bw / 2 - 0.3, 0.075, 0.18, (side * bw) / 4, -0.04, zc - bl / 2 + 0.4)), finish: "stripe" }],
+            ...[-1, 1].map((e) => ({ shape: place(box(bw / 2 - 0.3, 0.075, 0.18, (side * bw) / 4, -0.04, zc + e * (bl / 2 - 0.4))), finish: "stripe" }))],
           // drop under the skin, then slide sideways under it: out of the gimbal's way
-          motions: [{ ...slide("doors", dir([0, -0.1, 0])), range: [0, 0.3] }, { ...slide("doors", dir([(side * bw) / 2 + 0.02, 0, 0])), range: [0.3, 1] }],
+          motions: [{ ...slide("doors", dir([0, -0.4, 0])), range: [0, 0.3] }, { ...slide("doors", dir([(side * bw) / 2 + 0.02, 0, 0])), range: [0.3, 1] }],
         });
       }
       // gimbal (owner: the turntable stays down in the bay, the arms are long): the turntable turns on
       // the bay floor; long fork arms rise through it and lift the receiver well clear of the hull, so it
       // can tilt freely. Stowed, the receiver lies in the bay and the arms reach down into the hull.
+      // They come out in the middle of the bay; the turntable runs on rails to its front to shoot ahead, and to its back,
+      // while the gun swings over (outside, away from the hull), to shoot over the tail: the muzzles are behind it then.
       const yp = -pd / 2 + 0.05; // the receiver's pivot (stowed), in the frame
       const rise = pd / 2 + gh / 2 + 0.6;
       const z0 = zc + gl * 0.1, floor = -pd + 0.06;
       const pivot = pt([0, yp, z0]);
       const ARM = 0.11, fx = gw / 2 + 0.03 + ARM / 2;
-      const aimAz = (pose, k) => turn(pose, n.concat(0), pivot, -A * k, A * k); // about the face's normal
+      const aimAz = (pose, k, far = A) => turn(pose, n.concat(0), pivot, -far * k, far * k); // about the face's normal
       parts.push({
         id: `gun.${b.id}.mount`, label: `Gun turntable (${b.name})`, finish: "metal", uses: [...BODY, ...GUN], params: GP,
         make: () => {
@@ -609,7 +621,8 @@ export const model = {
           const sleeves = [-1, 1].map((sx) => box(ARM + 0.08, 0.22, 0.42, sx * fx, floor + 0.2, z0)); // the arms slide in these
           return [place(chamfer(disk, 0.02)), ...sleeves.map((f) => place(chamfer(f, 0.02)))];
         },
-        motions: [aimAz("aimX", u[0]), aimAz("aimY", u[1])],
+        motions: [aimAz("aimX", u[0]), aimAz("aimY", u[1]), aimAz("backX", u[0], 1), aimAz("backY", u[1], 1),
+          { ...slide("run", [0, 0, -p.gunRun]), range: [0.5, 0] }, { ...slide("run", [0, 0, p.gunRun]), range: [0.5, 1] }],
       });
       parts.push({
         id: `gun.${b.id}.fork`, label: `Gun gimbal arms (${b.name})`, parent: `gun.${b.id}.mount`, finish: "metal", uses: [...BODY, ...GUN], params: GP,
@@ -623,7 +636,8 @@ export const model = {
       });
       // receiver and chamber: the long part that points (it tilts in the fork: about the face's long axis)
       const pivR = pt([0, yp, zc + gl * 0.1]);
-      const tilt = (pose, k) => turn(pose, u.concat(0), pivR, A * k, -A * k);
+      const tilt = (pose, k, far = A) => turn(pose, u.concat(0), pivR, far * k, -far * k); // (over the tail: one radian each way)
+      const over = u[0] * pivR[1] - u[1] * pivR[0] > 0 ? Math.PI : -Math.PI; // the way round that leads away from the hull
       parts.push({
         id: `gun.${b.id}.receiver`, label: `Gun receiver (${b.name})`, parent: `gun.${b.id}.fork`, uses: [...BODY, ...GUN, "barrelR", "detail"], params: GP,
         make: () => {
@@ -639,45 +653,29 @@ export const model = {
           return [{ shape: place(body), finish: "metal" }, { shape: place(chamber), finish: "paint" },
             { shape: place(box(gw * 0.72, 0.06, 0.12, 0, yp + gh * 0.55, zc + gl * 0.12 - gl * 0.1)), finish: "stripe" },
             { shape: place(sensor), finish: "glass" },
-            // the refined ship's guns are as heavy as the Bulwark's: a shroud round the barrel's root, cooling plates, a dark ammunition slot
-            ...(p.detail > 0.5 ? [...[0, 1, 2, 3, 4].map((k) => ({ shape: place(box(gw * 1.12, gh * 1.16, 0.08, 0, yp, zc - gl * 0.24 + k * 0.2)), finish: "metal" })),
+            // heavy guns: a shroud round the barrel's root, cooling plates, a dark ammunition slot
+            ...(p.gunW > 0.8 ? [...[0, 1, 2, 3, 4].map((k) => ({ shape: place(box(gw * 1.12, gh * 1.16, 0.08, 0, yp, zc - gl * 0.24 + k * 0.2)), finish: "metal" })),
               { shape: place(box(gw * 1.03, gh * 0.2, gl * 0.5, 0, yp - gh * 0.12, zc + gl * 0.05)), finish: "dark" },
               { shape: place(along(ngon(14, bR * 2.1, 0, yp), zf - 0.42, zf + 0.3).cut(along(ngon(12, bR * 1.15, 0, yp), zf - 0.6, zf + 0.6))), finish: "metal" }] : [])];
         },
-        motions: [tilt("aimX", n[0]), tilt("aimY", n[1])],
+        motions: [turn("back", u.concat(0), pivR, 0, over), tilt("aimX", n[0]), tilt("aimY", n[1]), tilt("backX", n[0], 1), tilt("backY", n[1], 1)],
       });
       // barrel: pushed out from inside through the receiver; the muzzle leads, the tube follows and clicks in
       const zf = zc - gl / 2, bl2 = p.barrelLen, front = pt([0, yp, zf]);
       parts.push({
-        id: `gun.${b.id}.barrel`, label: `Gun barrel (${b.name})`, parent: `gun.${b.id}.receiver`, finish: "metal",
+        id: `gun.${b.id}.barrel`, label: `Gun barrel (${b.name})`, parent: `gun.${b.id}.receiver`, finish: "barrel", glow: { pose: "heat", finish: "barrel" },
         uses: [...BODY, ...GUN, "barrelLen", "barrelR", "detail"], params: ["barrelLen", "barrelR"],
         make: () => [place(along(ngon(12, bR, 0, yp), zf - bl2, zf + 0.5)),
           ...[0.25, 0.4, 0.55].map((t) => place(along(ngon(12, bR * 1.35, 0, yp), zf - bl2 * t - (p.detail > 0.5 ? 0.1 : 0.06), zf - bl2 * t + (p.detail > 0.5 ? 0.1 : 0.06)))),
-          ...(p.detail > 0.5 ? [0, 90].map((a) => ({ shape: place(box(bR * 2.9, bR * 0.5, bl2 * 0.15, 0, 0, 0).rotate(a, [0, 0, 0], [0, 0, 1]).translate(0, yp, zf - bl2 * 0.82)), finish: "dark" })) : [])],
+          ...(p.gunW > 0.8 ? [0, 90].map((a) => ({ shape: place(box(bR * 2.9, bR * 0.5, bl2 * 0.15, 0, 0, 0).rotate(a, [0, 0, 0], [0, 0, 1]).translate(0, yp, zf - bl2 * 0.82)), finish: "dark" })) : [])],
         motions: [stretch("barrel", front, [1, 1, 0.02], [1, 1, 1])],
       });
       parts.push({
         id: `gun.${b.id}.muzzle`, label: `Gun muzzle (${b.name})`, parent: `gun.${b.id}.receiver`, finish: "metal",
-        uses: [...BODY, ...GUN, "barrelR"], params: ["barrelLen", "barrelR"],
+        uses: [...BODY, ...GUN, "barrelLen", "barrelR"], params: ["barrelLen", "barrelR"],
         make: () => [place(chamfer(box(bR * 3, bR * 2.3, 0.5, 0, yp, zf - 0.27), 0.03).cut(along(ngon(12, bR * 0.7, 0, yp), zf - 0.6, zf + 0.1))),
           { shape: place(along(ngon(12, bR * 0.7, 0, yp), zf - 0.12, zf - 0.08)), finish: "hot" }],
         motions: [slide("barrel", [0, 0, -bl2])],
-      });
-    }
-
-    // ── radiators behind each gun: fins over a plate that glows with the guns' heat ──
-    for (const b of bays) {
-      parts.push({
-        id: `radiator.${b.id}`, label: `Radiator (${b.name})`, uses: [...BODY, ...GUN, "radLen", "radFins"], params: ["radLen", "radFins"],
-        glow: { pose: "heat", finish: "heat" },
-        make: () => {
-          // the fins themselves glow (seen from any angle); a dark plate below, a metal frame round it
-          const z = radZ(b), nF = Math.round(p.radFins), pitch = (b.bw - 0.16) / nF, out = [{ shape: b.place(box(b.bw - 0.04, 0.05, p.radLen - 0.04, 0, -0.3, z)), finish: "dark" }];
-          for (let i = 0; i < nF; i++) out.push({ shape: b.place(box(pitch * 0.45, 0.24, p.radLen - 0.3, -b.bw / 2 + 0.08 + pitch * (i + 0.5), -0.15, z)), finish: "heat" });
-          const fr = b.place(box(b.bw + 0.12, 0.1, p.radLen + 0.12, 0, -0.03, z)).cut(b.place(box(b.bw - 0.14, 0.4, p.radLen - 0.2, 0, -0.03, z)));
-          out.push({ shape: fr, finish: "metal" });
-          return out;
-        },
       });
     }
 
@@ -687,15 +685,15 @@ export const model = {
       parts.push({
         id: `rocket.${k}.cell`, label: "Rocket cell", uses: [...BODY, ...CELL], params: ["rkR", "rkPos", "rkGap", "rkZ"],
         glow: { pose: "ready", finish: "ready", range: [idx / 6, (idx + 1) / 6] },
-        make: () => [{ shape: R.makeCylinder(r * 1.5, 0.06, [x, h - 0.03, z], [0, 1, 0]).cut(R.makeCylinder(r * 1.05, 0.2, [x, h - 0.1, z], [0, 1, 0])), finish: "metal" },
-          { shape: R.makeCylinder(r * 1.34, 0.08, [x, h - 0.03, z], [0, 1, 0]).cut(R.makeCylinder(r * 1.12, 0.2, [x, h - 0.1, z], [0, 1, 0])), finish: "ready" }],
+        make: () => [{ shape: R.makeCylinder(r * 1.5, 0.06, [x, top - 0.02, z], [0, 1, 0]).cut(R.makeCylinder(r * 1.05, 0.2, [x, top - 0.1, z], [0, 1, 0])), finish: "metal" },
+          { shape: R.makeCylinder(r * 1.34, 0.08, [x, top - 0.02, z], [0, 1, 0]).cut(R.makeCylinder(r * 1.12, 0.2, [x, top - 0.1, z], [0, 1, 0])), finish: "ready" }],
       });
       parts.push({
         id: `rocket.${k}.hatch`, label: "Rocket hatch", finish: "paint", uses: [...BODY, ...CELL], params: ["rkR"],
-        make: () => [R.makeCylinder(r * 1.02, 0.06, [x, h - 0.075, z], [0, 1, 0])],
+        make: () => [R.makeCylinder(r * 1.02, 0.06, [x, top - 0.075, z], [0, 1, 0])],
         motions: [{ ...slide("launch", [0, -0.1, 0]), range: [0, 0.1] }, { ...slide("launch", [sg * r * 2.3, 0, 0]), range: [0.1, 0.3] }],
       });
-      const y0 = h - rl - 0.15, rise = rl + 0.8;
+      const y0 = top - rl - 0.15, rise = rl + 0.8;
       parts.push({
         id: `rocket.${k}`, label: "Rocket", finish: "metal", uses: [...BODY, ...CELL], params: ["rkLen", "rkR"],
         make: () => {

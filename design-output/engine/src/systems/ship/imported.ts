@@ -11,7 +11,6 @@
 // steps run in their order: the guns go in before the wings fold, and come out
 // after the wings are out. Boosting changes nothing but the afterburners.
 
-import { JOINT, JOINT_BACK } from "../../sim/mission/attitude.ts";
 import * as THREE from "three";
 import { wearU } from "../../forge/material.ts";
 import { hullMaterial, type HullU } from "../fleet/hull.ts";
@@ -85,7 +84,7 @@ export interface ShipModel {
 // finish → metalness, roughness, glow (0 none; over 1.2: it glows in its own colour)
 const FINISH: Record<string, [number, number, number]> = {
   paint: [0.12, 0.56, 0], plate: [0.12, 0.52, 0], stripe: [0.1, 0.5, 0], metal: [0.82, 0.4, 0], dark: [0.6, 0.85, 0],
-  glass: [0.9, 0.06, 0], glow: [0, 1, 1.3], hot: [0, 1, 1.3], heat: [0.75, 0.45, 1.4], ready: [0, 1, 1.3], port: [0, 1, 1.3], charge: [0, 1, 1.3], shield: [0, 1, 1.3],
+  glass: [0.9, 0.06, 0], glow: [0, 1, 1.3], hot: [0, 1, 1.3], heat: [0.75, 0.45, 1.4], barrel: [0.82, 0.4, 1.5], ready: [0, 1, 1.3], port: [0, 1, 1.3], charge: [0, 1, 1.3], shield: [0, 1, 1.3],
 };
 const FAR = 1e4;
 
@@ -100,7 +99,10 @@ function geometry(p: PartFile, palette: MeshFile["palette"]): THREE.BufferGeomet
   for (const g of p.groups) {
     const h = palette?.[g.finish] ?? { h: 0, s: 0, l: 0.6 }, f = FINISH[g.finish] ?? [0.2, 0.6, 0];
     c.setHSL(h.h, h.s, h.l); // sRGB → linear by three
-    for (let i = g.start; i < g.start + g.count; i++) { col.set([c.r, c.g, c.b], i * 3); surf.set([0, ...f], i * 4); }
+    // a barrel's colour is not its paint but how hot it gets: most at its root, less towards the muzzle
+    const hot = g.finish === "barrel"; let z0 = Infinity, z1 = -Infinity;
+    if (hot) for (let i = g.start; i < g.start + g.count; i++) { const z = P[I[i] * 3 + 2]; z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    for (let i = g.start; i < g.start + g.count; i++) { if (hot) c.setScalar(0.4 + (0.6 * (P[I[i] * 3 + 2] - z0)) / (z1 - z0 || 1)); col.set([c.r, c.g, c.b], i * 3); surf.set([0, ...f], i * 4); }
   }
   const N = ids.size, sides = new Map<number, number[]>(), area = new Float32Array(T), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), u = new THREE.Vector3(), v = new THREE.Vector3();
   const len = new Float32Array(n), key = (t: number, e: number) => { const x = w[I[t * 3 + e]], y = w[I[t * 3 + ((e + 1) % 3)]]; return x < y ? x * N + y : y * N + x; };
@@ -183,23 +185,8 @@ function aimMax(file: MeshFile) {
   return Math.hypot(...gun) || 0.17;
 }
 
-/** Guns in a fork with two crossed joints (Draft C) can swing round: over the outside, away from the hull, until they point
- *  over the tail; and from there they reach further to every side. Adds the poses to the model; false: it has no such guns. */
-function swing(file: MeshFile): boolean {
-  let any = false;
-  for (const p of file.parts) {
-    if (!/^gun\.[TB][LR]\.(mount|receiver)$/.test(p.id) || p.motions.some((m) => m.pose === "back")) continue;
-    const turns = p.motions.filter((m) => m.rotate && (m.pose === "aimX" || m.pose === "aimY"));
-    for (const m of turns) { const r = m.rotate!; p.motions.push({ pose: m.pose === "aimX" ? "backX" : "backY", rotate: { ...r, from: (r.from ?? 0) * (JOINT_BACK / JOINT), to: (r.to ?? 0) * (JOINT_BACK / JOINT) } }); }
-    if (!p.id.endsWith("receiver") || !turns.length) continue;
-    const r = turns[0].rotate!, [ax, ay] = r.axis, q = r.pivot ?? [0, 0, 0], out = -ay * q[0] + ax * q[1]; // (axis × ahead)·(which side it is on)
-    p.motions.unshift({ pose: "back", rotate: { axis: r.axis, pivot: q, from: 0, to: out > 0 ? Math.PI : -Math.PI } }); any = true;
-  }
-  return any;
-}
-
 export function buildShip(file: MeshFile): ShipModel {
-  const swings = swing(file);
+  const swings = file.poses.some((p) => p.id === "back");
   const root = new THREE.Group();
   const mats: { u: HullU; m: THREE.Material; glow: PartFile["glow"] }[] = [];
   const mat = (glow: PartFile["glow"]) => { const m = hullMaterial({ panel: 1.5, edge: 0.05, grime: 0.5, relief: 0.35, seed: 3, smooth: true }); m.side = THREE.DoubleSide; mats.push({ u: m.u, m, glow }); return m; };
@@ -230,7 +217,7 @@ export function buildShip(file: MeshFile): ShipModel {
   const thrusters = createThrusters(file.parts.map((p, i) => [p.id === "hull", geos[i]]), zMin, zMax);
   root.add(thrusters.root);
 
-  const defs: Pose = { backX: 0.5, backY: 0.5, ...Object.fromEntries(file.poses.map((p) => [p.id, p.def])) };
+  const defs: Pose = Object.fromEntries(file.poses.map((p) => [p.id, p.def]));
   const mode = (id: string) => file.modes.find((m) => m.id === id);
   const M = new THREE.Matrix4();
   return {
@@ -246,7 +233,7 @@ export function buildShip(file: MeshFile): ShipModel {
       for (const p of file.parts) groups.get(p.id)!.matrix.copy(motionMatrix(p.motions, q, M));
       const scale = wearU.uWear.value * 2;
       for (const { u, glow } of mats) {
-        u.uGlow.value = glow ? (glow.finish === "heat" ? 0 : 0.03) + 1.1 * along(glow, q) ** 1.5 : 1;
+        u.uGlow.value = !glow ? 1 : glow.finish === "barrel" ? 1.15 * along(glow, q) : (glow.finish === "heat" ? 0 : 0.03) + 1.1 * along(glow, q) ** 1.5;
         u.uEdge.value = 0.055 * scale + 0.001; u.uGrime.value = wearU.uDirt.value; u.uPanel.value = wearU.uPanel.value * 0.62; u.uSeed.value = wearU.uSeed.value;
         u.uFlash.value = s.flash ?? 0; u.uBurn.value = s.hurt ?? 0; u.uTime.value = s.t;
       }

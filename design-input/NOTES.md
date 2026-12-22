@@ -727,3 +727,10 @@ shoot at the rear", not: the ship looks at what chases it.
   backward. And because we make the bay bigger, we can also make the guns even more chunky. … maybe we put the rocket rings more
   into the center of the craft, … into that section in the center. It's higher up. … And then we just don't have a heat exchanger.
   We just make the barrels glow."
+
+- **Warp points (owner, 2026-12-22):** "We should have more warp points. So one should be the asteroid field, one should be in front
+  of the carrier, one should be probably the chase, and then maybe the planet."
+
+- **Barrel roll in the shots (owner, 2026-12-22):** "in the Expanse … when you do a barrel roll, you can really see the barrel roll in
+  the flight path of your projectiles … So maybe we need to make the trails a bit longer, or make the barrel roll slower, or the
+  projectiles slower. I'm not sure. Play around with it a bit. … If we do a barrel roll, we see a twist in the projectiles."

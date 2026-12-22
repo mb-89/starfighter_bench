@@ -194,6 +194,16 @@ export const lost = (m: Mission) => m.mode === 1 && m.deaths >= SHIPS && m.mt > 
 export const progress = (m: Mission) => clamp(m.mode === 4 ? 1 : m.d / EXIT, 0, 1);
 void K; void rs;
 
+/** Places worth warping to (the workbench's buttons). */
+export const PLACES = [
+  { label: "Asteroids", note: "the start: into the asteroid field", d: 0 },
+  { label: "Carrier", note: "out of the asteroids: the fleet, and the carrier ahead", d: CHECKPOINTS[2] },
+  { label: "Flank", note: "along the carrier's side to the hangar's mouth", d: CHECKPOINTS[4] },
+  { label: "Reactor", note: "the first boss", d: CHECKPOINTS[7] },
+  { label: "Escape", note: "out of the burning carrier", d: CHECKPOINTS[8] },
+  { label: "Chase", note: "guns turned round, towards the planet", d: CHECKPOINTS[9] },
+  { label: "Planet", note: "over the clouds, with the hunter behind you", d: CHECKPOINTS[10] },
+];
 /** Stand somewhere in the level (for looking at it): distance, and the boss's phase if it is there. */
 export function jumpTo(w: World, d: number, phase = 1) {
   let cp = 0; CHECKPOINTS.forEach((c, i) => { if (d >= c - 1) cp = i; });

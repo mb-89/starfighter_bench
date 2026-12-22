@@ -181,10 +181,10 @@ export function createShip(renderer?: THREE.WebGLRenderer): Ship {
           // all shields closes it, all weapons opens it; heat, rockets, lance and drones are the real ones
           const [dr, sh, we, rail] = m.shape, soft = (x: number) => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c); };
           const a = v.level!.a, [gx, gy] = gunTurn(m.aim.pgx + (m.aim.gx - m.aim.pgx) * a, m.aim.pgy + (m.aim.gy - m.aim.pgy) * a, m.mode === 5 ? astern(v.level!.look, v.ship.roll) : { yaw: v.ship.yaw, pitch: -v.ship.pitch, roll: v.ship.roll }, m.mode === 5 ? JOINT_BACK : undefined), joint = (q: number) => Math.min(1, Math.max(0, 0.5 + q / (2 * latest!.aimMax)));
-          const swungBy = v.ship.swung ?? 0, W = soft(m.wings), guns = soft(m.arms * 1.6), barrel = soft(m.arms * 1.6 - 0.6); // out: first the guns, then their barrels
+          const swungBy = v.ship.swung ?? 0, W = soft(m.wings), guns = soft(m.arms * 1.6), barrel = soft(m.arms * 1.6 - 0.6); // out in the middle of their bays; then the barrels, while they slide to the front (or, turned round, to the back)
           const extra: Pose = v.warp > 0.001 ? {} : {
-            wings: W, iris: Math.max(irisFor(m.pw[0]), soft(dr)), doors: soft(guns * 3), guns, barrel, ...(m.mode === 5 && latest.swings ? { back: swungBy * soft(guns * 2.5 - 1.5), backX: 0.5 + (gx * swungBy) / (2 * JOINT_BACK), backY: 0.5 - (gy * swungBy) / (2 * JOINT_BACK), aimX: 0.5, aimY: 0.5 } : { aimX: joint(gx), aimY: joint(gy) }),
-            heat: Math.max(m.heat, we), ready: m.mis / 6, launch: m.r.reduce((x, q) => Math.max(x, soft((q.t + 30) / 24) * soft((46 - q.t) / 24)), 0), drones: m.dr.length ? 1 : 0,
+            wings: W, iris: Math.max(irisFor(m.pw[0]), soft(dr)), doors: soft(guns * 3), guns, barrel, run: 0.5 + ((latest.swings ? swungBy : 0) - 0.5) * barrel, ...(m.mode === 5 && latest.swings ? { back: swungBy * soft(guns * 2.5 - 1.5), backX: 0.5 + (gx * swungBy) / (2 * JOINT_BACK), backY: 0.5 - (gy * swungBy) / (2 * JOINT_BACK), aimX: 0.5, aimY: 0.5 } : { aimX: joint(gx), aimY: joint(gy) }),
+            heat: Math.max(m.heat, we * 0.35), ready: m.mis / 6, launch: m.r.reduce((x, q) => Math.max(x, soft((q.t + 30) / 24) * soft((46 - q.t) / 24)), 0), drones: m.dr.length ? 1 : 0,
             lance: m.mode === 5 ? 0 : Math.max(1 - W, rail), shield: m.pw[1] > 0.03 && m.shield > 0.02 ? 1 : 0, rail: Math.max(rail, m.rail > 0 ? 0.4 : 0), armour: soft(sh), over: soft(we),
           };
           const J = v.level!.push, push = J ? { move: J.move.map((q, i) => (i === 1 ? q : q * Math.cos(turned)) / METRE) as [number, number, number], turn: J.turn } : undefined;
