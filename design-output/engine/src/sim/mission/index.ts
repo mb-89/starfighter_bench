@@ -3,10 +3,13 @@ import type { World } from "../world.ts";
 import { type Packed, BTN } from "../../core/input.ts";
 import { type Mission, K, F, USED, SHIPS } from "./types.ts";
 import { DT, clamp, emit, lifeOf, rnd, rs } from "./util.ts";
-import { SCRIPT, CHECKPOINTS, SOLIDS, THROAT, ARENA, CORE, BREACH_ZONE, EXIT, type Ev, FLAK } from "./level1.ts";
+import { SCRIPT, CHECKPOINTS, SOLIDS, THROAT, HOME, TUNNEL_END, BREACH_ZONE, EXIT, type Ev, FLAK } from "./level1.ts";
 import { flyShip, bolts, drones, hurt, solidAt, rockHits, G, FRIGATE, inFlak, bump } from "./player.ts";
 import { foes, shots, spawn } from "./foes.ts";
-import { bossStep, startBoss, startEscape, rayNear } from "./boss.ts";
+import { bossStep, startBoss, startEscape, rayNear, coreOpen } from "./boss.ts";
+import { descentStep, startDescent, LEAVE, WAVES } from "./descent.ts";
+import { newHunter } from "./hunter.ts";
+import { lookAt } from "./rail.ts";
 import { CENTRE, E, closeTip, over, tipped, tipOpen } from "./energy.ts";
 
 export function newMission(seed = 1): Mission {
@@ -19,28 +22,28 @@ export function newMission(seed = 1): Mission {
     mis: G.missiles, ping: 0, locks: [], lockT: 0, launchT: 0, dwell: 0, dwellId: -1,
     e: [], b: [], p: [], r: [], dr: [], fx: [], kills: 0, deaths: 0, kcp: 0, rk: [],
     boss: { phase: 0, t: 0, a: 0, pa: 0, open: 0, popen: 0, beam: 0, ray: 0, pray: 0, hp: 1 },
+    look: 0, plook: 0, wy: 0, arena: 0, gv: [0, 60], auto: 0, wall: 0, fired: -99, out: 0, dv: { k: 0, pk: 0, wave: 0, t: 0, sw: 0, phase: 0 }, hn: newHunter(),
     fire: -1e6, zone: -1, broke: 0, used: 0, risk: 0, riskT: 0, safeT: 0, rid: -1, hint: 0, hintT: 0, flak: 0,
   };
 }
 /** How long you are gone before you start again, in seconds. */
 export const DEAD_FOR = 2.3;
-/** The end: seconds you fly on, and when the warp may be called early. */
-export const END = { all: 16, early: 5.5 };
-/** Seconds after you are clear of it until the carrier goes. */
-export const BLOW = 4.6;
+/** The end: seconds you fly on over the ground, and when you may leave early. */
+export const END = { all: 12, early: 3.5 };
 
 export function respawn(w: World) {
   const m = w.m!, cp = m.cp, fresh = newMission(1);
-  const keep = { t: m.t, seed: m.seed, ids: m.ids, cp, kills: m.kcp, kcp: m.kcp, deaths: m.deaths, used: m.used, pol: m.pol, fx: m.fx, broke: cp >= 6 ? 1 : 0, pw: m.pw, boss: { ...fresh.boss, phase: m.boss.phase, a: m.boss.a, pa: m.boss.a }, rk: m.rk };
+  const keep = { t: m.t, seed: m.seed, ids: m.ids, cp, kills: m.kcp, kcp: m.kcp, deaths: m.deaths, used: m.used, pol: m.pol, fx: m.fx, broke: cp >= 6 ? 1 : 0, out: cp >= 9 ? m.out : 0, pw: m.pw, boss: { ...fresh.boss, phase: m.boss.phase, ray: m.boss.ray, pray: m.boss.ray }, rk: m.rk };
   Object.assign(m, fresh, keep);
   closeTip(m);
   m.d = m.pd = CHECKPOINTS[cp]; m.inv = 200;
   m.next = SCRIPT.findIndex((ev) => ev.at >= m.d); if (m.next < 0) m.next = SCRIPT.length;
   const s = w.ship;
   Object.assign(s, { x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, roll: 0, proll: 0, pitch: 0, ppitch: 0, rolling: false, rollT: 0, rollCd: 0 });
-  w.speed = 60;
+  w.speed = 60; m.look = m.plook = lookAt(m.d); { const c = w.cam; c.x = c.px = 0; }
   if (cp === 7) startBoss(w, clamp(m.boss.phase, 1, 3));
   if (cp === 8) startEscape(w);
+  if (cp >= 9) startDescent(w, cp === 10 ? WAVES.length : 0);
   emit(m, F.respawn, 0, 0, m.d);
 }
 
@@ -88,6 +91,7 @@ function zones(w: World) {
   else if (m.mode === 0 && m.broke && m.zone === 1 && m.d < BREACH_ZONE[1]) z = 1;
   else if (m.mode === 2 && m.boss.phase < 4) z = 3; // the reactor: both, and you change between them
   else if (m.mode === 3) z = 0;
+  else if (m.mode === 5) z = 2;
   if (z !== m.zone) {
     m.zone = z;
     if (z < 0) closeTip(m); else { emit(m, F.tipOpen, 0, 0, m.d, { a: z }); const c = m.pw.findIndex((v, i) => v >= E.cap - 0.01 && tipOpen(m, i)); if (c >= 0) { m.last = [...CENTRE]; m.pw = [0, 1, 2].map((i) => (i === c ? 1 : 0)) as Mission["pw"]; } }
@@ -114,7 +118,8 @@ function danger(w: World): [number, boolean, number] {
   if (m.mode === 1 || m.mode === 4) return [0, false, -1];
   if (m.zone === 1 && !m.broke) return [2, over(m, 1), -1];
   if (m.zone === 0) return [4, m.pw[0] >= 0.99, -1];
-  if (m.mode === 2) return m.boss.phase < 2 || m.boss.phase > 3 ? [0, false, -1] : rayNear(m) ? [2, over(m, 1), -1] : [3, over(m, 2), -1]; // a ray comes: shield; else the core is open: weapons
+  if (m.mode === 2) return rayNear(w) ? [2, over(m, 1), -1] : coreOpen(w) ? [3, tipped(m) === 2, -1] : [0, false, -1]; // a sheet comes: shield; else the core is before you: weapons
+  if (m.mode === 5) return m.mt > LEAVE.turned * 120 && m.dv.phase < 2 ? [3, tipped(m) === 2, -1] : [0, false, -1];
   if (m.d > FLAK.at - FLAK.warn && m.d < FLAK.to - 60) return [2, over(m, 1), -1];
   // a frigate's flak, if you are about to fly into it: steering clear of it is an answer too
   let id = -1, near = 1e9;
@@ -160,23 +165,21 @@ export function missionStep(w: World, p: Packed, live = true) {
   }
   if (live) zones(w);
   foes(w, live && m.mode !== 4);
-  if (m.mode === 2 || (m.mode === 1 && m.boss.phase > 0 && m.cp === 7)) bossStep(w);
+  if (m.mode === 2 || (m.mode === 1 && m.arena)) bossStep(w);
+  if (m.mode === 5) descentStep(w);
   bolts(w);
   shots(w);
   drones(w);
   if (live) crash(w);
 
-  if (m.mode === 0 && m.d > ARENA - 130) { m.cp = 7; m.kcp = m.kills; startBoss(w, 1); }
+  if (m.mode === 0 && m.d > TUNNEL_END - 30) { m.cp = 7; m.kcp = m.kills; startBoss(w, 1); }
   if (m.mode === 3) {
     // the fire keeps close, and it is a little faster than anything but the tip
     m.fire = Math.max(m.fire + (112 + Math.min(26, m.mt / 60)) * DT, m.d - 430);
     m.shake = Math.max(m.shake, 0.12 + 0.4 * clamp(1 - (m.d - m.fire) / 260, 0, 1));
     if (m.fire > m.d - 9) m.hull = 0;
-    if (m.d > EXIT + 40) { m.mode = 4; m.mt = 0; m.zone = -1; closeTip(m); m.b = []; m.e = []; m.kills++; m.shield = 1; emit(m, F.win, 0, 0, m.d); m.inv = 1e6; }
-  } else if (m.mode === 4) {
-    if (m.mt === 6) { emit(m, F.bigBoom, 0, 0, EXIT - 40, { s: 11 }); m.shake = 1.3; } // the fire you rode comes out behind you
-    if (m.mt === BLOW * 120) { emit(m, F.giant, 0, 0, CORE, { s: 1 }); m.shake = 1.2; }
-  }
+    if (m.d > EXIT + 40) { m.kills++; startDescent(w); emit(m, F.bigBoom, 0, 0, EXIT - 40, { s: 11 }); m.shake = 1.3; } // the fire you rode comes out behind you
+  } else if (m.mode === 4 && m.mt === 1) { m.zone = -1; m.pw = [...CENTRE]; m.b = []; m.e = []; m.inv = 1e6; m.look = m.plook = 0; }
   if (m.hull <= 0 && m.mode !== 1 && m.mode !== 4) die(w);
   if (m.mode === 1 && m.mt > DEAD_FOR * 120 && m.deaths < SHIPS) respawn(w);
   hints(w);
@@ -191,9 +194,11 @@ void K; void rs;
 /** Stand somewhere in the level (for looking at it): distance, and the boss's phase if it is there. */
 export function jumpTo(w: World, d: number, phase = 1) {
   let cp = 0; CHECKPOINTS.forEach((c, i) => { if (d >= c - 1) cp = i; });
-  if (d < ARENA - 130) cp = Math.min(cp, 6);
+  if (d < TUNNEL_END - 60) cp = Math.min(cp, 6);
+  if (d < HOME) cp = Math.min(cp, 8);
   w.m = newMission(w.tick + 3); w.m.cp = cp; w.m.boss.phase = phase; w.m.t = 1200;
   respawn(w); w.m.fx = []; w.m.inv = 0;
+  if (cp >= 9) w.m.out = w.m.t - 40 * 120;
   if (cp < 7) { w.m.d = w.m.pd = d; const n = SCRIPT.findIndex((ev) => ev.at >= d - 500); w.m.next = n < 0 ? SCRIPT.length : n; }
   if (cp === 8) { w.m.d = w.m.pd = d; w.m.fire = d - 300; w.m.zone = 0; w.m.pw = [1, 0, 0]; w.speed = 172; }
 }

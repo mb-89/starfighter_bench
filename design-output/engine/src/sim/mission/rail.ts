@@ -54,12 +54,31 @@ export function frameAt(d: number, o: Frame = { x: 0, z: 0, h: 0 }): Frame {
 /** The planet the carrier flies to, in the world: its centre, and its radius. Straight ahead of you at the end. */
 export const PLANET = { x: 47000, y: -4200, z: -9000, r: 20000 };
 
-/** The view from one place on the rail: puts the rail's coordinates, and the world's, into the ship's picture (−z ahead). */
+/** How far ahead you look: into a turn, towards where it ends. */
+const SIGHT = 320, a0: Frame = { x: 0, z: 0, h: 0 }, b0: Frame = { x: 0, z: 0, h: 0 };
+/** Where you look on the rail at d, against where the rail heads there (to the left): straight on, and in a turn towards
+ *  its end. Shots fly straight, so what comes round the turn can be hit by cutting it. */
+export function lookAt(d: number): number {
+  frameAt(d, a0); frameAt(d + SIGHT, b0); const q = Math.atan2(a0.x - b0.x, a0.z - b0.z) - a0.h; return Math.atan2(Math.sin(q), Math.cos(q));
+}
+
+/** The picture: seen from the ship, −z where you look, whatever way it flies. Puts the rail's coordinates, and the
+ *  world's, into it. (On a straight stretch, looking straight on, both are the same.) */
 export class Bend {
-  d = 0; f: Frame = { x: 0, z: 0, h: START }; private c = 1; private s = 0; private g: Frame = { x: 0, z: 0, h: 0 }; private g0 = 0; private g1 = 0;
-  set(d: number) { this.d = d; frameAt(d, this.f); this.c = Math.cos(this.f.h); this.s = Math.sin(this.f.h); this.g0 = d; this.g1 = d; const h = this.f.h; let a = d, b = d; while (a > d - 1600 && headingAt(a - 100) === h) a -= 100; while (b < d + 4000 && headingAt(b + 100) === h) b += 100; this.g0 = a; this.g1 = b; return this; }
-  /** Whether the rail runs straight from here to D: then nothing has to be bent. */
-  straight(D: number) { return D >= this.g0 && D <= this.g1; }
+  d = 0; look = 0; x = 0; pic = 0; f: Frame = { x: 0, z: 0, h: START };
+  private c = 1; private s = 0; private g: Frame = { x: 0, z: 0, h: 0 }; private g0 = 0; private g1 = 0; private plain = true; private done = false;
+  /** d, x: where the ship is; look: how far you look to the left of where the rail heads; pic: where the ship is in the picture. */
+  set(d: number, look = 0, x = 0, pic = x) {
+    if (this.done && d === this.d && look === this.look && x === this.x && pic === this.pic) return this;
+    this.done = true; this.d = d; this.look = look; this.x = x; this.pic = pic; frameAt(d, this.f);
+    const h = this.f.h, H = h + look, sx = this.f.x + x * Math.cos(h), sz = this.f.z - x * Math.sin(h);
+    this.c = Math.cos(H); this.s = Math.sin(H); this.f.h = H; this.f.x = sx - pic * this.c; this.f.z = sz + pic * this.s; this.plain = Math.abs(look) < 1e-9 && x === pic;
+    let a = d, b = d; while (a > d - 1600 && headingAt(a - 100) === h) a -= 100; while (b < d + 4000 && headingAt(b + 100) === h) b += 100; this.g0 = a; this.g1 = b; return this;
+  }
+  /** Whether D lies straight ahead or behind in the picture: then nothing has to be bent. */
+  straight(D: number) { return this.plain && D >= this.g0 && D <= this.g1; }
+  /** Whether the rail does not turn between here and D. */
+  even(D: number) { return D >= this.g0 && D <= this.g1; }
   /** A place in the world (carrier's frame) → the picture. */
   world(x: number, y: number, z: number, o: number[]) { const a = x - this.f.x, b = z - this.f.z; o[0] = a * this.c - b * this.s; o[1] = y; o[2] = a * this.s + b * this.c; return o; }
   /** x, y beside the rail, z = d − D as if it ran straight → the picture. */
@@ -69,4 +88,7 @@ export class Bend {
   }
   /** How far the rail has turned at D, seen from here (to the left). */
   turn(D: number) { return headingAt(D) - this.f.h; }
+  /** A velocity beside the rail at D (right, up, along) → the picture, and back. */
+  toPic(vx: number, vy: number, vd: number, D: number, o: number[]) { const t = this.turn(D), c = Math.cos(t), s = Math.sin(t); o[0] = vx * c - vd * s; o[1] = vy; o[2] = -vx * s - vd * c; return o; }
+  toRail(x: number, y: number, z: number, D: number, o: number[]) { const t = this.turn(D), c = Math.cos(t), s = Math.sin(t); o[0] = x * c - z * s; o[1] = y; o[2] = -x * s - z * c; return o; }
 }

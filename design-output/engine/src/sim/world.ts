@@ -7,7 +7,7 @@ import { chaseRest } from "./camera.ts";
 import type { Mission } from "./mission/types.ts";
 import { type Approach, settled, type Tear, noTear } from "./warp.ts";
 
-export const WORLD_V = 10;
+export const WORLD_V = 11;
 
 export type SceneId = "title" | "warpout" | "training" | "level" | "warpin";
 export const SCENES: SceneId[] = ["title", "warpout", "training", "level", "warpin"];

@@ -4,11 +4,14 @@
 import type { World } from "../world.ts";
 import { type Mission, type Enemy, K, S, F } from "./types.ts";
 import { DT, clamp, emit, rnd, rs } from "./util.ts";
-import { PATHS, MOUTH, FLAK, type Ev } from "./level1.ts";
-import { bump, hurt, SIZE, FRIGATE, G } from "./player.ts";
+import { PATHS, MOUTH, FLAK, CORE, type Ev } from "./level1.ts";
+import { bump, carries, hurt, HULL, SIZE, G } from "./player.ts";
+import { drift, evenHere, glide, open, seen } from "./see.ts";
+import { chaser, volley } from "./descent.ts";
+import { launch, rocket } from "./hunter.ts";
 import { MOUNTS } from "./mounts.ts";
 
-const HP: Record<number, number> = { 0: 4, 1: 2, 2: 8, 3: 46, 4: 140, 5: 26, 6: 430 };
+const HP: Record<number, number> = { 0: 4, 1: 2, 2: 8, 3: 46, 4: 140, 5: 26, 6: 430, 8: 60, 9: 0.4, 10: 1e6, 11: 50, 12: 80, 13: 240 };
 export function foe(m: Mission, k: number, x: number, y: number, d: number, o: Partial<Enemy> = {}): Enemy {
   const e: Enemy = { id: ++m.ids, k, x, y, d, vx: 0, vy: 0, vd: 0, px: x, py: y, pd: d, hp: HP[k], max: HP[k], t: 0, s: 0, par: -1, mi: 0, yaw: 0, pol: -1, cd: 120 + Math.floor(rnd(m) * 160), n: 0, hit: -999, path: -1, ox: 0, oy: 0, tr: [], ...o };
   m.e.push(e);
@@ -39,26 +42,46 @@ export function spawn(w: World, ev: Ev) {
   if ("wave" in ev) wave(w, K[ev.wave], ev.n, ev.path, ev);
   else if ("platform" in ev) { const e = foe(m, K.platform, ev.x, ev.y, ev.d, { yaw: ev.yaw ?? 0 }); MOUNTS.platform.forEach((_, i) => foe(m, K.turret, ev.x, ev.y, ev.d, { par: e.id, mi: i, cd: 100 + i * 60 })); }
   else if ("frigate" in ev) { const e = foe(m, K.frigate, ev.x, ev.y, ev.d, { yaw: ev.yaw ?? 0, vd: ev.vd }); MOUNTS.frigate.forEach((_, i) => foe(m, K.turret, ev.x, ev.y, ev.d, { par: e.id, mi: i, cd: 90 + i * 37, pol: i % 4 === 1 ? (i >> 2) % 2 : -1 })); }
+  else if ("gunship" in ev) { const P = pathAt(ev.path, 0), e = foe(m, K.gunship, P[0] + (ev.x ?? 0), P[1] + (ev.y ?? 0), m.d + P[2], { path: ev.path, ox: ev.x ?? 0, oy: ev.y ?? 0, vd: w.speed }); MOUNTS.gunship.forEach((_, i) => foe(m, K.turret, e.x, e.y, e.d, { par: e.id, mi: i, cd: 150 + i * 70, pol: i === 1 ? ev.pol ?? -1 : -1 })); }
   else if ("turret" in ev) foe(m, K.turret, ev.x, ev.y + (ev.up > 0 ? -1 : 1), ev.d, { mi: ev.up > 0 ? 0 : 1, pol: ev.pol ?? -1, cd: 60 + Math.floor(rnd(m) * 80) });
   else if ("flakAt" in ev) { /* read from the script by mission.ts */ }
 }
 
 /** Which way a mount faces (up), and where it is: used by the sim and the renderer. */
 export function mountAt(par: Enemy, mi: number): { x: number; y: number; d: number; up: number } {
-  const set = par.k === K.platform ? MOUNTS.platform : MOUNTS.frigate, q = set[mi], c = Math.cos(par.yaw), s = Math.sin(par.yaw);
+  const set = par.k === K.platform ? MOUNTS.platform : par.k === K.gunship ? MOUNTS.gunship : MOUNTS.frigate, q = set[mi], c = Math.cos(par.yaw), s = Math.sin(par.yaw);
   return { x: par.x + q[0] * c + q[2] * s, y: par.y + q[1], d: par.d - (-q[0] * s + q[2] * c), up: q[3] };
 }
 
 const SPEED = { small: 215, heavy: 170, charged: 150 }; // how fast a shot closes on you at cruise
+/** A shot from e to where you will be. It flies straight; on the rail it takes the ship's cruise along, so that it closes on
+ *  you as fast as it should. */
 function shoot(w: World, e: { x: number; y: number; d: number }, k: number, spread: number) {
-  const m = w.m!, s = w.ship, r = e.d - m.d, v = k === S.small ? SPEED.small : k === S.heavy ? SPEED.heavy : SPEED.charged;
-  const boss = m.mode === 2, D = Math.hypot(e.x - s.x, e.y - s.y, r), t = D / v;
-  const X = s.x + s.vx * t * 0.55 + rs(m) * spread * D, Y = s.y + s.vy * t * 0.55 + rs(m) * spread * D;
-  const dx = X - e.x, dy = Y - e.y, L = Math.hypot(dx, dy, r);
-  m.b.push({ x: e.x, y: e.y, d: e.d, vx: (dx / L) * v, vy: (dy / L) * v, vd: (-r / L) * v + (boss ? 0 : 60), k, t: 0, id: ++m.ids });
+  const m = w.m!, s = w.ship, v = k === S.small ? SPEED.small : k === S.heavy ? SPEED.heavy : SPEED.charged, eye = open(w), P = seen(w, e.x, e.y, e.d), D = Math.hypot(...P), t = D / v, q = drift(w);
+  const own = eye.toPic(q[0], q[1], m.arena ? q[2] : 0, m.d, [0, 0, 0]), ride = eye.toPic(0, 0, m.arena ? 0 : 60, m.d, [0, 0, 0]), miss = spread * D;
+  const X = own[0] * t * 0.55 + rs(m) * miss - P[0], Y = own[1] * t * 0.55 + rs(m) * miss - P[1], Z = own[2] * t * 0.55 + P[2], L = Math.hypot(X, Y, Z);
+  const V = eye.toRail((X / L) * v + ride[0], (Y / L) * v, (Z / L) * v + ride[2], e.d, [0, 0, 0]);
+  m.b.push({ x: e.x, y: e.y, d: e.d, vx: V[0], vy: V[1], vd: V[2], k, t: 0, id: ++m.ids });
   emit(m, F.enemyShot, e.x, e.y, e.d, { a: k });
 }
 export const shootAt = shoot;
+
+/** A fighter in the reactor's chamber: it flies as you do, always forward. It comes at you, breaks off, and comes again. */
+function prowl(w: World, e: Enemy) {
+  const m = w.m!, s = w.ship, z = e.d - CORE, R = Math.hypot(e.x, z) || 1, dx = s.x - e.x, dd = m.d - e.d, D = Math.hypot(dx, dd), f = [-Math.sin(e.yaw), Math.cos(e.yaw)], left = [-f[1], f[0]];
+  if (e.t % 420 === 0 || D < 45) e.mi = 150; // away from you for a while
+  if (e.mi > 0) e.mi--;
+  let tx = e.mi ? -dx : dx, td = e.mi ? -dd : dd; const L = Math.hypot(tx, td) || 1; tx /= L; td /= L;
+  if (R > 185) { const k = (R - 185) / 14; tx -= (e.x / R) * k; td -= (z / R) * k; }
+  if (R < 125) { const k = (125 - R) / 22, o = e.x * f[1] - z * f[0] > 0 ? 1 : -1; tx += (e.x / R) * k + (z / R) * 0.5 * k * o * 0; td += (z / R) * k; }
+  const side = tx * left[0] + td * left[1], ahead = tx * f[0] + td * f[1], turn = clamp(Math.atan2(side, ahead) * 2.2, -1.25, 1.25);
+  e.ox += (turn - e.ox) * (1 - Math.exp(-DT * 4)); e.yaw += e.ox * DT; // ox: how fast it turns (it banks with it)
+  const y = clamp(s.y + Math.sin(e.t / 90 + e.id) * 12, -70, 75); e.vy += ((y - e.y) * 1.6 - e.vy * 2.2) * DT;
+  e.vx = -Math.sin(e.yaw) * 66; e.vd = Math.cos(e.yaw) * 66;
+  e.x += e.vx * DT; e.y += e.vy * DT; e.d += e.vd * DT;
+  // it can only shoot where it points
+  gun(w, e, dx * f[0] + dd * f[1] > D * 0.93 ? D : 0, 70, 260);
+}
 
 export function foes(w: World, live: boolean) {
   const m = w.m!, s = w.ship;
@@ -67,6 +90,19 @@ export function foes(w: World, live: boolean) {
     e.px = e.x; e.py = e.y; e.pd = e.d;
     e.t++;
     const r = e.d - m.d;
+    if (e.k >= K.hunter) continue; // hunter.ts
+    if (e.k === K.rocket) { rocket(w, e); continue; }
+    if (m.mode === 5 && e.k !== K.turret) {
+      chaser(w, e); trace(e);
+      if (e.t > 0 && e.k !== K.swarmer) {
+        const D = m.d - e.d;
+        if (e.k === K.gunship) { if (e.t % 760 === 400 || e.t % 760 === 440) launch(w, e.x + (e.t % 760 === 400 ? -12 : 12), e.y, e.d, e.t % 760 === 400 ? -1 : 1); }
+        else if (e.s > 0) { if (--e.s === 0) { volley(w, e, e.x, e.y, e.d + 3); e.cd = 420 + Math.floor(rnd(m) * 300); } }
+        else if (--e.cd <= 0 && D > 130 && m.b.length < 6) { e.s = 50; emit(m, F.telegraph, e.x, e.y, e.d, { a: -1 }); }
+      }
+      continue;
+    }
+    if (m.arena && e.k === K.interceptor) { prowl(w, e); trace(e); continue; }
     if (e.k === K.interceptor || e.k === K.swarmer) {
       if (e.t < 0) { e.d = m.d + pathAt(e.path, 0)[2] + -e.t * 0.2; e.vd = w.speed; continue; }
       const T = e.t / 120, P = pathAt(e.path, T);
@@ -92,20 +128,33 @@ export function foes(w: World, live: boolean) {
     } else if (e.k === K.turret) {
       const par = e.par >= 0 ? m.e.find((q) => q.id === e.par) : null;
       if (par) { const q = mountAt(par, e.mi); e.x = q.x; e.y = q.y; e.d = q.d; e.vd = par.vd; }
-      if (live) gun(w, e, e.d - m.d, 40, 430);
-      if (r < -80) gone.add(e.id);
+      if (m.mode === 5) { // on the way down its guns fire like everything there: slowly, one round at a time
+        if (e.s > 0) { if (--e.s === 0) { volley(w, e, e.x, e.y, e.d); e.cd = 560 + Math.floor(rnd(m) * 300); } } else if (--e.cd <= 0 && m.b.length < 6) { e.s = 50; emit(m, F.telegraph, e.x, e.y, e.d, { a: -1 }); }
+      } else if (live) gun(w, e, m.arena ? Math.hypot(...seen(w, e.x, e.y, e.d)) : e.d - m.d, 40, 430);
+      if (r < -80 && !m.arena && m.mode !== 5) gone.add(e.id);
+    } else if (e.k === K.gunship) { // it flies ahead of you for a while, heavy, and shows you its guns
+      if (e.t < 0) { e.vd = w.speed; continue; }
+      const T = e.t / 120, P = pathAt(e.path, T), Kp = 1.5, C = 2.3;
+      e.vx += ((P[0] + e.ox - e.x) * Kp - e.vx * C) * DT; e.vy += ((P[1] + e.oy - e.y) * Kp - e.vy * C) * DT; e.vd += ((m.d + P[2] - e.d) * Kp - (e.vd - w.speed) * C) * DT;
+      e.x += e.vx * DT; e.y += e.vy * DT; e.d += e.vd * DT;
+      e.yaw += ((e.vd - w.speed < -14 ? Math.PI : 0) - e.yaw) * (1 - Math.exp(-DT * 1.4));
+      if (T > lastT(e.path) || r < -120) { gone.add(e.id); for (const q of m.e) if (q.par === e.id) gone.add(q.id); }
+      if (live && m.mode !== 1 && Math.abs(r) < HULL[8].hz && Math.abs(s.x - e.x) < HULL[8].hx && Math.abs(s.y - e.y) < HULL[8].hy && m.inv <= 0) { bump(m, 0.3, s, s); s.vx = Math.sign(s.x - e.x || 1) * 60; }
     } else if (e.k === K.platform || e.k === K.frigate) {
       e.d += e.vd * DT;
       if (r < -260) gone.add(e.id);
       if (live && m.mode !== 1) {
-        const hit = e.k === K.platform ? Math.abs(r) < 15 && Math.abs(s.x - e.x) < 15 && Math.abs(s.y - e.y) < 5 : Math.abs(r) < FRIGATE.hz && Math.abs(s.x - e.x) < FRIGATE.hx && Math.abs(s.y - e.y) < FRIGATE.hy;
+        const hit = e.k === K.platform ? Math.abs(r) < 15 && Math.abs(s.x - e.x) < 15 && Math.abs(s.y - e.y) < 5 : Math.abs(r) < HULL[4].hz && Math.abs(s.x - e.x) < HULL[4].hx && Math.abs(s.y - e.y) < HULL[4].hy;
         if (hit && m.inv <= 0) { bump(m, 0.3, s, s); s.vx = Math.sign(s.x - e.x || 1) * 60; s.vy = Math.sign(s.y - e.y || 1) * 30; }
       }
     }
-    if (e.t % 12 === 0 && e.k <= K.turret) { e.tr.push(Math.round(e.x * 10) / 10, Math.round(e.y * 10) / 10, Math.round(e.d * 10) / 10); if (e.tr.length > 60) e.tr.splice(0, 3); }
+    trace(e);
   }
-  m.e = m.e.filter((e) => (e.hp > 0 || e.k === K.core) && !gone.has(e.id));
+  m.e = m.e.filter((e) => (e.hp > 0 || e.k === K.core || e.k >= K.hunter) && !gone.has(e.id));
 }
+
+/** Where it was: the ping shows it. */
+function trace(e: Enemy) { if (e.t % 12 === 0 && e.k <= K.turret) { e.tr.push(Math.round(e.x * 10) / 10, Math.round(e.y * 10) / 10, Math.round(e.d * 10) / 10); if (e.tr.length > 60) e.tr.splice(0, 3); } }
 
 /** Whatever is shot at you can be dodged: nobody fires from so close that it would arrive sooner than this (s). What
  *  cannot be dodged is flak, and that the full shield holds off completely (player.ts, hurt). */
@@ -127,7 +176,7 @@ function gun(w: World, e: Enemy, r: number, lo: number, hi: number) {
   }
   if (e.s > 0) { if (--e.s === 0) { e.n = e.pol >= 0 ? 1 : tur ? 2 : 3; e.cd = 1; } return; }
   if (r < lo || r > hi) return;
-  if (m.flak > 0.3 || (m.d > FLAK.at - 220 && m.d < FLAK.to)) return; // nobody shoots into their own flak
+  if (!m.arena && (m.flak > 0.3 || (m.d > FLAK.at - 220 && m.d < FLAK.to))) return; // nobody shoots into their own flak
   if (--e.cd > 0) return;
   // not everyone at once: a few guns at a time
   if (m.e.filter((q) => q.s > 0 || q.n > 0).length >= 4) { e.cd = 20 + Math.floor(rnd(m) * 40); return; }
@@ -141,17 +190,17 @@ export const upOf = (m: Mission, e: Enemy) => { if (e.par < 0) return e.mi === 0
 const DMG: Record<number, number> = { 0: 0.045, 1: 0.1, 2: 0.075, 3: 0.075 };
 export function shots(w: World) {
   const m = w.m!, s = w.ship;
+  const even = evenHere(w), room = m.arena === 1, down = m.mode === 5;
   m.b = m.b.filter((b) => {
     b.t++;
-    b.x += b.vx * DT; b.y += b.vy * DT; b.d += b.vd * DT;
+    glide(b, even);
     const r = b.d - m.d;
-    if (r < -14 || b.t > 720) return false;
-    if (m.mode === 1 || Math.abs(r) > 2.6) return true;
+    if ((room ? Math.hypot(b.x, b.d - CORE) > 250 : down ? r > 20 : r < -14) || b.t > 720) return false;
     const big = b.k === S.small ? 1.7 : 2.3;
-    if (Math.hypot(b.x - s.x, b.y - s.y) > big) return true;
-    const res = hurt(m, DMG[b.k], b.k === S.small ? "small" : b.k === S.heavy ? "heavy" : "charged", b.k - S.blue, b, s);
-    if (res === "bounced") { b.vx = (b.x - s.x) * 60 + rs(m) * 60; b.vy = (b.y - s.y) * 60 + rs(m) * 60; b.vd = w.speed + 160; b.t = 660; return true; }
+    if (m.mode === 1 || Math.abs(r) > 2.6 || Math.hypot(b.x - s.x, b.y - s.y) > big) return true;
+    const res = hurt(m, down ? 0.06 : DMG[b.k], b.k === S.small ? "small" : b.k === S.heavy ? "heavy" : "charged", b.k - S.blue, b, s);
+    if (res === "bounced") { b.vx = (b.x - s.x) * 60 + rs(m) * 60; b.vy = (b.y - s.y) * 60 + rs(m) * 60; b.vd = drift(w)[2] + 160; b.t = 660; return true; }
     return res === "none";
   });
 }
-void SIZE; void G;
+void SIZE; void G; void carries;

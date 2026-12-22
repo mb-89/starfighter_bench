@@ -31,6 +31,7 @@ export const PATHS: number[][][] = [
 
 export type Ev =
   | { at: number; wave: "interceptor" | "swarmer"; n: number; path: number; gap?: number; x?: number; y?: number; dx?: number; dy?: number; pol?: number }
+  | { at: number; gunship: true; path: number; x?: number; y?: number; pol?: number }
   | { at: number; platform: true; x: number; y: number; d: number; yaw?: number }
   | { at: number; frigate: true; x: number; y: number; d: number; vd: number; yaw?: number }
   | { at: number; turret: true; x: number; y: number; d: number; up: number; pol?: number }
@@ -89,7 +90,7 @@ export const SCRIPT: Ev[] = [
 ].sort((a, b) => a.at - b.at) as Ev[];
 
 /** Where you start again. The boss (7) and the way out (8) are reached by state, not by the script. */
-export const CHECKPOINTS = [0, 1300, CLEAR, 4450, 6900, MOUTH - 330, THROAT + 40, ARENA, CORE - 60];
+export const CHECKPOINTS = [0, 1300, CLEAR, 4450, 6900, MOUTH - 330, THROAT + 40, TUNNEL_END - 40, CORE + 170, HOME + 900, HOME + 9000];
 
 /** Things you can hit. `mv`: slides along x or y by amp·sin(w·t + ph), t in seconds of the mission. */
 export interface Solid { t: "box" | "beam" | "door" | "rock" | "bow" | "stern"; d: number; hd: number; x: number; y: number; hw: number; hh: number; r?: number; rot?: number; mv?: { ax: "x" | "y"; amp: number; w: number; ph: number }; seed?: number }

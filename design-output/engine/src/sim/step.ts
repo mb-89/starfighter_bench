@@ -7,6 +7,7 @@ import { T, DT } from "./tuning.ts";
 import { type World, type SceneId, newShip, newCam, newWorld } from "./world.ts";
 import { sceneLength } from "../core/params.ts";
 import { chaseRest, screenBox } from "./camera.ts";
+import { picX } from "./mission/see.ts";
 import { missionStep, newMission, END, lost } from "./mission/index.ts";
 import { approachStep, approachStart, approachSpeed, tearStep, noTear, outTimes, inTimes, foldStep, PLANET_R, WARP_VIS, WARP_ACCEL_TAU } from "./warp.ts";
 
@@ -51,7 +52,8 @@ export function step(w: World, p: Packed) {
       w.spin += w.speed * DT / PLANET_R;
       chaseCam(w);
       if (lost(m)) { w.ship = newShip(); w.cam = newCam(); w.speed = T.cruiseSpeed; enter(w, "title"); break; }
-      if (has(p, BTN.quit) || (m.mode === 4 && (m.mt > END.all * 120 || (m.mt > END.early * 120 && has(p, BTN.start))))) enter(w, "warpin");
+      if (m.mode === 4 && (m.mt > END.all * 120 || (m.mt > END.early * 120 && has(p, BTN.start)))) { w.ship = newShip(); w.cam = newCam(); w.speed = T.cruiseSpeed; enter(w, "title"); } // (here the next level will begin)
+      else if (has(p, BTN.quit)) enter(w, "warpin");
       break;
     }
     case "warpin":
@@ -168,7 +170,7 @@ function edgeStop(s: World["ship"], a: "x" | "y", v: "vx" | "vy", lo: number, hi
 function chaseCam(w: World) {
   const s = w.ship, c = w.cam;
   const k = 1 - Math.exp(-T.camLerp * DT);
-  const r = chaseRest(s.x, s.y).pos;
+  const r = chaseRest(w.m ? picX(w) : s.x, s.y).pos;
   c.x += (r[0] - c.x) * k;
   c.y += (r[1] - c.y) * k;
   c.z += (r[2] - c.z) * k;

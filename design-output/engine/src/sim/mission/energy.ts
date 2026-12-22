@@ -12,7 +12,9 @@ export const E = {
   cap: 0.8, over: 0.7,
   boostRate: 0.075, boostUse: 0.17, // per second, in shares
   shieldRate: 0.042, shieldWait: 1.1,
-  cool: 0.1, coolWait: 0.22,
+  // the guns: rounds per barrel and minute with an even split, with the weapons in overload, overheated, and as a turret
+  rounds: 1200, most: 1800, least: 300, shells: 480,
+  cool: 0.34, // how fast they cool when you let go (per second)
   tap: 0.2, // seconds: shorter is a tap
   freeAfter: 0.32, // held this long with nothing else: steering moves the point
 };
@@ -100,14 +102,32 @@ export function closeTip(m: Mission) {
   for (let i = 0; i < 3; i++) if (m.last[i] > E.cap + 0.01) m.last = [...CENTRE];
 }
 
+/** How fast the guns fire now: rounds per barrel and minute. The hotter the faster. */
+export function cadence(m: Mission): number {
+  if (tipped(m) === 2) return E.shells;
+  if (m.jam) return E.least;
+  const w = m.pw[2], base = w >= E.over ? E.most : w >= 1 / 3 ? E.rounds + (E.most - E.rounds) * ((w - 1 / 3) / (E.over - 1 / 3)) : 500 + (E.rounds - 500) * (w * 3);
+  return Math.min(E.most, base * (0.65 + 0.35 * Math.min(1, m.heat / 0.55) + 0.15 * Math.max(0, m.heat - 0.6)));
+}
+/** What a tick of fire heats them. With an even split you can hold on for some nine seconds; let go for a quarter of the
+ *  time and it stays where it is. In overload it never gets there. */
+function warm(m: Mission) {
+  const w = m.pw[2];
+  if (tipped(m) === 2) { m.heat += (0.5 - m.heat) * DT; return; }
+  if (m.jam) { m.heat -= 0.1 * DT; return; }
+  if (w >= E.over) { m.heat += (0.84 - m.heat) * 0.9 * DT; return; }
+  m.heat += (w >= 1 / 3 ? 0.11 - 0.09 * ((w - 1 / 3) / (E.over - 1 / 3)) : 0.11 + 0.24 * (1 - w * 3)) * DT;
+  if (m.heat >= 1) { m.heat = 1; m.jam = 1; emit(m, F.overheat, 0, 0, m.d); }
+}
+
 /** One tick of recharge and cooling: absolute rates over the shares. */
 export function recharge(m: Mission, firing: boolean, boosting: boolean) {
   const cap = (i: number) => Math.max(0.02, m.pw[i]);
   if (!boosting) m.boost = Math.min(1, m.boost + (E.boostRate * DT) / cap(0));
   m.quiet++;
   if (m.quiet > E.shieldWait * 120 && m.rail === 0) m.shield = Math.min(1, m.shield + (E.shieldRate * DT) / cap(1));
-  if (!firing) m.heat = Math.max(0, m.heat - (E.cool * DT) / cap(2));
-  if (m.jam && m.heat < 0.3) { m.jam = 0; emit(m, F.cooled, 0, 0, m.d); }
+  if (firing) warm(m); else m.heat = Math.max(0, m.heat - E.cool * DT);
+  if (m.jam && m.heat < 0.5) { m.jam = 0; emit(m, F.cooled, 0, 0, m.d); }
 }
 /** Pay energy into the bars (salvage, absorbed shots): absolute amounts for drives, shields, weapons (cools). */
 export function pay(m: Mission, a: Split) {

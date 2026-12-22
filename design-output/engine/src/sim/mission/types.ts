@@ -3,7 +3,7 @@
 // what is ahead of you by r is drawn at z = −r.
 
 /** Enemy kinds. */
-export const K = { interceptor: 0, swarmer: 1, turret: 2, platform: 3, frigate: 4, emitter: 5, core: 6, rock: 7 } as const;
+export const K = { interceptor: 0, swarmer: 1, turret: 2, platform: 3, frigate: 4, emitter: 5, core: 6, rock: 7, gunship: 8, rocket: 9, hunter: 10, plate: 11, node: 12, spine: 13 } as const;
 /** Shot kinds: small arms, heavy gun, and the two charged ones (polarity 0 blue, 1 violet). */
 export const S = { small: 0, heavy: 1, blue: 2, violet: 3 } as const;
 /** Effects. The renderer draws them as functions of their age, the sound plays once per id. */
@@ -43,7 +43,13 @@ export interface Mission {
   seed: number; ids: number;
   next: number; // next event in the level's script
   cp: number; // checkpoint reached
-  mode: number; // 0 play, 1 dead, 2 boss, 3 escape, 4 won
+  mode: number; // 0 play, 1 dead, 2 the reactor, 3 escape, 4 over (you have won), 5 the way down
+  /** How far you look to the left of where the rail heads (sim/mission/see.ts), and a tick ago. */
+  look: number; plook: number; wy: number; // wy: how fast you turn, flying freely
+  arena: number; // 1: you fly freely (the reactor's chamber): x and d are plain places in the room
+  gv: [number, number]; // and this is how you move there: sideways, along
+  auto: number; // 1: the ship flies itself for a moment
+  fired: number; // tick of the last round
   mt: number; // ticks in this mode
   pb: number; // last tick's buttons
   // aim: tangents from the ship's nose, right and up; `on` = id of the target the guns lead (−1 none)
@@ -58,14 +64,14 @@ export interface Mission {
   wings: number; arms: number;
   boost: number; shield: number; heat: number; // relative, 0…1 of their share
   dry: number; // boost ran out: needs a little charge before it lights again
-  jam: number; // overheated: locked until cool
+  jam: number; // overheated: only a trickle until it has cooled
   quiet: number; // ticks since the shield was last hit
   // how the ship lies (yaw to the left, pitch up; the roll is ship.roll), how fast it turns, and the acceleration it
   // is given: right, up, and of yaw, pitch and roll. The thrusters show that
   nose: { yaw: number; pitch: number; pyaw: number; ppitch: number; wy: number; wp: number; wr: number }; acc: number[]; pacc: number[];
   hull: number; inv: number; red: number; // red: ticks of a hit on the hull still to be seen
   shake: number;
-  gun: number; gi: number; shots: number; // ticks to the next round, which gun, rounds fired
+  gun: number; gi: number; shots: number; // part of the next round that is ready, which gun, rounds fired
   rail: number; // ticks the shield button has been held (0: up)
   pol: number; polT: number;
   mis: number; ping: number; locks: number[]; lockT: number; launchT: number; dwell: number; dwellId: number;
@@ -73,6 +79,13 @@ export interface Mission {
   kills: number; deaths: number; kcp: number; // kcp: kills when the checkpoint was reached
   rk: number[]; // rocks shot: index, hits, index, hits … (3 hits: gone)
   boss: { phase: number; t: number; a: number; pa: number; open: number; popen: number; beam: number; ray: number; pray: number; hp: number };
+  wall: number; // flying freely: how hard the wall, or the core, turns you along it (to the left)
+  out: number; // the tick at which you left the carrier (0: not yet): it dies by this clock
+  /** The way down: how far, 0…1; the wave; ticks in this part; how far the view is swung; 0 leaving, 1 waves, 2 the hunter, 3 over */
+  dv: { k: number; pk: number; wave: number; t: number; sw: number; phase: number };
+  /** The hunter: 0 it comes, 1 armour and weak points, 2 its spine lies bare, 3 it breaks; how far behind you; how much of it
+   *  is left; how it presses on; its id; its arms spread */
+  hn: { stage: number; t: number; r: number; pr: number; left: number; press: number; id: number; spread: number };
   fire: number; // the escape: how far behind you the fire is
   zone: number; // which tip may be used here: −1 none, 0 drives, 1 shields, 2 weapons, 3 shields and weapons (the reactor)
   broke: number; // the throat's plate is broken (tick)
