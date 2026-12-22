@@ -7,7 +7,7 @@
 // Reading the whole triangle: the point is the split. From it a line of equal share runs to each
 // side; where it lands is how much that side's bar can hold, and the bar fills up to it.
 import { BALLOONS, TRAIN } from "../../sim/mission/ground.ts";
-import { ahead, along, APPROACH, bit, GATE_B, RIBBON, STEP } from "../../sim/mission/track.ts";
+import { ahead, along, APPROACH, bit, GATE_B, RIBBON } from "../../sim/mission/track.ts";
 import { ringAt } from "../../sim/mission/training.ts";
 import * as THREE from "three";
 import type { View } from "../../render/view.ts";
@@ -354,7 +354,7 @@ export function createHud(parent: HTMLElement): Hud {
       }
 
       // ── the glider: the way down onto the track, and its instruments ──
-      if (m.hint === 8) { const D = v.level?.d ?? m.d, r = APPROACH, b = r.bits[Math.min(r.bits.length - 1, Math.round((along(w.ship.x, D - TRAIN.d, undefined, r).s - r.id * RIBBON + 170) / STEP))], p = on(cam, b.x, b.y + 58, D - (TRAIN.d + b.z)); if (p) downHere(p[0], clamp(p[1] / H, 0.12, 0.17) * H, 84 * u, t, clamp(m.hintT / 14)); }
+      if (m.hint === 8) { const D = v.level?.d ?? m.d, r = APPROACH, o = r.id * RIBBON, b = bit(o + clamp(along(w.ship.x, D - TRAIN.d, undefined, r).s - o + 170, 0, r.length)), p = on(cam, b.x, b.y + 58, D - (TRAIN.d + b.z)); if (p) downHere(p[0], clamp(p[1] / H, 0.12, 0.17) * H, 84 * u, t, clamp(m.hintT / 14)); }
       if (m.hint === 9) downHere(W * 0.5, H * 0.24, 50 * u, t, 0.85 * clamp(m.hintT / 14), true); // a lap is done: this takes you off the ground again
       if (m.gl) dash(w, m, u, !!T);
 

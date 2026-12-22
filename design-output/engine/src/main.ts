@@ -178,7 +178,7 @@ const start = (data: Saved) => {
   }));
 
   // ── the game round the engine: pause, HUD, sound, the pilot of ?demo ──
-  const hud = createHud(document.body), audio = createAudio({ mute: qs.has("mute") });
+  const hud = createHud(document.body), audio = createAudio({ mute: !qs.has("sound") });
   const pilot = demo ? createPilot(+(qs.get("seed") ?? 1)) : null;
   let send = 0; // buttons the menu presses
   const menu = createMenu({
@@ -230,6 +230,7 @@ const start = (data: Saved) => {
   // ── loop ──
   let last = performance.now(), acc = 0, carry = 0, lastDraw = last;
   function frame(now: number) {
+    requestAnimationFrame(frame); // (first of all: if something below throws, that frame is lost, not the game)
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     setMission(world.scene === "level");
@@ -272,7 +273,6 @@ const start = (data: Saved) => {
     document.body.classList.toggle("flying", world.scene !== "title" && !clock.paused);
     title.draw(now, view.title, world.scene === "title" ? renderer.silhouette() : null);
     draws++;
-    requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
 

@@ -853,3 +853,7 @@ shoot at the rear", not: the ship looks at what chases it.
 "Okay, so I guess we can do it like that the gate opens when we get close to it. That's fine. But then the idea is, if we are back in the main menu, the dot appears, right? The dot is just not there when you are flying around in training and haven't set a target yet. That's the idea." … "Or I guess I don't mind. We can also always have the dot. That's also fine."
 
 "Just to be clear, we're still not using textures for anything, right? How big is this artifact?" … "Like also the whole environment and everything, it's all computed with NURBS or something. So it like we don't store a lot of cloud point clouds, right?"
+
+"…I froze for multiple seconds. Actually, it doesn't seem runnable. … It freezes when I get close to the entry. … Can you diagnose the running thing?" (The hint over the way in looked up a place before its start: the frame loop died.)
+
+"And actually, I feel like you can switch the sound off because it's really not that good. So it's just annoying, actually. You can switch it off."

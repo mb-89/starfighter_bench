@@ -16,6 +16,7 @@ npm run test:level -- 1,2   # a pilot with human limits flies the level with the
 npm run test:flick          # the power stick: flicks and letting go, at several frame rates
 npm run test:rules          # what the level promises: full shield stops flak, shots can be dodged, frigates can be beaten
 npm run test:sound          # measures every sound: peak, loudness, share under 120 Hz
+npm run test:track          # the built page (.cache/dist) flown down onto the track and round it: never stops, nothing throws
 node tools/play.mjs         # the built page in a headless browser, played by the pilot
 node tools/look.mjs 9000+200 11440+700:2   # pictures at distance+ticks[:boss phase]
 node tools/gallery.mjs ship/heron:q frigate:close   # models under the game's light
@@ -24,7 +25,7 @@ node tools/carrier.mjs side mouth hangar      # the carrier from outside and alo
 ```
 
 In the address: `?dev` panel open and the place is remembered · `?demo` it plays itself ·
-`?mute` · `?ship=heron` (draftc, heron, bulwark) · `?display=corner` (ring) · `?planet=first`.
+`?sound` (it is off until it is made anew) · `?ship=heron` (draftc, heron, bulwark) · `?display=corner` (ring) · `?planet=first`.
 
 ## Controls
 
