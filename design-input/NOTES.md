@@ -680,3 +680,9 @@ we would have to shoot down everything it shoots at us. And it should really be 
 second we destroy … its drive or some structural part that makes it break apart." In the background the carrier falls apart.
 "The coolest thing would be if we enter the hangar, we actually see that boss in the hangar. And then the same thing is
 attacking us on the way down."
+
+**The way to the carrier** (owner, while it was being built): the flak came "out of nothing. That should never happen. We should
+always see where the flak shots come from. They should always come from a turret." The carrier's turrets did nothing when you
+came near. "There needs to be more stuff happening around us": turrets that shoot at you, things that fly out of the carrier
+towards you. No static platforms there: the formation moves towards the planet. "We work our way through the formation, through
+the destroyers that accompany the carrier, towards the carrier."
