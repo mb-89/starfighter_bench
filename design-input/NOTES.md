@@ -658,3 +658,17 @@ While it was being built (owner):
 - **Free flight.** "We are in free flight mode, and so you have to avoid these two planes. You have some turrets on the side or something, maybe some enemy fighters, and then you have to find the time to actually switch into gun mode and shoot at the core."
 - **The escape:** "We really have to get through an F-Zero feeling, which means also drifting and braking and accelerating and corners, but we're going to do it later."
 - That the test pilot loses its ships in the escape is okay: it "is not really representative of what humans can do."
+
+### Next round (owner, 2026-12-22): warp spiral, free-flight boss, fleet, straight shots, guns, the descent
+
+- **Warp:** it "lost a bit of its original." The edges "can be frayed, it's okay if there is basically noise around on the edges. I just don't want these bites outside of the edges." What was liked: "it looked a bit like a spiral that turns around you with the finger. Like a spiral that kind of turns while it devours you, and it has fraying on the edges."
+- **Boss:** build it as described above (planes from the rings, free flight, turrets, fighters, gun mode).
+- **Stationary platforms belong in the asteroid field.** "Around the carrier it should be like a fleet that goes with the carrier. A lot more action, a lot more of these mid-level ships. They fly towards the planet with the carrier."
+- **Shots go straight.** Our corridor may be curved, "but the shooting doesn't go around the corners. The shots can't go around the curve, that's not useful." To hit an enemy in the curve "I would kind of cut the curve."
+- **Camera in curves:** "The camera should point towards the end of the curve."
+- **Guns like the gunships in The Expanse** (point-defence cannons): "The cadence has to be much higher, and the shots need to be more visible. I'm shooting by trailing my shots."
+  - "Even when we overheat, we still shoot a little bit. We are never completely out of being able to shoot. The hotter we get, the faster we shoot."
+  - In normal mode (30/30/30) there is "a sweet spot: if we throttle, we just stay there at a good cadence. At the moment we overheat way too much." About 1200 shots per barrel per minute; holding on would overheat at some point.
+  - At about 80 % on the guns: 1800 per barrel per minute, "and we never overheat."
+- **All power on the guns = turret mode, flak ammo.** "We switch off everything else, we become a turret and actually shoot behind us. Something follows us, we flip in turret mode, and shoot stuff behind us. The CPU moves us on a path, and we just shoot."
+- **A new last section, the descent:** "When we fly out of the carrier, we fly next to it, towards the planet, the camera pans over to the carrier, and then everybody leaves: all the fighters and all the escape capsules. Then a section where we fly towards the planet through the clouds and shoot at the enemies that follow us, and we need to shoot them all down", with "the carrier exploding in the background, and keeping exploding", and fighting in the sky we fly through. At its end "we are very close to the surface, in a new level that's like Corneria in Star Fox. You don't have to design that."
