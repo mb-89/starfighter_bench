@@ -208,7 +208,7 @@ void main(){
     col = pow(max(lit, 0.), vec3(1./2.2)) * cov;
   }
   // the thin bright line of air on the limb
-  float lim = h >= 1. ? 2.*sqrt(max(top*top - h*h, 0.)) * exp(-(h - 1.)/H) : 0.;
+  float lim = h >= 1. ? 2.*sqrt(max(top*top - h*h, 0.)) * exp(-(h - 1.)/H) * smoothstep(0., .07, along) : 0.; // (from inside the air, on the way down, no edge level with you)
   float litA = smoothstep(-.2, .3, dot(normalize(at), uSun));
   col += vec3(.30,.58,1.) * (1. - exp(-lim*18.)) * litA * .86 * (1. - cov);
   gl_FragColor = vec4(col, cov);

@@ -89,6 +89,10 @@ With the workbench panel open (`` ` ``): P pause · , and . one frame (hold to s
   three sizes, seams one pixel wide, paint worn off exactly along the solid's real edges.
 - **Planet** (`src/systems/planet/crisp.ts`): the large shapes are baked once into two cube maps,
   everything finer is computed per pixel, down to the pixel, at any distance.
+- **The way down** (`src/systems/air/`): drawn when `View.air` is there: `{ k, dist, back }`. `haze.ts` says what the air
+  does at each k (height, colours, fog, light; `airAt(k)`, `fade(k, metres)` for others), `bake.ts` makes the clouds'
+  block, their small relief and the land once at the title, `shaders.ts` draws. Look at it without the game: sliders
+  "Descent", or `?p=air.at:0.6,air.look:3.14`, or `node tools/air.mjs 0.3 0.6 0.95/0` (k, k/direction, k^tilt).
 - **Sound** (`src/systems/audio/`): no samples. `dsp.ts` and `kit.ts` make the effects, `music.ts`
   the score's layers; a worker computes them while the title shows.
 - **Picture** (`src/render/post.ts`): HDR, bloom only from what is brighter than white. The

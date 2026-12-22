@@ -25,6 +25,7 @@ import { createPassTimer, type PassTimer } from "../core/passes.ts";
 import { mobile } from "../core/touch.ts";
 import { bent, rail } from "./bend.ts";
 import { createLevel } from "../systems/level/index.ts";
+import { createAir } from "../systems/air/index.ts";
 
 export interface Renderer {
   canvas: HTMLCanvasElement;
@@ -77,6 +78,7 @@ export function createRenderer(parent: HTMLElement): Renderer {
   const vd = createVoid();
   const ship = createShip(gl);
   const level = createLevel(gl, ship.scene, ship.sun);
+  const air = createAir(gl, ship.scene, ship.sun);
 
   let fixed: [number, number] | null = null, scale = 1;
   const ratio = () => Math.max(0.5, Math.min(devicePixelRatio, P.get("res.max"), mobile ? 1.6 : 9) * scale);
@@ -122,6 +124,7 @@ export function createRenderer(parent: HTMLElement): Renderer {
       else if (fast > 900 && scale < 1) { scale = Math.min(1, scale * 1.08); fast = 0; resize(); }
     },
     draw(v, tick) {
+      air.before(v);
       const inLevel = !!v.level;
       cam.near = inLevel ? 0.6 : 0.1; cam.far = inLevel ? 17000 : 6000;
       cam.position.set(...v.cam.pos);
@@ -142,6 +145,8 @@ export function createRenderer(parent: HTMLElement): Renderer {
       const T = passes; T.begin("level, ship (CPU)");
       level.update(v, cam, pix);
       ship.update(v);
+      T.begin("clouds");
+      air.update(v, cam, pix); // after the others: it sets their fog and light
       // one side of the warp is eating the other: real space goes into a picture of its own, to be bent
       const eaten = vd.needsReal(v);
       if (eaten) { real ??= new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, generateMipmaps: false, wrapS: THREE.MirroredRepeatWrapping, wrapT: THREE.MirroredRepeatWrapping }); real.setSize(gl.domElement.width, gl.domElement.height); }
@@ -152,14 +157,14 @@ export function createRenderer(parent: HTMLElement): Renderer {
         sky.update(v);
         planet.update(v, pix);
         dust.update(v, pix);
-        gl.render(skyScene, skyCam);
-        post.clampWhite();
+        if (!air.covers(v)) { gl.render(skyScene, skyCam); post.clampWhite(); }
         T.begin("planet");
         gl.clearDepth();
         gl.render(planet.scene, skyCam);
+        if (v.air) { T.begin("air"); air.paint(v); }
         T.begin("dust");
         gl.clearDepth();
-        gl.render(dustScene, cam);
+        if (!v.air) gl.render(dustScene, cam);
       }
       const part = inLevel && v.cap.theta < Math.PI; // the place you are leaving or coming to is part of what is eaten
       if (part) { ship.around(v, true); gl.clearDepth(); gl.render(ship.scene, cam); ship.around(v, false); level.show(false); }

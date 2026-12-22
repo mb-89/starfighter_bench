@@ -42,6 +42,9 @@ export interface View {
   level: { m: Mission; a: number; d: number; push: Push | null } | null;
   turn: number; // how far the way has turned since the drop (to the left): sky, planet and sun stay where they are
   inside: number; // a roof overhead: no sun
+  /** The way down to the planet (systems/air): k = 0 in space … 1 close over the water; dist = metres flown since it began;
+   *  back = from the picture's −z to the direction of flight, round y (π: you look straight back). null: no air. */
+  air: { k: number; dist: number; back: number } | null;
   fade: number; hurt: number; ab: number; // black, red at the edges, colour split
   wake: [number, number, number]; // where the exhaust goes in the world: back (+z), slanted by sideways speed
 }
@@ -59,7 +62,7 @@ export function base(): View {
     sky: { x: 0, y: 0, travel: 0 },
     title: 0,
     warp: 0, burn: 0, throttle: 0.8, wake: [0, 0, 1],
-    level: null, turn: 0, inside: 0, fade: 0, hurt: 0, ab: 0,
+    level: null, turn: 0, inside: 0, air: null, fade: 0, hurt: 0, ab: 0,
   };
 }
 
