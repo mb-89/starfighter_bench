@@ -21,6 +21,7 @@ export interface Enemy {
   s: number; // state (kind's own)
   par: number; mi: number; // parent id and mount, for turrets (−1: none)
   yaw: number; // which way it points: 0 along with you, π toward you
+  shot?: number; // the last time it fired
   pol: number; cd: number; // cooldown to the next shot; burst left in `n`
   n: number;
   hit: number; // mission tick of the last hit (flash)
@@ -69,7 +70,10 @@ export interface Mission {
   zone: number; // which tip may be used here: −1 none, 0 drives, 1 shields, 2 weapons
   broke: number; // the throat's plate is broken (tick)
   used: number; // bitmask of what the pilot has done once (hints go away)
-  hint: number; hintT: number;
+  /** the danger the level holds right now (0 none, 2 needs shields, 3 weapons, 4 drives, 5 the other shield), for how
+   *  long, for how long your power has been right for it (0: it is not), and the ship it belongs to (−1: the level) */
+  risk: number; riskT: number; safeT: number; rid: number;
+  hint: number; hintT: number; // what you still have to do: the danger while it is not dealt with, else a key to learn
   flak: number; // density of the flak here, 0…1
 }
 /** Ships for one level. Losing the last one ends it. */

@@ -76,6 +76,7 @@ export function createAudio(o: { mute: boolean }): Audio {
 
   // ── the simulation's effects → sounds ──
   const heard = new Set<number>(); let shots = 0, was: World["m"] = null, heat = 0, t0 = 0, piece = "";
+  const low = { hull: false, shield: false }, warned = new Set<string>(); let beeped = -9, lastRail = -999;
   function effect(f: Fx, m: NonNullable<World["m"]>, sx: number) {
     const far = Math.max(0, f.d - m.d), pan = ((f.x - sx) / (26 + far * 0.5)) * 0.9, P = (id: string, g = 1, wet = 0.25, v = -1, rate = 1) => play(id, g, pan, far, rate, wet, v);
     switch (f.k) {
@@ -101,16 +102,15 @@ export function createAudio(o: { mute: boolean }): Audio {
       case F.lock: play("lock", 1, pan * 0.5, 0, 0.9 + f.a * 0.07, 0.1); break;
       case F.ping: play("ping", 1, 0, 0, 1, 0.6); break;
       case F.polarity: play("polarity", 1, 0, 0, 1, 0.1, f.a); break;
-      case F.noShield: play("noShield", 1, 0, 0, 1, 0.2); break;
+      case F.noShield: if (!low.shield) play("noShield", 0.8, 0, 0, 1, 0.2); break; // the moment it goes, not every hit after
       case F.salvage: play("salvage", 1, 0, 0, 1 + f.a * 0.12, 0.15); break;
       case F.tipOpen: play("tipOpen", 0.8, 0, 0, 1, 0.4); break;
       case F.dead: play("dead", 1.2, 0, 0, 1, 0.5); dip(1, 3); break;
       case F.respawn: play("respawn", 1, 0, 0, 1, 0.3); break;
       case F.roll: play("roll", 1, 0, 0, 1, 0.2); break;
-      case F.telegraph: P("telegraph", f.s > 1 ? 1.3 : 0.9, 0.3, -1, f.a === 1 ? 0.8 : 1); break;
+      case F.telegraph: P("telegraph", f.s > 1 ? 1.1 : 0.5, 0.3, -1, f.a === 1 ? 0.8 : 1); break;
       case F.enemyShot: P(f.a === S.small ? "eshot" : f.a === S.heavy ? "eheavy" : "echarge", 1, 0.25, f.a === S.violet ? 1 : 0); break;
       case F.empty: play("empty", 1, 0, 0, 1, 0.05); break;
-      case F.flakWarn: play("flakWarn", 0.8, 0, 0, 1, 0.3); break;
       case F.win: play("win", 0.9, 0, 0, 1, 0.5, -1, 1.2); break;
     }
   }
@@ -124,7 +124,7 @@ export function createAudio(o: { mute: boolean }): Audio {
       stop.gain.setTargetAtTime(paused || document.hidden ? 0 : 1, t, 0.04);
       const m = w.scene === "level" ? w.m : null;
       if (m !== was) { if (m && (!was || m.t < was.t || m.ids < was.ids)) { heard.clear(); if (m.t > 2) for (const f of m.fx) heard.add(f.id); shots = m.shots; } was = m; }
-      if (!m) { for (const id of ["beam", "fire", "reactor", "hum", "alarm", "railCharge"]) run(id, 0, 1, 0.1); run("engine", 0, 1, 0.2); run("boost", 0, 1, 0.2); if (piece) { for (const l of SCORE) cut("m." + l.id); piece = ""; } heat = 0; gMetal.gain.setTargetAtTime(0, t, 0.2); gOpen.gain.setTargetAtTime(0, t, 0.2); return; }
+      if (!m) { for (const id of ["beam", "fire", "reactor", "hum", "railCharge"]) run(id, 0, 1, 0.1); run("engine", 0, 1, 0.2); run("boost", 0, 1, 0.2); if (piece) { for (const l of SCORE) cut("m." + l.id); piece = ""; } heat = 0; gMetal.gain.setTargetAtTime(0, t, 0.2); gOpen.gain.setTargetAtTime(0, t, 0.2); return; }
       if (paused) return;
       const sx = v.ship.pos[0];
       for (const f of m.fx) if (f.t <= m.t && !heard.has(f.id)) { heard.add(f.id); if (m.t - f.t < 30) effect(f, m, sx); }
@@ -138,7 +138,14 @@ export function createAudio(o: { mute: boolean }): Audio {
       run("hum", alive && m.pw[1] > 0.99 ? 0.9 : 0, 1); run("railCharge", m.dwell > 0 ? 0.35 + 0.65 * Math.min(1, m.dwell) : 0, 0.8 + 1.1 * Math.min(1, m.dwell));
       run("reactor", m.mode === 2 ? 0.75 : m.mode === 0 && ins > 0.5 ? 0.12 : 0, m.boss.phase >= 3 ? 1.25 : 1, 0.4); run("beam", m.mode === 2 && m.boss.beam > 0 ? 0.9 : 0, m.boss.beamPol ? 0.84 : 1, 0.03);
       run("fire", m.mode === 3 ? clamp(1.15 - m.fire / 170, 0.15, 1.1) : 0, 0.8 + 0.3 * clamp(1 - m.fire / 200), 0.2);
-      run("alarm", alive && m.hull < 0.31 && m.mode !== 4 ? 0.7 : 0, 1, 0.05);
+      // warnings: two short beeps, once, when it happens, and then silence. The next time only after it was good again
+      if (m.t < 3) { low.hull = low.shield = false; warned.clear(); }
+      let beep = false;
+      if (m.hull > 0.5) low.hull = false; else if (m.hull < 0.31 && !low.hull) { low.hull = true; beep = alive; }
+      if (m.shield > 0.5) low.shield = false; else if (m.shield < 0.12 && !low.shield) { low.shield = true; beep ||= alive && m.rail === 0 && m.t - lastRail > 60; }
+      if (m.rail > 0) lastRail = m.t;
+      if (m.risk && !m.safeT && m.riskT > 6) { const k = `${m.risk}/${m.rid}`; if (!warned.has(k)) { warned.add(k); beep = true; } }
+      if (beep && m.mode !== 4 && t - beeped > 1.5) { beeped = t; play("warn", 0.8, 0, 0, 1, 0.05); }
       gMetal.gain.setTargetAtTime(0.75 * ins, t, 0.2); gOpen.gain.setTargetAtTime(0.4 * (1 - ins), t, 0.2);
 
       // the score: which piece, and how much of it. `heat` is the fight: it rises fast and falls slowly

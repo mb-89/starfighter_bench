@@ -1,54 +1,41 @@
 // dust — specks of real space streaming past the ship. At cruise they are short
-// dashes that sell speed; at warp speed the same specks are long lines.
+// dashes that sell speed; at warp speed the same specks are long lines. They must not
+// flicker: a dash is longer than its way in one frame, so it slides instead of jumping,
+// and never thinner than a pixel, it dims instead (fx/batch.ts).
 
-import * as THREE from "three";
+import type * as THREE from "three";
 import type { View } from "../../render/view.ts";
 import { rng } from "../../core/math.ts";
+import { Lines } from "../fx/batch.ts";
 
-const N = 900;
+const N = 520;
 const DEPTH = 1400; // the specks cycle through this depth
 const NEAR = 30; // and pass this far behind the ship before wrapping
 
-export interface Dust { object: THREE.LineSegments; update(v: View): void }
+export interface Dust { object: THREE.Object3D; update(v: View, pix: number): void }
 
 export function createDust(): Dust {
-  const r = rng(7);
-  const base = new Float32Array(N * 3);
+  const r = rng(7), at: number[][] = [];
   for (let i = 0; i < N; i++) {
     // a tube round the flight path, kept clear of the ship's lane
-    const a = r() * Math.PI * 2, rad = 6 + Math.pow(r(), 0.7) * 180;
-    base[i * 3] = Math.cos(a) * rad;
-    base[i * 3 + 1] = Math.sin(a) * rad * 0.8;
-    base[i * 3 + 2] = r() * DEPTH;
+    const a = r() * Math.PI * 2, rad = 9 + Math.pow(r(), 0.7) * 180;
+    at.push([Math.cos(a) * rad, Math.sin(a) * rad * 0.8, r() * DEPTH]);
   }
-  const pos = new Float32Array(N * 6);
-  const col = new Float32Array(N * 6);
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
-  const mat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
-  const object = new THREE.LineSegments(geo, mat);
-  object.frustumCulled = false;
-
+  const lines = new Lines(N);
   return {
-    object,
-    update(v) {
-      const len = Math.min(420, Math.max(0.6, v.speed * 0.014));
-      const bright = v.speed > 2000 ? 1.0 : 0.55;
-      for (let i = 0; i < N; i++) {
-        const z = ((base[i * 3 + 2] + v.travel) % DEPTH) - DEPTH + NEAR;
-        const x = base[i * 3], y = base[i * 3 + 1];
-        // fade in far away, fade out as they pass the camera
-        const f = Math.min(1, (z + DEPTH - NEAR) / 300) * Math.min(1, (NEAR - z) / 12) * bright;
-        const j = i * 6;
-        pos[j] = x; pos[j + 1] = y; pos[j + 2] = z;
-        pos[j + 3] = x; pos[j + 4] = y; pos[j + 5] = z - len;
-        col[j] = 0.75 * f; col[j + 1] = 0.85 * f; col[j + 2] = 1.0 * f;
-        col[j + 3] = 0; col[j + 4] = 0.05 * f; col[j + 5] = 0.15 * f; // tail fades
+    object: lines.mesh,
+    update(v, pix) {
+      lines.begin(pix);
+      if (v.speed > 1) {
+        const warp = v.speed > 2000, len = Math.min(420, Math.max(v.speed * 0.014, Math.min(6, v.speed * 0.045))), bright = warp ? 1.5 : 0.5, w = warp ? 0.09 : 0.035;
+        for (const [x, y, z0] of at) {
+          const z = ((z0 + v.travel) % DEPTH) - DEPTH + NEAR;
+          // fade in far away, fade out as they pass the camera
+          const f = Math.min(1, (z + DEPTH - NEAR) / 300) * Math.min(1, (NEAR - z) / 12) * bright;
+          lines.add(x, y, z, x, y, z - len, w, w, [0.75, 0.87, 1], f, f * 0.08);
+        }
       }
-      geo.attributes.position.needsUpdate = true;
-      geo.attributes.color.needsUpdate = true;
-      object.visible = v.speed > 1;
+      lines.end();
     },
   };
 }

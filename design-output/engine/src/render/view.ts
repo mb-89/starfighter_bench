@@ -8,7 +8,7 @@ import { lerp, lerpAngle, clamp, wobble } from "../core/math.ts";
 import type { World, SceneId } from "../sim/world.ts";
 import type { Mission } from "../sim/mission/types.ts";
 import { T } from "../sim/tuning.ts";
-import { chaseRest } from "../sim/camera.ts";
+import { chaseRest, keepIn } from "../sim/camera.ts";
 import { insideAt } from "../sim/mission/level1.ts";
 import * as P from "../core/params.ts";
 import { titleView, warpOutView, warpInView, physics, planetFrom } from "../systems/warp/timeline.ts";
@@ -126,7 +126,7 @@ function trainingView(v: View, w: World, a: number): View {
   v.throttle = 0.8 + 0.2 * boostF;
   // the gas stays where the ship was: sideways speed against forward speed slants the trail
   v.wake = [-s.vx / w.speed, -s.vy / w.speed, 1];
-  v.cam.pos = [lerp(c.px, c.x, a), lerp(c.py, c.y, a), lerp(c.pz, c.z, a)];
+  v.cam.pos = [...keepIn(x, y, lerp(c.px, c.x, a), lerp(c.py, c.y, a)), lerp(c.pz, c.z, a)];
   v.cam.target = chaseRest(x, y).target;
   v.cam.fov = lerp(c.pfov, c.fov, a);
   v.warp = lerp(w.pfold, w.fold, a);

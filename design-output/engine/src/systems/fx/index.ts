@@ -7,7 +7,7 @@ import { F, S, K, type Fx, type Mission } from "../../sim/mission/types.ts";
 import { lerp, clamp, rng } from "../../core/math.ts";
 import { ARENA, CORE, EXIT, DREAD } from "../../sim/mission/level1.ts";
 import { beamAt } from "../../sim/mission/boss.ts";
-import { flak } from "./flak.ts";
+import { flak, screen } from "./flak.ts";
 import { Lines, Sprites, SP, type RGB } from "./batch.ts";
 
 export const HUE: Record<string, RGB> = { drive: [0.25, 1, 0.5], shieldB: [0.2, 0.55, 1], shieldV: [0.66, 0.3, 1], weapon: [1, 0.24, 0.16] };
@@ -122,7 +122,7 @@ export function createFx(): FxSystem {
 
       // ── theirs: orbs; round and blue or cornered and violet when charged ──
       for (const b of m.b) {
-        const k = 1 - a, x = b.x - b.vx * k / 120, y = b.y - b.vy * k / 120, z = Z(b.d - b.vd * k / 120), pulse = 1 + 0.16 * Math.sin(sec * 38 + b.id);
+        const k = 1 - a, x = b.x - b.vx * k / 120, y = b.y - b.vy * k / 120, z = Z(b.d - b.vd * k / 120), pulse = 1;
         const c: RGB = b.k === S.blue ? HUE.shieldB : b.k === S.violet ? HUE.shieldV : AMBER, sz = (b.k === S.small ? 0.85 : b.k === S.heavy ? 1.35 : 1.75) * pulse;
         sprites.add(b.k === S.violet ? SP.diamond : SP.orb, x, y, z, sz, 0, b.id, b.k === S.violet ? sec * 3 : 0, c, 1.7);
         const q = 0.05; lines.add(x - b.vx * q, y - b.vy * q, z + (b.vd - v.speed) * q, x, y, z, 0.02, sz * 0.32, c, 0, 1.2, 0);
@@ -187,7 +187,7 @@ export function createFx(): FxSystem {
         }
       }
 
-      if (m.mode === 0 || m.mode === 1) flak(L.d, sx, sy, sec, lines, sprites, flashes);
+      if (m.mode === 0 || m.mode === 1) { flak(L.d, sx, sy, sec, lines, sprites, flashes); for (const e of m.e) if (e.k === K.frigate && e.hp > 0) screen(e.id, e.x, e.y, Z(lerp(e.pd, e.d, a)), e.vd, sx, sy, sec, lines, sprites, flashes); }
 
       // guns about to fire glow, with the colour of what is coming
       for (const e of m.e) {

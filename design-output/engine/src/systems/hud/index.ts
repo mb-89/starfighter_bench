@@ -37,6 +37,7 @@ export interface Hud { draw(v: View, w: World, cam: THREE.PerspectiveCamera, dt:
   stick: boolean;
   /** The split its free stick shows but has not taken yet. */
   choice: [number, number, number] | null;
+  off: boolean; // the pause menu is open: nothing of this lies over it
   resize(w: number, h: number): void; key(f: (c: string) => string): void }
 
 export function createHud(parent: HTMLElement): Hud {
@@ -165,16 +166,16 @@ export function createHud(parent: HTMLElement): Hud {
    */
   function reticle(m: Mission, x: number, y: number, u: number, t: number, al: number, quiet: number) {
     al *= 1 - 0.45 * quiet;
-    const span = 1.05, lw = 8.5 * u, inner = 77 * u, outer = 105 * u, lvl = [m.boost, m.shield, m.heat], hue = (i: number) => (i === 0 ? HUES.d : i === 1 ? (m.pol ? HUES.sV : HUES.sB) : HUES.w)[m.pw[i] >= E.over ? 1 : 0];
+    const span = 1.05, lw = 9.5 * u, inner = 118 * u, outer = 153 * u, lvl = [m.boost, m.shield, m.heat], hue = (i: number) => (i === 0 ? HUES.d : i === 1 ? (m.pol ? HUES.sV : HUES.sB) : HUES.w)[m.pw[i] >= E.over ? 1 : 0];
     // side −1 left, 1 right; 0 is the arc's lower end, 1 its upper one
     const ang = (side: number, v: number) => (side > 0 ? span - 2 * span * v : Math.PI - span + 2 * span * v);
     const arc = (side: number, r: number, a: number, b: number, c: string, w = lw) => { if (b <= a) return; g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(x, y, r, ang(side, a), ang(side, b), side > 0); g.stroke(); };
     const cut = (side: number, r: number, a: number, b: number, c: string, w = lw) => { const gap = (1.1 * u) / (2 * span * r); for (let k = 0; k < 5; k++) arc(side, r, Math.max(a, k * 0.2 + gap), Math.min(b, (k + 1) * 0.2 - gap), c, w); };
     const end = (side: number, r: number, v: number): P2 => [x + Math.cos(ang(side, v)) * r, y + Math.sin(ang(side, v)) * r];
     g.globalAlpha = al; g.lineCap = "butt"; g.shadowColor = "rgba(0,0,0,.9)"; g.shadowBlur = 3 * u;
-    const low = m.hull < 0.31, hull = low ? (Math.sin(t * 9) > 0 ? "#ff5a42" : "#a3392b") : INK, R0 = 47 * u, gap = (1.1 * u) / R0, fifth = (Math.PI * 2) / 5;
-    for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + k * fifth + gap, L = fifth - 2 * gap, f = clamp(m.hull * 5 - k); ring(x, y, R0, FAINT, 3 * u, a, a + L); if (f > 0.01) ring(x, y, R0, hull, 7.5 * u, a, a + L * f); }
-    g.fillStyle = "#fff"; g.beginPath(); g.arc(x, y, 3.4 * u, 0, 7); g.fill(); // where you aim
+    const low = m.hull < 0.31, hull = low ? (Math.sin(t * 9) > 0 ? "#ff5a42" : "#a3392b") : INK, R0 = 74 * u, gap = (1.1 * u) / R0, fifth = (Math.PI * 2) / 5;
+    for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + k * fifth + gap, L = fifth - 2 * gap, f = clamp(m.hull * 5 - k); ring(x, y, R0, FAINT, 3 * u, a, a + L); if (f > 0.01) ring(x, y, R0, hull, 8.5 * u, a, a + L * f); }
+    g.fillStyle = "#fff"; g.beginPath(); g.arc(x, y, Math.max(1.2, 1.5 * u), 0, 7); g.fill(); // where you aim: a point, no more
     for (const [i, side, r, key] of [[1, -1, inner, "KeyJ"], [0, -1, outer, "ShiftLeft"], [2, 1, inner, "Space"], [4, 1, outer, "KeyK"]] as const) {
       if (i === 4) for (let k = 0; k < G.missiles; k++) { const w = 1 / G.missiles, a = k * w + 0.012, L = w - 0.024, f = clamp(m.mis - k); arc(side, r, a, a + L, FAINT, lw * 0.4); arc(side, r, a, a + L * f, f < 1 ? "rgba(223,230,234,.55)" : k < m.locks.length ? HUES.w[1] : INK); }
       else {
@@ -187,7 +188,7 @@ export function createHud(parent: HTMLElement): Hud {
         arc(side, r, on - 0.01, on + 0.01, c, lw * 1.7); // its share: it fills only up to here
       }
       if (quiet > 0.98) continue;
-      const p = end(side, r, 1 + (15 * u) / (2 * span * r)), q = end(side, r, (-17 * u) / (2 * span * r)), n = name(key), s = SHORT[n] ?? n, h = 11 * u;
+      const p = end(side, r, 1 + (15 * u) / (2 * span * r)), q = end(side, r, (-17 * u) / (2 * span * r)), n = name(key), s = SHORT[n] ?? n, h = 12.5 * u;
       g.globalAlpha = al * (1 - quiet);
       icon(i, p[0], p[1], 8.5 * u, i === 4 ? INK : hue(i), m);
       g.fillStyle = "rgba(5,8,11,.55)"; g.beginPath(); g.arc(q[0], q[1], h, 0, 7); g.fill(); ring(q[0], q[1], h, "rgba(223,230,234,.75)", Math.max(1, u));
@@ -200,8 +201,9 @@ export function createHud(parent: HTMLElement): Hud {
 
   /** Where the danger is that the level warns of: x, y, distance along the way; null when it is behind you. */
   function danger(m: Mission, a: number): [number, number, number] | null {
-    if (m.hint === 4) return null; // the fire
-    if (m.hint === 5) return [beamAt((m.boss.t - 1 + a) / 120).x * 0.55, 0, lerp(CORE, ARENA, 0.55)]; // on the wall of light, and with it
+    if (m.risk === 4) return null; // the fire
+    const e = m.rid >= 0 && m.e.find((q) => q.id === m.rid); if (e) return [e.x, e.y, lerp(e.pd, e.d, a)]; // a frigate takes its flak along
+    if (m.risk === 5) return [beamAt((m.boss.t - 1 + a) / 120).x * 0.55, 0, lerp(CORE, ARENA, 0.55)]; // on the wall of light, and with it
     if (m.mode === 2) return [0, 0, CORE];
     if (m.zone === 1) return [0, 0, THROAT];
     return [0, 0, Math.max((FLAK.at + FLAK.to) / 2, m.d + 150)]; // the middle of the field, and once past that, what is left of it
@@ -213,20 +215,24 @@ export function createHud(parent: HTMLElement): Hud {
    * when you fly straight at the danger, the reticle stands inside it. In the middle the !, under it what to use: the stick, or the key for the power.
    */
   function warning(m: Mission, x: number, y: number, s: number, t: number, al: number, by: "stick" | "key" | null) {
-    const i = [1, 2, 0, 1][m.hint - 2], beat = 0.5 + 0.5 * Math.sin(t * 9), C: P2[] = [[x, y - s], [x - s * 0.95, y + s * 0.66], [x + s * 0.95, y + s * 0.66]], red = m.hint === 4 ? "#ffc4b4" : "#ff4a34"; // on the way out everything is red already
-    const turn = m.hint === 5, pol = turn ? 1 - m.pol : m.pol, c = i === 0 ? HUES.d[1] : i === 2 ? HUES.w[1] : (pol ? HUES.sV : HUES.sB)[1], p = C[i], h = s * 0.3, w = turn ? h * 2.1 : h * 1.5;
-    const shape = () => { g.beginPath(); C.forEach((q, k) => (k ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.closePath(); }, pill = () => { g.beginPath(); g.roundRect(p[0] - w / 2, p[1] - h / 2, w, h, h / 2); };
-    al *= 0.5 + 0.06 * beat + 0.4 * Math.exp(-Math.max(0, m.hintT - 30) / 45); g.save(); // it lights up, then stays as quiet as an instrument g.lineJoin = "round"; g.globalAlpha = al;
-    shape(); if (m.hint === 4) { g.fillStyle = "rgba(0,0,0,.62)"; g.fill(); }
-    g.strokeStyle = m.hint === 4 ? "rgba(0,0,0,.75)" : "rgba(0,0,0,.4)"; g.lineWidth = s * 0.05; g.stroke(); // so that it holds against bright fire
-    g.shadowColor = red; g.shadowBlur = s * 0.12; g.fillStyle = "rgba(255,60,40,.04)"; g.fill(); g.strokeStyle = red; g.lineWidth = s * 0.02; g.stroke();
-    g.lineCap = "round"; line([x, y - s * 0.5], [x, y - s * 0.19], red, s * 0.055); g.fillStyle = red; g.beginPath(); g.arc(x, y - s * 0.06, s * 0.034, 0, 7); g.fill(); g.lineCap = "butt";
+    const ok = m.safeT > 0, k = m.risk, i = [1, 2, 0, 1][k - 2], C: P2[] = [[x, y - s], [x - s * 0.95, y + s * 0.66], [x + s * 0.95, y + s * 0.66]];
+    const turn = k === 5, pol = turn && !ok ? 1 - m.pol : m.pol, c = i === 0 ? HUES.d[1] : i === 2 ? HUES.w[1] : (pol ? HUES.sV : HUES.sB)[1], p = C[i], h = s * 0.3, w = turn && !ok ? h * 2.1 : h * 1.5;
+    // red and blinking while it can hurt you; yellow and still as soon as your power is right for it
+    const red = ok ? "#ffc93c" : k === 4 ? "#ffc4b4" : "#ff4a34"; // on the way out everything is red already
+    const shape = () => { g.beginPath(); C.forEach((q, n) => (n ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.closePath(); }, pill = () => { g.beginPath(); g.roundRect(p[0] - w / 2, p[1] - h / 2, w, h, h / 2); };
+    g.save(); g.lineJoin = "round"; al *= ok ? 0.82 + 0.18 * Math.exp(-m.safeT / 40) : 0.62 + 0.38 * Math.exp(-Math.max(0, m.riskT - 30) / 45); g.globalAlpha = al; // it lights up, then stays as quiet as an instrument
+    shape(); if (k === 4) { g.fillStyle = "rgba(0,0,0,.62)"; g.fill(); }
+    g.strokeStyle = k === 4 ? "rgba(0,0,0,.75)" : "rgba(0,0,0,.4)"; g.lineWidth = s * 0.05; g.stroke(); // so that it holds against bright fire
+    g.shadowColor = red; g.shadowBlur = s * 0.12; g.strokeStyle = red; g.lineWidth = s * 0.02; g.stroke();
+    g.lineCap = "round";
+    if (ok || (m.riskT / 120) * 2.4 % 1 < 0.6) { line([x, y - s * 0.5], [x, y - s * 0.19], red, s * 0.055); g.fillStyle = red; g.beginPath(); g.arc(x, y - s * 0.06, s * 0.034, 0, 7); g.fill(); } // on and off, without a sound
+    g.lineCap = "butt";
     // the remedy, in its overload colour; for the wrong shield: the other one, and the button that turns it
     g.globalCompositeOperation = "destination-out"; g.shadowBlur = 0; g.globalAlpha = 1; pill(); g.fillStyle = "#000"; g.fill(); g.globalCompositeOperation = "source-over"; g.globalAlpha = al * 0.5; g.fill(); g.globalAlpha = Math.min(1, al * 1.2);
     g.shadowColor = c; g.shadowBlur = s * 0.1; pill(); g.globalAlpha *= 0.16; g.fillStyle = c; g.fill(); g.globalAlpha = Math.min(1, al * 1.2); g.strokeStyle = c; g.lineWidth = s * 0.018; g.stroke();
-    icon(i, p[0] - (turn ? h * 0.42 : 0), p[1], h * 0.3, c, { pol } as Mission);
-    if (turn) { g.fillStyle = c; g.textAlign = "center"; g.textBaseline = "middle"; const n = SHORT[name("KeyJ")] ?? name("KeyJ"); g.font = `600 ${h * 0.6}px Saira, system-ui, sans-serif`; g.fillText(n, p[0] + h * 0.45, p[1] + h * 0.04); }
-    if (!turn && by) {
+    icon(i, p[0] - (turn && !ok ? h * 0.42 : 0), p[1], h * 0.3, c, { pol } as Mission);
+    if (turn && !ok) { g.fillStyle = c; g.textAlign = "center"; g.textBaseline = "middle"; const n = SHORT[name("KeyJ")] ?? name("KeyJ"); g.font = `600 ${h * 0.6}px Saira, system-ui, sans-serif`; g.fillText(n, p[0] + h * 0.45, p[1] + h * 0.04); }
+    if (!turn && !ok && by) {
       // what to do it with: the stick, pushed that way (or the key that opens the power, with the way)
       const X = x, Y = y + s * 0.34, R = s * 0.15, dx = [0, -0.866, 0.866][i], dy = [-1, 0.5, 0.5][i], k = R * (0.25 + 0.5 * (0.5 - 0.5 * Math.cos(t * 5)));
       g.globalCompositeOperation = "destination-out"; g.shadowBlur = 0; g.globalAlpha = 1; g.beginPath(); g.arc(X, Y, R * 1.25, 0, 7); g.fillStyle = "#000"; g.fill(); g.globalCompositeOperation = "source-over"; g.globalAlpha = al * 0.55; g.fill(); g.globalAlpha = Math.min(1, al * 1.2);
@@ -257,19 +263,14 @@ export function createHud(parent: HTMLElement): Hud {
     for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.moveTo(a * r, b * (r - l)); g.lineTo(a * r, b * r); g.lineTo(a * (r - l), b * r); }
     g.stroke(); g.restore();
   }
-  function keycap(x: number, y: number, s: string, h: number, down = false): number {
-    g.font = `500 ${h * 0.52}px Saira, system-ui, sans-serif`; const w = Math.max(h, g.measureText(s).width + h * 0.7);
-    g.fillStyle = "rgba(8,11,15,.62)"; g.strokeStyle = down ? "#fff" : "rgba(223,230,234,.85)"; g.lineWidth = 1.4; g.beginPath(); g.roundRect(x, y, w, h, h * 0.18); g.fill(); g.stroke();
-    g.fillStyle = down ? "#fff" : INK; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(s, x + w / 2, y + h * 0.54); return w;
-  }
-  const HINT: Record<number, string[]> = { 1: ["Space"], 6: ["KeyJ", "…"], 7: ["KeyK"] };
 
   let pop = 0, lastKills = 0, up = 0, stay = 0, was: number[] = [...CENTRE]; const tri = { x: -999, y: 0, s: 1 };
   return {
-    touch: null, stick: false, choice: null, tri,
+    touch: null, stick: false, choice: null, off: false, tri,
     resize, key(f) { name = f; },
     draw(v, w, cam, dt) {
       const m = w.m, live = !!m && w.scene === "level";
+      if (live && this.off) { if (drew) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, el.width, el.height); drew = false; } return; }
       if (!live) { if (drew) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, el.width, el.height); drew = false; } lastKills = 0; return; }
       drew = true; g.setTransform(R, 0, 0, R, 0, 0); g.clearRect(0, 0, W, H);
       const a = v.level?.a ?? 1, t = (m.t - 1 + a) / 120, T = this.touch, u = Math.max(Math.min(H, W * 0.62) / 900, T ? 0.6 * T.k : 0), [sx, sy] = v.ship.pos;
@@ -290,10 +291,10 @@ export function createHud(parent: HTMLElement): Hud {
 
       let quiet = 0;
       // ── the warning, on the danger; first, so that everything else lies over it ──
-      if (m.hint >= 2 && m.hint <= 5) {
-        const at = danger(m, a), b = m.hint === 5 ? beamAt((m.boss.t - 1 + a) / 120) : null, past = b && b.on ? clamp((Math.sign(Math.floor((m.boss.t / 120) / (B.sweep + B.rest)) % 2 ? -1 : 1) * (sx - b.x) + 12) / 10) : 1, /* a wall that has gone by is no danger */ q = at && on(cam, at[0], at[1], (v.level?.d ?? m.d) - at[2]), s = 205 * u * (at ? 1 + 0.2 * clamp(1 - (at[2] - m.d) / 500) : 0.6), edge = s * 1.05;
-        const f = on(cam, sx + lerp(m.aim.px, m.aim.x, a) * 260, sy + lerp(m.aim.py, m.aim.y, a) * 260, -260); if (q && f && Math.hypot(q[0] - f[0], q[1] - f[1]) < s * 0.95) quiet = clamp(m.hintT / 12) * past * (1 - up);
-        warning(m, q ? clamp(q[0], edge, W - edge) : W / 2, q ? clamp(q[1], edge, H - edge) : H - s * 0.85, s, t, clamp(m.hintT / 12) * past * (1 - 0.75 * up), T ? null : this.stick ? "stick" : "key"); // what is behind you: at the lower edge
+      if (m.risk >= 2) {
+        const ok = m.safeT > 0, show = clamp(m.riskT / 12) * (ok ? lerp(1, m.risk === 4 ? 0 : 1, clamp((m.safeT - 100) / 60)) : 1), at = danger(m, a), b = m.risk === 5 ? beamAt((m.boss.t - 1 + a) / 120) : null, past = b && b.on ? clamp((Math.sign(Math.floor((m.boss.t / 120) / (B.sweep + B.rest)) % 2 ? -1 : 1) * (sx - b.x) + 12) / 10) : 1, /* a wall that has gone by is no danger */ q = at && on(cam, at[0], at[1], (v.level?.d ?? m.d) - at[2]), s = 235 * u * (at ? 1 + 0.2 * clamp(1 - (at[2] - m.d) / 500) : 0.6), edge = s * 1.05;
+        const f = on(cam, sx + lerp(m.aim.px, m.aim.x, a) * 260, sy + lerp(m.aim.py, m.aim.y, a) * 260, -260); if (q && f && Math.hypot(q[0] - f[0], q[1] - f[1]) < s * 0.95) quiet = ok ? 0 : clamp(m.riskT / 12) * past * (1 - up);
+        warning(m, q ? clamp(q[0], edge, W - edge) : W / 2, q ? clamp(q[1], edge, H - edge) : H - s * 0.85, s, t, show * past * (1 - 0.75 * up), T ? null : this.stick ? "stick" : "key"); // what is behind you: at the lower edge
       }
 
       // ── on the enemies ──
@@ -316,14 +317,14 @@ export function createHud(parent: HTMLElement): Hud {
       const far = tg ? Math.max(30, tg.d - m.d) : 260, L = tg ? lead(w, tg) : null;
       const free = on(cam, sx + ax * 260, sy + ay * 260, -260), aim = L ? on(cam, L.X, L.Y, -far) : free;
       if (free && m.zone !== 0 && m.pw[0] < 0.99) {
-        if (aim) { const hot = !!tg, c = hot ? "#ffb9a8" : INK, r = (hot ? 9 : 7) * u; g.shadowColor = "#000"; g.shadowBlur = 4; ring(aim[0], aim[1], r, c, 1.8); g.fillStyle = c; g.beginPath(); g.arc(aim[0], aim[1], 1.7 * u, 0, 7); g.fill(); if (hot) { for (let k = 0; k < 4; k++) { const q = 0.785 + k * 1.5708; line([aim[0] + Math.cos(q) * r * 1.35, aim[1] + Math.sin(q) * r * 1.35], [aim[0] + Math.cos(q) * r * 1.9, aim[1] + Math.sin(q) * r * 1.9], c, 1.8); } line([free[0], free[1]], [aim[0], aim[1]], "rgba(255,185,168,.22)", 1); g.fillStyle = "rgba(223,230,234,.6)"; g.beginPath(); g.arc(free[0], free[1], 1.8 * u, 0, 7); g.fill(); } g.shadowBlur = 0; }
+        if (aim && (tg || !round)) { const hot = !!tg, c = hot ? "#ffb9a8" : INK, r = (hot ? 9 : 7) * u; g.shadowColor = "#000"; g.shadowBlur = 4; ring(aim[0], aim[1], r, c, 1.8); g.fillStyle = c; g.beginPath(); g.arc(aim[0], aim[1], 1.5 * u, 0, 7); g.fill(); if (hot) { for (let k = 0; k < 4; k++) { const q = 0.785 + k * 1.5708; line([aim[0] + Math.cos(q) * r * 1.35, aim[1] + Math.sin(q) * r * 1.35], [aim[0] + Math.cos(q) * r * 1.9, aim[1] + Math.sin(q) * r * 1.9], c, 1.8); } line([free[0], free[1]], [aim[0], aim[1]], "rgba(255,185,168,.22)", 1); g.fillStyle = "rgba(223,230,234,.6)"; g.beginPath(); g.arc(free[0], free[1], 1.8 * u, 0, 7); if (!round) g.fill(); } g.shadowBlur = 0; }
         if (round) { /* the ring shows the heat */ } else if (m.jam) ring((aim ?? free)[0], (aim ?? free)[1], 15 * u, Math.sin(t * 24) > 0 ? "#fff" : HUES.w[1], 2.2, -Math.PI / 2, -Math.PI / 2 + 6.2832 * m.heat);
         else if (m.heat > 0.7) ring((aim ?? free)[0], (aim ?? free)[1], 15 * u, HUES.w[1], 1.6, -Math.PI / 2, -Math.PI / 2 + 6.2832 * m.heat);
       }
 
       // ── the triangle: on a touch screen a control that stays; else large in the middle while the power is
       // being set, and a moment longer to show where it went ──
-      let cx = W / 2, cy = H * 0.5, ss = 235 * u;
+      let cx = W / 2, cy = H * 0.5, ss = 280 * u;
       if (T) { ss = 58 * T.k; cx = W - T.inset.r - ss * 1.5; cy = T.inset.t + ss * 1.22; triangle(m, cx, cy, ss, t); }
       else {
         if (m.pw.some((q, i) => Math.abs(q - was[i]) > 1e-4)) stay = 0.6; else stay -= dt; was = [...m.pw];
@@ -336,13 +337,6 @@ export function createHud(parent: HTMLElement): Hud {
         const i = [1, 2, 0][m.hint - 2], q = (t * 1.6) % 1, x = cx + [0, -0.866, 0.866][i] * ss, y = cy + [-1, 0.5, 0.5][i] * ss; g.globalAlpha = 1 - q; ring(x, y, ss * (0.12 + 0.42 * q), "#fff", 3); g.globalAlpha = 1; ring(x, y, ss * 0.12, "#fff", 2);
       }
 
-      // ── the keys of something you have not used yet. Never beside a warning: that shows by itself what to do ──
-      if (!T && (m.hint === 1 || m.hint >= 6) && m.hintT > (m.hint === 1 ? 0 : 20)) {
-        const keys = HINT[m.hint], h = 34 * u, gap = 9 * u, beat = Math.sin(t * 7) > 0; g.globalAlpha = clamp((m.hintT - 20) / 25);
-        g.font = `500 ${h * 0.52}px Saira`; const ws = keys.map((k) => (k.length === 1 ? 14 * u : Math.max(h, g.measureText(name(k)).width + h * 0.7))); let x = W / 2 - (ws.reduce((p, q) => p + q, 0) + gap * (keys.length - 1)) / 2; const y = H * 0.86;
-        keys.forEach((k, i) => { if (k.length === 1) { g.fillStyle = INK; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `500 ${h * 0.55}px Saira`; g.fillText(k, x + ws[i] / 2, y + h * 0.52); } else keycap(x, y, name(k), h, beat && (i === 2 || keys.length < 3)); x += ws[i] + gap; });
-        g.globalAlpha = 1;
-      }
       void S; void F;
     },
   };

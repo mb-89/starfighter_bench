@@ -12,6 +12,7 @@ npm run dev                 # local, http://localhost:5173 (add ?dev for the wor
 npm run build               # dist/, stable file names
 npm run test:sim            # the recorder rebuilds exactly what was played
 npm run test:level -- 1,2   # a pilot with human limits flies the level with these seeds
+npm run test:rules          # what the level promises: full shield stops flak, shots can be dodged, frigates can be beaten
 npm run test:sound          # measures every sound: peak, loudness, share under 120 Hz
 node tools/play.mjs         # the built page in a headless browser, played by the pilot
 node tools/look.mjs 9000+200 11440+700:2   # pictures at distance+ticks[:boss phase]

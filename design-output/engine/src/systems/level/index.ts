@@ -3,6 +3,7 @@
 // what lies at D is drawn at z = d − D.
 import { mobile } from "../../core/touch.ts";
 import * as THREE from "three";
+import { mark, markU } from "./mark.ts";
 import type { View } from "../../render/view.ts";
 import { lerp, clamp, rng } from "../../core/math.ts";
 import { loadFleet, type Fleet, type FleetModel } from "../fleet/models.ts";
@@ -38,6 +39,7 @@ class Pool {
       const mat = hullMaterial(this.model.wear), g = new THREE.Group(), parts: Record<string, THREE.Mesh> = {};
       for (const p of this.model.parts) { const q = new THREE.Mesh(p.geo, mat); q.castShadow = this.shadow; q.receiveShadow = true; parts[p.id] = q; }
       for (const p of this.model.parts) (p.parent ? parts[p.parent] : g).add(parts[p.id]);
+      for (const p of this.model.parts) mark(parts[p.id]);
       g.scale.setScalar(this.model.scale); g.rotation.order = "YXZ"; this.scene.add(g);
       u = { g, parts, mat }; this.units.push(u);
     }
@@ -227,6 +229,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
       root.visible = !!L && !!build;
       if (build && !compiled) { compiled = true; root.visible = true; gl.compile(scene, cam); root.visible = !!L; }
       fx.update(v, pix);
+      gl.getDrawingBufferSize(markU.uView.value); markU.uWide.value = Math.max(1.1, markU.uView.value.y / 700);
       if (!L) { enclosed = false; for (const l of lamps) l.intensity = 0; head.intensity = 0; const f = scene.fog as THREE.Fog; f.near = 1e5; f.far = 1e6; sun.castShadow = true; return; }
       const d = L.d;
       enclosed = d > THROAT + 40 && d < EXIT - 1500 && !!build;

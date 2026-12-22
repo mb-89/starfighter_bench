@@ -5,7 +5,7 @@
 //   0     the drop: a dogfight, the dreadnought far ahead
 //   2000  first line: gun platforms, swarmers
 //   4100  calm: a broken frigate among rocks; you fly through it
-//   5800  second line: two frigates, then flak too dense for anything but shields
+//   5800  second line: two frigates in their own flak, then a field too dense for anything but shields
 //   8700  the prongs: into the canyon, down to the throat; break it open (shields' tip)
 //   10140 the tunnel   11440 the reactor (weapons' tip at the end)   11840 out, fast (drives' tip)
 
@@ -14,7 +14,7 @@ export const THROAT = DREAD + 1440;
 export const TUNNEL_END = 11340;
 export const ARENA = 11440; // where you stop and circle
 export const CORE = ARENA + 150; // the core's centre: chamber radius 250 round it
-/** The flak: where it is, how wide, from where on you see it burn, and how early you are warned (8 s). */
+/** The flak: where it is, how wide, from where on you hear it, and how early you are warned (8 s). */
 export const FLAK = { at: 7500, to: 8080, x: 170, y: 100, seen: 6500, warn: 480 };
 export const OUT = CORE + 250; // the far gate
 export const EXIT = 15000; // the stern
@@ -71,13 +71,13 @@ export const SCRIPT: Ev[] = [
   { at: 5350, wave: "interceptor", n: 3, path: 4, gap: 0.7, dx: -10 },
   // second line
   { at: 5800, cp: 3 },
-  { at: 5700, frigate: true, x: -64, y: 16, d: 6420, vd: 18, yaw: 0 },
+  { at: 5700, frigate: true, x: -56, y: 14, d: 6300, vd: 8, yaw: 0 },
   { at: 6050, wave: "interceptor", n: 4, path: 1, gap: 0.45, dy: 8, pol: 0 },
-  { at: 6350, frigate: true, x: 62, y: -12, d: 7120, vd: 22, yaw: 0 },
-  { at: 6500, wave: "interceptor", n: 4, path: 3, gap: 0.5, dx: 9, pol: 1 },
-  { at: 6900, wave: "swarmer", n: 12, path: 7, gap: 0.15, dx: 6, x: -34, y: 0 },
+  { at: 6080, frigate: true, x: 54, y: -12, d: 6740, vd: 10, yaw: 0 },
+  { at: 6300, wave: "interceptor", n: 4, path: 3, gap: 0.5, dx: 9, pol: 1 },
+  { at: 6640, wave: "swarmer", n: 12, path: 7, gap: 0.15, dx: 6, x: -34, y: 0 },
   { at: 7250, flakAt: FLAK.at, to: FLAK.to, k: 1 },
-  { at: 7350, wave: "interceptor", n: 3, path: 2, gap: 0.4, dx: 16, x: -16 },
+  { at: 8060, wave: "interceptor", n: 3, path: 2, gap: 0.4, dx: 16, x: -16 },
   // the canyon
   { at: 8280, cp: 4 },
   { at: 8300, wave: "interceptor", n: 3, path: 3, gap: 0.6, dx: 10 },

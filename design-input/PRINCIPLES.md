@@ -39,6 +39,14 @@ owner. Collected 2026-12-20.
   of ships that passed hours ago).
 - **Beatable on keyboard by a first-time player within a few tries.** A good player plays better,
   not just longer.
+- **Either you can dodge it, or the full shield stops it.** Shots always leave time to get out of the way. What cannot be
+  dodged (flak, a hit scan, if an enemy ever gets one) carries the hazard warning, does nothing to the overloaded
+  shield, and is rare. `npm run test:rules` in the engine checks it.
+- **Hazards are red and blink while they can hurt you, yellow and still once your power is right.** No check marks, no
+  words: a military cockpit.
+- **Warning sounds come once.** Two short beeps when hull or shield gets low or a hazard appears, then silence. Nothing
+  loops.
+- **No loose hints on the screen.** A button is shown where it belongs (at its bar in the reticle), nowhere else.
 - **What can kill you is seen before you are in it, and who does it is seen too.** Flak burns in its place long before
   you arrive, fed by tracers. A warning triangle, projected onto the danger, shows the
   remedy where the power triangle has it, and the stick; no key names beside it (owner, 2026-12-22).

@@ -4,11 +4,11 @@
 import type { World } from "../world.ts";
 import { type Mission, type Enemy, K, S, F } from "./types.ts";
 import { DT, clamp, emit, rnd, rs } from "./util.ts";
-import { PATHS, DREAD, type Ev } from "./level1.ts";
+import { PATHS, DREAD, FLAK, type Ev } from "./level1.ts";
 import { hurt, SIZE, FRIGATE, G } from "./player.ts";
 import { MOUNTS } from "./mounts.ts";
 
-const HP: Record<number, number> = { 0: 4, 1: 2, 2: 8, 3: 46, 4: 120, 5: 26, 6: 430 };
+const HP: Record<number, number> = { 0: 4, 1: 2, 2: 8, 3: 46, 4: 140, 5: 26, 6: 430 };
 export function foe(m: Mission, k: number, x: number, y: number, d: number, o: Partial<Enemy> = {}): Enemy {
   const e: Enemy = { id: ++m.ids, k, x, y, d, vx: 0, vy: 0, vd: 0, px: x, py: y, pd: d, hp: HP[k], max: HP[k], t: 0, s: 0, par: -1, mi: 0, yaw: 0, pol: -1, cd: 120 + Math.floor(rnd(m) * 160), n: 0, hit: -999, path: -1, ox: 0, oy: 0, tr: [], ...o };
   m.e.push(e);
@@ -107,24 +107,32 @@ export function foes(w: World, live: boolean) {
   m.e = m.e.filter((e) => (e.hp > 0 || e.k === K.core) && !gone.has(e.id));
 }
 
+/** Whatever is shot at you can be dodged: nobody fires from so close that it would arrive sooner than this (s). What
+ *  cannot be dodged is flak, and that the full shield holds off completely (player.ts, hurt). */
+export const DODGE = 0.7;
 /** Aim, glow, fire a burst, wait. */
 function gun(w: World, e: Enemy, r: number, lo: number, hi: number) {
   const m = w.m!, tur = e.k === K.turret;
+  lo = Math.max(lo, DODGE * (e.pol >= 0 ? SPEED.charged : tur ? SPEED.heavy : SPEED.small));
   if (e.n > 0) {
     if (--e.cd > 0) return;
-    if (r < 25) { e.n = 0; return; }
+    if (r < lo) { e.n = 0; e.s = 0; e.cd = 120; return; }
     e.n--;
     const src = tur ? { x: e.x, y: e.y + (upOf(m, e) > 0 ? 2.4 : -2.4), d: e.d } : e;
     shoot(w, src, e.pol >= 0 ? S.blue + e.pol : tur ? S.heavy : S.small, tur ? 0.02 : 0.03);
+    e.shot = m.t;
     e.cd = e.n > 0 ? (tur ? 26 : 13) : 190 + Math.floor(rnd(m) * 190);
     e.s = 0;
     return;
   }
   if (e.s > 0) { if (--e.s === 0) { e.n = e.pol >= 0 ? 1 : tur ? 2 : 3; e.cd = 1; } return; }
   if (r < lo || r > hi) return;
+  if (m.flak > 0.3 || (m.d > FLAK.at - 220 && m.d < FLAK.to)) return; // nobody shoots into their own flak
   if (--e.cd > 0) return;
   // not everyone at once: a few guns at a time
   if (m.e.filter((q) => q.s > 0 || q.n > 0).length >= 4) { e.cd = 20 + Math.floor(rnd(m) * 40); return; }
+  // a frigate has eight: one at a time, and then the ship takes a breath. All of them together ate a full shield in a second
+  if (e.par >= 0 && m.e.some((q) => q.par === e.par && (q.s > 0 || q.n > 0 || (q.shot ?? -999) > m.t - 130))) { e.cd = 30 + Math.floor(rnd(m) * 50); return; }
   e.s = tur ? 60 : 44;
   emit(m, F.telegraph, e.x, e.y, e.d, { a: e.pol });
 }

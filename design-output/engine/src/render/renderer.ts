@@ -149,7 +149,7 @@ export function createRenderer(parent: HTMLElement): Renderer {
         T.begin("sky");
         sky.update(v);
         planet.update(v, pix);
-        dust.update(v);
+        dust.update(v, pix);
         gl.render(skyScene, skyCam);
         post.clampWhite();
         T.begin("planet");

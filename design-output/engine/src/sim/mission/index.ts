@@ -4,7 +4,7 @@ import { type Packed, BTN } from "../../core/input.ts";
 import { type Mission, K, F, USED, SHIPS } from "./types.ts";
 import { DT, clamp, emit, lifeOf, rnd, rs } from "./util.ts";
 import { SCRIPT, CHECKPOINTS, SOLIDS, THROAT, ARENA, BREACH_ZONE, EXIT, type Ev, FLAK } from "./level1.ts";
-import { flyShip, bolts, drones, hurt, solidAt, rockHits, G } from "./player.ts";
+import { flyShip, bolts, drones, hurt, solidAt, rockHits, G, FRIGATE, inFlak } from "./player.ts";
 import { foes, shots, spawn } from "./foes.ts";
 import { bossStep, startBoss, startEscape } from "./boss.ts";
 import { CENTRE, E, closeTip, over, tipped } from "./energy.ts";
@@ -19,7 +19,7 @@ export function newMission(seed = 1): Mission {
     mis: G.missiles, ping: 0, locks: [], lockT: 0, launchT: 0, dwell: 0, dwellId: -1,
     e: [], b: [], p: [], r: [], dr: [], fx: [], kills: 0, deaths: 0, kcp: 0, rk: [],
     boss: { phase: 0, t: 0, a: 0, pa: 0, open: 0, popen: 0, beam: 0, beamPol: 0, hp: 1 },
-    fire: -1e6, zone: -1, broke: 0, used: 0, hint: 0, hintT: 0, flak: 0,
+    fire: -1e6, zone: -1, broke: 0, used: 0, risk: 0, riskT: 0, safeT: 0, rid: -1, hint: 0, hintT: 0, flak: 0,
   };
 }
 /** How long you are gone before you start again, in seconds. */
@@ -97,26 +97,48 @@ function zones(w: World) {
   for (const ev of SCRIPT) if ("flakAt" in ev && m.d > ev.flakAt && m.d < ev.to) m.flak = ev.k * clamp((m.d - ev.flakAt) / 60, 0, 1) * clamp((ev.to - m.d) / 60, 0, 1);
   // heard from afar, before you are in it (what is seen of it: systems/fx/flak.ts)
   if (m.mode === 0 && m.d > FLAK.seen && m.d < FLAK.at && m.t % 24 === 0) emit(m, F.flak, rs(m) * 90, rs(m) * 50, FLAK.at + rnd(m) * 120, { s: 1.4 });
-  if (m.flak > 0 && m.mode === 0) {
-    const s = w.ship;
-    if (m.t % 7 === 0) emit(m, F.flak, s.x + rs(m) * 46, s.y + rs(m) * 28, m.d + 18 + rnd(m) * 210, { s: 0.7 + rnd(m) * 0.8 });
-    if (m.t % 26 === 0 && m.flak > 0.5) { hurt(m, 0.062, "flak", -1, { x: s.x + rs(m) * 4, y: s.y + rs(m) * 3 }, s); emit(m, F.flak, s.x + rs(m) * 7, s.y + rs(m) * 5, m.d + 6 + rnd(m) * 8, { s: 0.6 }); }
+  const s = w.ship;
+  if (m.flak > 0 && m.mode === 0 && m.t % 7 === 0) emit(m, F.flak, s.x + rs(m) * 46, s.y + rs(m) * 28, m.d + 18 + rnd(m) * 210, { s: 0.7 + rnd(m) * 0.8 });
+  // every frigate lays its own round itself, and takes it along
+  if (m.mode === 0) for (const e of m.e) {
+    if (e.k !== K.frigate || e.hp <= 0) continue;
+    m.flak = Math.max(m.flak, clamp((1 - inFlak(e, s, m.d)) * 5, 0, 1));
+    if ((m.t + e.id * 5) % 16 === 0 && Math.abs(e.d - m.d) < 500) emit(m, F.flak, e.x + rs(m) * FRIGATE.flak.x, e.y + rs(m) * FRIGATE.flak.y, e.d + rs(m) * FRIGATE.flak.z, { s: 0.7 });
   }
+  if (m.flak > 0.5 && m.mode === 0 && m.t % 26 === 0) { hurt(m, 0.062, "flak", -1, { x: s.x + rs(m) * 4, y: s.y + rs(m) * 3 }, s); emit(m, F.flak, s.x + rs(m) * 7, s.y + rs(m) * 5, m.d + 6 + rnd(m) * 8, { s: 0.6 }); }
 }
 
-/** What the level asks for right now: 2 shields, 3 weapons, 4 drives, 5 the other shield (these are shown as a warning
- *  with its remedy); 1 and 6 are the small key hints for something you have not used yet. */
-function hints(m: Mission) {
+/** The danger ahead, if there is one: what it needs, whether you are set for it, whose it is. */
+function danger(w: World): [number, boolean, number] {
+  const m = w.m!, s = w.ship;
+  if (m.mode === 1 || m.mode === 4) return [0, false, -1];
+  if (m.zone === 1 && !m.broke) return [2, m.pw[1] >= 0.99, -1];
+  if (m.zone === 2) return [3, m.pw[2] >= 0.99, -1];
+  if (m.zone === 0) return [4, m.pw[0] >= 0.99, -1];
+  if (m.mode === 2) return m.boss.phase === 2 && m.boss.beam > 0 ? [5, m.boss.beamPol === m.pol, -1] : [0, false, -1];
+  if (m.d > FLAK.at - FLAK.warn && m.d < FLAK.to - 60) return [2, over(m, 1), -1];
+  // a frigate's flak, if you are about to fly into it: steering clear of it is an answer too
+  let id = -1, near = 1e9;
+  for (const e of m.e) {
+    if (e.k !== K.frigate || e.hp <= 0) continue;
+    const q = e.d - m.d, edge = q - FRIGATE.flak.z, side = Math.hypot((s.x - e.x) / FRIGATE.flak.x, (s.y - e.y) / FRIGATE.flak.y);
+    if (q < -FRIGATE.flak.z * 0.8 || edge > (w.speed - e.vd) * 6 || side > (e.id === m.rid ? 1.25 : 1.05) || edge > near) continue;
+    near = edge; id = e.id;
+  }
+  return id >= 0 ? [2, over(m, 1), id] : [0, false, -1];
+}
+
+/** Keeps what you have to do: the danger while your power is not right for it, or the key of something never used. */
+function hints(w: World) {
+  const m = w.m!, [risk, safe, id] = danger(w);
+  if (risk !== m.risk || id !== m.rid) { m.risk = risk; m.rid = id; m.riskT = 0; m.safeT = 0; } else m.riskT++;
+  m.safeT = risk && safe ? m.safeT + 1 : 0;
   let h = 0;
-  const flakAhead = SCRIPT.some((ev) => "flakAt" in ev && m.d > ev.flakAt - FLAK.warn && m.d < ev.to - 60);
   if (m.mode === 1 || m.mode === 4) h = 0;
-  else if (m.zone === 1 && !m.broke && m.pw[1] < 0.99) h = 2;
-  else if (m.zone === 2 && m.pw[2] < 0.99) h = 3;
-  else if (m.zone === 0 && m.pw[0] < 0.99) h = 4;
-  else if (flakAhead && !over(m, 1)) h = 2;
-  else if (m.mode === 2 && m.boss.phase === 2) h = m.boss.beam > 0 && m.boss.beamPol !== m.pol ? 5 : !(m.used & USED.rail) ? 6 : 0;
-  else if (!(m.used & USED.fire) && m.t > 260) h = 1;
-  if (h !== m.hint) { if (h >= 2 && h <= 4) emit(m, F.flakWarn, 0, 0, m.d); m.hint = h; m.hintT = 0; } else m.hintT++;
+  else if (risk && !safe) h = risk;
+  else if (m.mode === 2 && m.boss.phase === 2) h = !(m.used & USED.rail) ? 6 : 0;
+  else if (!risk && !(m.used & USED.fire) && m.t > 260) h = 1;
+  if (h !== m.hint) { m.hint = h; m.hintT = 0; } else m.hintT++;
 }
 
 /** One tick. `live` is false while you drop out of the warp: they fly, nobody shoots. */
@@ -157,7 +179,7 @@ export function missionStep(w: World, p: Packed, live = true) {
   }
   if (m.hull <= 0 && m.mode !== 1 && m.mode !== 4) die(w);
   if (m.mode === 1 && m.mt > DEAD_FOR * 120 && m.deaths < SHIPS) respawn(w);
-  hints(m);
+  hints(w);
   m.fx = m.fx.filter((f) => m.t - f.t < lifeOf(f.k) * 120);
   m.pb = (p[4] & (BTN.fire | BTN.shield | BTN.missile | BTN.power | BTN.split)) | (p[2] > 0 ? BTN.wasBoost : 0);
 }

@@ -8,9 +8,9 @@ import type { V3 } from "../core/math.ts";
 import { T } from "./tuning.ts";
 
 P.group("cam", "Chase camera", [
-  { id: "cam.height", label: "Height above the ship", min: 0, max: 6, step: 0.05, def: 1.65 },
-  { id: "cam.dist", label: "Distance behind", min: 6, max: 24, step: 0.1, def: 12 },
-  { id: "cam.follow", label: "Follows the ship (1 = locked on)", min: 0.3, max: 1, step: 0.01, def: 0.8 },
+  { id: "cam.height", label: "Height above the ship", min: 0, max: 6, step: 0.05, def: 2 },
+  { id: "cam.dist", label: "Distance behind", min: 4, max: 24, step: 0.1, def: 6 },
+  { id: "cam.follow", label: "Follows the ship (1 = locked on)", min: 0.3, max: 1, step: 0.005, def: 0.93 },
   { id: "cam.look", label: "Looks above the ship", min: -2, max: 4, step: 0.05, def: 0.9 },
 ]);
 
@@ -24,6 +24,16 @@ let aspect = 16 / 9;
 /** The window's shape (width / height); the page sets it when the window changes. */
 export function setAspect(a: number) {
   if (a > 0.2 && a < 6) aspect = a;
+}
+
+/** How far from its place on the screen the ship may drift, in metres at its own distance: to the sides, up, down. The
+ *  camera lags behind a fast ship; this close it would lose it. Softly: it slows down towards the limit. */
+const DRIFT = { side: 3.6, up: 2.6, down: 0.75 };
+const soft = (v: number, m: number) => m * Math.tanh(v / m);
+/** The camera's x and y for a ship at (x, y), from where it has got to (cx, cy). */
+export function keepIn(x: number, y: number, cx: number, cy: number): [number, number] {
+  const h = P.get("cam.height"), k = P.get("cam.dist") / 6, dy = y - (cy - h);
+  return [x - soft(x - cx, DRIFT.side * k), y + h - soft(dy, (dy > 0 ? DRIFT.up : DRIFT.down) * k)];
 }
 
 /**

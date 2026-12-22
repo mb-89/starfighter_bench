@@ -252,7 +252,12 @@ the planet system that `main` had meanwhile, plus what the owner asked for after
    works on the game's page (2026-12-22); `tools/pad.mjs` tests with a simulated one. The owner's own layout
    is in (B fire, Y shield, X missiles, A boost, ZL/ZR bank and double press to roll, power on the free stick in a
    triangle that opens in the middle). The reticle shows
-   the hull as a circle, shield and boost left, weapons and missiles right; ships left (three per level) and score top left; the other draft is in the pause menu, "Display". A controller press does
+   the hull as a circle, shield and boost left, weapons and missiles right; ships left (three per level) and score top left; the other draft is in the pause menu, "Display". After the play test on
+   2026-12-22: the camera is half as far away (`cam.dist` 6; `keepIn` in `src/sim/camera.ts` keeps the ship on the
+   screen), enemies have a thin red border (`src/systems/level/mark.ts`), each frigate lays its own flak and takes it
+   along, no gun fires from closer than 0.7 s, hazards turn from red to yellow when the power is right, warnings
+   beep once. Asked for later: danger zones with a border too; a way to look into the owner's own flights.
+   A controller press does
    not unlock sound in every browser: one click or key does. Then the balance of heat (`E` in `src/sim/mission/energy.ts`, the
    heat per shot in `player.ts`).
 2. **No freezes.** The owner saw it when the big ship came into view: about half a second. Measured with

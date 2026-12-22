@@ -23,7 +23,10 @@ export const G = {
 };
 /** How big each kind is to a bolt. */
 export const SIZE: Record<number, number> = { 0: 4.4, 1: 3.2, 2: 4.6, 3: 9, 4: 11, 5: 8, 6: 34 };
-export const FRIGATE = { hx: 10, hy: 11, hz: 80 };
+/** The frigate's hull, half its size, and the flak it lays round itself. */
+export const FRIGATE = { hx: 10, hy: 11, hz: 80, flak: { x: 50, y: 40, z: 150 } };
+/** Where you are in a frigate's flak: under 1 is inside. */
+export const inFlak = (e: { x: number; y: number; d: number }, s: { x: number; y: number }, d: number) => Math.hypot((s.x - e.x) / FRIGATE.flak.x, (s.y - e.y) / FRIGATE.flak.y, (e.d - d) / FRIGATE.flak.z);
 
 export function hurt(m: Mission, amt: number, kind: "small" | "heavy" | "charged" | "flak" | "crash", pol: number, at: { x: number; y: number }, s: { rolling: boolean }): "hit" | "bounced" | "absorbed" | "none" {
   if (m.mode === 1 || m.mode === 4) return "none";
@@ -35,7 +38,7 @@ export function hurt(m: Mission, amt: number, kind: "small" | "heavy" | "charged
     amt *= 2;
   }
   if (kind === "flak" && over(m, 1)) { emit(m, F.shieldHit, p.x, p.y, m.d, { a: m.pol, s: 0.5 }); m.shake = Math.max(m.shake, 0.12); return "bounced"; }
-  if (tipped(m) === 1) amt *= 0.1;
+  if (tipped(m) === 1) amt *= 0.1; else if (over(m, 1) && kind !== "crash") amt *= 0.45; // the big shield also takes the sting out of big shots
   m.quiet = 0;
   const have = m.shield * m.pw[1];
   if (have >= amt) { m.shield -= amt / m.pw[1]; emit(m, F.shieldHit, p.x, p.y, m.d, { a: m.pol, s: Math.min(2, amt * 12) }); m.shake = Math.max(m.shake, 0.15 + amt * 1.5); }
@@ -203,8 +206,10 @@ function rail(w: World, spent: number, target: Enemy | null) {
   for (const e of m.e) {
     const r = e.d - m.d;
     if (r < 5 || r > 700) continue;
-    const h = e.k === K.frigate ? 12 : SIZE[e.k] + 1.5;
-    if (Math.hypot(s.x + tx * r - e.x, s.y + ty * r - e.y) < h) damage(w, e, dmg, e.x, e.y, e.d, true);
+    // a frigate is long: the line may meet it anywhere along its hull
+    let hit = Math.hypot(s.x + tx * r - e.x, s.y + ty * r - e.y) < SIZE[e.k] + 1.5;
+    if (e.k === K.frigate) for (let q = -FRIGATE.hz; q <= FRIGATE.hz && !hit; q += 10) { const R = r + q; hit = R > 0 && Math.abs(s.x + tx * R - e.x) < FRIGATE.hx + 3 && Math.abs(s.y + ty * R - e.y) < FRIGATE.hy + 3; }
+    if (hit) damage(w, e, dmg, e.x, e.y, e.d, true);
   }
   // the shots in its way are swept aside
   m.b = m.b.filter((b) => { const r = b.d - m.d; return r < 0 || Math.hypot(s.x + tx * r - b.x, s.y + ty * r - b.y) > 5; });
@@ -231,9 +236,11 @@ function missiles(w: World, down: boolean) {
       let best: Enemy | null = null, bd = 1;
       for (const e of m.e) {
         const r = e.d - m.d;
+        if (e.par >= 0 && m.e.some((q) => q.id === e.par && q.k === K.frigate)) continue; // not its guns: the ship, with all you have
         if (r < 15 || r > 640 || m.locks.includes(e.id) && e.max < 20 || (e.k === K.core && m.boss.phase < 2) || (e.k === K.emitter && r > 175) || r > m.ping * 9) continue;
         const near = (x: number, y: number, q: number) => Math.hypot((x - s.x) / q - m.aim.x, (y - s.y) / q - m.aim.y) / (0.1 + (SIZE[e.k] * 0.6) / q);
         let a = near(e.x, e.y, r);
+        if (e.k === K.frigate) for (let q = -60; q <= 60; q += 20) if (r + q > 15) a = Math.min(a, near(e.x, e.y, r + q));
         for (let i = 0; i < e.tr.length; i += 3) { const q = e.tr[i + 2] - m.d; if (q > 15) a = Math.min(a, near(e.tr[i], e.tr[i + 1], q) * 1.25); }
         if (a < bd) { bd = a; best = e; }
       }
@@ -259,9 +266,10 @@ function missiles(w: World, down: boolean) {
     }
     r.x += r.vx * DT; r.y += r.vy * DT; r.d += r.vd * DT;
     if (r.t % 5 === 0) { r.tr.push(r.x, r.y, r.d); if (r.tr.length > 54) r.tr.splice(0, 3); }
-    if (e && Math.hypot(e.x - r.x, e.y - r.y, e.d - r.d) < SIZE[e.k] + 3.5) {
+    // a frigate is hit wherever its hull is met
+    if (e && (Math.hypot(e.x - r.x, e.y - r.y, e.d - r.d) < SIZE[e.k] + 3.5 || (e.k === K.frigate && Math.abs(e.x - r.x) < FRIGATE.hx + 2 && Math.abs(e.y - r.y) < FRIGATE.hy + 2 && Math.abs(e.d - r.d) < FRIGATE.hz))) {
       emit(m, F.boom, r.x, r.y, r.d, { s: 0.8, a: 1 });
-      for (const q of [...m.e]) { const c = Math.hypot(q.x - r.x, q.y - r.y, q.d - r.d) - SIZE[q.k]; if (c < 9) damage(w, q, q === e ? 15 : 5, r.x, r.y, r.d); }
+      for (const q of [...m.e]) { const c = Math.hypot(q.x - r.x, q.y - r.y, q.d - r.d) - SIZE[q.k]; if (q === e || c < 9) damage(w, q, q === e ? 15 : 5, r.x, r.y, r.d, false, q === e); }
       continue;
     }
     if (sec < 4.5) keep.push(r); else emit(m, F.boom, r.x, r.y, r.d, { s: 0.4, a: 1 });
@@ -269,8 +277,14 @@ function missiles(w: World, down: boolean) {
   m.r = keep;
 }
 
-/** Hurt an enemy; the kill, its salvage and what goes down with it. */
-export function damage(w: World, e: Enemy, amt: number, x: number, y: number, d: number, rail = false) {
+/** Hurt an enemy. What hits a frigate's gun hits the frigate too (but not twice, for what hits both anyway). */
+export function damage(w: World, e: Enemy, amt: number, x: number, y: number, d: number, rail = false, through = true) {
+  const by = through && !rail && e.par >= 0 && e.hp > 0 ? w.m!.e.find((q) => q.id === e.par && q.k === K.frigate) : null;
+  wound(w, e, amt, x, y, d, rail);
+  if (by) wound(w, by, amt, x, y, d, false);
+}
+/** The kill, its salvage and what goes down with it. */
+function wound(w: World, e: Enemy, amt: number, x: number, y: number, d: number, rail: boolean) {
   const m = w.m!;
   if (e.hp <= 0) return;
   if (e.k === K.core) {

@@ -249,7 +249,7 @@ const start = (data: Saved) => {
     dev?.update(now);
     view = viewOf(world, alpha, variants.active("warp"));
     renderer.draw(view, world.tick);
-    hud.touch = touch.on ? touch : null; hud.stick = pads.pad.using; hud.choice = menu.open ? null : pads.showing();
+    hud.touch = touch.on ? touch : null; hud.stick = pads.pad.using; hud.choice = menu.open ? null : pads.showing(); hud.off = menu.open;
     hud.draw(view, world, renderer.camera, dt);
     touch.update({ scene: world.scene, m: world.m, menu: menu.open, tri: hud.tri, dt });
     audio.update(world, view, dt, menu.open || clock.paused);

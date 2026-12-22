@@ -74,9 +74,9 @@ export const KIT: Recipe[] = [
   { id: "respawn", gain: 0.7, make: () => [fade(norm(mix(1.1, [reverse(roar(0.7, 600, 2600, 100, 0.2, 0.7)), 0.8], [thump(0.5, 120, 38, 0.04, 0.45, 0.3), 1.2, 0.62])))] },
   { id: "roll", gain: 0.5, variants: 2, make: (v) => [fade(norm(mix(0.6, [amp(filt(noise(0.6, 610 + v), "bp", (t) => 260 + 1900 * Math.sin(Math.PI * Math.min(1, t / 0.5)), 1.1), (t) => Math.sin(Math.PI * Math.min(1, t / 0.55)) ** 1.5), 0.8], [thump(0.6, 80, 45, 0.12, 0.4, 0.3), 0.6], [clunk(80, 612), 0.4])))] },
   { id: "telegraph", gain: 0.55, make: () => [fade(norm(mix(0.8, [amp(filt(saw(0.8, (t) => 73 * (1 + 1.4 * (t / 0.8) ** 2)), "lp", (t) => 300 + 2600 * (t / 0.8) ** 2, 2.2), (t) => (t / 0.8) ** 1.6), 0.8], [amp(filt(noise(0.8, 620), "bp", (t) => 600 + 3400 * (t / 0.8) ** 2, 2), (t) => (t / 0.8) ** 2), 0.35])), 0.01, 0.05)] },
-  { id: "flakWarn", gain: 0.6, make: () => { const o = buf(1.5); for (let k = 0; k < 3; k++) add(o, amp(filt(saw(0.4, (t) => (t < 0.19 ? 220 : 165)), "bp", 700, 1.1), env(0.006, 0.6, 0.2)), 0.8, k * 0.45); return [fade(norm(drive(o, 2)))]; } },
   { id: "empty", gain: 0.35, make: () => [fade(norm(mix(0.12, [clunk(130, 640), 1])))] },
   { id: "win", gain: 0.9, make: () => { const s = 7, side = (q: number) => { const o = buf(s); for (const [f, g] of [[36.7, 1], [73.4, 0.7], [110, 0.5], [146.8, 0.42], [185, 0.3], [220, 0.3]] as const) for (const d of [-1, 1]) add(o, amp(filt(saw(s, () => f * (1 + d * 0.0025 * (1 + q * 0.4))), "lp", (t) => 180 + 1500 * Math.exp(-((t - 0.7) ** 2) / 1.3), 0.9), (t) => Math.min(1, t / 0.25) * Math.exp(-Math.max(0, t - 1.5) * 0.75)), g * 0.3); return fade(norm(add(o, blast(3, 650)[q], 0.8)), 0.001, 1.5); }; return st(side(0), side(1)); } },
+  { id: "warn", gain: 0.3, make: () => [fade(norm(mix(0.34, ...[0, 0.15].map((at): [Float32Array, number, number] => [amp(filt(saw(0.11, () => 740), "bp", 900, 1.4), env(0.004, 0.1)), 1, at]))))] },
   // ── what runs all the time ──
   { id: "engine", gain: 0.2, loop: true, make: () => [loop(3, (s) => drive(mix(s, [filt(saw(s, () => 41), "lp", 190, 1.2), 0.8], [filt(saw(s, () => 41.7), "lp", 240, 1.2), 0.6], [filt(noise(s, 700), "lp", 150), 1.6], [filt(noise(s, 701), "bp", 700, 0.8), 0.12]), 1.5))] },
   { id: "boost", gain: 0.5, loop: true, make: () => [1, 2].map((q) => loop(3, (s) => drive(mix(s, [filt(noise(s, 710 + q), "lp", 420, 0.9), 1.6], [filt(noise(s, 713 + q), "bp", 1300, 0.7), 0.35], [filt(saw(s, () => 55), "lp", 300, 1.5), 0.7]), 2.2))) },
@@ -84,7 +84,6 @@ export const KIT: Recipe[] = [
   { id: "reactor", gain: 0.6, loop: true, make: () => [1, 2].map((q) => loop(4, (s) => drive(mix(s, [amp(osc(s, () => 36.7, 0.4), (t) => 0.62 + 0.38 * Math.sin(6.283 * 1.25 * t)), 1], [amp(filt(saw(s, () => 73.4 + q * 0.3), "lp", 520, 2), (t) => 0.6 + 0.4 * Math.sin(6.283 * 1.25 * t + 0.6)), 0.55], [filt(noise(s, 730 + q), "bp", 240, 1.2), 0.5]), 1.5))) },
   { id: "beam", gain: 0.6, loop: true, make: () => [loop(2, (s) => drive(mix(s, [filt(saw(s, () => 82), "lp", 1300, 1.4), 0.8], [saw(s, () => 82.8), 0.35], [filt(noise(s, 740), "bp", 2600, 1.4), 0.35], [osc(s, () => 41, 0.3), 0.9]), 2.4))] },
   { id: "fire", gain: 0.8, loop: true, make: () => [1, 2].map((q) => loop(4, (s) => drive(add(mix(s, [filt(noise(s, 750 + q), "lp", 210, 0.8), 2.2], [amp(filt(noise(s, 753 + q), "bp", 620, 0.8), (t) => 0.7 + 0.3 * Math.sin(t * 13 + q) * Math.sin(t * 7.1)), 0.6]), crackle(s, 90, 757 + q, 400, 4200), 0.3), 2.2))) },
-  { id: "alarm", gain: 0.24, loop: true, make: () => [loop(1.2, (s) => amp(filt(saw(s, (t) => (t % 1.2 < 0.6 ? 185 : 139)), "bp", 620, 1.2), (t) => (t % 0.6 < 0.42 ? 1 : 0.02)))] },
 ];
 
 /** The room: what every sound is sent through. metal: a steel tunnel; open: just a slap of size. */

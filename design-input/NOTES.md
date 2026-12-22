@@ -591,3 +591,30 @@ series starts from it. What is not right yet:
 - **The reticle 50 % larger and thicker "for now", with a dot in the middle** "so we know where we are aiming".
 - **Six missiles stay six:** the ships carry six.
 - **Three ships per level, never more,** shown as ×3 at the ship. Built: losing the third leads back to the title.
+
+## Play test with the controller (owner, 2026-12-22, evening)
+
+- **Particles must not flicker:** "I really like the stars, but they make things a bit difficult to read. The flickering
+  particles don't help. Stars can flicker, but these particles can't."
+- **No overlay in pause:** the reticle is "irritating against the buttons".
+- **Reticle: radii still too small, the dot in the middle smaller:** "it needs to be very precise".
+- **The ship is too small:** like in Lylat Wars, "twice as big, I suppose".
+- **Flak killed me with the big shield on.** "The whole idea is this flak fire doesn't diminish the shield when I
+  actually activate the shield."
+- **The warning pings visually, on and off, without a sound.** And "some indication that we actually set up our power
+  correctly, so we know that we eliminated that danger before we fly into it".
+- **Flak always fires,** "even if we're not close to it; once we get close to it, we see that it's actually a danger".
+- **The smaller frigates have a flak field too, and it can move.** They must be defeatable: "if I fire a fully loaded
+  railgun and all of my missiles into one of it, it should go down".
+
+While it was being built (owner):
+- "Something is draining my shields. It could be the frigate, but then we can't have that … before we added the flak shield, the frigate seemed to have some thing that would just drain the shield crazy fast … really not survivable."
+- Readability: "we have this idea that we have a head-up display, an overlay. Enemies should have a small red border, so they are marked as enemies, easier to read. Probably also danger zones … It shouldn't be too intrusive. Let's start with the enemies first."
+- Idea for later: a way for the agent to look into the owner's gameplay, so that the owner can say what is wrong ("at some point").
+- The frigate again: "something that fires at us that we can't dodge, and that is too strong … it felt like a point defense or hit scan thing that was impossible to avoid." The rule from this: **either it can be dodged, or the full shield blocks it** (and it is shown), and not much of the second kind. A frigate gets its own flak field that does no harm once the shields are switched, with the indication; "then we should put some distance between the frigate and the big flak field. Otherwise, everything needs to be dodgeable."
+- "That can be a general rule. It's okay if we add hit scans to the enemies, but then they need to be identifiable with that warning. The big shield neutralizes hit scans. Any other enemy attack must be dodgeable." (now a principle, and `npm run test:rules` checks it)
+- Sound: "We can't have a warning sound when the health is low. That's insane, just irritating … be very conservative with warning sounds. Do it like in Doom: when you get down to low health, you have the beep beep **once**. Same with shield, beep beep once. If a hazard pops up, it can do that once."
+- "Sometimes my own trails don't leave the screen. They always have to leave the screen." Ship a bit closer to the border and a bit bigger, then they also take less space. A trail that ends midway in the screen is not okay.
+- The red borders "are a bit too strong. Make it a bit weaker."
+- Hazards: "Make a not mitigated hazard red, and when it's mitigated, yellow. But not a check mark. That's not something we would put into a military cockpit."
+- "What the random B in the screenshots is for? It just floats around in the middle at the bottom. Let's not do that. Everything needs to be context sensitive. We already have the B in the middle, and it indicates that it shoots. That's enough." (floating key hints are gone)
