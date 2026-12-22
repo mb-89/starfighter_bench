@@ -513,3 +513,20 @@ game, not only to that entry.
   before; run 3.2 had lost it because it started from an older commit).
 - **Crisp:** the planet and the whole look, without breaking 60 frames a second.
 - **Phone:** the game is playable by touch.
+
+### Verdict at the end of series 3 (owner, 2026-12-22)
+
+"Really impressive, especially for the cost"; a big step from the last model. All of it is kept, and the next
+series starts from it. What is not right yet:
+
+- **Busy, but the important details missing.** A tendency to add things and then drop what matters. The owner
+  counts this partly as a specification issue: it was not written down.
+- **Warp:** too busy, "it's losing the core of what it's trying to represent, which is the warp swallowing the
+  real space, or the other way around". Lightning and freckled spots were never meant: "it was supposed to be
+  one solid border".
+- **Bulwark's iris:** "behind the iris is nothing. This just looks weird. These are details that a human would
+  never build this way."
+- **Sound:** some of it is not nice. A matter of feel; the owner will say which sounds.
+- **Controls:** the next thing to tackle, right away.
+- **Balance:** maybe how things overheat.
+- **Hard freeze when new models load in:** "we can't have freezes". Load over several frames, level of detail.

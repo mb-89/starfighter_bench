@@ -242,7 +242,23 @@ the planet system that `main` had meanwhile, plus what the owner asked for after
 - **Touch** (`src/core/touch.ts`): stick under the left thumb, buttons under the right, the triangle is a
   control itself (tap a corner, tap the middle, drag). It produces the same packed input as the keys. Held
   upright, the page lies on its side. Test: `node tools/phone.mjs` (`--size=390x844` for upright).
-- **Not checked:** on a real phone, a real graphics card, a gamepad, by ear.
+- **Not checked by an agent:** on a real phone, a real graphics card, a gamepad, by ear.
+
+**Next, in the owner's order (2026-12-22; their words are at the end of `design-input/NOTES.md`):**
+
+1. **Controls.** First, and with the owner. Then the balance of heat (`E` in `src/sim/mission/energy.ts`, the
+   heat per shot in `player.ts`).
+2. **No freezes.** Measured on a ship change: the longest gap is about 370 ms on the build machine. 210 to
+   240 ms of it is the browser compiling shaders when the new ship is first drawn; about 27 ms is unpacking the
+   mesh (`geometry()` in `src/systems/ship/imported.ts`). So: compile before showing (three.js `compileAsync`)
+   and swap only when ready, unpack in slices or in a worker, upload a few parts per frame. Not looked at
+   yet: the start of a level, and levels of detail.
+3. **Warp border, simplified:** one solid border. The `EAT` shader in `src/systems/warp/void.ts` has the cracks,
+   streaks and round bites that have to go. "Ragged" and "circle" are still there as variants.
+4. **Something behind the iris:** `drive()` in `cad-workbench/public/models/shipkit.js` is a cup 1.2 m deep with a
+   flat disc at its end (both Bulwarks and the Heron). Draft C's own iris has a deeper bore, also
+   with a flat end. It needs a real engine to look into.
+5. **Sound:** wait for the owner to name the sounds.
 
 ## Rules
 

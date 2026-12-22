@@ -69,6 +69,12 @@ Every benchmark check passes. The owner, from the pictures: "really impressive, 
 the other models did"; the ship with separate nacelles was too busy, the first follow-up too bulky.
 Not scored in a play test yet.
 
+The owner after trying the version with the follow-ups (2026-12-22): "still a big improvement and really
+impressive, especially for the cost". But: busy, while details that matter are missing (nothing behind the iris;
+the new warp buried its one idea under effects); some sounds not nice; controls and heat need work; a hard freeze
+when models load. Lesson: agents add detail where they should check whether the one thing the piece is for
+still reads. That is now rule 2 in `design-input/PRINCIPLES.md`. Series 3 ends here.
+
 What it found wrong with the benchmark, and what was done (2026-12-21):
 
 | Finding | Now |

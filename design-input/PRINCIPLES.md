@@ -20,7 +20,9 @@ owner. Collected 2026-12-20.
      feel the overheat);
    - no numbers that describe mechanics ("the shell takes 5 s to reload": show the reload).
 2. **Everything is intentional, or it goes.** Each element must add something that is not
-   already there.
+   already there. **The core first:** say in one sentence what a thing has to show, make that read at a
+   glance, and stop. An effect on top that weakens it goes. Agents tend to add busy detail and drop
+   the details that matter (owner, after run 3.2).
 3. **Reward active play.** Every system trades something for something: risk and reward, as in
    the new Dooms' "combat chess". The best choice is always to do something, never to sit still.
    Later, perhaps: the longer the player stays passive, the better the enemies aim (as in Doom),
@@ -104,6 +106,8 @@ owner. Collected 2026-12-20.
   the parameters.
 - **Everything in a level is at the ship's fidelity.** Enemies, structures and landmarks are
   modelled as carefully as the ship (Draft C is the bar). Placeholder boxes are not a level.
+- **Nothing opens onto nothing.** Behind an iris is an engine, behind a grille an intake, behind a window a
+  cockpit. Ask of every opening and every moving part what a person building it would put there.
 - **Crisp, not mushy.** Everything is calculated, so everything is crisp. Edges (coasts, clouds,
   the warp border, stars) are one pixel wide at any distance, and detail goes down to the pixel.
   Mush comes from textures and blur.
@@ -127,7 +131,8 @@ owner. Collected 2026-12-20.
     no echo at all. It has the unease of the Backrooms and the fear of deep water.
   - **It has no colour.** No green tint, neither in the void nor in its light on the ship.
   - **The switch is one side eating the other:** going in, the warp eats real space; coming out, real
-    space eats the warp. It bites, cracks and drags the other side in, it does not fade or slide.
+    space eats the warp. **It is one solid border** with one side swallowing the other, nothing else:
+    no lightning, no cracks, no freckles or spots.
   - Going in: exponential speed-up, stars briefly become lines, then real space wraps round you
     and collapses into a point behind. One tiny point stays behind you and one ahead.
   - Coming out is the same process mirrored. The way the void wraps round you going in is the way
@@ -160,6 +165,8 @@ owner. Collected 2026-12-20.
   own folder, no reaching into others' internals.
 - **Target machine:** a laptop from mid-2026, nothing special. Rendering holds 60 frames a second there, the
   simulation runs at 120. The game also plays on a phone, with touch controls.
+- **No freezes, ever.** Loading a model, a level or a ship never stops the picture: the work is spread over
+  many frames, and the old model stays until the new one is ready. Levels of detail are part of this.
 - **Tune system by system in a workbench.** The owner plays, compares versions and keeps the
   better one:
   - **Variants:** where something is undecided, build it with a second variant the owner can
