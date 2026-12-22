@@ -20,9 +20,10 @@ export const BTN = {
   bank: 1 << 24, // held: the stick lays the ship on its side; above the shares
   toggle: 1 << 26, // edge: the split goes to the centre, or back to the last one
   training: 1 << 27, // edge, with start and game: to the training ground, not the sortie
+  lock: 1 << 28, // edge: onto the ground, or off it (training ground)
   split: 2048, // held: the split is set directly (a finger on the triangle); its shares are in the bits above
 } as const;
-const EDGES = BTN.dash | BTN.start | BTN.back | BTN.game | BTN.quit | BTN.toggle | BTN.training;
+const EDGES = BTN.dash | BTN.start | BTN.back | BTN.game | BTN.quit | BTN.toggle | BTN.training | BTN.lock;
 
 /** The shares of drives and shields (weapons get the rest), six bits each, above the buttons. */
 export const splitBits = (s: number[]) => { const c = s.map((v) => Math.max(0, v)), n = c[0] + c[1] + c[2] || 1; return BTN.split | (Math.round((c[0] / n) * 63) << 12) | (Math.round((c[1] / n) * 63) << 18); };
@@ -101,6 +102,7 @@ export function sampleInput(): Packed {
     if (hit("pause") || hitButton(yes()) || (!mission && hitButton(0))) btn |= BTN.start; // on the title, and after the end
     if (!mission && hitButton(8)) btn |= BTN.back;
   }
+  if (tapped("lock") || (mission && pad.name && hit("lock"))) btn |= BTN.lock;
   // bank while held; the second press in quick succession is the push (and holding on banks again after it)
   const now = performance.now();
   if (down("bank") || (pad.name && padHeld("bank"))) btn |= BTN.bank;

@@ -61,7 +61,11 @@ export function pace(w: World, boosting: boolean, full: boolean): number {
   return v * (full ? 0.6 : 1) * (1 + (P.get("fly.brake") / free - 1) * m.br); // all power in the weapons: slower, but it flies
 }
 
-const G = (Math.PI) / 180, wrap = (q: number) => Math.atan2(Math.sin(q), Math.cos(q));
+/** How quickly its way may turn at most (rad/s). */
+const SPIN = 2.1;
+/** Faster than any drive makes it, out of the warp: the air brakes it hard down to here. */
+const RUSH = { v: 175, k: 1.5 };
+const G = Math.PI / 180, wrap = (q: number) => Math.atan2(Math.sin(q), Math.cos(q));
 /** A nose with a mass: turned towards `to` with so much torque, and stopped in time with the same. */
 export function torque(q: number, rate: number, to: number, hard: number, most: number): [number, number] {
   const e = to - q, L = Math.abs(e), want = Math.sign(e) * Math.min(most, Math.sqrt(1.5 * hard * L), 14 * L), r = rate + clamp(want - rate, -hard * DT, hard * DT);
@@ -81,8 +85,8 @@ export function fly(w: World, boosting = false, full = false) {
   // ── thrust, drag, weight ──
   const drag = (v: number) => P.get("fly.thrust") * (v < V0 ? (v / V0) ** 2 : v / V0), to = dead ? 26 : pace(w, boosting, full), over = v > to ? Math.max(c, m.br, dead ? 1 : 0) : 0;
   m.thr += (drag(to) + (v < 0.9 * to ? 18 * (1 - Math.max(0, Math.sin(gam))) : 0) - m.thr) * (1 - Math.exp(-DT * 7)); // the drives take a moment, and push harder while there is much to make up
-  const along = m.thr * Math.cos(Math.min(1.4, b)) - drag(v) - over * P.get("fly.air") * Math.min(1, (v - to) / 12) - P.get("fly.cost") * Math.hypot(ah, av) - g * Math.sin(gam);
-  v = Math.max(12, v + along * DT); chi += (ah / (v * Math.max(0.25, Math.cos(gam)))) * DT; gam = clamp(gam + (av / v) * DT, -1.35, 1.35);
+  const along = m.thr * Math.cos(Math.min(1.4, b)) - drag(v) - over * P.get("fly.air") * Math.min(1, (v - to) / 12) - RUSH.k * Math.max(0, v - RUSH.v) - P.get("fly.cost") * Math.hypot(ah, av) - g * Math.sin(gam);
+  v = Math.max(12, v + along * DT); chi += clamp(ah / (v * Math.max(0.25, Math.cos(gam))), -SPIN, SPIN) * DT; /* (never quicker than the view can follow, or it goes round on the spot for ever) */ gam = clamp(gam + (av / v) * DT, -1.35, 1.35);
   m.gv[0] = -Math.sin(chi) * Math.cos(gam) * v; m.gv[1] = Math.cos(chi) * Math.cos(gam) * v; s.vy = Math.sin(gam) * v; s.vx = 0;
   // ── where you look: where it flies, a little late; let go, it comes level ──
   const see = P.get("fly.view"); let turn = clamp(see * wrap(chi - m.look), -3.5, 3.5);

@@ -104,6 +104,7 @@ export function createRenderer(parent: HTMLElement): Renderer {
 
   const passes = createPassTimer(gl.getContext() as WebGL2RenderingContext);
   let real: THREE.WebGLRenderTarget | null = null;
+  let due = false; // a new size waits for the next picture: a canvas whose size changes after it was drawn is black until then
   let slow = 0, fast = 0, avg = 16.7, calm = 0, steps = 0, before = 0, cap = 16.7;
   const up = new THREE.Vector3(0, 1, 0);
   const tgt = new THREE.Vector3();
@@ -133,12 +134,13 @@ export function createRenderer(parent: HTMLElement): Renderer {
         // fewer pixels twice and no faster: the screen itself is held lower (a phone saving power). Keep it sharp then.
         if (steps >= 2 && avg > before * 0.94) { cap = avg; scale = 1; steps = 0; }
         else { if (!steps) before = avg; steps++; scale = Math.max(0.5, scale * (avg > cap * 1.6 ? 0.78 : 0.88)); }
-        slow = 0; calm = 6; resize();
+        slow = 0; calm = 6; due = true;
       }
       // it is held to 60 by the screen, so "fast" only says there may be room: try rarely
-      else if (fast > 900 && scale < 1) { scale = Math.min(1, scale * 1.08); fast = 0; resize(); }
+      else if (fast > 900 && scale < 1) { scale = Math.min(1, scale * 1.08); fast = 0; due = true; }
     },
     draw(v, tick) {
+      if (due) { due = false; resize(); }
       air.before(v);
       const inLevel = !!v.level;
       cam.near = inLevel ? 0.6 : 0.1; cam.far = inLevel ? 17000 : 6000;

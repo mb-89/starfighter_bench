@@ -7,6 +7,7 @@
 // Reading the whole triangle: the point is the split. From it a line of equal share runs to each
 // side; where it lands is how much that side's bar can hold, and the bar fills up to it.
 import { BALLOONS, TRAIN } from "../../sim/mission/ground.ts";
+import { bit, GATE_B, LAP } from "../../sim/mission/track.ts";
 import { ringAt } from "../../sim/mission/training.ts";
 import * as THREE from "three";
 import type { View } from "../../render/view.ts";
@@ -218,6 +219,7 @@ export function createHud(parent: HTMLElement): Hud {
     const e = m.rid >= 0 && m.e.find((q) => q.id === m.rid); if (e) return { at: [e.x, e.y + 36, lerp(e.pd, e.d, a)], r: 32 }; // over the frigate, and with it
     if (m.mode === 2 && m.risk === 2) { const n = nextSheet(w); return n && { at: n.at, r: 11 }; } // on the sheet, where you will meet it
     if (m.mode === 5) return null; // (below: before you, wherever you look)
+    if (m.train) { const b = bit(m.hs + 150 * m.way); return { at: [b.x, b.y + 52, TRAIN.d + b.z], r: 27 }; } // over the straight, on the way to the gate
     if (m.risk === 4) return { at: [0, 0, Math.ceil((d + 60) / 320) * 320], r: 15 }; // the fire is behind you: signs along the way out
     if (m.mode === 2) return { at: [0, 0, CORE], r: 18 };
     if (m.zone === 1) return { at: [0, 52, THROAT], r: 31 }; // over the gate, clear of the reticle that points at it
@@ -233,7 +235,7 @@ export function createHud(parent: HTMLElement): Hud {
     const ok = m.safeT > 0, k = m.risk, board = k === 4 || (m.mode !== 2 && m.zone === 1), i = [1, 2, 0, 1][k - 2], C: P2[] = [[x, y - s], [x - s * 0.95, y + s * 0.66], [x + s * 0.95, y + s * 0.66]];
     const pol = m.pol, c = i === 0 ? HUES.d[1] : i === 2 ? HUES.w[1] : (pol ? HUES.sV : HUES.sB)[1], p = C[i], h = s * 0.3, w = h * 2.75; // the system, and that it takes all of it: MAX
     // red and blinking while it can hurt you; yellow and still as soon as your power is right for it
-    const red = ok ? "#ffc93c" : k === 4 ? "#ffc4b4" : "#ff4a34"; // on the way out everything is red already
+    const red = ok || m.train ? "#ffc93c" /* (no danger there: a thing to do) */ : k === 4 ? "#ffc4b4" : "#ff4a34"; // on the way out everything is red already
     const shape = () => { g.beginPath(); C.forEach((q, n) => (n ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.closePath(); }, pill = () => { g.beginPath(); g.roundRect(p[0] - w / 2, p[1] - h / 2, w, h, h / 2); };
     g.save(); g.lineJoin = "round"; al *= board && !ok ? 1 : ok ? 0.82 + 0.18 * Math.exp(-m.safeT / 40) : 0.62 + 0.38 * Math.exp(-Math.max(0, m.riskT - 30) / 45); g.globalAlpha = al; // it lights up, then stays as quiet as an instrument
     shape(); if (board) { g.fillStyle = "rgba(0,0,0,.72)" /* in front of fire or a bright door it needs a dark board */; g.fill(); }
@@ -259,6 +261,29 @@ export function createHud(parent: HTMLElement): Hud {
     // the projector's lines, slowly running
     g.globalCompositeOperation = "destination-out"; g.shadowBlur = 0; g.globalAlpha = 0.3; g.fillStyle = "#000"; const step = Math.max(3, s * 0.024), y0 = y - s * 1.3, run = (t * step * 2) % step;
     for (let q = y0 + run; q < y + s * 1.3; q += step) g.fillRect(x - s * 1.7, q, s * 3.4, step * 0.4);
+    g.restore();
+  }
+  /** Before the track: down onto the ground. The cross of the pad with its lower arm lit (or the key), and arrows that run down to the ground. */
+  function downHere(x: number, y: number, s: number, t: number, al: number, up = false) {
+    const n = name("Lock"), pad = /^(D-?pad|Pad|↓|▼|Down)/i.test(n) || n === "↓", c = "#ffc93c", r = s * 0.42; g.save(); g.globalAlpha = al; g.shadowColor = "rgba(0,0,0,.8)"; g.shadowBlur = s * 0.12; g.lineJoin = "round"; g.lineCap = "round";
+    if (pad) {
+      const a = r * 0.36; g.beginPath(); for (const [k, [p, q]] of [[-a, -r], [a, -r], [a, -a], [r, -a], [r, a], [a, a], [a, r], [-a, r], [-a, a], [-r, a], [-r, -a], [-a, -a]].entries()) { if (k) g.lineTo(x + p, y + q); else g.moveTo(x + p, y + q); } g.closePath();
+      g.fillStyle = "rgba(5,8,11,.62)"; g.fill(); g.strokeStyle = INK; g.lineWidth = s * 0.03; g.stroke(); g.fillStyle = c; g.globalAlpha = al * (0.55 + 0.45 * Math.cos(t * 7)); g.fillRect(x - a * 0.72, y + a * 0.5, a * 1.44, r - a * 0.8); g.globalAlpha = al;
+    } else { const w = Math.max(r * 1.5, n.length * r * 0.62); g.beginPath(); g.roundRect(x - w / 2, y - r * 0.75, w, r * 1.5, r * 0.3); g.fillStyle = "rgba(5,8,11,.62)"; g.fill(); g.strokeStyle = INK; g.lineWidth = s * 0.03; g.stroke(); g.fillStyle = INK; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `600 ${r * 0.95}px Saira, system-ui, sans-serif`; g.fillText(n, x, y + r * 0.06); }
+    for (let k = 0; k < 3; k++) { const q = (t * 0.9 + k / 3) % 1, w = s * (0.5 - 0.1 * q), o = up ? -1 : 1, yy = y + o * s * (0.68 + 0.72 * q); g.globalAlpha = al * Math.sin(q * Math.PI); line([x - w, yy - o * w * 0.32], [x, yy], c, s * 0.055); line([x, yy], [x + w, yy - o * w * 0.32], c, s * 0.055); }
+    g.restore();
+  }
+  const clock = (n: number) => { const s = n / 120, k = Math.floor(s / 60); return `${k}:${(s - k * 60).toFixed(2).padStart(5, "0")}`; };
+  /** On the ground: how fast, and on the track the clock. */
+  function dash(w: World, m: Mission, u: number, T: boolean) {
+    const x = W / 2 + (T ? 150 : 330) * u, y = H - (T ? 22 : 40) * u, top = clamp(w.speed / 260), l = 95 * u; g.save(); g.shadowColor = "rgba(0,0,0,.85)"; g.shadowBlur = 5 * u; g.textBaseline = "alphabetic"; g.textAlign = "center";
+    g.fillStyle = INK; g.font = `500 ${44 * u}px Saira, system-ui, sans-serif`; g.fillText(String(Math.round(w.speed * 3.6)), x, y - 12 * u); g.fillStyle = DIM; g.font = `500 ${13 * u}px Saira, system-ui, sans-serif`; g.fillText("km/h", x + 62 * u, y - 12 * u);
+    line([x - l, y], [x + l, y], FAINT, 3 * u); line([x - l, y], [x - l + 2 * l * top, y], m.pw[0] >= 0.99 ? HUES.d[1] : INK, 3 * u);
+    if (m.gl === 2 && (m.run === 2 || m.last1)) {
+      const done = m.run !== 2, best = m.dirn > 0 ? m.best : m.bestB;
+      const X = W - (T ? 200 : 40) * u, Y = (T ? 40 : 64) * u, hot = done && m.lapF > 0; g.textAlign = "right"; g.fillStyle = hot && m.last1 === best ? "#ffc93c" : INK; g.font = `500 ${34 * u}px Saira, system-ui, sans-serif`; g.fillText(clock(done ? m.last1 : m.lapT), X, Y);
+      if (best) { g.fillStyle = "rgba(223,230,234,.75)"; g.font = `500 ${17 * u}px Saira, system-ui, sans-serif`; g.fillText(`best ${clock(best)}`, X, Y + 24 * u); }
+    }
     g.restore();
   }
   /** Key names that would not fit in a small circle. */
@@ -327,8 +352,13 @@ export function createHud(parent: HTMLElement): Hud {
         } else if ((big || e.max > 6) && e.hp < e.max && m.t - e.hit < 160) ring(p[0], p[1], Math.max(12 * u, size * 0.9), INK, 2, -Math.PI / 2, -Math.PI / 2 + 6.2832 * (e.hp / e.max));
       }
 
+      // ── the glider: the way down onto the track, and its instruments ──
+      if (m.hint === 8) { const D = v.level?.d ?? m.d, p = on(cam, Math.min(1330, w.ship.x + 170), -14 + 50, D - (TRAIN.d + 290)); if (p) downHere(p[0], clamp(p[1] / H, 0.12, 0.17) * H, 84 * u, t, clamp(m.hintT / 14)); }
+      if (m.hint === 9) downHere(W * 0.5, H * 0.24, 50 * u, t, 0.85 * clamp(m.hintT / 14), true); // a lap is done: this takes you off the ground again
+      if (m.gl) dash(w, m, u, !!T);
+
       // ── flying freely: where the next thing is that you want, when it is not in the picture ──
-      if (m.arena && m.mode !== 1 && m.arm < 0) {
+      if (m.arena && m.mode !== 1 && m.arm < 0 && !m.gl) {
         const D = v.level?.d ?? m.d, at: [number, number, number][] = m.train ? [((q) => [q[0], q[1], TRAIN.d + q[2]] as [number, number, number])(ringAt(m.ring))] : m.boss.phase === 1 ? [0, 1, 2, 3].filter((i) => (m.boss.cells >> i) & 1).map(mouth) : [[0, 0, CORE]];
         for (const [x, y, d] of at) {
           const w3 = mapped(x, y, D - d); v3.set(w3[0], w3[1], w3[2]).applyMatrix4(cam.matrixWorldInverse); const t0 = Math.tan((cam.fov * Math.PI) / 360), nx = v3.x / (t0 * cam.aspect), ny = v3.y / t0, z = -v3.z;
@@ -372,7 +402,7 @@ export function createHud(parent: HTMLElement): Hud {
       else {
         if (m.pw.some((q, i) => Math.abs(q - was[i]) > 1e-4)) stay = 0.6; else stay -= dt; was = [...m.pw];
         up = clamp(up + (this.choice || stay > 0 || m.hold > 0 ? dt / 0.07 : -dt / 0.18)); ss *= 0.9 + 0.1 * up;
-        if (round) reticle(m, free ? free[0] : cx, free ? free[1] : cy, u, t, 1 - 0.8 * up);
+        if (round) reticle(m, free ? free[0] : cx, free ? free[1] : cy, u, t, (1 - 0.8 * up) * (m.gl && m.pw[0] >= 0.99 ? 0.5 : 1)); // (on the track nothing shoots: quieter)
         if (up > 0) chooser(m, cx, cy, ss, t, this.choice && settle(m, this.choice), up);
       }
       Object.assign(tri, { x: cx, y: cy, s: ss });

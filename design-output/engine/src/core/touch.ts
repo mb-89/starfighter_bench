@@ -34,6 +34,7 @@ const ICON: Record<string, string> = {
   missile: '<path d="M12 3c2.5 2.6 3 5 3 8v5H9v-5c0-3 .5-5.400 3-8ZM9 13l-3 4v2l3-1.500M15 13l3 4v2l-3-1.500M12 19v2.500"/>',
   boost: '<path d="m5 12 7-7 7 7M5 19l7-7 7 7"/>',
   brake: '<path d="m5 5 7 7 7-7M5 12l7 7 7-7"/>',
+  lock: '<path d="M12 3v12M6.500 10l5.500 5.500 5.500-5.500M4 20.500h16"/>',
   roll: '<path d="M19.500 12a7.500 7.500 0 1 1-2.400-5.500M17.500 2.500v4.500H13"/>',
 };
 // from the right / bottom edge, and radius, for k = 1
@@ -44,8 +45,9 @@ const PADS: Record<string, { x: number; y: number; r: number; bit: number }> = {
   missile: { x: 143, y: 148, r: 31, bit: BTN.missile },
   roll: { x: 215, y: 122, r: 25, bit: BTN.bank },
   brake: { x: 247, y: 56, r: 27, bit: 0 },
+  lock: { x: 288, y: 118, r: 25, bit: 0 }, // (only over the training ground)
 };
-const HINT: Record<number, string> = { 1: "fire", 5: "shield", 6: "shield", 7: "missile" };
+const HINT: Record<number, string> = { 1: "fire", 5: "shield", 6: "shield", 7: "missile", 8: "lock", 9: "lock" };
 const STICK = 54;
 
 export function createTouch(o: { pause(): void }): Touch {
@@ -76,7 +78,7 @@ export function createTouch(o: { pause(): void }): Touch {
   // ── fingers ──
   type Finger = { kind: "stick" | "pad" | "bank" | "brake" | "tri" | "none"; x0: number; y0: number; x: number; y: number; t: number; drag: boolean };
   const held = new Map<number, Finger>();
-  let dash = 0, start = 0, queue: { btn: number; boost: number }[] = [];
+  let dash = 0, lock = 0, start = 0, queue: { btn: number; boost: number }[] = [];
   /** Where on the page, also when it lies on its side. */
   const at = (e: PointerEvent): [number, number] => (turned ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY]);
   const center = (id: string): [number, number] => [W - PADS[id].x * k - inset.r, H - PADS[id].y * k - inset.b * 0.6];
@@ -91,7 +93,7 @@ export function createTouch(o: { pause(): void }): Touch {
     if (!live) return;
     if (Math.hypot(x - tri.x, y - tri.y) < tri.s * 1.5) f.kind = "tri";
     else if (x < W * 0.46) { for (const q of held.values()) if (q !== f && q.kind === "stick") q.kind = "none"; f.kind = "stick"; }
-    else { f.kind = "pad"; if (near(f, "roll", 9)) f.kind = "bank"; else if (near(f, "brake", 9)) f.kind = "brake"; }
+    else { f.kind = "pad"; if (!pads.lock.hidden && near(f, "lock", 9)) { f.kind = "none"; lock = 1; navigator.vibrate?.(8); } else if (near(f, "roll", 9)) f.kind = "bank"; else if (near(f, "brake", 9)) f.kind = "brake"; }
   }, { passive: false });
   addEventListener("pointermove", (e) => {
     const f = held.get(e.pointerId); if (!f) return; [f.x, f.y] = at(e);
@@ -119,7 +121,7 @@ export function createTouch(o: { pause(): void }): Touch {
   for (const ev of ["touchmove", "gesturestart", "contextmenu", "dblclick"]) addEventListener(ev, (e) => { if (on && !(e.target as HTMLElement).closest?.("#menu, #dev")) e.preventDefault(); }, { passive: false });
   ui.querySelector(".pause")!.addEventListener("click", (e) => { e.stopPropagation(); o.pause(); });
 
-  let hull = 1;
+  let hull = 1; pads.lock.hidden = true;
   return {
     get on() { return on; }, inset, get k() { return k; }, release, full,
     read() {
@@ -145,6 +147,7 @@ export function createTouch(o: { pause(): void }): Touch {
       if (!any) stick.hidden = true;
       for (const id of down) { r.btn |= PADS[id].bit; if (id === "boost") r.boost = 1; if (id === "brake") r.brake = 1; }
       for (const id of Object.keys(PADS)) pads[id].classList.toggle("down", down.has(id));
+      if (lock) { lock = 0; r.btn |= BTN.lock; }
       if (dash) { dash = 0; r.btn |= BTN.dash; }
       const q = queue.shift(); if (q) { r.btn = (r.btn & ~(BTN.fire | BTN.shield | BTN.missile | BTN.power)) | q.btn; r.boost = q.boost; }
       return r;
@@ -154,6 +157,7 @@ export function createTouch(o: { pause(): void }): Touch {
       if (was !== live) { ui.hidden = !live; held.clear(); queue = []; stick.hidden = true; }
       if (!live) return;
       const m = v.m!, h = m.hint && m.hintT > (m.hint === 1 ? 0 : 20) ? HINT[m.hint] : "";
+      pads.lock.hidden = !m.train; pads.lock.classList.toggle("up", !!m.gl);
       for (const id of Object.keys(pads)) pads[id].classList.toggle("call", id === h);
       pads.shield.classList.toggle("violet", !!m.pol); pads.missile.classList.toggle("empty", m.mis < 1 && !m.locks.length); pads.boost.classList.toggle("empty", !!m.dry); pads.fire.classList.toggle("hot", !!m.jam); pads.missile.classList.toggle("locked", m.locks.length > 0);
       if (m.hull < hull - 0.05) navigator.vibrate?.(m.hull <= 0 ? [60, 40, 120] : 45); hull = m.hull;

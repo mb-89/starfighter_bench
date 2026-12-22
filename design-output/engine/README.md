@@ -36,8 +36,8 @@ press any button on it.
 | Does | Switch Pro (by place on others) | Keys |
 | --- | --- | --- |
 | steer, aim | left stick | WASD / arrows |
-| fire · boost | B · A | Space · Shift |
-| bank: hold and steer left or right, the ship lies on that side and turns harder until you let go; press twice: thrown the way you point, up and down too, to a side with a barrel roll | ZR | E |
+| fire · boost | B · ZR | Space · Shift |
+| bank: hold and steer left or right, the ship lies on that side and turns harder until you let go; press twice: thrown the way you point, up and down too, to a side with a barrel roll | A | E |
 | brake: slower, tighter turns in open space | ZL | Q |
 | shield: tap turns its colour, hold loads the railgun | Y | J (X) |
 | missiles: hold and sweep to lock, press again to fire | X | K (C) |
@@ -94,8 +94,9 @@ With the workbench panel open (`` ` ``): P pause · , and . one frame (hold to s
   down the ship flies by itself, the course swings (`rail.ts`, turns behind `HOME`), the guns point backwards, and
   `m.dv.tr` remembers where you were (your trail). `hunter.ts` (sim) and `systems/level/hunter.ts` (picture) are the
   second boss: which parts it still has, and how they come off.
-- **Free flight** (`src/sim/mission/flight.ts`): one physics. The stick moves the reticle, the nose goes there, the ship flies where the nose points, and the view comes round after it; the brake makes the circle small, banking makes the turn hard. Nothing steers for you, except at the edge of the world, where the ship turns back. A corridor is the same physics with a field on top (`Way`): it leads you along, draws you to its middle and takes the speed out of any move to its side. All numbers are in the workbench under "Free flight". The level before and after the reactor still flies the old way.
-- **Training ground** (`training.ts`, `terrain.ts`, `ground.ts`; picture: `src/systems/desert/`; plan: `docs/TRAINING.md`): from the title. You come out of a warp gate over a small base in a desert. A course of rings, rows of targets, golden balloons, a canyon. Fly into something at more than a graze and you are back in the air a few seconds earlier; nothing is lost. Back through the gate: the title. Also in the pause menu and the workbench's warp points. `npm run test:training`.
+- **Free flight** (`src/sim/mission/flight.ts`): a simulation. The stick moves the reticle; the nose turns after it with a limited torque; thrust pushes along the nose, drag grows with speed (cruising is where the two are even), lift pushes from the way it flies towards the nose, and is strongest when the wings lie across the turn, so the ship rolls into it. Climbing costs speed, diving gives it, turning costs some. The equations stand at the top of the file; all numbers are in the workbench under "Free flight". Arcade on purpose: the jets carry it when it is slow, letting go levels it out, at the edge of the world it turns back. `m.auth` is how far it is in your hands: it fades in when you come out of a warp and out before you fly into one. A corridor is a field on top (`Way`): it leads you along, draws you to its middle and takes the speed out of any move to its side. The level before and after the reactor still flies the old way. `.stun`, `touchGround`: a wall knocks you away; only nearly straight in, and fast, kills.
+- **Glider** (`glide.ts`, `track.ts`): attached to the ground (D-pad down, F) the ship runs like an F-Zero glider, on open ground and on a track with two gates. How it works: `docs/TRAINING.md`.
+- **Training ground** (`training.ts`, `terrain.ts`, `ground.ts`; picture: `src/systems/desert/`; plan: `docs/TRAINING.md`): from the title. You come out of a warp gate over a small base in a desert. A course of rings, rows of targets, golden balloons, a canyon. Walls knock you away; straight into one, and you are back in the air a few seconds earlier; nothing is lost. Back through the gate: the title. Also in the pause menu and the workbench's warp points. `npm run test:training`.
 - **The reactor's rooms** (`src/sim/mission/room.ts`): one chamber (radius 420) and four arms, all as numbers: walls, gates, halls, doors.
   The ship is about 4 wide, a passage 16. `confine` keeps you in, helps you round corners and through a gate's middle; `TOUCH` and
   `CRASH` say how fast you may meet a wall (a touch, a scrape, the end). Things in an arm have `path = 10 + arm` and are only

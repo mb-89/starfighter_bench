@@ -91,11 +91,22 @@ export function viewOf(w: World, alpha: number, warpVariant: string): View {
     // empty sky. You are still coming in fast, and slow down into it.
     const come = 600 * Math.exp(-Math.max(0, t - outTimes(w.tear.seed).openAt) / 0.5);
     const d = lerp(w.m.pd, w.m.d, alpha);
-    // On the training ground you come out of its gate: the hole's edge is the gate's ring, that far ahead of the camera.
-    if (w.m.train) { const q = TRAIN.d + GATE.z - clamp(GATE.R / Math.tan(clamp(v.cap.theta, 0.01, 2.6)), -60, 260) + v.cam.pos[2], h = clamp(0.5 + (d - q) / 24); if (v.cap.theta > 0) place(v, w.m, alpha, lerp(d, q, h) - 12 * h * (1 - h), w.m.look); } // (the smaller of the two, without a corner)
+    // On the training ground you come out of its gate: the hole is the gate's ring, seen from where the camera is, and gone once it is through.
+    if (w.m.train) {
+      const O = outTimes(w.tear.seed);
+      if (t >= O.drop) { // from here on you fly; the camera still comes round behind you
+        const L = levelView(base(), w, alpha), r = chaseRest(0, 0), C = v.cam, D = L.cam, k = ease(clamp((t - O.drop) / 0.6)); D.pos = C.pos.map((q, i) => q + (D.pos[i] - r.pos[i]) * k) as V3; D.target = C.target.map((q, i) => q + (D.target[i] - r.target[i]) * k) as V3; D.roll = C.roll + D.roll * k; D.fov = C.fov + (D.fov - T.fovBase) * k;
+        v = { ...L, phase: v.phase, title: v.title, warp: v.warp, cap: v.cap, points: v.points, voidLight: v.voidLight, burn: Math.max(v.burn, L.burn) };
+      }
+      const far = TRAIN.d + GATE.z - d + v.cam.pos[2]; v.cap.theta = t < O.openAt ? 0 : far < -2 ? Math.PI : Math.atan2(GATE.R * ease(clamp((t - O.openAt) / 0.3)), far);
+      if (v.cap.theta > 0 && t < O.drop) place(v, w.m, alpha, d, 0, 0, 0);
+    }
     else if (v.cap.theta > 0) place(v, w.m, alpha, d - come);
   }
   if (w.m?.leave && w.scene === "warpin" && Math.abs(lerp(w.m.pd, w.m.d, alpha) - TRAIN.d - GATE.z) > (v.cam.pos[2] - 1.5) * Math.abs(Math.cos(w.m.look))) v.cap.theta = 0; // through the gate: you are in the warp as soon as the camera is
+  if (w.m?.train && w.scene === "warpin") { // the camera was where flying had it: from there it goes over, not in a jump
+    const k = 1 - ease(clamp(t / 0.8)); if (k > 0) { const L = levelView(base(), w, 1).cam, O = warpInView(base(), 0, warpVariant, w, 1).cam, C = v.cam; C.pos = C.pos.map((q, i) => q + (L.pos[i] - O.pos[i]) * k) as V3; C.target = C.target.map((q, i) => q + (L.target[i] - O.target[i]) * k) as V3; C.roll += (L.roll - O.roll) * k; C.fov += (L.fov - O.fov) * k; }
+  }
   if (w.m && w.scene === "warpin" && v.cap.theta > 0) place(v, w.m, alpha, lerp(w.m.pd, w.m.d, alpha), w.m.look, w.ship.x); // and it stays until it is eaten
   v.scene = w.scene;
   v.frame = w.sceneTick;
@@ -125,7 +136,7 @@ function levelView(v: View, w: World, a: number): View {
   A[0] -= m.arena ? w.speed * m.wy : w.speed * w.speed * (headingAt(d + 4) - headingAt(d - 4)) / 8; // where the way turns, something has to push it round
   if (m.mode !== 1 && m.mode !== 4) v.level!.push = { move: toShip([A[0], A[1], m.br * (m.mode === 5 ? 0 : 60)], lie), turn: spin(A[2], A[3], A[4], lie) };
   const gun = m.mode === 5 ? clamp((m.shape[2] - 0.75) / 0.25) : 0; // a turret: everything else is off
-  const boost = m.mode === 5 ? 0 : clamp((w.speed - 66) / 60);
+  const boost = m.mode === 5 ? 0 : m.gl ? clamp((w.speed - 150) / 80) * 0.4 : clamp((w.speed - 66) / 60); // (on the ground you look over the ship at the road: less fire before your eyes)
   v.burn = m.mode === 1 ? 0 : boost;
   v.throttle = (0.75 + 0.25 * boost) * (1 - 0.92 * gun);
   { const q = drift(w), c = Math.cos(look), n = Math.sin(look), V = Math.max(20, Math.hypot(q[0], q[2])); v.wake = [-(q[0] * c + q[2] * n) / V, -q[1] / V, -(q[0] * n - q[2] * c) / V]; }
@@ -141,10 +152,15 @@ function levelView(v: View, w: World, a: number): View {
     v.cam.pos[2] += P.get("fly.far") * (clamp((w.speed - 80) / 80, 0, 1.2) * 2.4 - clamp((74 - w.speed) / 42) * m.br * 0.4) + clamp(lerp(m.psurge, m.surge, a) * P.get("fly.surge"), -0.6, 2.6);
     const t = lerp(m.ptilt, m.tilt, a), S = v.ship.pos, c = Math.cos(t), n = Math.sin(t); for (const q of [v.cam.pos, v.cam.target]) { const y = q[1] - S[1], z = q[2] - S[2]; q[1] = S[1] + y * c - z * n; q[2] = S[2] + y * n + z * c; }
   }
-  if (m.train) { // the camera stays out of the ground, too
+  const hq = m.train ? lerp(m.phug, m.hug, a) : 0, hug = hq * hq * (3 - 2 * hq), fast = clamp((w.speed - 60) / 180);
+  if (hug) { // on the ground: closer behind it and higher over it, looking down a little, so that the road lies open before you
+    const S = v.ship.pos, C = v.cam.pos, up = P.get("glide.up") * hug; C[2] = S[2] + (C[2] - S[2]) * lerp(1, P.get("glide.far") * (1 - 0.22 * fast), hug); C[1] += up; v.cam.target[1] -= up * P.get("glide.down");
+    v.cam.roll = lerp(v.cam.roll, lerp(m.pcant, m.cant, a) * 0.85 - m.lean * 0.14 + wobble(T, 3) * k * 0.05, hug);
+  }
+  if (m.train && m.gl !== 2) { // the camera stays out of the ground, too
     const c = Math.cos(look), n = Math.sin(look), C = v.cam.pos, up = groundAt(X + (C[0] - v.ship.pos[0]) * c + C[2] * n, d - TRAIN.d + (C[0] - v.ship.pos[0]) * n - C[2] * c) + 2.6; if (C[1] < up) { v.cam.target[1] += (up - C[1]) * 0.5; C[1] = up; }
   }
-  if (m.mode !== 5) v.cam.fov += clamp((w.speed - 115) / 70) * 14;
+  if (m.mode !== 5) v.cam.fov += lerp(clamp((w.speed - 115) / 70) * 14, fast * P.get("glide.wide"), hug);
   if (m.mode === 5) {
     // it flies on down, and you look back over it: from just above its nose, so that it lies low in the picture, always in the middle
     v.ship.back = -look; const k = v.ship.swung = swung(m, a), S = v.ship.pos, C = v.cam.pos, near = (i: 0 | 1, o: number) => S[i] + o + (C[i] - S[i] - (i ? P.get("cam.height") : 0)) * 0.2;

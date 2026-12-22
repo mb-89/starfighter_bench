@@ -5,13 +5,18 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { View } from "../../render/view.ts";
 import { mobile } from "../../core/touch.ts";
 import { clamp, rng, type V3 } from "../../core/math.ts";
-import { ahead, given, GORGES, landAt, WATER, ARCH_Y, ARCHES, CELL, FAR, FLOOR, GATE, groundAt, flatness, HALF, heights, N, foot, noise, rise } from "../../sim/mission/terrain.ts";
+import { ahead, given, landAt, WATER, ARCH_Y, ARCHES, CELL, FAR, FLOOR, GATE, groundAt, flatness, HALF, heights, lane, MOUNT, N, foot, noise, rise, roof } from "../../sim/mission/terrain.ts";
 import { BALLOONS, TRAIN } from "../../sim/mission/ground.ts";
 import { balloonAt } from "../../sim/mission/training.ts";
 import { rockGeometry } from "../level/rocks.ts";
-import { createBase, palms, tick, waterMaterial } from "./base.ts";
-import { kinds, light, LS, SUN } from "./light.ts";
+import { buildBase, palms, tick } from "./base.ts";
+import { lakeAt, waterBy } from "../../sim/mission/water.ts";
+import { createWater } from "./water.ts";
+import { kinds, light, LS, SUN, under } from "./light.ts";
+import { bay, ROOF } from "../../sim/mission/shape.ts";
 import { createGate } from "./gate.ts";
+import { buildTrack, type Track } from "./track.ts";
+import { byMouth, hollow, MOUTH_GLSL, mouthUniforms, onTrack } from "./mouths.ts";
 
 const PART = 80, PARTS = N / PART, UP = new THREE.Vector3(0, 1, 0);
 // what the air is like (as on the screen, not linear)
@@ -23,7 +28,7 @@ const NOISE = /* glsl */ `
     return mix(mix(mix(dh(i), dh(i + vec3(1,0,0)), f.x), mix(dh(i + vec3(0,1,0)), dh(i + vec3(1,1,0)), f.x), f.y), mix(mix(dh(i + vec3(0,0,1)), dh(i + vec3(1,0,1)), f.x), mix(dh(i + vec3(0,1,1)), dh(i + vec3(1,1,1)), f.x), f.y), f.z); }`;
 
 /** Stone and sand: bands of red, orange and yellow by height where it is steep, sand where it is flat, ripples in the sand. */
-function groundMaterial(): THREE.MeshStandardMaterial {
+function groundMaterial(holes = false): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.96, metalness: 0 });
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aLit; varying vec4 vLit; varying vec3 vO, vN;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvO = position; vN = normal; vLit = aLit;");
@@ -64,8 +69,9 @@ function groundMaterial(): THREE.MeshStandardMaterial {
       .replace("#include <lights_fragment_begin>", "#include <lights_fragment_begin>\nreflectedLight.directDiffuse *= vLit.x; reflectedLight.directSpecular *= vLit.x;")
       .replace("#include <aomap_fragment>", "#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= .25 + .95*vLit.y; reflectedLight.indirectSpecular *= vLit.y;");
     sh.uniforms.dTurn = turnU;
+    if (holes) { Object.assign(sh.uniforms, mouthUniforms); sh.fragmentShader = sh.fragmentShader.replace("void main() {", MOUTH_GLSL + "\nvoid main() {\n  mouths(vO);"); }
   };
-  m.customProgramCacheKey = () => "desert-v2";
+  m.customProgramCacheKey = () => "desert-v2" + holes;
   return m;
 }
 const turnU = { value: new THREE.Matrix3() };
@@ -87,7 +93,7 @@ function* squares(g: Float32Array, lit: Uint8Array) {
     for (let q = 0; q < n; q++) {
       const at = q < V * V ? q : rim[q - V * V], i = I * PART + (at % V), j = J * PART + ((at / V) | 0), k = j * S + i, y = g[k], x = i * CELL - HALF, z = j * CELL - HALF;
       const a = (g[k + (i < N ? 1 : 0)] - g[k - (i ? 1 : 0)]) / (2 * CELL), b = (g[k + (j < N ? S : 0)] - g[k - (j ? S : 0)]) / (2 * CELL), L = 127 / Math.sqrt(1 + a * a + b * b);
-      p[q * 3] = x; p[q * 3 + 1] = q < V * V ? y : y - 40; p[q * 3 + 2] = -z; nor[q * 4] = -a * L; nor[q * 4 + 1] = L; nor[q * 4 + 2] = b * L; for (let o = 0; o < 4; o++) l[q * 4 + o] = lamp(i, j, o); lo = Math.min(lo, y); hi = Math.max(hi, y); near = Math.min(near, Math.hypot(x, z));
+      p[q * 3] = x; p[q * 3 + 1] = q < V * V ? y : y - (hollow(x, -z) ? 2 : 40); p[q * 3 + 2] = -z; nor[q * 4] = -a * L; nor[q * 4 + 1] = L; nor[q * 4 + 2] = b * L; for (let o = 0; o < 4; o++) l[q * 4 + o] = lamp(i, j, o); lo = Math.min(lo, y); hi = Math.max(hi, y); near = Math.min(near, Math.hypot(x, z));
     }
     if (near > FAR) continue;
     const P = new THREE.BufferAttribute(p, 3), Q = new THREE.BufferAttribute(nor, 4, true), R = new THREE.BufferAttribute(l, 4, true), mid = new THREE.Vector3((I + 0.5) * PART * CELL - HALF, (lo + hi) / 2, -((J + 0.5) * PART * CELL - HALF)), ball = new THREE.Sphere(mid, Math.hypot(PART * CELL * 0.71, (hi - lo) / 2 + 14));
@@ -96,55 +102,22 @@ function* squares(g: Float32Array, lit: Uint8Array) {
   return list;
 }
 
+/** The rock that hangs over the gate: its upper side goes on where the ground's leaves off at the bay, its lower side is the vault. */
+function* overhang(): Generator<void, THREE.BufferGeometry> {
+  const { top, low } = roof(), W = ROOF.nx, X = (i: number) => ROOF.x + i * CELL, Z = (j: number) => ROOF.z + j * CELL, open = (i: number, j: number) => bay(X(i), Z(j)) > 0, by = (i: number, j: number, n: number) => { for (let b = -n; b <= n; b++) for (let a = -n; a <= n; a++) if (open(i + a, j + b)) return true; return false; };
+  const p: number[] = [], nor: number[] = [], l: number[] = [], o: number[] = [], id = [new Int32Array(top.length).fill(-1), new Int32Array(top.length).fill(-1)];
+  const at = (i: number, j: number, up: 0 | 1) => { const k = j * W + i; if (id[up][k] >= 0) return id[up][k]; const g = up ? top : low, a = (g[j * W + Math.min(W - 1, i + 1)] - g[j * W + Math.max(0, i - 1)]) / (2 * CELL), b = (g[Math.min(ROOF.nz - 1, j + 1) * W + i] - g[Math.max(0, j - 1) * W + i]) / (2 * CELL), L = (up ? 1 : -1) * Math.sqrt(1 + a * a + b * b), n: V3 = [-a / L, 1 / L, -b / L], x = X(i), z = Z(j), y = g[k] - (up && !by(i, j, 1) ? 4 : 0), u = under(x, g[k], z, n), q = kinds(x, z, y);
+    p.push(x, y, -z); nor.push(n[0], n[1], -n[2]); l.push(u[0] * 255, clamp(u[1]) * 255, q[0] * 255, up ? q[1] * 255 : 0); return (id[up][k] = p.length / 3 - 1); };
+  for (let j = 0; j + 1 < ROOF.nz; j++) { for (let i = 0; i + 1 < W; i++) { const k = j * W + i; if (!by(i, j, 2) || Math.max(top[k] - low[k], top[k + 1] - low[k + 1], top[k + W] - low[k + W], top[k + W + 1] - low[k + W + 1]) < 0.3) continue; for (const up of [0, 1] as const) { const a = at(i, j, up), b = at(i + 1, j, up), c = at(i, j + 1, up), d = at(i + 1, j + 1, up); up ? o.push(a, d, c, a, b, d) : o.push(a, c, d, a, d, b); } } if (j % 4 === 3) yield; }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("aLit", new THREE.BufferAttribute(Uint8Array.from(l), 4, true)); g.setIndex(o); return g;
+}
+
 /** Beyond the fine ground: rings that grow coarser, out to the horizon. */
 function* beyond() {
   const A = 420, B = 60, p: number[] = [], o: number[] = [], l = new Uint8Array(A * (B + 1) * 4).fill(255);
   for (let j = 0; j <= B; j++) { const R = (FAR - 60) * (15000 / FAR) ** ((j / B) ** 1.2); for (let i = 0; i < A; i++) { const a = (i / A) * 6.28318530718, x = Math.sin(a) * R, z = Math.cos(a) * R, y = R < FAR ? landAt(x, z) - 6 : FLOOR + rise(x, z) - (j < 2 ? 4 : 0), k = kinds(x, z, y), q = (j * A + i) * 4; p.push(x, y, -z); l[q + 2] = k[0] * 255; l[q + 3] = k[1] * 255; } yield; }
   for (let j = 0; j < B; j++) for (let i = 0; i < A; i++) { const a = j * A + i, b = j * A + ((i + 1) % A), c = a + A, d = b + A; o.push(a, b, c, b, d, c); }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setIndex(o); g.computeVertexNormals(); g.setAttribute("aLit", new THREE.BufferAttribute(l, 4, true)); return g;
-}
-
-/** The water: wherever the ground goes below its level, with how deep it is; and far out, everywhere. */
-function water(g: Float32Array, lamp: (i: number, j: number, o: number) => number): THREE.BufferGeometry {
-  const S = N + 1, V = N / 2 + 1, id = new Int32Array(V * V).fill(-1), p: number[] = [], D: number[] = [], sh: number[] = [], o: number[] = [], h = (i: number, j: number) => g[j * 2 * S + i * 2];
-  const at = (i: number, j: number) => { const k = j * V + i; if (id[k] < 0) { id[k] = D.length; p.push(i * 2 * CELL - HALF, WATER, HALF - j * 2 * CELL); D.push(clamp((WATER - h(i, j)) / 9)); sh.push(lamp(i * 2, j * 2, 0) / 255, lamp(i * 2, j * 2, 1) / 255); } return id[k]; };
-  for (let j = 0; j + 1 < V; j++) for (let i = 0; i + 1 < V; i++) { if (Math.min(h(i, j), h(i + 1, j), h(i, j + 1), h(i + 1, j + 1)) > WATER) continue; const a = at(i, j), b = at(i + 1, j), c = at(i, j + 1), d = at(i + 1, j + 1); o.push(a, b, c, b, d, c); }
-  const n = D.length, A = 48; for (const R of [HALF * 0.99, 15000]) for (let i = 0; i < A; i++) { const a = (i / A) * 6.28318530718; p.push(Math.sin(a) * R * (R < 3e3 ? 1.415 : 1), WATER - (R < 3e3 ? 0.5 : 0), -Math.cos(a) * R * (R < 3e3 ? 1.415 : 1)); D.push(1); sh.push(1, 1); }
-  for (let i = 0; i < A; i++) { const a = n + i, b = n + ((i + 1) % A); o.push(a, b, a + A, b, b + A, a + A); }
-  const q = new THREE.BufferGeometry(); q.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); q.setAttribute("aD", new THREE.Float32BufferAttribute(D, 1)); q.setAttribute("aS", new THREE.Float32BufferAttribute(sh, 2)); q.setAttribute("normal", new THREE.Float32BufferAttribute(D.flatMap(() => [0, 1, 0]), 3)); q.setIndex(o); return q;
-}
-
-/** The base's water, but in the shade where the mountains throw it. */
-function lake(feet: { x: number; z: number; r: number }[]): THREE.Material {
-  const m = waterMaterial({ feet }), f = m.onBeforeCompile.bind(m), key = m.customProgramCacheKey();
-  m.onBeforeCompile = (sh, gl) => { f(sh, gl); sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 aS; varying vec2 vS;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvS = aS;");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vS;").replace("#include <lights_fragment_begin>", "#include <lights_fragment_begin>\nreflectedLight.directDiffuse *= vS.x*.75; reflectedLight.directSpecular *= vS.x; reflectedLight.indirectDiffuse *= .35 + .5*vS.y;").replace("#include <opaque_fragment>", "outgoingLight *= .45 + .55*max(vS.x, vS.y*vS.y);\n#include <opaque_fragment>"); };
-  m.customProgramCacheKey = () => key + "-shade"; return m;
-}
-/** Falling water, seen from hundreds of metres: long threads, thinner at the sides, torn further down. uv: across, metres of the way. */
-function threads(time: { value: number }): THREE.Material {
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, transparent: true, depthWrite: false, side: THREE.DoubleSide });
-  m.onBeforeCompile = (sh) => { sh.uniforms.uT = time; sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vF;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvF = uv;");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec2 vF; uniform float uT;${NOISE}`).replace("#include <color_fragment>", `
-      float go = vF.y*.045 - uT*1.15, a = dn(vec3(vF.x*7., go, 1.)), b = dn(vec3(vF.x*19. + a, go*1.6, 5.)), c = dn(vec3(vF.x*4., go*.45, 9.)), e = smoothstep(0., .28, vF.x)*smoothstep(1., .72, vF.x), k = a*.45 + b*.30 + c*.25;
-      diffuseColor.rgb = mix(vec3(.42,.60,.66), vec3(.95,.98,1.), smoothstep(.25, .62, k)); diffuseColor.a = smoothstep(.16, .62, e*(.55 + .9*k))*(.94 - .25*smoothstep(60., 400., vF.y));`).replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += diffuseColor.rgb*.10;"); };
-  m.customProgramCacheKey = () => "desert-fall-v1"; return m;
-}
-
-/** Waterfalls: into which gorge, where along it (0 … 1), from which side (1: from the left of the way), how wide. */
-const FALLS: [number, number, number, number][] = [[1, 0.43, 1, 26], [1, 0.5, 1, 14], [1, 0.36, -1, 12], [1, 0.72, -1, 16], [1, 0.27, 1, 10], [0, 0.31, 1, 12], [0, 0.55, -1, 11], [0, 0.8, 1, 10], [2, 0.36, 1, 16], [2, 0.41, -1, 12]];
-/** One of them: down along the wall from its rim, never inside it. Also where it comes down. */
-function fall([k, t, side, wide]: (typeof FALLS)[number]): { geo: THREE.BufferGeometry; foot: { x: number; z: number; r: number } } | null {
-  const G = GORGES[k], i = Math.round(t * (G.length - 1)), a = G[Math.max(0, i - 2)], b = G[Math.min(G.length - 1, i + 2)], c = G[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (-(b[1] - a[1]) / L) * side, nz = ((b[0] - a[0]) / L) * side, y = (s: number) => landAt(c[0] + nx * s, c[1] + nz * s);
-  let rim = 0; for (let s = 20; s < 420; s += 3) if (y(s) > FLOOR + 90 && y(s + 9) - y(s) < 6) { rim = s; break; } if (!rim) return null;
-  const top = y(rim) + 0.8, way: [number, number][] = [[rim + 16, Math.max(top, y(rim + 16) + 0.6)], [rim + 6, Math.max(top, y(rim + 6) + 0.6)]]; let s = rim;
-  for (let h = top; h > WATER; h -= Math.max(3, (top - WATER) / 70)) { s = Math.min(s, rim + 2 - 0.85 * Math.sqrt(top - h)); while (s > 0 && Math.max(y(s), landAt(c[0] + nx * s + nz * wide * 0.4, c[1] + nz * s - nx * wide * 0.4), landAt(c[0] + nx * s - nz * wide * 0.4, c[1] + nz * s + nx * wide * 0.4)) > h - 1) s -= 1; way.push([s - 1, h]); }
-  way.push([s - 1.5, WATER - 0.5]);
-  for (let n = 0; n < 14; n++) for (let j = 3; j + 1 < way.length; j++) way[j][0] = Math.min(way[j][0], (way[j - 1][0] + way[j + 1][0]) / 2); // it does not follow every dent
-  const p: number[] = [], uv: number[] = [], o: number[] = [], M = 6; let run = 0;
-  way.forEach(([S, h], j) => { if (j) run += Math.hypot(S - way[j - 1][0], h - way[j - 1][1]); const w = wide * (0.72 + 0.28 * Math.min(1, j / 9)); for (let q = 0; q <= M; q++) { const u = q / M - 0.5, off = S - 0.9 * Math.cos(u * 3.1); p.push(c[0] + nx * off + nz * u * w, h, -(c[1] + nz * off - nx * u * w)); uv.push(q / M, run); } });
-  for (let j = 0; j + 1 < way.length; j++) for (let q = 0; q < M; q++) { const A = j * (M + 1) + q, B = A + M + 1; o.push(A, B, A + 1, A + 1, B, B + 1); }
-  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(o); g.computeVertexNormals(); return { geo: g, foot: { x: c[0] + nx * s, z: -(c[1] + nz * s), r: wide * 0.6 } };
 }
 
 /** A larch, 1 high. */
@@ -158,13 +131,6 @@ function arch(a: (typeof ARCHES)[number], y: number, seed: number): THREE.Buffer
   const g = new THREE.TorusGeometry(a.R, a.r, 18, 90), p = g.attributes.position as THREE.BufferAttribute, r = rng(seed), w = Array.from({ length: 12 }, (_, i) => [(r() - 0.5) * (i < 5 ? 0.16 : 0.5), (r() - 0.5) * (i < 5 ? 0.16 : 0.5), (r() - 0.5) * (i < 5 ? 0.16 : 0.5), r() * 6.28, i < 5 ? 0.13 : 0.05]), v = new THREE.Vector3(), c = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const t = Math.atan2(v.y, v.x); c.set(Math.cos(t) * a.R, Math.sin(t) * a.R, 0); let k = foot(Math.sin(t)); for (const q of w) k += q[4] * Math.sin(v.x * q[0] * 2 + v.y * q[1] * 2 + v.z * q[2] * 2 + q[3]); v.sub(c).multiplyScalar(k).add(c); p.setXYZ(i, v.x, v.y, v.z); }
   g.deleteAttribute("uv"); g.rotateY(a.yaw); g.translate(a.x, y, -a.z); g.computeVertexNormals(); g.setAttribute("aLit", new THREE.BufferAttribute(Uint8Array.from({ length: p.count * 4 }, (_, i) => (i % 4 < 2 ? 255 : 0)), 4, true)); return g;
-}
-
-/** The mist where water falls into water. */
-function spray(feet: { x: number; z: number; r: number }[], time: { value: number }): THREE.Points {
-  const p: number[] = [], a: number[] = [], r = rng(5); for (const f of feet) for (let i = 0; i < 16; i++) { p.push(f.x + (r() - 0.5) * f.r * 2.4, WATER + 1, f.z + (r() - 0.5) * f.r * 2.4); a.push(r(), f.r); }
-  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("aA", new THREE.Float32BufferAttribute(a, 2)); g.computeBoundingSphere();
-  return new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: { uT: time }, transparent: true, depthWrite: false, vertexShader: "attribute vec2 aA; uniform float uT; varying float vA; void main(){ float k = fract(aA.x + uT*.13); vec4 p = modelViewMatrix*vec4(position + vec3(sin(aA.x*40.)*k*aA.y, k*aA.y*2.6, cos(aA.x*31.)*k*aA.y), 1.); gl_Position = projectionMatrix*p; gl_PointSize = min(520., aA.y*(1.2 + 2.2*k)*900./max(-p.z, 1.)); vA = sin(k*3.14159)*.30*smoothstep(8., 40., -p.z); }", fragmentShader: "varying float vA; void main(){ float r = length(gl_PointCoord - .5)*2., k = max(0., 1. - r); gl_FragColor = vec4(vec3(.93,.95,.96), k*k*(3. - 2.*k)*vA); }" }));
 }
 
 export interface Desert {
@@ -191,7 +157,7 @@ export function createDesert(gl: THREE.WebGLRenderer, ships: THREE.Scene, sun: T
   quad.frustumCulled = false; back.add(quad);
 
   // ── what it is made of: in slices while the title is up, or at once if you are quicker ──
-  let parts: { mid: THREE.Vector3; geo: THREE.BufferGeometry[]; mesh: THREE.Mesh }[] = [], loose: { at: THREE.Vector3; m: THREE.InstancedMesh; far: number }[] = [], base: ReturnType<typeof createBase> | null = null, built = false, warm = false, gold: THREE.InstancedMesh[] = [], gate: ReturnType<typeof createGate> | null = null;
+  let parts: { mid: THREE.Vector3; geo: THREE.BufferGeometry[]; mesh: THREE.Mesh }[] = [], loose: { at: THREE.Vector3; m: THREE.InstancedMesh; far: number }[] = [], base: { group: THREE.Group; update(sec: number): void } | null = null, built = false, warm = false, gold: THREE.InstancedMesh[] = [], gate: ReturnType<typeof createGate> | null = null, track: Track | null = null, water: { group: THREE.Group; update(sec: number, eye: THREE.Vector3): void } | null = null;
   // (heights and light come from a worker; where there is none, or you are quicker, they are worked out here)
   const sent: { g?: Float32Array; l?: Uint8Array; off?: boolean } = {}; let hurry = false;
   import("./worker.ts?worker&inline").then(({ default: W }) => { const w = new W(); w.onmessage = (e: MessageEvent) => { Object.assign(sent, e.data); if (sent.l) w.terminate(); }; w.onerror = () => { sent.off = true; w.terminate(); }; }).catch(() => { sent.off = true; });
@@ -200,13 +166,11 @@ export function createDesert(gl: THREE.WebGLRenderer, ships: THREE.Scene, sun: T
     if (sent.g) given(sent.g); else while (!ahead(5)) yield;
     const g = heights(); while (!sent.l && !sent.off && !hurry) yield;
     let lit = sent.l; if (!lit) { lit = new Uint8Array(LS * LS * 4); yield* light(g, lit); } yield;
-    const mat = groundMaterial(); parts = (yield* squares(g, lit)).map((q) => { const mesh = new THREE.Mesh(q.geo[0], mat); mesh.receiveShadow = true; root.add(mesh); return { ...q, mesh }; }); yield;
+    const mat = groundMaterial(), holed = groundMaterial(true); parts = (yield* squares(g, lit)).map((q) => { const mesh = new THREE.Mesh(q.geo[0], byMouth(q.mid.x, q.mid.z, 290) ? holed : mat); mesh.receiveShadow = true; root.add(mesh); return { ...q, mesh }; }); yield;
     { const m = new THREE.Mesh(yield* beyond(), mat); root.add(m); } yield;
+    { const m = new THREE.Mesh(yield* overhang(), mat); m.castShadow = m.receiveShadow = true; root.add(m); } yield;
     ARCHES.forEach((a, i) => { const m = new THREE.Mesh(arch(a, ARCH_Y[i], 40 + i), mat); m.castShadow = m.receiveShadow = true; root.add(m); }); yield;
-    { // water, and what falls into it
-      const falls = FALLS.map(fall).filter((f) => !!f), m = new THREE.Mesh(water(g, lamps(lit)), lake(falls.map((f) => f.foot))); m.receiveShadow = true; m.renderOrder = -1; root.add(m); yield;
-      const all = mergeGeometries(falls.map((f) => f.geo)); if (all) { const q = new THREE.Mesh(all, threads(su.uT)); q.renderOrder = 1; root.add(q); } root.add(spray(falls.map((f) => f.foot), su.uT)); yield;
-    }
+    water = yield* createWater(lamps(lit), HAZE); root.add(water.group); yield;
     // stones, scrub and trees, in fields
     const larch = conifer(), lm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), stone = [0, 1].map((i) => rockGeometry(i + 7, 1)), sm = new THREE.MeshStandardMaterial({ color: 0xa8562f, roughness: 1 }), bush = new THREE.IcosahedronGeometry(1, 1), bm = new THREE.MeshStandardMaterial({ color: 0x6d7a3a, roughness: 1, flatShading: true });
     { const p = bush.attributes.position as THREE.BufferAttribute; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 0.75 + 0.45 * Math.abs(Math.sin(x * 9 + y * 5) * Math.cos(z * 8 + y * 3)); p.setXYZ(i, x * k, Math.max(-0.2, y * k * 0.7), z * k); } bush.computeVertexNormals(); }
@@ -215,7 +179,7 @@ export function createDesert(gl: THREE.WebGLRenderer, ships: THREE.Scene, sun: T
       for (const [geo, mt, n, kind] of [[stone[0], sm, 200, 0], [stone[1], sm, 140, 0], [bush, bm, 300, 1], [larch, lm, 1100, 2]] as const) {
         const list: THREE.Matrix4[] = [], cols: number[] = [];
         for (let i = 0; i < n * amount; i++) {
-          const x = (I + r()) * F, z = (J + r()) * F, R = Math.hypot(x, z), k = r(), t = r(), c = r(), y = landAt(x, z); if (R > FAR - 8 || y < WATER + 1.5 || Math.hypot(x - clamp(x, -10, 200), z) < 245) continue;
+          const x = (I + r()) * F, z = (J + r()) * F, R = Math.hypot(x, z), k = r(), t = r(), c = r(), y = landAt(x, z); if (R > FAR - 8 || y < lakeAt(x, z) + 1.5 || waterBy(x, z)[0] < 9 || (x > -230 && x < 420 && Math.abs(z) < 235) || (z > MOUNT.back && lane(x, z) < 1) || bay(x, z) || onTrack(x, z)) continue;
           const flat = flatness(x, z), [al, wet] = kind ? kinds(x, z, y) : [0, 0]; if (flat < (kind === 2 ? 0.8 : kind ? 0.93 : 0.8)) continue;
           if (kind === 2 ? wet * al < 0.42 || noise(x / 60, z / 60) < 0.5 - c : noise(x / 70 + kind * 9, z / 70) < 0.75 - 1.5 * c - (kind ? wet : 0)) continue; // in clumps
           const size = kind === 2 ? 8 + k * 11 : kind ? 0.7 + k * 1.3 : 0.35 + k * k * k * 3.4; M.compose(P.set(x, y + (kind === 2 ? -0.4 : kind ? 0.1 : size * 0.2), -z), Q.setFromEuler(E.set(kind ? 0 : t * 6, k * 60, 0)), s.set(size, size * (kind ? 0.8 + t * 0.5 : 0.75), size)); list.push(M.clone()); cols.push(0.72 + t * 0.5);
@@ -225,7 +189,7 @@ export function createDesert(gl: THREE.WebGLRenderer, ships: THREE.Scene, sun: T
       yield;
     }
     { // palms along the water, where it is warm
-      const at: { x: number; y: number; z: number; s: number; yaw: number }[][] = []; for (let i = 0; i < 26000 * amount; i++) { const x = (r() - 0.5) * 2 * FAR, z = (r() - 0.5) * 2 * FAR, y = landAt(x, z), t = r(); if (y < WATER + 0.7 || y > WATER + 26 || kinds(x, z, y)[0] > 0.3 || flatness(x, z) < 0.84 || noise(x / 45, z / 45) < -0.1) continue; const k = Math.floor(x / 500 + 5) * 10 + Math.floor(z / 500 + 5); (at[k] ??= []).push({ x, y: y - 0.3, z: -z, s: 0.8 + t * 0.7, yaw: t * 60 }); }
+      const at: { x: number; y: number; z: number; s: number; yaw: number }[][] = []; for (let i = 0; i < 26000 * amount; i++) { const x = (r() - 0.5) * 2 * FAR, z = (r() - 0.5) * 2 * FAR, y = landAt(x, z), t = r(), by = waterBy(x, z); if (y < lakeAt(x, z) + 0.7 || by[0] < 6 || by[1] > 60 || y > by[2] + 26 || kinds(x, z, y)[0] > 0.3 || flatness(x, z) < 0.84 || noise(x / 45, z / 45) < -0.1 || bay(x, z) || onTrack(x, z)) continue; const k = Math.floor(x / 500 + 5) * 10 + Math.floor(z / 500 + 5); (at[k] ??= []).push({ x, y: y - 0.3, z: -z, s: 0.8 + t * 0.7, yaw: t * 60 }); }
       for (const l of at) if (l) for (const m of palms(l)) { m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); root.add(m); loose.push({ at: m.boundingSphere!.center.clone(), m, far: 1500 }); }
     }
     yield;
@@ -235,8 +199,9 @@ export function createDesert(gl: THREE.WebGLRenderer, ships: THREE.Scene, sun: T
       const mt = new THREE.MeshStandardMaterial({ color: 0xffb81c, roughness: 0.22, metalness: 0.35, emissive: 0x6b3a00 });
       gold = [b, knot, line].map((g) => { const m = new THREE.InstancedMesh(g, mt, BALLOONS.length); m.castShadow = true; m.frustumCulled = false; root.add(m); return m; });
     }
-    base = createBase(); base.group.position.y = FLOOR; root.add(base.group); yield;
-    gate = createGate(); gate.group.position.set(0, 0, -GATE.z); root.add(gate.group);
+    base = yield* buildBase(); base.group.position.y = FLOOR; root.add(base.group); yield;
+    gate = createGate(); gate.group.position.set(0, 0, -GATE.z); root.add(gate.group); yield;
+    track = yield* buildTrack(); root.add(track.group);
   }
   let work: Generator<void, void> | null = make();
   const push = (ms: number) => { const t = performance.now(); while (work && performance.now() - t < ms) { const waiting = !hurry && !sent.off && (!sent.g || !sent.l); if (work.next().done) { work = null; built = true; } else if (waiting) break; } };
@@ -268,9 +233,10 @@ export function createDesert(gl: THREE.WebGLRenderer, ships: THREE.Scene, sun: T
       const L = v.level!, look = L.look, c = Math.cos(look), s = Math.sin(look), z = L.d - TRAIN.d;
       // the ship is where the picture's middle is; the ground lies round it (three's z looks back)
       root.rotation.y = -look; root.position.set(-(L.x * c - -z * s) + L.pic, 0, -(L.x * s + -z * c)); root.updateMatrixWorld(); turnU.value.setFromMatrix4(root.matrixWorld);
-      eye.copy(cam.position); root.worldToLocal(eye); su.uT.value = v.t; tick(v.t);
+      eye.copy(cam.position); root.worldToLocal(eye); su.uT.value = v.t; tick(v.t); water!.update(v.t, eye);
       for (const p of parts) { const D = p.mid.distanceTo(eye) - 200, k = (mobile ? 0.6 : 1); p.mesh.geometry = p.geo[D < 300 * k ? 0 : D < 900 * k ? 1 : D < 2100 * k ? 2 : 3]; }
       for (const l of loose) l.m.visible = l.at.distanceTo(eye) < l.far * (mobile ? 0.6 : 1); base!.update((L.m.t - 1 + L.a) / 120); gate!.update((L.m.t - 1 + L.a) / 120, v.scene === "level" ? clamp((L.m.t - 420) / 160) : v.scene === "warpin" ? 1 : 0);
+      { const m = L.m; track!.update((m.t - 1 + L.a) / 120, { door: m.door, doorB: m.doorB, mode: m.gl, s: m.hs, lapGlow: m.lapF, light: 1 }); }
       BALLOONS.forEach((_, i) => { const p = balloonAt(i), t = v.t * 1.1 + i * 1.7, k = (L.m.gold >> i) & 1 ? 0 : 5.4; M4.compose(V3.set(p[0], p[1] + Math.sin(t) * 1.6, -p[2]), q.setFromAxisAngle(ZED, Math.sin(t * 0.7) * 0.09), S3.setScalar(k)); for (const m of gold) m.setMatrixAt(i, M4); }); for (const m of gold) m.instanceMatrix.needsUpdate = true;
       // its own light
       const k = 1 - v.voidLight; dir.set(...SUN).applyAxisAngle(UP, -look); sun.intensity = 3.5 * k; sun.color.setRGB(1, 0.9, 0.74); sun.position.copy(sun.target.position.set(Math.round(v.ship.pos[0]), v.ship.pos[1] - 20, -60)).addScaledVector(dir, 420);

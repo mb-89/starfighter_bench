@@ -5,6 +5,7 @@
 // the recorder first, so the last minute can be stepped, scrubbed and replayed.
 
 import { groundAt } from "./sim/mission/terrain.ts";
+import { bit } from "./sim/mission/track.ts";
 import "@fontsource/saira/latin-300.css";
 import "@fontsource/saira/latin-500.css";
 import { boot, keepState, put, onClaude } from "./core/host.ts";
@@ -190,7 +191,7 @@ const start = (data: Saved) => {
   function pause(on: boolean) { if (!on) pads.muteHeld(); menu.show(on); document.body.classList.toggle("menu", on); }
   pauseNow = () => { if (world.scene === "level" && world.m!.mode !== 4) pause(!menu.open); };
   // hints name the button of what is in your hands
-  const HINTS: Record<string, KeyAction> = { Space: "fire", ShiftLeft: "boost", KeyJ: "shield", KeyK: "missile", KeyL: "power", Bank: "bank", Brake: "brake" };
+  const HINTS: Record<string, KeyAction> = { Space: "fire", ShiftLeft: "boost", KeyJ: "shield", KeyK: "missile", KeyL: "power", Bank: "bank", Brake: "brake", Lock: "lock" };
   const names = (f: (c: string) => string) => {
     hud.key((c) => {
       if (c === "Stick") return pads.triLabel();
@@ -285,7 +286,7 @@ const start = (data: Saved) => {
   // handle for the headless frame tool and for poking from the console
   Object.assign(window, {
     __engine: {
-      ground: groundAt,
+      ground: groundAt, bit, // (the track: sim/mission/track.ts)
       get draws() { return draws; },
       get view() { return view; },
       get world() { return world; },

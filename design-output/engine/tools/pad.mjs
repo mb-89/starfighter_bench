@@ -60,16 +60,16 @@ await tap(A); await until((s) => s.scene === "warpout", "A starts");
 await level(); await frames(4);
 s = await S(); ok(s.pb === 0, "at rest nothing is pressed");
 await stick(0.65, -0.65); await until((q) => q.ax > 0.34 && q.ay > 0.25, "the stick at 45 degrees aims into the corner, as the keys do"); await stick(0.05, 0.04);
-await down(B); await until((q) => q.pb === FIRE, "B fires, a resting stick does nothing"); await down(A); await until((q) => q.pb === (FIRE | BOOST), "with A: boost"); await up(A, B);
+await down(B); await until((q) => q.pb === FIRE, "B fires, a resting stick does nothing"); await down(ZR); await until((q) => q.pb === (FIRE | BOOST), "with ZR: boost"); await up(ZR, B);
 { const s = await S(), q = await flick(Y); await until((n) => q.pol !== s.pol || n.pol !== s.pol, "Y turns the shield's colour"); }
 await down(X); await until((q) => q.pb === MISSILE, "X: missiles"); await up(X);
 const Q = Math.PI / 2, near1 = (a, b) => Math.abs(a - b) < 0.06;
-await down(ZR); await frames(10); ok(Math.abs((await S()).lie) < 0.1, "ZR alone: nothing yet"); await stick(0.9, 0); await until((q) => near1(q.lie, -Q) && !q.roll, "ZR held, stick to the right: on its right side"); await shot("pad-bank");
-await stick(-0.9, 0); await until((q) => near1(q.lie, Q), "stick to the left: on its left side"); await stick(0.05, 0); await frames(12); ok(near1((await S()).lie, Q), "the stick at rest: it stays there"); await up(ZR); await until((q) => Math.abs(q.lie) < 0.1, "let go: level again");
+await down(A); await frames(10); ok(Math.abs((await S()).lie) < 0.1, "A alone: nothing yet"); await stick(0.9, 0); await until((q) => near1(q.lie, -Q) && !q.roll, "A held, stick to the right: on its right side"); await shot("pad-bank");
+await stick(-0.9, 0); await until((q) => near1(q.lie, Q), "stick to the left: on its left side"); await stick(0.05, 0); await frames(12); ok(near1((await S()).lie, Q), "the stick at rest: it stays there"); await up(A); await until((q) => Math.abs(q.lie) < 0.1, "let go: level again");
 await down(ZL); await until((q) => q.br > 0.9, "ZL held: the brake"); await shot("pad-brake"); await up(ZL); await until((q) => q.br < 0.1, "let go: on again");
 await page.evaluate(() => { window.__engine.param("pad.double", 0.6); }); // frames are slow here
-await page.waitForTimeout(700); await stick(0.9, 0); await flick(ZR); ok(!(await S()).roll, "ZR once: no push"); await page.waitForTimeout(700); await flick(ZR); ok((await flick(ZR)).roll, "twice in quick succession, stick to the side: thrown that way, with a barrel roll");
-await page.waitForTimeout(700); await until((q) => !q.roll, "it ends"); await stick(0, 0.9); await page.waitForTimeout(900); await stick(0, -0.9); await flick(ZR); await flick(ZR); await until((q) => q.vy > 20, "stick up: thrown up"); ok(!(await S()).roll, "without a roll"); await stick(0.05, 0.04);
+await page.waitForTimeout(700); await stick(0.9, 0); await flick(A); ok(!(await S()).roll, "A once: no push"); await page.waitForTimeout(700); await flick(A); ok((await flick(A)).roll, "twice in quick succession, stick to the side: thrown that way, with a barrel roll");
+await page.waitForTimeout(700); await until((q) => !q.roll, "it ends"); await stick(0, 0.9); await page.waitForTimeout(900); await stick(0, -0.9); await flick(A); await flick(A); await until((q) => q.vy > 20, "stick up: thrown up"); ok(!(await S()).roll, "without a roll"); await stick(0.05, 0.04);
 await page.waitForTimeout(700); await page.keyboard.down("KeyD"); await page.keyboard.press("KeyE"); await page.keyboard.press("KeyE"); await until((q) => q.roll, "E twice on the keyboard as well"); await page.keyboard.up("KeyD");
 /** Moved by a thumb, not by the spring. */
 const glide = (x, y, w, from, to) => page.evaluate(([x, y, w, from, to]) => new Promise((r) => { const t0 = performance.now(), f = () => { const k = Math.min(1, (performance.now() - t0) / 700), q = from + (to - from) * k; __pad.axes[w] = x * q; __pad.axes[w + 1] = y * q; k < 1 ? requestAnimationFrame(f) : setTimeout(r, 350); }; f(); }), [x, y, w, from, to]);
@@ -98,7 +98,7 @@ s = await S(); await down(B); await until((q) => !q.menu && q.tick > s.tick + 20
 await tap(PLUS); await until((q) => q.menu, "paused again");
 await page.locator('[data-b="pad:fire"]').focus(); await tap(A); ok((await text('[data-b="pad:fire"]')) === "press", "A on Fire: waits for a button"); await shot("pad-wait");
 await tap(L); ok((await text('[data-b="pad:fire"]')) === "L", "Fire is on L");
-await page.locator('[data-b="pad:boost"]').focus(); await tap(A); await tap(L); ok((await text('[data-b="pad:boost"]')) === "L" && (await text('[data-b="pad:fire"]')) === "A", "Boost takes L, Fire gets Boost's old button");
+await page.locator('[data-b="pad:boost"]').focus(); await tap(A); await tap(L); ok((await text('[data-b="pad:boost"]')) === "L" && (await text('[data-b="pad:fire"]')) === "ZR", "Boost takes L, Fire gets Boost's old button");
 await page.locator('[data-b="stick:"]').focus(); await tap(A); await stick(0, 0.9, 2); await stick(0, 0, 2); ok((await text('[data-b="stick:"]')) === "right stick", "the right stick steers");
 ok(/left stick/.test(await page.locator("#menu tr", { hasText: "push to a point" }).textContent()), "and the triangle moves to the left one"); ok((await text('[data-b="pad:choose"]')) === "L click", "and its click with it"); await shot("pad-menu2");
 await page.locator('[data-v="display:corner"]').click(); await frames(3); ok((await page.locator('[data-v="display:corner"]').getAttribute("aria-pressed")) === "true", "the other display can be chosen");
@@ -106,7 +106,7 @@ await page.locator('[data-b="key:fire:0"]').click(); await page.keyboard.press("
 await page.locator('[data-b="key:fire:1"]').click(); await page.keyboard.press("KeyJ"); ok((await text('[data-b="key:fire:1"]')) === "J" && (await text('[data-b="key:shield:0"]')) === "–", "a key taken from Shield leaves it");
 await page.locator('[data-b="key:power:0"]').click(); await page.keyboard.press("Escape"); ok((await S()).menu && (await text('[data-b="key:power:0"]')) === "L", "Esc gives up, the menu stays");
 await load(); await tap(L); await level(); await frames(4);
-await down(A); await until((q) => q.pb === FIRE, "after a reload A still fires"); await up(A);
+await down(ZR); await until((q) => q.pb === FIRE, "after a reload ZR still fires"); await up(ZR);
 s = await S(); await stick(0.9, 0, 2); await until((q) => q.x > s.x + 2, "and the right stick still steers"); await stick(0, 0, 2);
 await page.keyboard.down("KeyF"); await until((q) => q.pb === FIRE, "F fires"); await page.keyboard.up("KeyF");
 await tap(PLUS); await page.locator('[data-a="reset"]').click(); ok((await text('[data-b="pad:fire"]')) === "B" && (await page.locator('[data-a="reset"]').count()) === 0, "reset"); await page.evaluate(() => { const b = JSON.parse(localStorage.getItem("sf-engine.binds.2")); delete b.pad.choose; b.pad.fire = 11; b.stick = "left"; localStorage.setItem("sf-engine.binds.2", JSON.stringify(b)); });

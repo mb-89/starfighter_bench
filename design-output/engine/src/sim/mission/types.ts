@@ -55,6 +55,11 @@ export interface Mission {
   side: number; // banking: which side it lies on, −1 … 1 (to the left)
   tilt: number; ptilt: number; // how steeply you look up with it (radians)
   thr: number; surge: number; psurge: number; stun: number; // the drives' push now; how it speeds up (m/s²); ticks until it obeys again after a knock
+  // down on the ground (glide.ts): 0 flying, 1 on the ground, 2 on the track; where on the track (m from its gate); where the body
+  // points, how fast it turns; ticks off the ground; how the ground lies across you; how it leans; the gates A and B (0 shut, 1 open);
+  // hug: 0 → 1 as the view goes down with it; 1: it may go through, 2: on a lap; slip: it has broken loose; ticks of this lap, of the last and the best one; which way round (1, −1); 1 → 0: just over the line
+  gl: number; slip: number; hs: number; head: number; om: number; air: number; cant: number; pcant: number; lean: number; door: number; doorB: number; run: number; lapT: number; last1: number; best: number; bestB: number; way: number; beside: number; hug: number; phug: number; dirn: number; lapF: number;
+  auth: number; // how far the ship is in your hands, 0…1 (training.ts, hands)
   sway: number; psway: number; // how far the ship is aside in the picture, flying freely
   train: number; leave: number; gold: number; back: number[]; // 1: on the training ground; 1: through its gate, home; the way you came there (x, y, z, look; the last seconds); gold: the golden balloons you have, a bit each
   ring: number; ringT: number; // the training ground's next ring

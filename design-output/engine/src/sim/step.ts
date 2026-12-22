@@ -8,6 +8,7 @@ import { type World, type SceneId, newShip, newCam, newWorld } from "./world.ts"
 import { sceneLength } from "../core/params.ts";
 import { chaseRest, screenBox } from "./camera.ts";
 import { picX } from "./mission/see.ts";
+import { arrive } from "./mission/training.ts";
 import { missionStep, newMission, newTraining, END, lost } from "./mission/index.ts";
 import { approachStep, approachStart, approachSpeed, tearStep, noTear, outTimes, inTimes, foldStep, PLANET_R, WARP_VIS, WARP_ACCEL_TAU } from "./warp.ts";
 
@@ -33,7 +34,10 @@ export function step(w: World, p: Packed) {
       approachStep(w.ap, sceneT, DT, w.tear.seed);
       tearStep(w.tear, sceneT, DT, outTimes(w.tear.seed).openAt);
       w.dist += (T.cruiseSpeed + approachSpeed(w.ap)) * DT;
-      if (w.m && sceneT >= outTimes(w.tear.seed).drop) missionStep(w, NEUTRAL, false); // they are already there
+      if (w.m?.train) { // through the gate at full speed, and on: from there it flies as it always does (you have it in your hands little by little: m.auth)
+        const drop = outTimes(w.tear.seed).drop;
+        if (sceneT < drop) arrive(w, drop - sceneT); else { missionStep(w, [p[0], p[1], p[2], p[3], 0]); chaseCam(w); }
+      } else if (w.m && sceneT >= outTimes(w.tear.seed).drop) missionStep(w, NEUTRAL, false); // they are already there
       if (w.sceneTick >= sceneLength("warpout", w.tear.seed)) enter(w, w.m ? "level" : "training");
       break;
     case "training":
@@ -85,7 +89,8 @@ export function enter(w: World, scene: SceneId) {
   }
   if (scene === "title") w.m = null;
   if (scene === "level" && !w.m) w.m = newMission(w.tick);
-  if (scene === "training" || scene === "level") {
+  if (scene === "level" && w.scene === "warpout" && !w.m!.train) w.m!.auth = 0; // out of the warp it comes into your hands little by little
+  if ((scene === "training" || scene === "level") && !w.m?.train) { // (on the training ground you are flying already)
     w.ship = newShip();
     w.cam = newCam();
     w.speed = T.cruiseSpeed;

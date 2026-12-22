@@ -1,6 +1,8 @@
 // player.ts — your ship in a mission: steering and the aim point, boost, guns and heat,
 // the railgun and polarity, missiles, salvage drones, and taking hits.
 import { TRAIN } from "./ground.ts";
+import { hands } from "./training.ts";
+import { attach, race, release } from "./glide.ts";
 import { room } from "./terrain.ts";
 import { fly, leaning, torque } from "./flight.ts";
 import { through } from "../camera.ts";
@@ -130,6 +132,7 @@ export function aimFor(w: World, x: number, y: number): [number, number, number,
   const D = 40 + params.get("cam.dist"), up = params.get("cam.look") - params.get("cam.height");
   const [ex, ey] = through(qx * EDGE, qy * EDGE, down ? 0 : Math.atan2(cx * 5, D), down ? Math.atan2(cy * 16, 42.5) : Math.atan2(up + cy * camUp(m), D), w.cam.fov + (down ? 0 : clamp((w.speed - 115) / 70, 0, 1) * 14));
   const far = Math.min(1, Math.max(Math.abs(qx), Math.abs(qy))) ** 4;
+  if (m.gl) { const c = Math.cos(m.tilt), n = Math.sin(m.tilt), Y = cy * 0.7; return [(cx * 0.6) / Math.max(0.2, c - Y * n), (Y * c + n) / Math.max(0.2, c - Y * n), cx * 0.3, 0]; } // (on the ground the stick steers; the aim goes along a little)
   const X = cx + (ex - cx) * far, Y = cy + (ey - cy) * far, c = Math.cos(m.tilt), n = Math.sin(m.tilt), f = Math.max(0.2, c - Y * n); // (you may look up or down with the ship)
   return [X / f, (Y * c + n) / f, cx, cy];
 }
@@ -144,14 +147,14 @@ export function stickFor(w: World, ax: number, ay: number): [number, number] {
 export function flyShip(w: World, p: Packed) {
   const m = w.m!, s = w.ship, alive = m.mode !== 1;
   const pow = alive ? powerButton(m, p) : { chord: false, steer: false };
-  const ix = pow.steer || !alive ? 0 : mx(p), iy = pow.steer || !alive ? 0 : -my(p);
+  const own = hands(w), ix = pow.steer || !alive ? 0 : mx(p) * own, iy = pow.steer || !alive ? 0 : -my(p) * own;
 
   // ── brake, boost and rail speed ──
   m.br += ((alive && !m.auto ? brake(p) : 0) - m.br) * (1 - Math.exp(-DT * 9)); if (m.br < 0.002) m.br = 0; if (m.br > 0.9) m.used |= USED.brake;
-  const tip = tipped(m), want = alive && p[2] > 0 && !pow.chord && m.br < 0.3;
+  const tip = tipped(m), want = alive && p[2] > 0 && own > 0.5 && !pow.chord && m.br < 0.3;
   if (m.dry && m.boost > 0.16) m.dry = 0;
-  let boosting = want && (tip === 0 || (m.boost > 0 && !m.dry)) && tip !== 1 && tip !== 2;
-  if (boosting && tip !== 0) {
+  let boosting = want && ((tip === 0 && !m.gl) || (m.boost > 0 && !m.dry)) && tip !== 1 && tip !== 2;
+  if (boosting && (tip !== 0 || m.gl)) {
     m.boost = Math.max(0, m.boost - (E.boostUse * DT) / Math.max(0.05, m.pw[0]) * (over(m, 0) ? 0.8 : 0.55));
     if (m.boost <= 0) { m.dry = 1; emit(m, F.empty, s.x, s.y, m.d); }
     m.used |= USED.boost;
@@ -179,10 +182,12 @@ export function flyShip(w: World, p: Packed) {
   const acc = 235 * nim, top = 52 * nim;
   // on its side: the wings carry it left and right, so it is faster there
   const v0x = s.vx, v0y = s.vy, n0 = { ...m.nose };
-  if (!alive || down || !has(p, BTN.bank)) m.side = 0; else if (Math.abs(ix) > (m.side ? 0.6 : 0.25)) m.side = -Math.sign(ix); // it stays on that side until you let go, or steer hard the other way
+  if (!alive || down || m.gl || !has(p, BTN.bank)) m.side = 0; else if (Math.abs(ix) > (m.side ? 0.6 : 0.25)) m.side = -Math.sign(ix); // it stays on that side until you let go, or steer hard the other way
   const bank = m.side, side = bank ? params.get("bank.side") : 1;
   m.plook = m.look;
-  if (free && !m.auto) fly(w, boosting, tip === 2);
+  if (m.train && has(p, BTN.lock) && alive) { if (m.gl) release(w); else attach(w); }
+  if (m.gl) race(w, a.sx, has(p, BTN.bank) && Math.abs(ix) > 0.1, boosting, tip === 0);
+  else if (free && !m.auto) fly(w, boosting, tip === 2);
   else {
     if (!down) s.vx += ix * acc * side * DT;
     if (!gunner && !m.auto) s.vy += iy * acc * 0.86 * DT;
@@ -196,7 +201,7 @@ export function flyShip(w: World, p: Packed) {
       if (!free) { const [hw, lo, hi] = along(ROOM, m.d); edge(s, "x", "vx", -hw, hw); edge(s, "y", "vy", lo, hi); }
     }
   }
-  if (!s.rolling) [s.roll, m.nose.wr] = heavy(s.roll, m.nose.wr, down ? dive.lean(w) : bank ? s.roll + Math.max(-1.8, Math.min(1.8, (bank * TAU) / 4 - s.roll)) : free && !m.auto ? leaning(w) : -(s.vx / 52) * params.get("bank.lean"), bank ? params.get("bank.turn") * 1.7 : free && !m.auto ? params.get("fly.rolls") : params.get("bank.turn") * 0.8, DT);
+  if (!s.rolling) [s.roll, m.nose.wr] = heavy(s.roll, m.nose.wr, down ? dive.lean(w) : bank ? s.roll + Math.max(-1.8, Math.min(1.8, (bank * TAU) / 4 - s.roll)) : m.gl ? m.lean - m.cant : free && !m.auto ? leaning(w) : -(s.vx / 52) * params.get("bank.lean"), bank ? params.get("bank.turn") * 1.7 : free && !m.auto ? params.get("fly.rolls") : params.get("bank.turn") * 0.8, DT);
   if (s.rollCd > 0) s.rollCd -= DT;
   // ── the push: up, down, or to a side, and then it is a barrel roll; without the stick to the side it lies on ──
   if (alive && !gunner && !m.auto && !s.rolling && s.rollCd <= 0 && has(p, BTN.dash)) {
@@ -222,7 +227,8 @@ export function flyShip(w: World, p: Packed) {
     // the nose after the guns: slowly, and the sooner the less joint they have left
     const ty = down ? 0 : -Math.atan(a.gx), tp = down ? 0 : Math.atan2(a.gy, Math.hypot(1, a.gx)), far = Math.min(1.9, Math.max(Math.abs(ty - N.yaw), Math.abs(tp - N.pitch)) / JOINT), q = params.get("nose.slow") + (params.get("nose.fast") - params.get("nose.slow")) * far * far;
     N.pyaw = N.yaw; N.ppitch = N.pitch;
-    if (free && !m.auto) { const T = params.get("fly.torque"), M = params.get("fly.spin"); [N.yaw, N.wy] = torque(N.yaw, N.wy, ty, T, M); [N.pitch, N.wp] = torque(N.pitch, N.wp, tp, T, M); }
+    if (m.gl) { const far = 1 - Math.exp(-DT * 14), y = Math.atan2(Math.sin(m.head - m.look), Math.cos(m.head - m.look)) + m.om * 0.12; N.wy = (y - N.yaw) * far / DT; N.yaw += (y - N.yaw) * far; N.wp = (m.tilt * 1.2 - N.pitch) * far / DT; N.pitch += (m.tilt * 1.2 - N.pitch) * far; }
+    else if (free && !m.auto) { const T = params.get("fly.torque"), M = params.get("fly.spin"); [N.yaw, N.wy] = torque(N.yaw, N.wy, ty, T, M); [N.pitch, N.wp] = torque(N.pitch, N.wp, tp, T, M); }
     else { [N.yaw, N.wy] = heavy(N.yaw, N.wy, ty, q, DT); [N.pitch, N.wp] = heavy(N.pitch, N.wp, tp, q, DT); }
     s.pitch = -N.pitch; // (as the ship systems take it: down)
     // what push all this took: its acceleration, and what the drag eats while it moves; the valves take a moment
