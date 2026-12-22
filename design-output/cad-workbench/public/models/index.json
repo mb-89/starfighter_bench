@@ -113,5 +113,10 @@
     "file": "pod",
     "name": "Fleet: escape pod",
     "rev": 1
+  },
+  {
+    "file": "hunter",
+    "name": "Fleet: hunter (second boss)",
+    "rev": 1
   }
 ]
