@@ -17,7 +17,7 @@ import { register, active } from "../../core/variants.ts";
 import { lerp, clamp } from "../../core/math.ts";
 
 register("display", "Display", [
-  { id: "ring", label: "Round the aim point", note: "hull and shield on the left, boost and weapons on the right; ships and score top left" },
+  { id: "ring", label: "Round the aim point", note: "hull in the middle, shield and boost left, weapons and missiles right; ships and score top left" },
   { id: "corner", label: "All top left", note: "everything in one small cluster" },
 ]);
 
@@ -128,17 +128,17 @@ export function createHud(parent: HTMLElement): Hud {
   function cluster(m: Mission, x: number, y: number, u: number, t: number, pop: number) {
     const L = 168 * u, h = 5.5 * u, x0 = x + 24 * u, lvl = [m.boost, m.shield, m.heat], box = (a: number, b: number, yy: number, hh: number, c: string) => { if (b > a) { g.fillStyle = c; g.fillRect(x0 + a * L, yy, (b - a) * L, hh); } };
     g.lineCap = "butt"; g.shadowColor = "rgba(0,0,0,.85)"; g.shadowBlur = 4 * u;
-    // the hull: ten segments
-    const n = Math.round(m.hull * 10), low = Math.sin(t * 9) > 0 ? "#ff5a42" : "#a3392b";
-    for (let i = 0; i < 10; i++) box(i * 0.1, i * 0.1 + 0.085, y, h, i < n ? (n <= 3 ? low : INK) : FAINT);
+    // everything in steps of a fifth
+    const cut = (a: number, b: number, yy: number, hh: number, c: string) => { for (let k = 0; k < 5; k++) box(Math.max(a, k * 0.2), Math.min(b, k * 0.2 + 0.187), yy, hh, c); };
+    cut(0, 1, y + h * 0.36, h * 0.28, FAINT); cut(0, m.hull, y, h, m.hull < 0.31 ? (Math.sin(t * 9) > 0 ? "#ff5a42" : "#a3392b") : INK);
     // a bar's whole length is all the power there is. The upright mark is its share now: it fills only up to there.
     for (let i = 0; i < 3; i++) {
       const yy = y + (17 + 15 * i) * u, on = m.pw[i], c = (i === 0 ? HUES.d : i === 1 ? (m.pol ? HUES.sV : HUES.sB) : HUES.w)[on >= E.over ? 1 : 0], full = on * lvl[i];
-      box(0, m.zone === i ? 1 : E.cap, yy + h * 0.36, h * 0.28, FAINT);
+      cut(0, m.zone === i ? 1 : E.cap, yy + h * 0.36, h * 0.28, FAINT);
       box(E.over - 0.004, E.over + 0.004, yy, h, DIM); // from here on it is in overload
-      box(0, full, yy, h, i === 2 && m.jam ? (Math.sin(t * 26) > 0 ? "#fff" : c) : c);
-      if (i === 0 && m.dry) box(0, Math.max(full, on * 0.04), yy, h, "rgba(255,255,255,.75)");
-      if (i === 1 && m.dwell > 0) box(Math.max(0, full - m.dwell), full, yy, h, "#fff"); // what the rail has taken
+      cut(0, full, yy, h, i === 2 && m.jam ? (Math.sin(t * 26) > 0 ? "#fff" : c) : c);
+      if (i === 0 && m.dry) cut(0, Math.max(full, on * 0.04), yy, h, "rgba(255,255,255,.75)");
+      if (i === 1 && m.dwell > 0) cut(Math.max(0, full - m.dwell), full, yy, h, "#fff"); // what the rail has taken
       box(on - 0.007, on + 0.007, yy - 2.5 * u, h + 5 * u, c);
       icon(i, x + 7 * u, yy + h / 2, 5.6 * u, c, m);
     }
@@ -156,37 +156,58 @@ export function createHud(parent: HTMLElement): Hud {
     icon(5, x + 9 * u, y + 35 * u, 8 * u, INK, m); tally(String(m.kills), x + 26 * u, y + 35 * u, (19 + 6 * pop) * u); g.shadowBlur = 0;
   }
 
-  /** The same state round the aim point: four arcs that fill from the bottom, each with its button
-   *  where it starts and its icon where it ends. */
+  /**
+   * The state round the aim point. In the middle the hull, a full circle. Left the shield and the boost, right
+   * the weapons and the missiles: arcs that fill from the bottom, in steps of a fifth, each with its button
+   * where it starts and its icon where it ends.
+   */
   function reticle(m: Mission, x: number, y: number, u: number, t: number, al: number) {
-    const span = 1.12, lw = 4 * u, lvl = [m.boost, m.shield, m.heat], hue = (i: number) => (i === 0 ? HUES.d : i === 1 ? (m.pol ? HUES.sV : HUES.sB) : HUES.w)[m.pw[i] >= E.over ? 1 : 0];
+    const span = 1.05, lw = 6 * u, inner = 51 * u, outer = 70 * u, lvl = [m.boost, m.shield, m.heat], hue = (i: number) => (i === 0 ? HUES.d : i === 1 ? (m.pol ? HUES.sV : HUES.sB) : HUES.w)[m.pw[i] >= E.over ? 1 : 0];
     // side −1 left, 1 right; 0 is the arc's lower end, 1 its upper one
-    const arc = (side: number, r: number, a: number, b: number, c: string, w = lw) => { if (b <= a) return; const q = (v: number) => (side > 0 ? span - 2 * span * v : Math.PI - span + 2 * span * v); g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(x, y, r, q(a), q(b), side > 0); g.stroke(); };
+    const ang = (side: number, v: number) => (side > 0 ? span - 2 * span * v : Math.PI - span + 2 * span * v);
+    const arc = (side: number, r: number, a: number, b: number, c: string, w = lw) => { if (b <= a) return; g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(x, y, r, ang(side, a), ang(side, b), side > 0); g.stroke(); };
+    const cut = (side: number, r: number, a: number, b: number, c: string, w = lw) => { const gap = (1.1 * u) / (2 * span * r); for (let k = 0; k < 5; k++) arc(side, r, Math.max(a, k * 0.2 + gap), Math.min(b, (k + 1) * 0.2 - gap), c, w); };
+    const end = (side: number, r: number, v: number): P2 => [x + Math.cos(ang(side, v)) * r, y + Math.sin(ang(side, v)) * r];
     g.globalAlpha = al; g.lineCap = "butt"; g.shadowColor = "rgba(0,0,0,.9)"; g.shadowBlur = 3 * u;
-    const inner = 43 * u, outer = 57 * u, far = 71 * u, n = Math.round(m.hull * 10), low = Math.sin(t * 9) > 0 ? "#ff5a42" : "#a3392b";
-    for (let i = 0; i < 10; i++) arc(-1, outer, i * 0.1 + 0.01, i * 0.1 + 0.09, i < n ? (n <= 3 ? low : INK) : FAINT);
-    for (const [i, side, r] of [[1, -1, inner], [0, 1, inner], [2, 1, outer]]) {
-      const on = m.pw[i], c = hue(i), full = on * lvl[i];
-      arc(side, r, 0, m.zone === i ? 1 : E.cap, FAINT, lw * 0.35);
-      arc(side, r, E.over - 0.006, E.over + 0.006, DIM); // from here on it is in overload
-      arc(side, r, 0, full, i === 2 && m.jam ? (Math.sin(t * 26) > 0 ? "#fff" : c) : c);
-      if (i === 0 && m.dry) arc(side, r, 0, Math.max(full, on * 0.04), "rgba(255,255,255,.75)");
-      if (i === 1 && m.dwell > 0) arc(side, r, Math.max(0, full - m.dwell), full, "#fff"); // what the rail has taken
-      arc(side, r, on - 0.012, on + 0.012, c, lw * 1.7); // its share: it fills only up to here
-    }
-    for (let k = 0; k < G.missiles; k++) { const a = k * 0.1 + 0.01, f = clamp(m.mis - k); arc(1, far, a, a + 0.08, FAINT); arc(1, far, a, a + 0.08 * f, f < 1 ? "rgba(223,230,234,.55)" : k < m.locks.length ? HUES.w[1] : INK); }
-    // every arc: at its lower end the button in a small circle, at its upper end the icon
-    const end = (side: number, r: number, v: number): P2 => { const q = side > 0 ? span - 2 * span * v : Math.PI - span + 2 * span * v; return [x + Math.cos(q) * r, y + Math.sin(q) * r]; };
-    for (const [i, side, r, top, key] of [[3, -1, outer, 1, ""], [1, -1, inner, 1, "KeyJ"], [0, 1, inner, 1, "ShiftLeft"], [2, 1, outer, 1, "Space"], [4, 1, far, 0.6, "KeyK"]] as const) {
-      const p = end(side, r, top + (8 * u) / (2 * span * r)); icon(i, p[0], p[1], 5 * u, i > 2 ? INK : hue(i), m);
-      if (!key) continue;
-      const q = end(side, r, (-10 * u) / (2 * span * r)), n = name(key), s = SHORT[n] ?? n;
-      g.fillStyle = "rgba(5,8,11,.55)"; g.beginPath(); g.arc(q[0], q[1], 6.4 * u, 0, 7); g.fill(); ring(q[0], q[1], 6.4 * u, "rgba(223,230,234,.7)", Math.max(1, 0.9 * u));
-      g.fillStyle = INK; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `600 ${9 * u}px Saira, system-ui, sans-serif`;
-      const w = g.measureText(s).width; if (w > 10.5 * u) g.font = `600 ${(9 * u * 10.5 * u) / w}px Saira, system-ui, sans-serif`;
-      g.fillText(s, q[0], q[1] + 0.6 * u);
+    const low = m.hull < 0.31, hull = low ? (Math.sin(t * 9) > 0 ? "#ff5a42" : "#a3392b") : INK, R0 = 31 * u, gap = (1.1 * u) / R0, fifth = (Math.PI * 2) / 5;
+    for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + k * fifth + gap, L = fifth - 2 * gap, f = clamp(m.hull * 5 - k); ring(x, y, R0, FAINT, 5 * u * 0.4, a, a + L); if (f > 0.01) ring(x, y, R0, hull, 5 * u, a, a + L * f); }
+    for (const [i, side, r, key] of [[1, -1, inner, "KeyJ"], [0, -1, outer, "ShiftLeft"], [2, 1, inner, "Space"], [4, 1, outer, "KeyK"]] as const) {
+      if (i === 4) for (let k = 0; k < G.missiles; k++) { const w = 1 / G.missiles, a = k * w + 0.012, L = w - 0.024, f = clamp(m.mis - k); arc(side, r, a, a + L, FAINT, lw * 0.4); arc(side, r, a, a + L * f, f < 1 ? "rgba(223,230,234,.55)" : k < m.locks.length ? HUES.w[1] : INK); }
+      else {
+        const on = m.pw[i], c = hue(i), full = on * lvl[i];
+        cut(side, r, 0, m.zone === i ? 1 : E.cap, FAINT, lw * 0.4);
+        arc(side, r, E.over - 0.005, E.over + 0.005, DIM); // from here on it is in overload
+        cut(side, r, 0, full, i === 2 && m.jam ? (Math.sin(t * 26) > 0 ? "#fff" : c) : c);
+        if (i === 0 && m.dry) cut(side, r, 0, Math.max(full, on * 0.04), "rgba(255,255,255,.75)");
+        if (i === 1 && m.dwell > 0) cut(side, r, Math.max(0, full - m.dwell), full, "#fff"); // what the rail has taken
+        arc(side, r, on - 0.01, on + 0.01, c, lw * 1.7); // its share: it fills only up to here
+      }
+      const p = end(side, r, 1 + (11 * u) / (2 * span * r)), q = end(side, r, (-13 * u) / (2 * span * r)), n = name(key), s = SHORT[n] ?? n, h = 8.6 * u;
+      icon(i, p[0], p[1], 6.5 * u, i === 4 ? INK : hue(i), m);
+      g.fillStyle = "rgba(5,8,11,.55)"; g.beginPath(); g.arc(q[0], q[1], h, 0, 7); g.fill(); ring(q[0], q[1], h, "rgba(223,230,234,.75)", Math.max(1, u));
+      g.fillStyle = INK; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `600 ${12 * u}px Saira, system-ui, sans-serif`;
+      const w = g.measureText(s).width; if (w > h * 1.6) g.font = `600 ${(12 * u * h * 1.6) / w}px Saira, system-ui, sans-serif`;
+      g.fillText(s, q[0], q[1] + 0.8 * u);
     }
     g.shadowBlur = 0; g.globalAlpha = 1;
+  }
+
+  /**
+   * Something is about to kill you, and what saves you: a red warning triangle that stands like the power
+   * triangle, with the remedy as a pill at the corner it has there, so it says where to push the stick.
+   */
+  function warning(m: Mission, x: number, y: number, s: number, t: number, al: number) {
+    const i = [1, 2, 0, 1][m.hint - 2], beat = 0.5 + 0.5 * Math.sin(t * 9), C: P2[] = [[x, y - s], [x - s * 0.95, y + s * 0.66], [x + s * 0.95, y + s * 0.66]], red = "#ff3524";
+    g.globalAlpha = al; g.shadowColor = "rgba(0,0,0,.9)"; g.shadowBlur = s * 0.2; g.lineJoin = "round";
+    g.beginPath(); C.forEach((c, k) => (k ? g.lineTo(c[0], c[1]) : g.moveTo(c[0], c[1]))); g.closePath();
+    g.fillStyle = `rgba(150,14,6,${0.35 + 0.35 * beat})`; g.fill(); g.strokeStyle = red; g.lineWidth = s * 0.11; g.stroke(); g.shadowBlur = 0;
+    g.lineCap = "round"; line([x, y - s * 0.36], [x, y + s * 0.14], "#fff", s * 0.13); g.fillStyle = "#fff"; g.beginPath(); g.arc(x, y + s * 0.4, s * 0.08, 0, 7); g.fill(); g.lineCap = "butt";
+    // the remedy, in its overload colour; for the wrong shield: the other one, and the button that turns it
+    const turn = m.hint === 5, pol = turn ? 1 - m.pol : m.pol, c = i === 0 ? HUES.d[1] : i === 2 ? HUES.w[1] : (pol ? HUES.sV : HUES.sB)[1], p = C[i], h = s * 0.62, w = turn ? h * 2.1 : h * 1.5;
+    g.beginPath(); g.roundRect(p[0] - w / 2, p[1] - h / 2, w, h, h / 2); g.fillStyle = "#06090c"; g.fill(); g.strokeStyle = c; g.lineWidth = s * (0.05 + 0.05 * beat); g.stroke();
+    icon(i, p[0] - (turn ? h * 0.42 : 0), p[1], h * 0.3, c, { pol } as Mission);
+    if (turn) { g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle"; const n = SHORT[name("KeyJ")] ?? name("KeyJ"); g.font = `600 ${h * 0.6}px Saira, system-ui, sans-serif`; g.fillText(n, p[0] + h * 0.45, p[1] + h * 0.04); }
+    g.lineJoin = "miter"; g.globalAlpha = 1;
   }
   /** Key names that would not fit in a small circle. */
   const SHORT: Record<string, string> = { Space: "␣", Shift: "⇧", "R Shift": "⇧", Enter: "↵", Tab: "⇥" };
@@ -278,8 +299,10 @@ export function createHud(parent: HTMLElement): Hud {
       }
 
       // ── the one hint: only while the level asks for something you are not doing ──
-      if (!T && m.hint && m.hintT > (m.hint === 1 ? 0 : 20)) {
-        const keys = push ? ["Stick", ["↙", "↘", "↑"][m.hint - 2], "Click"] : HINT[m.hint], h = 34 * u, gap = 9 * u, beat = Math.sin(t * 7) > 0; g.globalAlpha = clamp((m.hintT - 20) / 25);
+      if (m.hint >= 2 && m.hint <= 5) { const s = Math.max(56 * u, T ? 30 : 0); warning(m, W / 2, (T ? T.inset.t + 8 : 34 * u) + s * 1.1, s, t, clamp(m.hintT / 12)); }
+      // the keys for it: at once on a keyboard; on a controller, whose stick the warning already shows, only if nothing happens
+      if (!T && m.hint && m.hint !== 5 && m.hintT > (m.hint === 1 ? 0 : push ? 300 : 20)) {
+        const keys = push ? ["Stick", ["↙", "↘", "↑"][m.hint - 2], "Click"] : HINT[m.hint], h = 34 * u, gap = 9 * u, beat = Math.sin(t * 7) > 0; g.globalAlpha = clamp((m.hintT - (push ? 300 : 20)) / 25);
         g.font = `500 ${h * 0.52}px Saira`; const ws = keys.map((k) => (k.length === 1 ? 14 * u : Math.max(h, g.measureText(name(k)).width + h * 0.7))); let x = W / 2 - (ws.reduce((p, q) => p + q, 0) + gap * (keys.length - 1)) / 2; const y = H * 0.84;
         keys.forEach((k, i) => { if (k.length === 1) { g.fillStyle = INK; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `500 ${h * 0.55}px Saira`; g.fillText(k, x + ws[i] / 2, y + h * 0.52); } else keycap(x, y, name(k), h, beat && (i === 2 || keys.length < 3)); x += ws[i] + gap; });
         g.globalAlpha = 1;

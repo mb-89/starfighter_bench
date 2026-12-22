@@ -14,6 +14,8 @@ export const THROAT = DREAD + 1440;
 export const TUNNEL_END = 11340;
 export const ARENA = 11440; // where you stop and circle
 export const CORE = ARENA + 150; // the core's centre: chamber radius 250 round it
+/** The flak: where it is, how wide, from where on you see it burn, and how early you are warned (8 s). */
+export const FLAK = { at: 7500, to: 8080, x: 170, y: 100, seen: 6500, warn: 480 };
 export const OUT = CORE + 250; // the far gate
 export const EXIT = 15000; // the stern
 
@@ -74,7 +76,7 @@ export const SCRIPT: Ev[] = [
   { at: 6350, frigate: true, x: 62, y: -12, d: 7120, vd: 22, yaw: 0 },
   { at: 6500, wave: "interceptor", n: 4, path: 3, gap: 0.5, dx: 9, pol: 1 },
   { at: 6900, wave: "swarmer", n: 12, path: 7, gap: 0.15, dx: 6, x: -34, y: 0 },
-  { at: 7250, flakAt: 7500, to: 8080, k: 1 },
+  { at: 7250, flakAt: FLAK.at, to: FLAK.to, k: 1 },
   { at: 7350, wave: "interceptor", n: 3, path: 2, gap: 0.4, dx: 16, x: -16 },
   // the canyon
   { at: 8280, cp: 4 },

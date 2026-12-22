@@ -3,7 +3,7 @@ import type { World } from "../world.ts";
 import { type Packed, BTN } from "../../core/input.ts";
 import { type Mission, K, F, USED, SHIPS } from "./types.ts";
 import { DT, clamp, emit, lifeOf, rnd, rs } from "./util.ts";
-import { SCRIPT, CHECKPOINTS, SOLIDS, THROAT, ARENA, BREACH_ZONE, EXIT, type Ev } from "./level1.ts";
+import { SCRIPT, CHECKPOINTS, SOLIDS, THROAT, ARENA, BREACH_ZONE, EXIT, type Ev, FLAK } from "./level1.ts";
 import { flyShip, bolts, drones, hurt, solidAt, rockHits, G } from "./player.ts";
 import { foes, shots, spawn } from "./foes.ts";
 import { bossStep, startBoss, startEscape } from "./boss.ts";
@@ -95,6 +95,8 @@ function zones(w: World) {
   if (m.zone >= 0) for (let i = 0; i < 3; i++) if (i !== m.zone && m.pw[i] > E.cap + 0.01) closeTip(m);
   m.flak = 0;
   for (const ev of SCRIPT) if ("flakAt" in ev && m.d > ev.flakAt && m.d < ev.to) m.flak = ev.k * clamp((m.d - ev.flakAt) / 60, 0, 1) * clamp((ev.to - m.d) / 60, 0, 1);
+  // heard from afar, before you are in it (what is seen of it: systems/fx/flak.ts)
+  if (m.mode === 0 && m.d > FLAK.seen && m.d < FLAK.at && m.t % 24 === 0) emit(m, F.flak, rs(m) * 90, rs(m) * 50, FLAK.at + rnd(m) * 120, { s: 1.4 });
   if (m.flak > 0 && m.mode === 0) {
     const s = w.ship;
     if (m.t % 7 === 0) emit(m, F.flak, s.x + rs(m) * 46, s.y + rs(m) * 28, m.d + 18 + rnd(m) * 210, { s: 0.7 + rnd(m) * 0.8 });
@@ -102,18 +104,19 @@ function zones(w: World) {
   }
 }
 
-/** The one small hint on screen: only where the level forces a mechanic you have not used. */
+/** What the level asks for right now: 2 shields, 3 weapons, 4 drives, 5 the other shield (these are shown as a warning
+ *  with its remedy); 1 and 6 are the small key hints for something you have not used yet. */
 function hints(m: Mission) {
   let h = 0;
-  const flakAhead = SCRIPT.some((ev) => "flakAt" in ev && m.d > ev.flakAt - 170 && m.d < ev.to - 60);
+  const flakAhead = SCRIPT.some((ev) => "flakAt" in ev && m.d > ev.flakAt - FLAK.warn && m.d < ev.to - 60);
   if (m.mode === 1 || m.mode === 4) h = 0;
   else if (m.zone === 1 && !m.broke && m.pw[1] < 0.99) h = 2;
   else if (m.zone === 2 && m.pw[2] < 0.99) h = 3;
   else if (m.zone === 0 && m.pw[0] < 0.99) h = 4;
   else if (flakAhead && !over(m, 1)) h = 2;
-  else if (m.mode === 2 && m.boss.phase === 2) h = m.boss.beam > 0 && m.boss.beamPol !== m.pol && !(m.used & USED.polarity) ? 5 : !(m.used & USED.rail) ? 6 : 0;
+  else if (m.mode === 2 && m.boss.phase === 2) h = m.boss.beam > 0 && m.boss.beamPol !== m.pol ? 5 : !(m.used & USED.rail) ? 6 : 0;
   else if (!(m.used & USED.fire) && m.t > 260) h = 1;
-  if (h !== m.hint) { m.hint = h; m.hintT = 0; } else m.hintT++;
+  if (h !== m.hint) { if (h >= 2 && h <= 4) emit(m, F.flakWarn, 0, 0, m.d); m.hint = h; m.hintT = 0; } else m.hintT++;
 }
 
 /** One tick. `live` is false while you drop out of the warp: they fly, nobody shoots. */

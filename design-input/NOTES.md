@@ -571,4 +571,12 @@ series starts from it. What is not right yet:
 - **Every line of the UI gets an icon** (a ship for the hull): the row of missiles was taken for lives.
 - **The buttons sit at the bottom,** "at the start of the bar", "always in the same place", with "a small circle around
   them". **The three percentages of the triangle stand still** in the middle, one per line: "they don't have to travel".
+- **The reticle is symmetrical** (replaces hull and shield left, boost and weapons right): the hull is "a full circle
+  that's always in the middle", the buttons at the bottom mirror each other, all of it a bit bigger. Built: shield and
+  boost left, weapons and missiles right. **Every bar in steps of 20 %**, "5 sections are enough".
+- **Flak must read before you fly into it:** "a lot of explosions in space" (picture: a frigate in a sky full of
+  golden bursts and glowing splinters), with "traces from the thing who fires". "The ships can't start their flak
+  field while you're already in it, because that will just kill you."
+- **Warnings:** a red warning triangle with the remedy as a small pill in its overload colour, the pill "in the same
+  orientation" as in the power triangle, "so you know where to flick the stick".
 - **Three ships per level, never more,** shown as ×3 at the ship. Built: losing the third leads back to the title.

@@ -7,6 +7,7 @@ import { F, S, K, type Fx, type Mission } from "../../sim/mission/types.ts";
 import { lerp, clamp, rng } from "../../core/math.ts";
 import { ARENA, CORE, EXIT, DREAD } from "../../sim/mission/level1.ts";
 import { beamAt } from "../../sim/mission/boss.ts";
+import { flak } from "./flak.ts";
 import { Lines, Sprites, SP, type RGB } from "./batch.ts";
 
 export const HUE: Record<string, RGB> = { drive: [0.25, 1, 0.5], shieldB: [0.2, 0.55, 1], shieldV: [0.66, 0.3, 1], weapon: [1, 0.24, 0.16] };
@@ -154,8 +155,8 @@ export function createFx(): FxSystem {
             if (t < 0.07) sprites.add(SP.flash, x, y, z + 1, 2.1 * f.s, t / 0.07, r(), 0, f.a ? [1.4, 1.1, 0.8] : [2, 0.9, 0.5]);
             for (let i = 0; i < 6; i++) { const q = r() * 6.28, vv = 14 + r() * 30, u = r() * 22, g = 2 * (1 - t / 0.3), t0 = Math.max(0, t - 0.04); lines.add(x + Math.cos(q) * vv * t0, y + Math.sin(q) * vv * t0, z + u * t0, x + Math.cos(q) * vv * t, y + Math.sin(q) * vv * t, z + u * t, 0.02, 0.07, AMBER, g * 0.2, g, 0.5); }
             break; }
-          case F.flak: { const r = rng(f.id); if (t < 0.09) { sprites.add(SP.flash, f.x, f.y, z0, 7 * f.s, t / 0.09, r(), 0, [2, 1.5, 1]); flashes.push({ x: f.x, y: f.y, z: z0, g: 0.6 * (1 - t / 0.09), c: WHITE }); }
-            for (let i = 0; i < 4; i++) { const u = t / (0.8 + r() * 0.45), q = r() * 6.28, d = (0.6 + 1.3 * Math.sqrt(t)) * f.s; if (u < 1) sprites.add(SP.fire, f.x + Math.cos(q) * d, f.y + Math.sin(q) * d, z0 + r(), (1.1 + r() + t * 1.4) * f.s, Math.min(1, 0.32 + u * 0.68), r(), q, WHITE); else r(); }
+          case F.flak: { const r = rng(f.id), near = Math.hypot(f.x - sx, f.y - sy) < 14 && z0 > -50, al = near ? 0.3 : 1, k = near ? 0.45 : 1; /* a hit on you must not hide what is behind it */ if (t < 0.09) { sprites.add(SP.flash, f.x, f.y, z0, 7 * f.s, t / 0.09, r(), 0, [2, 1.5, 1]); flashes.push({ x: f.x, y: f.y, z: z0, g: 0.6 * (1 - t / 0.09), c: WHITE }); }
+            for (let i = 0; i < 4; i++) { const u = t / (0.8 + r() * 0.45), q = r() * 6.28, d = (0.6 + 1.3 * Math.sqrt(t)) * f.s; if (u < 1) sprites.add(SP.fire, f.x + Math.cos(q) * d, f.y + Math.sin(q) * d, z0 + r(), (1.1 + r() + t * 1.4) * f.s * k, Math.min(1, 0.32 + u * 0.68), r(), q, WHITE, 1, al); else r(); }
             for (let i = 0; i < 6; i++) { const q = r() * 6.28, vv = (30 + r() * 30) * f.s; if (t < 0.2) lines.add(f.x + Math.cos(q) * vv * t * 0.6, f.y + Math.sin(q) * vv * t * 0.6, z0, f.x + Math.cos(q) * vv * t, f.y + Math.sin(q) * vv * t, z0, 0.02, 0.06, AMBER, 0, 2 * (1 - t / 0.2), 0.4); }
             break; }
           case F.shieldHit: case F.absorb: if (hits < 4 && t < 0.5) { const h = shU.uHit.value[hits++]; h.set(f.x - sx, f.y - sy + (f.k === F.absorb ? 0 : 0.2), -1.6, t / 0.5); if (Math.abs(h.x) + Math.abs(h.y) > 6) h.set(h.x * 0.2, h.y * 0.2, -1.6, t / 0.5);
@@ -185,6 +186,8 @@ export function createFx(): FxSystem {
             break; }
         }
       }
+
+      if (m.mode === 0 || m.mode === 1) flak(L.d, sx, sy, sec, lines, sprites, flashes);
 
       // guns about to fire glow, with the colour of what is coming
       for (const e of m.e) {
