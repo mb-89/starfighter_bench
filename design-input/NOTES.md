@@ -530,3 +530,8 @@ series starts from it. What is not right yet:
 - **Controls:** the next thing to tackle, right away.
 - **Balance:** maybe how things overheat.
 - **Hard freeze when new models load in:** "we can't have freezes". Load over several frames, level of detail.
+- **More on the freeze:** it was not a ship change but the big ship coming into view, "what felt like half a second".
+  27 ms is outside the budget too: do it in steps over several frames.
+- **More on "nothing behind it":** no need to build what is not seen, and it must not cost performance; "we don't
+  need to overdo it". But the ship "is something that's supposed to be used in universe, so it has to be
+  reasonable with its design choices. We can't just slap stuff onto it that doesn't have a meaning."

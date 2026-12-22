@@ -248,16 +248,21 @@ the planet system that `main` had meanwhile, plus what the owner asked for after
 
 1. **Controls.** First, and with the owner. Then the balance of heat (`E` in `src/sim/mission/energy.ts`, the
    heat per shot in `player.ts`).
-2. **No freezes.** Measured on a ship change: the longest gap is about 370 ms on the build machine. 210 to
-   240 ms of it is the browser compiling shaders when the new ship is first drawn; about 27 ms is unpacking the
-   mesh (`geometry()` in `src/systems/ship/imported.ts`). So: compile before showing (three.js `compileAsync`)
-   and swap only when ready, unpack in slices or in a worker, upload a few parts per frame. Not looked at
-   yet: the start of a level, and levels of detail.
+2. **No freezes.** The owner saw it when the big ship came into view: about half a second. Measured with
+   `node tools/hitch.mjs` (jumping to the start of the level, where the dreadnought is in sight; software
+   rendering, median frame 69 ms): one frame uploads 11 MB and waits 222 ms for four shader programs, and a
+   600 ms frame follows, whose cause is not known yet. Later, the first of a new kind of thing often links another
+   program or uploads 1 to 3 MB in one frame. `level/index.ts` does compile on the title (`gl.compile`), but that
+   evidently misses programs and uploads no meshes. A ship change has the same problem (370 ms, 210 to 240 of it
+   shaders, 27 ms unpacking the mesh).
+   - A frame is 16.7 ms, so even the 27 ms is too much. Everything goes in steps of a few milliseconds over many
+     frames, on the title or in the warp: unpack in slices or a worker, `compileAsync` with the real lights and
+     targets, upload a few meshes per frame, and only then show. Far away, a light version of the big ship.
 3. **Warp border, simplified:** one solid border. The `EAT` shader in `src/systems/warp/void.ts` has the cracks,
    streaks and round bites that have to go. "Ragged" and "circle" are still there as variants.
 4. **Something behind the iris:** `drive()` in `cad-workbench/public/models/shipkit.js` is a cup 1.2 m deep with a
    flat disc at its end (both Bulwarks and the Heron). Draft C's own iris has a deeper bore, also
-   with a flat end. It needs a real engine to look into.
+   with a flat end. It needs something believable to look into, no deeper than the eye gets.
 5. **Sound:** wait for the owner to name the sounds.
 
 ## Rules

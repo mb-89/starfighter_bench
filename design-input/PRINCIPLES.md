@@ -107,7 +107,9 @@ owner. Collected 2026-12-20.
 - **Everything in a level is at the ship's fidelity.** Enemies, structures and landmarks are
   modelled as carefully as the ship (Draft C is the bar). Placeholder boxes are not a level.
 - **Nothing opens onto nothing.** Behind an iris is an engine, behind a grille an intake, behind a window a
-  cockpit. Ask of every opening and every moving part what a person building it would put there.
+  cockpit. The ship is a thing that is used in its world, so its design has to be reasonable there: nothing is
+  slapped on without a meaning.
+  - **But do not overdo it:** what the player never sees is not built, and must cost nothing.
 - **Crisp, not mushy.** Everything is calculated, so everything is crisp. Edges (coasts, clouds,
   the warp border, stars) are one pixel wide at any distance, and detail goes down to the pixel.
   Mush comes from textures and blur.
@@ -166,7 +168,8 @@ owner. Collected 2026-12-20.
 - **Target machine:** a laptop from mid-2026, nothing special. Rendering holds 60 frames a second there, the
   simulation runs at 120. The game also plays on a phone, with touch controls.
 - **No freezes, ever.** Loading a model, a level or a ship never stops the picture: the work is spread over
-  many frames, and the old model stays until the new one is ready. Levels of detail are part of this.
+  many frames, a few milliseconds in each (a whole frame is 16.7), and the old model stays until the new one
+  is ready. Levels of detail are part of this.
 - **Tune system by system in a workbench.** The owner plays, compares versions and keeps the
   better one:
   - **Variants:** where something is undecided, build it with a second variant the owner can
