@@ -38,7 +38,7 @@ press any button on it.
 | steer, aim | left stick | WASD / arrows |
 | fire · boost | B · A | Space · Shift |
 | bank: hold and steer left or right, the ship lies on that side and turns harder until you let go; press twice: thrown the way you point, up and down too, to a side with a barrel roll | ZR | E |
-| brake: slower, and a slower, finer aim | ZL | Q |
+| brake: slower, tighter turns in open space | ZL | Q |
 | shield: tap turns its colour, hold loads the railgun | Y | J (X) |
 | missiles: hold and sweep to lock, press again to fire | X | K (C) |
 | power: the triangle opens large in the middle while you push the stick; let go to take the point (bring it back slowly to leave things as they are); flick to a corner for that corner at once; a click: even | right stick (the one that does not steer) and its click | – |
