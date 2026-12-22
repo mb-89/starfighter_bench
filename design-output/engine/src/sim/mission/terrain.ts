@@ -3,7 +3,6 @@
 // FLOOR. The ground was drawn (shape.ts) and then worn down by rain, rivers and frost, once, by tools/terrain; it comes
 // packed (data.ts) and is the same on every machine.
 import { type Box, BASE_BOXES } from "./base.ts";
-import { gateBoxes } from "./trackboxes.ts";
 import { ARCHES, CELL, clamp, FLOOR, foot, GATE, HALF, N, rise, ROOF, vault } from "./shape.ts";
 import { bytes, Coder, patches, surface } from "./pack.ts";
 import { lakeAt } from "./water.ts";
@@ -59,8 +58,6 @@ export function flatness(x: number, z: number, e = CELL): number { const a = (gr
 const ALL = BASE_BOXES;
 /** Where the boxes are: the furthest of them each way (z looks back, as theirs). */
 const BOX = ALL.reduce((m, b) => { const r = Math.hypot(b.w, b.d) / 2; return { x0: Math.min(m.x0, b.x - r), x1: Math.max(m.x1, b.x + r), z0: Math.min(m.z0, b.z - r), z1: Math.max(m.z1, b.z + r), top: Math.max(m.top, b.y + b.h / 2) }; }, { x0: 0, x1: 0, z0: 0, z1: 0, top: 0 });
-/** The track's second gate, out on the plain, and round it the place where it counts (z ahead). */
-const GATE_BOXES = gateBoxes(), GB = GATE_BOXES.reduce((m, b) => { const r = Math.hypot(b.w, b.d) / 2 + 60; return { x0: Math.min(m.x0, b.x - r), x1: Math.max(m.x1, b.x + r), z0: Math.min(m.z0, b.z - r), z1: Math.max(m.z1, b.z + r), top: Math.max(m.top, b.y + b.h / 2 + 60) }; }, { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9, top: -1e9 });
 /** How far it is to the ground (about). */
 const earth = (x: number, y: number, z: number) => (y - groundAt(x, z)) * flatness(x, z);
 /** How far it is to the rock that hangs over the gate. */
@@ -80,10 +77,6 @@ function standing(x: number, y: number, z: number): number {
   if (x > BOX.x0 - 60 && x < BOX.x1 + 60 && -z > BOX.z0 - 60 && -z < BOX.z1 + 60 && y < FLOOR + BOX.top + 60) for (const b of ALL) {
     // (the picture's z looks back: three's)
     const dx = x - b.x, dz = -z - b.z, c = Math.cos(b.yaw), s = Math.sin(b.yaw), u = Math.abs(dx * c - dz * s) - b.w / 2, v = Math.abs(dx * s + dz * c) - b.d / 2, h = Math.abs(y - FLOOR - b.y) - b.h / 2;
-    d = Math.min(d, Math.hypot(Math.max(u, 0), Math.max(v, 0), Math.max(h, 0)) + Math.min(0, Math.max(u, v, h)));
-  }
-  if (x > GB.x0 && x < GB.x1 && z > GB.z0 && z < GB.z1 && y < GB.top) for (const b of GATE_BOXES) {
-    const dx = x - b.x, dz = z - b.z, c = Math.cos(b.yaw), s = Math.sin(b.yaw), u = Math.abs(dx * c + dz * s) - b.w / 2, v = Math.abs(dz * c - dx * s) - b.d / 2, h = Math.abs(y - b.y) - b.h / 2;
     d = Math.min(d, Math.hypot(Math.max(u, 0), Math.max(v, 0), Math.max(h, 0)) + Math.min(0, Math.max(u, v, h)));
   }
   return d;

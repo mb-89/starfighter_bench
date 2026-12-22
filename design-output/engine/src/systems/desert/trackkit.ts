@@ -2,7 +2,7 @@
 // is worked out once per corner (under the rock there is no sun), and the materials. Everything in the desert's own frame:
 // x east, y up, z south (three's; the sim's z is north).
 import * as THREE from "three";
-import { bit, cave, GATE_B, LAP, TRACK, type Bit } from "../../sim/mission/track.ts";
+import { APPROACH, along, bit, GATE_B, HOOK, LAP, MAIN, outside, RIBBON, ribbonOf, type Bit, type Ribbon, type Split, SPLITS, surface } from "../../sim/mission/track.ts";
 import { FLOOR, landAt } from "../../sim/mission/terrain.ts";
 import { SUN } from "./light.ts";
 
@@ -12,37 +12,42 @@ export const clamp = (x: number, a = 0, b = 1) => (x < a ? a : x > b ? b : x), s
 
 // ── a place on the track ──
 /** o: its middle; r: to the right, level; t: to the right along the surface, for each level metre; n: up from the surface; f: ahead, level. */
-export interface St { s: number; b: Bit; o: P3; r: P3; t: P3; n: P3; f: P3; sun: number; sky: number }
+export interface St { s: number; b: Bit; o: P3; r: P3; t: P3; n: P3; f: P3; sun: number; sky: number; /** on a practice road where it still lies on the main one or beside it */ fork?: Split }
 export function place(s: number): St {
   const b = bit(s), k = Math.sin(b.bank), L = Math.hypot(1, k); // surface(b, u) = y − k·u
-  return { s, b, o: [b.x, b.y, -b.z], r: [b.fz, 0, b.fx], t: [b.fz, -k, b.fx], n: [(b.fz * k) / L, 1 / L, (b.fx * k) / L], f: [b.fx, 0, -b.fz], sun: 1, sky: 1 };
+  return { s, b, o: [b.x, b.y, -b.z], r: [b.fz, 0, b.fx], t: [b.fz, -k, b.fx], n: [(b.fz * k) / L, 1 / L, (b.fx * k) / L], f: [b.fx, 0, -b.fz], sun: 1, sky: 1, fork: forkAt(s) };
 }
 /** The same place seen the other way round (level). */
 export const turned = (p: St): St => ({ ...p, r: [-p.r[0], 0, -p.r[2]], f: [-p.f[0], 0, -p.f[2]], t: [-p.t[0], -p.t[1], -p.t[2]] });
+const forkAt = (s: number) => { const r = ribbonOf(s); if (r.id < 1 || r.id > 3) return undefined; const q = SPLITS[r.id - 1]; return s - r.id * RIBBON < q.nose - q.at + 70 ? q : undefined; };
+/** How far a place on a practice road (u to its right) lies beside the main road's edge there; below 0: on it. And that road's height. */
+export function beside(p: St, u: number): { d: number; y: number } {
+  const q = p.fork; if (!q) return { d: 1e3, y: 0 }; const x = p.b.x + p.b.fz * u, z = p.b.z - p.b.fx * u, m = along(x, z, q.at + p.s - q.ribbon.id * RIBBON), b = bit(m.s); return { d: Math.abs(m.u) - b.w, y: b.y };
+}
+/** How much higher than its own plane the road is made there, so that two roads that part are one surface. */
+const lift = (p: St, u: number) => { if (!p.fork) return 0; const { d, y } = beside(p, u); return d > 14 ? 0 : (y - (p.o[1] + p.t[1] * u)) * (1 - smooth(0, 14, d)); };
 /** u metres to its right along the surface, h over it (square to it). */
-export const on = (p: St, u: number, h: number): P3 => [p.o[0] + p.t[0] * u + p.n[0] * h, p.o[1] + p.t[1] * u + p.n[1] * h, p.o[2] + p.t[2] * u + p.n[2] * h];
+export const on = (p: St, u: number, h: number): P3 => [p.o[0] + p.t[0] * u + p.n[0] * h, p.o[1] + p.t[1] * u + p.n[1] * h + lift(p, u), p.o[2] + p.t[2] * u + p.n[2] * h];
 /** u metres to its right, y over its middle, d ahead: level and upright. */
 export const off = (p: St, u: number, y: number, d = 0): P3 => [p.o[0] + p.r[0] * u + p.f[0] * d, p.o[1] + y, p.o[2] + p.r[2] * u + p.f[2] * d];
 /** The ground u metres to its right. */
 export const land = (p: St, u: number, d = 0) => landAt(p.o[0] + p.r[0] * u + p.f[0] * d, -(p.o[2] + p.r[2] * u + p.f[2] * d));
-/** Gate B's bunker: from here to GATE_B. */
-export const BUNKER = GATE_B - 40;
-/** Where it goes under rock and comes out again (the bunker of gate B too). */
-export const MOUTH = (() => { const m: number[] = []; let was = false; for (let s = 0; s < LAP; s += 0.5) { const c = !!cave(s); if (c !== was) m.push(s); was = c; } return [...m, BUNKER, GATE_B]; })();
-/** How deep in from the nearest mouth (m); below 0: outside, that far from it. */
-export const inside = (s: number) => { s = ((s % LAP) + LAP) % LAP; let d = -1e3; for (const [a, b] of [[MOUTH[0], MOUTH[1]], [MOUTH[2], MOUTH[3]], [BUNKER, GATE_B], [LAP, LAP + 500]]) d = Math.max(d, Math.min(s - a, b - s)); return d; };
+/** How deep in from the nearer gate (m), as far as daylight goes; below 0: outside, that far from it. */
+export const inside = (s: number) => { const r = ribbonOf(s); return r.id ? (outside(s) ? -500 : 1e3) : s < GATE_B ? Math.min(s, GATE_B - s) : -Math.min(s - GATE_B, LAP - s); };
 /** How much of the sun reaches a place (the hills stand in its way), 0 … 1. */
 export function sunAt(x: number, y: number, z: number): number {
   let k = 1; for (let q = 9; q < 620; q *= 1.16) { const h = y + SUN[1] * q; if (h > FLOOR + 420) break; k = Math.min(k, 0.5 + (h - landAt(x + SUN[0] * q, -(z + SUN[2] * q))) / (q * 0.09 + 1)); if (k <= 0) return 0; } return k;
 }
-/** The places all the pieces along the track share: every 8 m, every 4 in the tighter bends. */
-export function places(): St[] {
-  const o: St[] = []; for (let i = 0; i <= TRACK.length; i += 2) { o.push(place(i * 4)); if (Math.abs(bit(i * 4 + 4).bend) > 1 / 330 && i < TRACK.length) o.push(place(i * 4 + 4)); }
-  o.forEach((p, i) => {
-    const d = inside(p.s); if (d > 40) { p.sun = p.sky = 0; return; }
-    if (i % 2 === 0 || d > 0) { p.sun = d > 14 ? 0 : sunAt(p.o[0], p.o[1] + 2, p.o[2]) * (1 - smooth(-2, 14, d)); let m = 0; for (const u of [-26, 26, -50, 50, -90, 90]) m += Math.max(0, (land(p, u) - p.o[1]) / Math.abs(u)); p.sky = (1 / (1 + 0.28 * m)) * (d > 0 ? Math.exp(-d / 13) : 1); } else p.sun = -1;
-  });
-  o.forEach((p, i) => { if (p.sun < 0) { const a = o[Math.max(0, i - 1)], b = o[Math.min(o.length - 1, i + 1)]; p.sun = (a.sun + b.sun) / 2; p.sky = (a.sky + b.sky) / 2; } }); return o;
+/** Whether something at u metres to the right of p, y over its middle, keeps out of every other road's way: not on it or within `room` of its edge, from 4 m under its surface to 11 over it. */
+const RIBBONS: Ribbon[] = [MAIN, ...SPLITS.map((q) => q.ribbon), APPROACH, HOOK];
+export function clear(p: St, u: number, y: number, room = 1.6): boolean {
+  const own = ribbonOf(p.s).id, X = p.b.x + p.b.fz * u, Z = p.b.z - p.b.fx * u, Y = p.b.y + y;
+  for (const r of RIBBONS) { if (r.id === own) continue; for (let i = 0; i < r.bits.length; i += 3) { const b = r.bits[i], x = X - b.x, z = Z - b.z, t = x * b.fx + z * b.fz; if (Math.abs(t) > 7) continue; const v = x * b.fz - z * b.fx, h = Y - surface(b, v); if (Math.abs(v) < b.w + room && h > -4 && h < 11) return false; } } return true;
+}
+/** The places all the pieces along a road share, from a to b (metres along it): every 8 m, every 4 in the tighter bends. */
+export function places(r: Ribbon, a = 0, b = r.length): St[] {
+  const o: St[] = [], R = r.id * RIBBON; for (let s = a; s < b; s += 4) if ((s - a) % 8 === 0 || Math.abs(bit(R + s).bend) > 1 / 190) o.push(place(R + s)); o.push(place(R + b));
+  for (const p of o) { const d = inside(p.s); if (d > 60) p.sun = p.sky = 0; else { p.sun = d > 14 ? 0 : sunAt(p.o[0], p.o[1] + 2, p.o[2]) * (1 - smooth(-2, 14, d)); p.sky = d > 0 ? Math.exp(-d / 13) : 0.95; } } return o;
 }
 
 // ── what it is made of ──
@@ -50,7 +55,9 @@ export function places(): St[] {
 export interface Look { c: P3; k: number; e: number }
 export const look = (hex: number, k = 0, e = 0): Look => ({ c: [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255], k, e });
 export const K = { plain: 0, concrete: 1, steel: 2, hazard: 3, lamp: 4, run: 5, strip: 6, board: 7, status: 8, rim: 9, crystal: 10, pulse: 11, check: 12 };
-export const CONCRETE = look(0x8d897f, K.concrete), PALE = look(0xa19b8e, K.concrete), WORN = look(0x716d65, K.concrete), DARK = look(0x2c3036, K.steel), GRAPHITE = look(0x3b4047, K.steel), STEEL = look(0x5b6169, K.steel), LIGHT = look(0x8b9095, K.steel), BLACK = look(0x16181b), YELLOW = look(0xc79a2a), HAZARD = look(0xc79a2a, K.hazard), CHECK = look(0xd8d4ca, K.check), AMBER = 0xffa63a, CYAN = 0x6fd8ff, WARM = 0xffe2b4;
+export const CONCRETE = look(0x8d897f, K.concrete), PALE = look(0xa19b8e, K.concrete), WORN = look(0x716d65, K.concrete), DARK = look(0x2c3036, K.steel), GRAPHITE = look(0x3b4047, K.steel), STEEL = look(0x5b6169, K.steel), LIGHT = look(0x8b9095, K.steel), BLACK = look(0x16181b), YELLOW = look(0xc79a2a), HAZARD = look(0xc79a2a, K.hazard), CHECK = look(0xd8d4ca, K.check), AMBER = 0xffa63a, CYAN = 0x6fd8ff, WARM = 0xffe2b4, RED = 0xff4a26;
+/** What a bend asks, as a number for the shaders: 0 nothing, 1 the stick, 2 the air brake, 3 the brake, 4 both; and its colour. */
+export const ASK = { steer: 1, bank: 2, brake: 3, both: 4 } as const, HUE = [0xe8f0f4, CYAN, AMBER, RED, AMBER];
 export const lamp = (hex: number, e = 1.6): Look => look(hex, K.lamp, e);
 
 // ── lamps ──
@@ -139,15 +146,18 @@ export const GLSL = /* glsl */ `
   float acc(float x, float P, float w){ float k = floor(x/P); return k*w + min(x - k*P, w); }
   float bar(float x, float P, float w, float f){ return clamp((acc(x + .5*f, P, w) - acc(x - .5*f, P, w))/f, 0., 1.); }
   float line(float x, float h, float f){ return clamp((x + h)/f + .5, 0., 1.) - clamp((x - h)/f + .5, 0., 1.); }
-  // light that runs: on the open ground to the nearer gate, on the track ahead of the ship. 1 at a crest
-  float ahead(float s){ float d = mod((s - uS)*uDir, LAP); if (uMode < .5) return pow(1. - fract((s > GATEB + 330. ? s : -s)/96. - uT*1.6), 6.); return (.10 + exp(-d/260.))*pow(1. - fract(d/84. - uT*2.6), 4.); }
-  const vec3 AMB = vec3(1., .42, .075), CYA = vec3(.12, .62, 1.);`;
+  // light that runs: outside, with nobody on the ground, to gate A; on the road ahead of the ship. g: s with its ribbon. 1 at a crest
+  float ahead(float g){ float r = floor((g + 500.)/1e4), l = g - r*1e4, d = (g - uS)*uDir; if (uMode < .5 || r != floor((uS + 500.)/1e4)) return .35*pow(max(0., 1. - fract(l/96. - uT*1.6)), 6.);
+    if (r < .5) d = mod(d, LAP); return (.10 + (d < 0. ? 0. : exp(-d/260.)))*pow(max(0., 1. - fract(d/84. - uT*2.6)), 4.); }
+  const vec3 AMB = vec3(1., .42, .075), CYA = vec3(.12, .62, 1.), RED = vec3(1., .10, .025), PAL = vec3(.75, .84, .9);
+  // the colour of what is asked; both: by turns
+  vec3 hue(float k, float s){ return k < .5 ? PAL : k < 1.5 ? CYA : k < 2.5 ? AMB : k < 3.5 ? RED : mix(AMB, RED, step(.5, fract(s/48.))); }`;
 /** One of three's standard materials that takes what the kit gives. The GLSL sets diffuseColor.rgb, rough, metal and glow (linear). */
-export function material(name: string, color: string, o: { pars?: string; vert?: string; normal?: string; light?: string; side?: THREE.Side } = {}): THREE.MeshStandardMaterial {
+export function material(name: string, color: string, o: { attr?: string; pars?: string; vert?: string; normal?: string; light?: string; side?: THREE.Side } = {}): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, side: o.side ?? THREE.FrontSide });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U); const V = "varying vec4 vC, vL; varying vec3 vK, vO, vG; varying vec2 vU; uniform vec2 uDoor;";
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\nattribute vec4 aC, aL; attribute vec3 aK; uniform vec3 uAx[2]; ${V}`).replace("#include <begin_vertex>", `#include <begin_vertex>\nvC = vec4(pow(aC.rgb, vec3(2.2)), aC.a); vL = vec4(aL.rgb*aL.rgb*4., aL.a); vK = aK; vU = uv; vO = position; vG = normal;\n${o.vert ?? ""}`);
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\nattribute vec4 aC, aL; attribute vec3 aK; uniform vec3 uAx[2]; ${V}\n${o.attr ?? ""}`).replace("#include <begin_vertex>", `#include <begin_vertex>\nvC = vec4(pow(max(aC.rgb, vec3(0.)), vec3(2.2)), aC.a); vL = vec4(aL.rgb*aL.rgb*4., aL.a); vK = aK; vU = uv; vO = position; vG = normal;\n${o.vert ?? ""}`);
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\n${V}\n${GLSL}\n${o.pars ?? ""}`)
       .replace("#include <color_fragment>", `diffuseColor.rgb = vC.rgb; float rough = .8, metal = 0.; vec3 glow = vec3(0.);\n${color}`)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = rough;").replace("#include <metalnessmap_fragment>", "float metalnessFactor = metal;").replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += glow;")
@@ -170,11 +180,11 @@ export const works = (door = false) => material("works" + door, /* glsl */ `
     float row = floor(vU.y/2.4), x = vU.x + th(vec3(row, 5., 1.))*3.; vec2 id = vec2(floor(x/3.6), row); float vis = clamp(1.6 - fm*1.3, 0., 1.), seam = max(bar(x, 3.6, .06, fu.x + .01), bar(vU.y, 2.4, .06, fu.y + .01)); diffuseColor.rgb *= (1. + (th(vec3(id, 9.)) - .5)*.34*vis)*(1. - .5*seam); diffuseColor.rgb *= .86 + .28*tn(vO*.23); rough = .52 + .2*th(vec3(id, 2.))*vis; metal = .28;
   } else if (kd == 3.) { float d = (vU.x + vU.y)*.7071, b = bar(d, 2.8, 1.4, max(fwidth(d), .01)); diffuseColor.rgb = mix(vec3(.012), diffuseColor.rgb, b)*(.75 + .4*tn(vO*.9)); rough = .7; }
   else if (kd == 4.) { glow = vC.rgb*vK.y; diffuseColor.rgb *= .2; }
-  else if (kd == 5.) { float a = ahead(vK.z); glow = mix(AMB, CYA, step(.5, uMode))*(.22 + vK.y*a) + vC.rgb*uFlash*2.; diffuseColor.rgb = vec3(.03); } // lamps that run
+  else if (kd == 5.) { float a = ahead(vK.z); glow = mix(CYA, vC.rgb, .75)*(.22 + vK.y*a) + vC.rgb*uFlash*2.; diffuseColor.rgb = vec3(.03); } // lamps that run
   else if (kd == 6.) { // the strip of energy in the rails; cells of 8 m
-    float s = vU.x, f = fwidth(s) + uV + .02, c = bar(s, 8., 7.3, f), y = abs(vU.y*2. - 1.), a = ahead(s); vec3 base = mix(CYA, AMB, vK.y); glow = base*(.30 + .35*step(.5, uMode) + 1.9*a)*c*(1.15 - .6*y*y) + (vec3(.75, .95, 1.) + base)*uFlash*1.6*c; diffuseColor.rgb = vec3(.02); }
+    float s = vU.x, f = fwidth(s) + uV + .02, c = bar(s, 8., 7.3, f), y = abs(vU.y*2. - 1.), a = ahead(s + vK.z); vec3 base = vK.y < .5 ? CYA : hue(vK.y, s); glow = base*(.55 + 1.9*a)*c*(1.15 - .6*y*y) + (vec3(.75, .95, 1.) + base)*uFlash*1.6*c; diffuseColor.rgb = vec3(.02); }
   else if (kd == 7.) { // a board with arrows: vU.x −1 … 1 along the way they point
-    float x = vU.x*3. + 3. - abs(vU.y)*1.05, q = bar(x + .1, 2., .95, fwidth(x) + .01)*step(abs(vU.y), .82)*step(.1, x)*step(x, 5.4), i = floor((x + .1)*.5); glow = mix(AMB, vec3(1., .75, .3), .3)*q*(.5 + 1.9*pow(max(0., 1. - fract(uT*1.7 - i/3.)*1.6), 2.)); diffuseColor.rgb = mix(vec3(.018, .02, .024), vec3(.3, .16, .03), q); rough = .5; }
+    float x = vU.x*3. + 3. - abs(vU.y)*1.05, q = bar(x + .1, 2., .95, fwidth(x) + .01)*step(abs(vU.y), .82)*step(.1, x)*step(x, 5.4), i = floor((x + .1)*.5); vec3 col = hue(vK.y, vK.z); glow = mix(col, vec3(1., .9, .8), .12)*q*(.5 + 1.9*pow(max(0., 1. - fract(uT*1.7 - i/3.)*1.6), 2.)); diffuseColor.rgb = mix(vec3(.018, .02, .024), col*.3, q); rough = .5; }
   else if (kd == 8.) { float o = vK.z < .5 ? uDoor.x : uDoor.y; glow = mix(vec3(1.7, .06, .03), vec3(.08, 1.5, .35), smoothstep(vK.y - .04, vK.y + .04, o*1.05)); glow *= o > .02 && o < .98 ? .55 + .75*step(.5, fract(uT*3.)) : 1.; diffuseColor.rgb = vec3(.03); } // red, then green, one after the other
   else if (kd == 9.) { float o = vK.z < .5 ? uDoor.x : uDoor.y; glow = mix(mix(vec3(1.5, .16, .05), AMB*1.5, step(.5, uMode)), vec3(.2, 1.1, 1.4), o)*(1. + .3*sin(uT*2.4)) + vec3(1.2)*uFlash; diffuseColor.rgb = vec3(.03); } // the frame round a gate
   else if (kd == 10.) { float fr = 1. - abs(dot(normalize(vViewPosition), normalize(vNormal))); glow = vC.rgb*vK.y*(.30 + .9*fr*fr + .55*tn(vO*.8))*(.92 + .08*sin(uT*.7 + vO.x*.3)); diffuseColor.rgb *= .25; rough = .15; }

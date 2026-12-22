@@ -11,6 +11,7 @@ Title: **Sortie** (the level) and **Training** (warps you here). A desert of red
 Order:
 1. Title with Sortie and Training; desert, base, gate, edge of the world, ground and rocks you can hit, a course of rings, targets, 16 golden balloons. **Built; now get free flight right here.** (The canyon is there to fly through already, still without corridor physics.)
    *1b, an F-Zero track, because free flight does not feel right yet: first the feeling in the plane, then the same in three dimensions.* **Built, to be tuned.**
+   Order for the feel: **a) on the track; b) perhaps the same freely over open ground (not decided: what would it be for?); c) in the air.** The mission waits until then; its tests need not be run for changes that touch only the track.
 2. The canyon, then the ducts: the corridor physics (free flight plus a pull to the middle, damped sides). **Get that right here**, then the reactor's ducts and the level's corridors take it over.
 3. The exercises: rings, needles, range, drones, dogfight, gun alley, frigate.
 4. Looks: layered stone, sand, dust behind you when low, greenery at the base.
@@ -29,18 +30,31 @@ How it is made: `src/sim/mission/terrain.ts` holds the heights and everything so
 
 **The water** in the game (`src/systems/desert/water.ts`, `falls.ts`): 4 draws, 143,000 triangles for all of it. A river's pattern belongs to the drop that carries it, so it is drawn out where the river runs faster. For each fall parcels are followed from the edge down when the desert is built (`falling.ts`): stream, clumps, spray and mist, each braked by the air as its size wants, blown by the wind, thrown back by rock. The graphics card only looks up where a parcel is so many seconds after it left the edge. Parameters: `FALL` (gravity, speeds, wind, splash), `FALL_LOOK`, `WATER_LOOK`. You fly over lakes as over ground (`groundAt`); falls and rivers themselves do not push the ship.
 
-**The base** (`sim/mission/base.ts`, `systems/desert/base.ts`) stands on a flat plain with a flame trench 12 m deep under the rocket. **The warp gate** (`GATE` in `shape.ts`, 60 m in radius) stands in a bay under an overhang of its own mountain, with a trench before it as the way out.
+**The base** (`sim/mission/base.ts`, `systems/desert/base.ts`) stands on a flat plain with a flame trench 12 m deep under the rocket. **The warp gate** (`GATE` in `shape.ts`, 60 m in radius) stands in a bay under an overhang of its own mountain, with a trench before it as the way out. Open, it is no picture on a disc but a hole: through it you see the warp itself, by the way you look. It opens when you come near (480 m). There is no bright point in it: that is where you go next, and it comes up with the main menu.
 
 ## The glider and the track
 
-Close to the ground, **D-pad down** (F) attaches the ship to it: it hangs three metres over whatever is there and runs like an F-Zero glider (`src/sim/mission/glide.ts`). The same button lets go again. It works on any open ground.
+Over the road, **D-pad down** (F) attaches the ship to it: it hangs three metres over the surface and runs like an F-Zero glider (`src/sim/mission/glide.ts`). **D-pad up** (R) lets go again, but only outside, between the two gates. Outside it also lets go by itself as soon as you leave the road. It works on the road only, not on open desert.
 
 - You are always pushed on: 125 m/s, with all power in the drives 180, on the trigger 1.3 times that. The brake goes down to 60.
-- It goes exactly where the nose points, as long as the bend takes no more than the grip holds (200 m/s²). Faster than that on the trigger, it breaks loose and slides, turning more, until it has caught itself or you let go. Leaning (A) turns 1.4 times as hard and holds more, and costs speed.
-- The rails throw you back and take little. Nothing on the track kills. Off a crest it flies, and falls.
-- All of it is in the settings group "Glider". Where the model comes from: the handling of F-Zero X (grip with a limit, a lower one once it slides, no build-up of the turn, rails that keep nearly all speed).
+- It goes exactly where the nose points; how tight it turns depends on its speed. Leaning (A) turns 1.4 times as hard and costs speed. Braking makes a bend tighter only because you are slower.
+- There is no sliding for now (`glide.loose` 0). It comes back with the double tap, when that is decided.
+- The rails throw you back and take little speed. A bump costs **boost** (a light one 4 %, a hard one 30 %; `glide.bump`), never the ship: with none left you drive on without it, and it fills again slowly. The bar under the speed shows it; white is what a bump has just taken. Nothing on the track kills. Off a crest it flies, and falls.
+- All of it is in the settings group "Glider". Where the model comes from: the handling of F-Zero X.
 
-The track (`track.ts`, 5 km, picture in `src/systems/desert/track*.ts`) has **two gates**. The approach is the straight east of the base, flown eastwards. It tells you two things, one after the other: attach to the ground; then all power into the drives. Then gate A opens, a tunnel in the mountain: down through a cave with a great hall, over a plain, through a second tunnel, along the slit canyon over its lake and up again to gate B, which stands to the side of the approach. The clock runs from gate to gate. Between the gates it lies open: go round again, or leave. On the track itself you stay attached. It can be driven the other way round, too: in through B, out through A, with a best time of its own.
+The track (`track.ts`, picture in `src/systems/desert/track*.ts` and `cavern*.ts`) is a net of roads. From the valley only the **approach** can be seen. It leads straight into **gate A** in the eastern cliff. **Gate B**, where a lap comes out, is behind the ridge: from there a bend leads round to A again, or you go up and leave. Whoever brakes hard and leans in can turn off the approach into B and drive everything backwards. That does not happen by accident.
+
+Before gate A it tells you two things, one after the other: attach to the road; then all power into the drives. Then the gate opens. Behind it a tunnel leads down into one huge cave. The **main road** (5 km) goes almost straight through and up again to B. In the cave three roads fork off, each under a screen that shows what it is for. Each comes round and **jumps back onto the main road before the first fork**, so you can take it again and again, or another, or go straight on.
+
+| Road | What you practise | Bends |
+|---|---|---|
+| 1, left | the stick alone | 260, 260, 230, 240 m |
+| 2, right | the air brake (A) | 240 with the stick; 140, 145 with A; 270 that tightens to 128 |
+| 3, left | the brake, then both | 240 with the stick; 105, 95 with the brake; 55, 55 with both |
+
+A small screen before each bend shows its shape and what it asks for. `npm run test:training` drives every bend from several lines with each set of tools and checks that it can be done with what it asks for and not with less (`Ask` in `track.ts`).
+
+Numbers: one `s` for all roads, each has its own ten thousand (`RIBBON`). `bit(s)` is a place on any of them, `SPLITS` the forks, `along(x, z)` the way back from a place to a number.
 
 ### What a track is made of
 
@@ -53,4 +67,6 @@ Later:
 - **Loops, corkscrews, roads up a wall**: the glider then needs the road's own up instead of the world's.
 - **Other countries to go through**: a lush valley, a crystal cave, the far side of a mountain.
 - **The same thing in the mission**: attach to the ground, all power into the drives, and a stretch like this begins.
+- **A screenshot mode**: paused, without the menu over the picture.
+- **On wheels through a building** (a mission, not now): the ship puts out its wheels and drives through halls and corridors. This would be what free driving on the ground is for. The wings have to become shorter for it, which probably makes sense in general.
 - **One place under the earth where everything ends up**: caves you explore and tracks alike lead down into the same huge cavern, with glowing fungus as high as houses and a decayed old base in it. A wink at the one everybody knows from Skyrim (Blackreach); built from shapes of our own.

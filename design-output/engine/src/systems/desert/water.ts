@@ -63,7 +63,7 @@ const material = (u: Shared) => new THREE.ShaderMaterial({ uniforms: u as never,
         foam = max(foam, .5*smoothstep(.022, .0, abs(depth - .02 - .008*sin(uT*.7 + vP.x*.2)))*clamp(1.3 - px*.5, 0., 1.));
       }
       float sun = vS.x, sky = vS.y, d = clamp(depth, 0., 1.), light = .30 + .30*sky + .50*sun;
-      vec3 N = normalize(vec3(-gr.x, 1., -gr.y)), R = reflect(I, N); float F = .03 + .97*pow(1. - max(dot(-I, N), 0.), 5.), y = max(R.y, 0.);
+      vec3 N = normalize(vec3(-gr.x, 1., -gr.y)), R = reflect(I, N); float F = .03 + .97*pow(1. - clamp(dot(-I, N), 0., 1.), 5.), y = max(R.y, 0.);
       vec3 c = mix(vec3(.16,.62,.56), vec3(.010,.255,.315), smoothstep(0., .75, d))*light*1.25;
       vec3 up = mix(vec3(.80,.76,.70), vec3(.24,.46,.72), pow(smoothstep(0., .8, y), .6))*(.25 + .75*sky*sky); c = mix(c, up, F*.85);
       c += vec3(1.,.9,.7)*pow(max(dot(R, S), 0.), 240.)*2.2*sun;

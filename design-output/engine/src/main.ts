@@ -191,9 +191,10 @@ const start = (data: Saved) => {
   function pause(on: boolean) { if (!on) pads.muteHeld(); menu.show(on); document.body.classList.toggle("menu", on); }
   pauseNow = () => { if (world.scene === "level" && world.m!.mode !== 4) pause(!menu.open); };
   // hints name the button of what is in your hands
-  const HINTS: Record<string, KeyAction> = { Space: "fire", ShiftLeft: "boost", KeyJ: "shield", KeyK: "missile", KeyL: "power", Bank: "bank", Brake: "brake", Lock: "lock" };
+  const HINTS: Record<string, KeyAction> = { Space: "fire", ShiftLeft: "boost", KeyJ: "shield", KeyK: "missile", KeyL: "power", Bank: "bank", Brake: "brake", Lock: "lock", Lift: "lift" };
+  let nameOf = (c: string) => c;
   const names = (f: (c: string) => string) => {
-    hud.key((c) => {
+    hud.key(nameOf = (c) => {
       if (c === "Stick") return pads.triLabel();
       if (c === "Click") return pads.label("choose");
       const a = HINTS[c]; if (!a) return f(c);
@@ -261,6 +262,7 @@ const start = (data: Saved) => {
     }
     dev?.update(now);
     view = viewOf(world, alpha, variants.active("warp"));
+    { const q = pads.pad.using || touch.on; renderer.labels({ bank: nameOf("Bank"), brake: nameOf("Brake"), stick: q ? "L" : "", round: q }); } // (the screens over the track show them)
     renderer.draw(view, world.tick);
     hud.touch = touch.on ? touch : null; hud.stick = pads.pad.using; hud.choice = menu.open ? null : pads.showing(); hud.off = menu.open;
     hud.draw(view, world, renderer.camera, dt);

@@ -57,7 +57,7 @@ function haloTexture() {
 // nozzle along the ship's axis and bends into the path the ship flew (the wake), so moving
 // sideways slants and curves it; boosting makes it much longer. It runs off the screen.
 const TRAIL_VERT = /* glsl */ `
-uniform float uW0, uW1;
+uniform float uW0, uW1, uPix;
 uniform vec3 uA, uB;
 varying vec2 vUv;
 varying float vEnd;
@@ -73,7 +73,9 @@ void main() {
   // seen end-on, all of its light would pile up in one dot, just where it stops: there it thins out to nothing instead
   vEnd = smoothstep(0.03, 0.26, k);
   side = k > 1e-4 ? side / k : vec3(1.0, 0.0, 0.0);
-  p += side * (uv.x - 0.5) * min(mix(uW0, uW1, t) * scale, 0.09 * max(length(p), 0.2));
+  // never thinner than a pixel and a half: it gets dimmer instead (or it would break up into dots)
+  float wide = min(mix(uW0, uW1, t) * scale, 0.09 * max(length(p), 0.2)), fat = max(wide, max(-p.z, 0.2) * uPix); vEnd *= wide / fat;
+  p += side * (uv.x - 0.5) * fat;
   gl_Position = projectionMatrix * vec4(p, 1.0);
 }`;
 const TRAIL_FRAG = /* glsl */ `
@@ -82,7 +84,7 @@ uniform float uPower, uT, uFade;
 varying vec2 vUv;
 varying float vEnd;
 void main() {
-  float x = abs(vUv.x - 0.5) * 2.0, t = vUv.y;
+  float x = min(abs(vUv.x - 0.5) * 2.0, 1.0), t = clamp(vUv.y, 0.0, 1.0); // (never outside its edges: a power of less than 0 is no number)
   float across = pow(1.0 - x * x, 2.0);
   float along = smoothstep(0.0, 0.06, t) * pow(1.0 - t, uFade) * vEnd;
   float flow = 0.82 + 0.18 * sin(t * 70.0 - uT * 38.0) * sin(t * 23.0 - uT * 17.0); // gas streaming away
@@ -167,7 +169,7 @@ export function createFlames(list: Exhaust[]): Flames {
       vertexShader: TRAIL_VERT, fragmentShader: TRAIL_FRAG,
       uniforms: {
         uW0: { value: 1 }, uW1: { value: 1 }, uPower: { value: 0 }, uT: { value: 0 }, uOuter: { value: new THREE.Vector3(...col.outer) }, uCore: { value: new THREE.Vector3(...col.core) },
-        uA: { value: new THREE.Vector3() }, uB: { value: new THREE.Vector3() }, uLen: { value: 1 }, uFade: { value: 1.4 },
+        uA: { value: new THREE.Vector3() }, uB: { value: new THREE.Vector3() }, uLen: { value: 1 }, uPix: { value: 0.003 }, uFade: { value: 1.4 },
       },
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     });
@@ -177,7 +179,8 @@ export function createFlames(list: Exhaust[]): Flames {
     trail.renderOrder = 9;
     // bend the ribbon into the wake (matrices are current here)
     const dir = new THREE.Vector3();
-    trail.onBeforeRender = (_r, _s, camera) => {
+    trail.onBeforeRender = (r, _s, camera) => {
+      tm.uniforms.uPix.value = 5 / (camera.projectionMatrix.elements[5] * Math.max(1, r.domElement.height)); // 2.5 pixels, soft at both sides, 1 m away
       cam.setFromMatrixPosition(camera.matrixWorld); trail.worldToLocal(cam);
       dir.copy(wake);
       if (wakeWorld) dir.transformDirection(inv.copy(trail.matrixWorld).invert());

@@ -1,152 +1,134 @@
-// trackroad.ts — the racing track's road: the banked ribbon with its marks, the rails, what carries it (piers, legs into the
-// lake, brackets to the canyon's walls), arrows at the bends, gantries; and the way in: pylons, sheets of light, rows of lamps.
-import { bit, GATE_B, LAP, OPEN, railed, surface } from "../../sim/mission/track.ts";
-import { landAt, WATER } from "../../sim/mission/terrain.ts";
-import { lakeAt } from "../../sim/mission/water.ts";
-import { AMBER, clamp, CONCRETE, CYAN, DARK, GRAPHITE, HAZARD, inside, K, Kit, lamp, land, land as land0, LIGHT, look, material, mix, off, on, type P3, PALE, place, smooth, type St, STEEL, WARM, WORN, YELLOW, type Look, BLACK, sunAt } from "./trackkit.ts";
+// trackroad.ts — the racing track's roads under the ground: the banked ribbons with their marks, the rails, what carries them,
+// arrows at the bends (in the colour of what each asks), the soft noses where two roads part, and where a road ends in the air.
+import { along, bit, branch, cave, MAIN, railed, RIBBON, type Ribbon, ribbonOf, type Split, SPLITS, surface } from "../../sim/mission/track.ts";
+import { ASK, beside, clear, CONCRETE, DARK, GRAPHITE, HAZARD, HUE, K, Kit, type Lamps, lamp, LIGHT, look, type Look, material, mix, off, on, type P3, place, type St, STEEL, WARM, YELLOW } from "./trackkit.ts";
+
+const ROADS: Ribbon[] = [MAIN, ...SPLITS.map((q) => q.ribbon)];
+/** What is asked at s: 0 nothing, else as ASK says. */
+export const asks = (s: number): number => { for (const q of SPLITS) if (ribbonOf(s) === q.ribbon) for (const b of q.bends) if (s > b.from - 12 && s < b.to + 12) return ASK[b.ask]; return 0; };
 
 // ── the surface ──
-/** uv: metres to the right, metres along; k: half its width, how it bends. All marks fade into an even tone where they get too fine, along the way also by how fast you go: they never flicker. */
+/** uv: metres to the right, metres along; k: half its width, how it bends, which ribbon; colour: whether its left and its right edge are open here (another road goes on), and what is asked (in quarters). All marks fade into an even tone where they get too fine, along the way also by how fast you go: they never flicker. */
 export const road = () => material("road", /* glsl */ `
-  float u = vU.x, s = vU.y, w = vK.x, be = vK.y, au = abs(u), e = w - au, fu = fwidth(u) + .012, fs = fwidth(s) + uV + .015, near = clamp(1.4 - fs*.12, 0., 1.);
+  float u = vU.x, s = vU.y, w = vK.x, be = vK.y, id = floor(vK.z + .5), g = s + id*1e4, au = abs(u), e = w - au, fu = fwidth(u) + .012, fs = fwidth(s) + uV + .015, near = clamp(1.4 - fs*.12, 0., 1.), open = smoothstep(.3, .7, u < 0. ? vC.r : vC.g), shut = 1. - open, ask = floor(pow(max(vC.b, 0.), .4545)*4. + .5);
   // graphite plates, 8 m long, three beside each other; rubbed lighter where everybody drives
-  vec3 c = vec3(.040, .044, .052); c *= 1. + (th(vec3(floor(s/8.), floor(u*1.5/w + .5), 1.)) - .5)*.55*near; c *= .72 + .55*tn(vec3(u*.55, s*.021, 2.)) + .25*(tn(vec3(u*3.1, s*.05, 5.)) - .5)*near;
-  c = mix(c, vec3(.076, .079, .085), .5*exp(-u*u/(w*w*.10))); c *= 1. - .62*bar(s, 8., .16, fs) - .5*line(au - w*.36 + .55, .05, fu); rough = .50 + .22*tn(vec3(u*.4, s*.06, 8.)); metal = .12;
-  float bend = smoothstep(.0021, .0040, abs(be)), outer = sign(be)*u, A = smoothstep(GATEB + 400., GATEB + 460., s)*step(s, LAP - 30.), B = step(GATEB + 24., s)*smoothstep(GATEB + 215., GATEB + 185., s), way = max(A, B), run = ahead(s);
-  // paint: bars in from both edges every 24 m, dashes, edge lines, blocks of amber along the edges
-  vec3 pale = vec3(.56, .54, .49), amb = vec3(.78, .33, .035); float wear = .72 + .4*tn(vec3(u*.8, s*.5, 3.));
-  float side = clamp((au - w*.44)/fu + .5, 0., 1.)*clamp((e - 3.1)/fu + .5, 0., 1.), cross1 = bar(s, 24., 1.9, fs)*side*(1. - way)*(1. - bend*step(0., outer)), dash = bar(s - 6., 24., 12., fs)*line(au - w*.36, .17, fu), edge = line(e - 2.35, .19, fu);
-  c = mix(c, pale*wear, max(max(cross1*.85, dash*.8), edge*.9)); float kerb = clamp((1.5 - e)/fu + .5, 0., 1.); c = mix(c, mix(vec3(.020), amb*.9, bar(s, 24., 12., fs))*wear, kerb);
+  vec3 c = vec3(.044, .048, .057); c *= 1. + (th(vec3(floor(s/8.), floor(u*1.5/w + .5), 1. + id)) - .5)*.55*near; c *= .72 + .55*tn(vec3(u*.55, s*.021, 2.)) + .25*(tn(vec3(u*3.1, s*.05, 5.)) - .5)*near;
+  c = mix(c, vec3(.080, .083, .090), .5*exp(-u*u/(w*w*.10))); c *= 1. - .62*bar(s, 8., .16, fs) - .5*line(au - w*.36 + .55, .05, fu); rough = .50 + .22*tn(vec3(u*.4, s*.06, 8.)); metal = .12;
+  float bend = smoothstep(.0028, .0036, abs(be)), outer = sign(be)*u, run = ahead(g), end = id < .5 ? 1e4 : (id < 1.5 ? LEN.x : id < 2.5 ? LEN.y : LEN.z) - s, jump = step(end, 120.);
+  // paint: bars in from both edges every 24 m, dashes, edge lines, blocks of colour along the edges; where another road goes on beside it only a thin row of points
+  vec3 pale = vec3(.56, .54, .49), col = hue(ask, s), pnt = mix(vec3(.60, .60, .58), col, step(.5, ask))*.72; float wear = .72 + .4*tn(vec3(u*.8, s*.5, 3.));
+  float side = clamp((au - w*.44)/fu + .5, 0., 1.)*clamp((e - 3.1)/fu + .5, 0., 1.), cross1 = bar(s, 24., 1.9, fs)*side*(1. - bend*step(0., outer))*shut*(1. - jump), dash = bar(s - 6., 24., 12., fs)*line(au - w*.36, .17, fu)*(1. - jump), edge = line(e - 2.35, .19, fu)*shut, soft = open*line(e - 1.2, .22, fu)*bar(s, 6., 3., fs);
+  c = mix(c, pale*wear, max(max(cross1*.85, dash*.8), max(edge*.9, soft*.8))); float kerb = clamp((1.5 - e)/fu + .5, 0., 1.)*shut; c = mix(c, mix(vec3(.020), pnt, bar(s, 24., 12., fs))*wear, kerb);
   // arrows across the outer half of a bend: they point to where it goes, whichever way you come
-  float eo = w - outer, ds = abs(mod(s, 24.) - 12.), q = eo + .62*ds, arrow = bend*bar(s - 6.5, 24., 11., fs)*bar(q - .4, 4.4, 2.3, fu + .62*fs)*clamp((q - 4.)/fu, 0., 1.)*clamp((17.4 - q)/fu, 0., 1.)*step(3., eo)*(1. - way);
-  c = mix(c, amb*wear, arrow); glow += AMB*arrow*(.28 + .5*run*step(.5, uMode));
-  // the open ground: great arrows to the nearer gate
-  float dir = B > 0. ? -1. : 1., Q = dir*s + au*.95, big = way*clamp((e - 3.)/fu, 0., 1.)*bar(Q, 48., 15., fs + .95*fu), rim1 = big - way*clamp((e - 3.9)/fu, 0., 1.)*bar(Q - .9, 48., 13.2, fs + .95*fu); c = mix(c, amb*wear, big*.92); glow += AMB*(big*(.10 + (1. - step(.5, uMode))*1.1*pow(1. - fract(Q/144. - uT*1.2), 5.)) + max(rim1, 0.)*.7);
-  // the finishing line before each gate
-  float D = s > LAP*.9 ? LAP - s : s - GATEB, ck = clamp((D - 13.)/fs + .5, 0., 1.)*clamp((25. - D)/fs + .5, 0., 1.)*clamp((e - 2.6)/fu, 0., 1.); if (ck > 0.) { float a = bar(u, 4., 2., fu), b = bar(D - 1., 4., 2., fs); c = mix(c, mix(vec3(.012), pale*1.15, a*b + (1. - a)*(1. - b)), ck); glow += vec3(.5, .8, 1.)*uFlash*ck; }
+  float eo = w - outer, ds = abs(mod(s, 24.) - 12.), q = eo + .62*ds, arrow = bend*bar(s - 6.5, 24., 11., fs)*bar(q - .4, 4.4, 2.3, fu + .62*fs)*clamp((q - 4.)/fu, 0., 1.)*clamp((w*.62 - q)/fu, 0., 1.)*step(3., eo)*shut*(1. - jump);
+  c = mix(c, pnt*wear, arrow); glow += col*arrow*(.30 + .6*run);
+  // where it ends in the air: great arrows to the edge, faster and faster; and the edge itself
+  if (jump > .5) { float a = s - end*0. + au*.9, big = clamp((e - 3.)/fu, 0., 1.)*bar(a, 20., 8., fs + .9*fu); c = mix(c, vec3(.8, .75, .6)*wear, big*.8); glow += hue(id, s)*big*(.25 + 1.5*pow(max(0., 1. - fract(a/60. - uT*2.2)), 4.)); glow += vec3(1., .9, .7)*1.5*line(end - 1.5, .7, fs)*step(3., e); }
+  // and where one comes down from it: a field of bars, framed, in the colour of the road above
+  for (int i = 0; i < 3; i++) { vec4 z = LAND[i]; float l = g - z.x, v = u - z.y; if (l < 20. || l > 190. || abs(v) > z.z + 1.) continue; vec3 h = hue(z.w, s); float in1 = clamp((z.z - abs(v))/fu + .5, 0., 1.)*clamp((l - 24.)/fs, 0., 1.)*clamp((186. - l)/fs, 0., 1.), bars = in1*bar(l + abs(v)*.5, 18., 4., fs + .5*fu)*(1. - .8*smoothstep(90., 186., l)), rim = in1*line(z.z - abs(v) - .5, .35, fu); c = mix(c, h*.55*wear, max(bars*.75, rim)); glow += h*(bars*.16 + rim*.7); }
   // lamps set into it: down the middle and beside the edges; they light up one after the other, ahead of you
-  float mid = bar(s - 4., 12., 3.4, fs)*line(u, .26, fu)*(1. - way), sl = bar(s - 10., 12., 2.2, fs)*line(e - 1.9, .16, fu); vec3 hue = mix(CYA, AMB, bend); glow += (CYA*mid*(.55 + 3.6*run) + hue*sl*(.5 + 4.2*run)) + (mid + sl + edge)*uFlash*vec3(1., 1.5, 1.8); c *= 1. - .8*max(mid, sl);
-  diffuseColor.rgb = c;`);
+  float mid = bar(s - 4., 12., 3.4, fs)*line(u, .26, fu)*(1. - jump), sl = bar(s - 10., 12., 2.2, fs)*line(e - 1.9, .16, fu)*shut; vec3 tint = ask < .5 ? CYA : col; glow += CYA*mid*(.55 + 3.6*run) + tint*sl*(.6 + 4.2*run) + (mid + sl + edge)*uFlash*vec3(1., 1.5, 1.8); c *= 1. - .8*max(mid, sl);
+  diffuseColor.rgb = c;`, { pars: `const vec3 LEN = vec3(${SPLITS.map((q) => q.ribbon.length.toFixed(1)).join()}); const vec4 LAND[3] = vec4[3](${SPLITS.map((q) => { const r = q.ribbon, b = r.bits[r.bits.length - 1], m = along(b.x, b.z, q.land); return `vec4(${m.s.toFixed(1)}, ${m.u.toFixed(1)}, 11., ${q.ribbon.id.toFixed(1)})`; }).join()});` });
 
 /** Which side of a bend is outside: 1 right, −1 left, 0: no bend worth it. */
 const outer = (b: { bend: number }, least = 1 / 420) => (Math.abs(b.bend) < least ? 0 : Math.sign(b.bend));
-
-/** The surface, from place to place: goes into `top`; the slab under it, rails and aprons into `k`. */
+/** What there is of a road at a place: from a to b (metres to the right), and whether that is an edge with a rail or the other road goes on there. */
+interface Row { p: St; a: number; b: number; la: boolean; lb: boolean }
+function row(p: St): Row | null {
+  const w = p.b.w, o: Row = { p, a: -w, b: w, la: true, lb: true };
+  if (p.fork) {
+    const e = -p.fork.side, D = (u: number) => beside(p, u).d, inn = D(e * w), out = D(-e * w); if (out < 0.4) return null; // (e: the side the main road is on)
+    if (inn < 0) { let x = e * w, y = -e * w; for (let i = 0; i < 14; i++) { const m = (x + y) / 2; if (D(m) < 0) x = m; else y = m; } if (e > 0) { o.b = y; o.lb = false; } else { o.a = y; o.la = false; } }
+  } else if (p.s < RIBBON) { const q = branch(p.s); if (q && p.s >= q.at) for (const e of [-1, 1]) { const m = along(p.b.x + p.b.fz * e * w, p.b.z - p.b.fx * e * w, q.ribbon.id * RIBBON + p.s - q.at), d = m.s - q.ribbon.id * RIBBON; if (e === q.side && d > 1 && Math.abs(m.u) < bit(m.s).w - 0.05) { if (e < 0) o.la = false; else o.lb = false; } } }
+  return o;
+}
+const RAIL = [[0, -0.05], [0.3, 0.6], [0.3, 1.25], [0.45, 1.62], [1.1, 1.5], [1.2, -0.7]], RL = [CONCRETE, look(0xffffff, K.strip), LIGHT, STEEL, STEEL];
+/** The road, from place to place: its surface goes into `top`; what is under it and the rails into `k`. */
 export function* ribbon(P: St[], top: Kit, k: Kit): Generator<void, void> {
-  const c: Look = { c: [0.2, 0.2, 0.2], k: 0, e: 0 }, C = [-1, -0.5, 0, 0.5, 1]; let was: number[] = [];
-  for (const p of P) { top.by(p); c.k = p.b.w; c.e = p.b.bend; const row = C.map((q) => top.vert(on(p, p.b.w * q, 0), p.n[0], p.n[1], p.n[2], p.b.w * q, p.s, c)); if (was.length) for (let i = 0; i < 4; i++) { top.tri(was[i], was[i + 1], row[i + 1]); top.tri(was[i], row[i + 1], row[i]); } was = row; }
-  const v = P.map((p) => p.s), set = (i: number) => k.by(P[i]); yield;
-  k.rings(P.map((p) => { const w = p.b.w; return [on(p, w + 1.1, -0.5), on(p, w + 0.5, -1.4), on(p, w * 0.5, -2.2), on(p, -w * 0.5, -2.2), on(p, -w - 0.5, -1.4), on(p, -w - 1.1, -0.5)]; }), (j) => (j === 2 ? GRAPHITE : DARK), { mid: P.map((p) => on(p, 0, -0.7)), set, v }); yield;
-  // the rails: a kerb of concrete, the strip of energy, a cap of steel. On the open ground none: a sloping apron
-  const RAIL = [[0, -0.05], [0.3, 0.65], [0.3, 1.25], [0.12, 1.4], [0.5, 1.68], [1.05, 1.55], [1.2, -0.55]], strip = look(0xffffff, K.strip), RL = [CONCRETE, strip, DARK, LIGHT, STEEL, STEEL];
-  let run: St[] = []; const flush = (r: boolean) => {
-    const Q = run; if (Q.length > 1) for (const s of [1, -1]) {
-      const v = Q.map((p) => p.s), set = (i: number) => k.by(Q[i]);
-      if (r) {
-        k.rings(Q.map((p) => RAIL.map(([a, h]) => on(p, s * (p.b.w + a), h))), (j) => RL[j], { mid: Q.map((p) => on(p, s * (p.b.w + 0.65), 0.75)), set, v, e: (i) => (outer(Q[i].b, 0.0021) === s ? smooth(0.0021, 0.004, Math.abs(Q[i].b.bend)) : 0) });
-        for (const p of Q) if (p.s % 8 === 0) { k.by(p); k.beam(on(p, s * (p.b.w + 1.35), -1.2), on(p, s * (p.b.w + 1.15), 1.52), 0.26, p.s % 48 === 0 ? YELLOW : STEEL, 3); }
-      } else {
-        const rows = Q.map((p) => { const w = p.b.w, y = -Math.sin(p.b.bank) * w * s; return [off(p, s * w, y), off(p, s * (w + 1.2), y - 0.05), off(p, s * (w + 3.4), y - 0.75), off(p, s * (w + 6), y - 3.5)]; }); // (the ground comes up to it: nothing to run into)
-        k.rings(rows, (j) => [HAZARD, PALE, WORN][j], { mid: Q.map((p) => off(p, 0, -60)), set, v });
-        for (const p of Q) if (p.s % 16 === 0) { k.by(p); k.ph = p.s; const l = look(0xffffff, K.run, 2.4), a = p.b.w + 0.35, h = -Math.sin(p.b.bank) * p.b.w * s; k.box(p, s * a, s * (a + 0.7), h - 0.3, h + 0.07, -0.9, 0.9, l, l, false); k.ph = 0; }
-      }
-    }
-    run = [];
+  if (!P.length) return; const id = ribbonOf(P[0].s).id, R = id * RIBBON; k.ph = R; top.ph = id;
+  let was: number[] = [], ask = -1, run: Row[] = [], n = 0;
+  const flush = () => {
+    const Q = run; run = []; if (Q.length < 2) return; const v = Q.map((r) => r.p.s - R), set = (i: number) => k.by(Q[i].p);
+    k.rings(Q.map(({ p, a, b, la, lb }) => { const c = (a + b) / 2, h = (b - a) / 2; return [on(p, b + (lb ? 1.15 : 0), -0.65), on(p, c + h * 0.55, -2.3), on(p, c - h * 0.55, -2.3), on(p, a - (la ? 1.15 : 0), -0.65)]; }), (j) => (j === 1 ? GRAPHITE : DARK), { mid: Q.map((r) => on(r.p, (r.a + r.b) / 2, -0.7)), set, v });
+    for (const s of [-1, 1]) { let A = -1; for (let i = 0; i <= Q.length; i++) { const is = i < Q.length && (s < 0 ? Q[i].la : Q[i].lb); if (is && A < 0) A = i; if (!is && A >= 0) { if (i - A > 1) rail(k, Q.slice(A, i).map((r) => r.p), s); A = -1; } } }
   };
-  let is = railed(P[0].s + 1); for (const p of P) { run.push(p); const r = railed(p.s + 1); if (r !== is) { flush(is); is = r; run.push(p); } if (run.length === 28) { flush(is); run.push(p); yield; } } flush(is);
+  for (const p of P) {
+    const r = row(p); if (!r) { flush(); was = []; continue; } const q = asks(p.s), c: Look = { c: [r.la ? 0 : 1, r.lb ? 0 : 1, q / 4], k: p.b.w, e: p.b.bend }; top.by(p);
+    const put = () => { const o: number[] = []; for (let i = 0; i < 5; i++) { const u = mix(r.a, r.b, i / 4); o.push(top.vert(on(p, u, 0), p.n[0], p.n[1], p.n[2], u, p.s - R, c)); } return o; };
+    if (was.length && q !== ask) { const c1 = c.c[2]; c.c[2] = ask / 4; const a = put(); for (let i = 0; i < 4; i++) { top.tri(was[i], was[i + 1], a[i + 1]); top.tri(was[i], a[i + 1], a[i]); } c.c[2] = c1; was = []; }
+    const o = put(); if (was.length) for (let i = 0; i < 4; i++) { top.tri(was[i], was[i + 1], o[i + 1]); top.tri(was[i], o[i + 1], o[i]); } was = o; ask = q; run.push(r); if (run.length === 24) { flush(); run.push(r); yield; } if (++n % 60 === 0) yield;
+  }
+  flush(); k.ph = 0;
+}
+/** The rail on one side: a kerb of concrete, the strip of light, a cap of steel. */
+export function rail(k: Kit, Q: St[], s: number): void {
+  const R = ribbonOf(Q[0].s).id * RIBBON; k.ph = R; k.rings(Q.map((p) => RAIL.map(([a, h]) => on(p, s * (p.b.w + a), h))), (j) => RL[j], { mid: Q.map((p) => on(p, s * (p.b.w + 0.7), 0.5)), set: (i) => k.by(Q[i]), v: Q.map((p) => p.s - R), e: (i) => { const a = asks(Q[i].s); return a > 1 ? a : 0; } });
+  for (const p of Q) if ((p.s - R) % 16 === 0 && clear(p, s * (p.b.w + 1.4), surface(p.b, s * p.b.w) - p.b.y)) { k.by(p); k.beam(on(p, s * (p.b.w + 1.4), -1.3), on(p, s * (p.b.w + 1.2), 1.5), 0.28, (p.s - R) % 48 === 0 ? YELLOW : STEEL, 3); } k.ph = 0;
 }
 
 // ── what carries it ──
-export function* carry(P: St[], k: Kit): Generator<void, void> {
-  let last = -1e3, n = 0;
+/** Whether something else passes below a place (or right beside it), no more than `deep` metres under it. */
+function busy(x: number, z: number, y: number, deep: number, own: number, s: number): boolean {
+  for (const r of ROADS) for (let i = 0; i < r.bits.length; i += 3) { const b = r.bits[i], d = (b.x - x) ** 2 + (b.z - z) ** 2; if (d < (b.w + 13) ** 2 && b.y < y + 4 && b.y > y - deep - 25 && !(r.id === own && Math.abs(i * 4 - s) < 60)) return true; } return false;
+}
+/** Slim masts under it, 40 to 55 metres long, forked at the top; none where another road lies below. And lamps on arms over its edge, by turns left and right. */
+export function* carry(P: St[], k: Kit, L: Lamps): Generator<void, void> {
+  if (!P.length) return; const id = ribbonOf(P[0].s).id, R = id * RIBBON; let last = -1e3, lit = -1e3, n = 0, e = 1;
   for (const p of P) {
-    const d = inside(p.s), w = p.b.w, y = p.o[1], hall = d > 0 && p.s > 336 && p.s < 632; if ((d > -6 && !hall) || !railed(p.s) || p.s % 8) continue;
-    const land = (p: St, u: number) => (hall ? WATER - 12 : land0(p, u)), a = land(p, -w * 0.55), b = land(p, w * 0.55), low = y - Math.min(a, b); if (p.s - last < (low > 14 ? 40 : 24)) continue; last = p.s; k.by(p); if (++n % 12 === 0) yield;
-    const x = w * 0.55, hy = (s: number) => surface(p.b, s * x) - y - 1.7;
-    if (low < 13) { for (const s of [-1, 1]) { const g = land(p, s * x) - y; if (hy(s) - g < 0.7) continue; k.box(p, s * x - 1.5, s * x + 1.5, g - 1, hy(s) + 0.6, -1, 1, CONCRETE, CONCRETE, false); k.box(p, s * x - 2.8, s * x + 2.8, g - 1, g + 0.7, -2.2, 2.2, WORN, WORN, false); } continue; }
-    // in the canyon: brackets where a wall is near, else long legs, down into the water
-    k.beam(off(p, -x - 3, hy(-1) - 1.2), off(p, x + 3, hy(1) - 1.2), 1.5, STEEL);
-    for (const s of [-1, 1]) {
-      let q = 0; for (let t = w + 4; t < w + 44; t += 3) if (land(p, s * t) > y - 6) { q = t; break; } const e = hy(s) - 1.2;
-      if (q) { let f = q; const Y = -26; for (let t = w * 0.6; t < q + 2; t += 3) if (land(p, s * t) > y + Y) { f = t; break; } k.beam(off(p, s * x, e), off(p, s * (q + 5), e - 2), 1.2, GRAPHITE); k.beam(off(p, s * (x + 2), e - 0.5), off(p, s * (f + 4), Y), 1.05, STEEL); k.beam(off(p, s * mix(x, q, 0.55), e - 1), off(p, s * mix(x + 2, f + 4, 0.5), (e + Y) / 2), 0.55, STEEL); k.box(p, s * (q - 1.5), s * (q + 7), e - 6, e + 2, -3.4, 3.4, CONCRETE); k.box(p, s * (f - 0.5), s * (f + 7), Y - 4, Y + 3.6, -3.2, 3.2, WORN); }
-      else { const X = s * (x + 1 + low * 0.09), g = Math.min(land(p, X) - y, 0) - 2, at = off(p, X, 0), wet = Math.max(hall ? WATER : lakeAt(at[0], -at[2]), -1e4) - y; for (const z of [-3.6, 3.6]) k.beam(off(p, s * x, e, z), off(p, X, g, z * 1.4), 0.95, GRAPHITE, 6, 1.25); for (let h = e - 7, i = 0; h > g + 4; h -= 11, i++) { const t = (e - h) / (e - g), u = mix(s * x, X, t), z = 3.6 * (1 + 0.4 * t); k.beam(off(p, u, h, -z), off(p, u, h, z), 0.45, STEEL); k.beam(off(p, u, h, i % 2 ? -z : z), off(p, mix(u, X, 11 / (h - g + 11)), h - 10, i % 2 ? z : -z), 0.35, STEEL); } if (wet > g) { k.box(p, X - 4.4, X + 4.4, wet - 2, wet + 1.7, -8.6, 8.6, CONCRETE, PALE, false); k.ph = p.s * 0.05; for (const z of [-8.2, 8.2]) k.box(p, X - 0.4, X + 0.4, wet + 1.7, wet + 2.5, z - 0.4, z + 0.4, look(0xff4030, K.pulse, 2.4), look(0xff4030, K.pulse, 2.4), false); k.ph = 0; } }
-    }
+    const s = p.s - R, w = p.b.w; if (cave(p.s) || s % 8) continue; 
+    if (s - last >= 72 && !(id && p.fork && beside(p, 0).d < 30)) { const D = 48 + 9 * Math.sin(s * 0.7 + id); if (!busy(p.b.x, p.b.z, p.b.y, D, id, s)) {
+      last = s; k.by(p); const x = w * 0.62, hy = (q: number) => surface(p.b, q * x) - p.b.y - 2.2, y0 = Math.min(hy(-1), hy(1)) - 11;
+      k.beam(off(p, -x - 2, hy(-1) - 0.5), off(p, x + 2, hy(1) - 0.5), 0.9, STEEL); for (const q of [-1, 1]) k.beam(off(p, q * x, hy(q) - 0.6), off(p, q * 0.9, y0), 0.75, GRAPHITE, 4, 1.1); k.beam(off(p, 0, y0 + 1.5), off(p, 0, -D), 1.5, GRAPHITE, 6, 2.3); k.ph = p.s; k.box(p, -1.7, 1.7, y0 - 3.4, y0 - 2.8, -1.7, 1.7, look(id ? HUE[id] : HUE[1], K.run, 2)); k.ph = 0;
+    } }
+    if (s - lit >= (id ? 56 : 48) && (!id || s < ribbonOf(p.s).length - 60)) { lit = s; e = -e; k.by(p); const fk = id ? p.fork : branch(p.s), a = fk ? (id ? fk.side : -fk.side) : (asks(p.s) > 1 ? -outer(p.b, 1 / 200) : outer(p.b, 1 / 200)) || e; const y = surface(p.b, a * (w + 2)) - p.b.y; if ([0, 5, 9].some((h) => !clear(p, a * (w + 2), y + h)) || !clear(p, a * (w - 4), y + 10, 3)) continue; const c = off(p, a * (w - 3.4), y + 10.4); k.beam(off(p, a * (w + 2), y - 1.2), off(p, a * (w + 2), y + 9), 0.26, STEEL, 3, 0.18); k.beam(off(p, a * (w + 2), y + 9), off(p, a * (w - 2), y + 10.6), 0.18, STEEL, 3); k.box(p, a * (w - 5), a * (w - 1.6), y + 10.4, y + 10.8, -0.7, 0.7, DARK, DARK, false); k.quad(off(p, a * (w - 4.8), y + 10.36, -0.55), off(p, a * (w - 1.8), y + 10.36, -0.55), off(p, a * (w - 1.8), y + 10.36, 0.55), off(p, a * (w - 4.8), y + 10.36, 0.55), lamp(WARM, 2.4), [0, -1, 0]); L.add([c[0], c[1] - 0.8, c[2]], 0xffe6c4, 1.7, 62); }
+    if (++n % 40 === 0) yield;
   }
 }
 
-// ── arrows and gantries ──
+// ── arrows and figures ──
 const SEG = [0b1110111, 0b0100100, 0b1011101, 0b1101101, 0b0101110, 0b1101011, 0b1111011, 0b0100101, 0b1111111, 0b1101111]; // bits: top, left up, right up, middle, left down, right down, bottom
 /** Figures of seven strokes, as a stencil leaves them; their middle at m, x to the right and y up as you read them. */
 export function figures(k: Kit, m: P3, x: P3, y: P3, out: P3, text: string, h: number, l: Look): void {
   const w = h * 0.52, t = h * 0.13, step = w + h * 0.3, at = (a: number, b: number): P3 => [m[0] + x[0] * a + y[0] * b, m[1] + x[1] * a + y[1] * b, m[2] + x[2] * a + y[2] * b], r = (a: number, b: number, W: number, H: number) => k.quad(at(a - W / 2, b - H / 2), at(a + W / 2, b - H / 2), at(a + W / 2, b + H / 2), at(a - W / 2, b + H / 2), l, out);
   [...text].forEach((c, i) => { const q = SEG[+c], X = (i - (text.length - 1) / 2) * step, a = w / 2 - t / 2, b = h / 4, L = w - t * 1.5, H = h / 2 - t * 0.95; if (q & 1) r(X, h / 2 - t / 2, L, t); if (q & 2) r(X - a, b, t, H); if (q & 4) r(X + a, b, t, H); if (q & 8) r(X, 0, L, t); if (q & 16) r(X - a, -b, t, H); if (q & 32) r(X + a, -b, t, H); if (q & 64) r(X, -h / 2 + t / 2, L, t); });
 }
-/** Boards on the outside of the bends, the same from both sides; gantries over the road. */
-export function* signs(P: St[], k: Kit, gantries: [number, string][]): Generator<void, void> {
-  let n = 0; const board = look(0xffffff, K.board), neg = (v: P3): P3 => [-v[0], -v[1], -v[2]];
+const neg = (v: P3): P3 => [-v[0], -v[1], -v[2]];
+/** Boards on the outside of the bends, the same from both sides, in the colour of what is asked. */
+export function* signs(P: St[], k: Kit): Generator<void, void> {
+  if (!P.length) return; const R = ribbonOf(P[0].s).id * RIBBON; let n = 0;
   for (const p of P) {
-    const o = outer(p.b), d = inside(p.s); if (p.s % 24 || !o || Math.abs(d) < 26 || (d > 0 && (d < 230 || p.s > 1200)) || !railed(p.s) || (p.s > HAIR[0] - 175 && p.s < HAIR[1] + 175)) continue; if (++n % 14 === 0) yield; k.by(p);
-    const w = p.b.w, a = w + 1.7, b = w + (d > 0 ? 7 : 9.5), y = (h: number) => h - Math.sin(p.b.bank) * o * w, A = off(p, o * b, y(2.6)), B = off(p, o * a, y(2.6)), C = off(p, o * a, y(5.8)), D = off(p, o * b, y(5.8)), z = (v: P3, q: number): P3 => [v[0] + p.f[0] * q, v[1], v[2] + p.f[2] * q];
-    k.quad(z(A, -0.25), z(B, -0.25), z(C, -0.25), z(D, -0.25), board, neg(p.f), [-1, -1, 1, -1, 1, 1, -1, 1]); k.quad(z(A, 0.25), z(B, 0.25), z(C, 0.25), z(D, 0.25), board, p.f, [-1, -1, 1, -1, 1, 1, -1, 1]);
-    const e = (q: P3, r: P3, u: P3) => k.quad(z(q, -0.25), z(r, -0.25), z(r, 0.25), z(q, 0.25), STEEL, u); e(D, C, [0, 1, 0]); e(A, B, [0, -1, 0]); e(B, C, p.r); for (const u of [a + 1, b - 1]) k.beam(off(p, o * u, y(-2.2)), off(p, o * u, y(3)), 0.24, STEEL, 3); k.beam(off(p, o * (w - 1), y(-1.9)), off(p, o * b, y(-2)), 0.4, DARK);
-  }
-  for (const [s, text] of gantries) {
-    if (s < P[0].s || s >= P[P.length - 1].s) continue; const p = place(s), q = P.find((a) => a.s >= s)!; k.by(q); const w = p.b.w, W = w + 6.5, T = 21.5 + Math.abs(Math.sin(p.b.bank)) * w * 0.9; yield;
-    for (const e of [-1, 1]) { const g = Math.max(land(p, e * (W + 2)) - p.o[1] - 1, -7 - Math.abs(Math.sin(p.b.bank) * w)), y0 = -Math.sin(p.b.bank) * w * e; for (const z of [-1.5, 1.5]) k.beam(off(p, e * (W + 2), g, z * 1.6), off(p, e * W, T, z), 0.75, GRAPHITE, 4, 0.55); for (let h = 0; h < 4; h++) k.beam(off(p, e * (W + 1.6 - h * 0.4), h * (T - 1) / 4 - 1, h % 2 ? 1.7 : -1.7), off(p, e * (W + 1.2 - h * 0.4), (h + 1) * (T - 1) / 4 - 1, h % 2 ? -1.7 : 1.7), 0.26, STEEL, 3); k.beam(off(p, e * (w - 2), y0 - 1.7), off(p, e * (W + 2), y0 - 1.9), 0.9, DARK); if (g > land(p, e * (W + 2)) - p.o[1]) { k.beam(off(p, e * (W + 2), g + 0.6), off(p, e * (w - 5), y0 - 2.2), 0.5, STEEL); k.box(p, e * (W + 2) - 1.3, e * (W + 2) + 1.3, g - 0.6, g + 0.8, -3.4, 3.4, GRAPHITE); } k.ph = s; k.box(p, e * (W - 0.85), e * (W - 0.6), 3, T - 1, -0.35, 0.35, look(0xffffff, K.run, 2.2)); k.ph = 0; }
-    k.box(p, -W - 1, W + 1, T, T + 2.6, -1.9, 1.9, GRAPHITE, STEEL); k.ph = s; for (const z of [-1.6, 1.6]) k.box(p, -w, w, T - 0.35, T - 0.02, z - 0.2, z + 0.2, look(0xffffff, K.run, 2.2)); k.ph = 0;
-    for (const z of [-1, 1]) { const f: P3 = z < 0 ? neg(p.f) : p.f, r: P3 = z < 0 ? p.r : neg(p.r); k.box(p, -7, 7, T + 2.6, T + 8.2, z < 0 ? -0.5 : 0.1, z < 0 ? -0.1 : 0.5, DARK, STEEL); figures(k, off(p, 0, T + 5.4, z * 0.62), r, [0, 1, 0], f, text, 4, lamp(WARM, 1.25)); for (const u of [-1, 1]) k.quad(off(p, u * 9, T + 0.4, z * 1.95), off(p, u * (w + 4), T + 0.4, z * 1.95), off(p, u * (w + 4), T + 2.2, z * 1.95), off(p, u * 9, T + 2.2, z * 1.95), HAZARD, f); }
+    const o = outer(p.b), q = asks(p.s); if ((p.s - R) % 24 || !o || q > 1 || cave(p.s) || !railed(p.s) || p.fork) continue; if (++n % 12 === 0) yield; k.by(p); const r = row(p); if (!r || !(o < 0 ? r.la : r.lb) || !clear(p, o * (p.b.w + 5), surface(p.b, o * p.b.w) - p.b.y + 2, 4.5)) continue;
+    const board = look(0xffffff, K.board, q), w = p.b.w, a = w + 1.7, b = w + 8.5, y = (h: number) => h - Math.sin(p.b.bank) * o * w, z = (u: number, h: number, d: number) => off(p, o * u, y(h), d); k.ph = p.s - R;
+    k.quad(z(b, 2.4, -0.25), z(a, 2.4, -0.25), z(a, 5.4, -0.25), z(b, 5.4, -0.25), board, neg(p.f), [-1, -1, 1, -1, 1, 1, -1, 1]); k.quad(z(b, 2.4, 0.25), z(a, 2.4, 0.25), z(a, 5.4, 0.25), z(b, 5.4, 0.25), board, p.f, [-1, -1, 1, -1, 1, 1, -1, 1]); k.ph = 0;
+    k.quad(z(b, 5.4, -0.25), z(a, 5.4, -0.25), z(a, 5.4, 0.25), z(b, 5.4, 0.25), STEEL, [0, 1, 0]); for (const u of [a + 1, b - 1]) k.beam(z(u, -2, 0), z(u, 2.6, 0), 0.24, STEEL, 3); k.beam(z(w - 1, -1.9, 0), z(b, -2, 0), 0.4, DARK);
   }
 }
-
-// ── the hairpin before gate B: here one has to brake ──
-/** From where to where: the tight left-hander after the canyon. */
-const HAIR = ((): [number, number] => { let a = 0, b = 0; for (let s = 3440; s < GATE_B; s += 4) if (bit(s).bend > 1 / 135) { a ||= s; b = s; } return [a, b]; })();
-/** A lit wall of arrows on its outside, folded, so that each way sees its own arrows; boards 150, 100, 50 metres before it, from both sides. */
-export function* hairpin(P: St[], of: (s: number) => Kit): Generator<void, void> {
-  const board = look(0xffffff, K.board), e = 1, N = Math.round((HAIR[1] - HAIR[0] + 40) / 11), at = (i: number) => { const p = place(HAIR[0] - 20 + i * 11 / 2), y = -Math.sin(p.b.bank) * e * p.b.w; return { p, y }; }, near = (s: number) => P.find((q) => q.s >= s)!;
-  for (let i = 0; i < N; i++) {
-    const a = at(2 * i), m = at(2 * i + 1), b = at(2 * i + 2), k = of(m.p.s), v = (q: typeof a, u: number, y: number) => off(q.p, e * (q.p.b.w + u), q.y + y), mid = m.p; k.by(near(mid.s));
-    for (const [q, n] of [[a, [-mid.f[0], 0, -mid.f[2]]], [b, mid.f]] as [typeof a, P3][]) { k.quad(v(q, 5.4, 1.8), v(m, 2.2, 1.8), v(m, 2.2, 7.6), v(q, 5.4, 7.6), board, n, [-1, -1, 1, -1, 1, 1, -1, 1]); k.quad(v(q, 5.4, -3), v(m, 2.2, -3), v(m, 2.2, 1.8), v(q, 5.4, 1.8), CONCRETE, n); }
-    k.quad(v(a, 5.4, 7.6), v(m, 2.2, 7.6), v(b, 5.4, 7.6), v(b, 7, 7.6), STEEL, [0, 1, 0]); k.quad(v(a, 5.4, -3), v(b, 5.4, -3), v(b, 5.4, 7.6), v(a, 5.4, 7.6), DARK, mid.r); k.ph = mid.s; k.beam(v(m, 2, 0.4), v(m, 2, 8.4), 0.26, look(0xffffff, K.run, 2.8), 4); k.ph = 0; if (i % 8 === 7) yield;
-  }
-  for (const [s0, dir] of [[HAIR[0], -1], [HAIR[1], 1]]) for (const [d, text] of [[150, "150"], [100, "100"], [50, "50"]] as const) {
-    const p = place(s0 + dir * d), k = of(p.s), n: P3 = dir < 0 ? [-p.f[0], 0, -p.f[2]] : p.f, r: P3 = dir < 0 ? p.r : [-p.r[0], 0, -p.r[2]], bars = d / 50; k.by(near(p.s));
-    for (const e of [-1, 1]) { const w = p.b.w, y = -Math.sin(p.b.bank) * e * w, u = e * (w + 6.4), g = land(p, u) - p.o[1], z = dir * 0.36; for (const q of [-3, 3]) k.beam(off(p, u + q, Math.min(g, y) - 1), off(p, u + q, y + 11), 0.34, STEEL, 4); k.box(p, u - 4.6, u + 4.6, y + 3, y + 11.4, -0.3, 0.3, DARK, STEEL); figures(k, off(p, u, y + 8.6, z), r, [0, 1, 0], n, text, 3.6, lamp(0xfff2dc, 1.9)); for (let i = 0; i < bars; i++) k.quad(off(p, u - 4, y + 3.5 + i * 0.95, z), off(p, u + 4, y + 3.5 + i * 0.95, z), off(p, u + 4, y + 4.1 + i * 0.95, z), off(p, u - 4, y + 4.1 + i * 0.95, z), lamp(0xff3a22, 2.1), n); }
-  }
-}
-
-// ── the way in ──
-/** Sheets of light: k 0: a sail that runs down to the road, 1: a beam into the sky, 2: a lamp's cone. uv: across, along. */
-const sheet = (hex: number, kind: number, e: number) => look(hex, kind, e);
-/** From far away: here is the gate. Pylons to both sides, nearer and lower the closer it gets, with sails of light down to the road; rows of lamps that converge; posts that show the height; arrows on the sand. */
-export function* approach(k: Kit, air: Kit): Generator<void, void> {
-  const S0 = OPEN.from + 440, S1 = LAP - 60, up: P3 = [0, 1, 0]; k.sky = 1; air.ph = 0;
-  for (let i = 0; i < 6; i++) {
-    const t = i / 5, s = mix(S0 + 20, S1 - 60, 1 - (1 - t) ** 1.15), p = place(s), w = p.b.w, D = mix(44, 12, t), H = mix(62, 34, t), X = w + D, l = look(0xffffff, K.run, 2.6);
-    for (const e of [-1, 1]) {
-      const g = land(p, e * X) - p.o[1]; k.sun = sunAt(...off(p, e * X, H * 0.5)); const c = (u: number, y: number, z: number) => off(p, e * u, y, z);
-      k.box(p, e * (X - 5), e * (X + 5), g - 3, g + 1.6, -7, 7, CONCRETE, WORN, false); k.wedge([c(X - 1.6, g, -4.6), c(X + 3.4, g, -4.6), c(X + 3.4, g, 4.6), c(X - 1.6, g, 4.6)], [c(X - 3.6, H, -1.3), c(X - 2.2, H, -1.3), c(X - 2.2, H, 1.3), c(X - 3.6, H, 1.3)], GRAPHITE);
-      k.wedge([c(X + 3, g, -0.8), c(X + 9, g, -0.8), c(X + 9, g, 0.8), c(X + 3, g, 0.8)], [c(X - 2.1, H * 0.72, -0.5), c(X - 1.5, H * 0.72, -0.5), c(X - 1.5, H * 0.72, 0.5), c(X - 2.1, H * 0.72, 0.5)], STEEL);
-      for (let j = 0; j < 7; j++) { const a = (j + 0.25) / 7, b = (j + 0.8) / 7, x = (q: number) => X - 1.75 - 2 * q, y = (q: number) => mix(g, H, q); k.ph = s - 40 + j * 7; for (const z of [-1, 1]) { const za = z * (mix(4.6, 1.3, a) + 0.12), zb = z * (mix(4.6, 1.3, b) + 0.12); k.quad(c(x(a) + 0.3, y(a), za), c(x(a) + 1.5, y(a), za), c(x(b) + 1.2, y(b), zb), c(x(b) + 0.3, y(b), zb), l, z < 0 ? [-p.f[0], 0, -p.f[2]] : p.f); } k.quad(c(x(a), y(a), -0.7), c(x(a), y(a), 0.7), c(x(b), y(b), 0.7), c(x(b), y(b), -0.7), l, [-p.r[0] * e, 0, -p.r[2] * e]); }
-      k.ph = i; k.box(p, e * (X - 3.4), e * (X - 2.4), H, H + 1, -0.5, 0.5, look(0xff4030, K.pulse, 3), undefined, false); k.ph = 0;
-      // the sail: from the pylon's top down to the road's edge
-      const q = sheet(0xffb04a, 0, 0.5); air.quad(c(w + 1.5, 0.8, 0), c(X - 2, g + 2, 0), c(X - 3.4, H, 0), c(X - 5.4, H, 0), q, up, [0, 0, 1, 0, 1, 1, 0.86, 1]);
+/** Where more is asked than the stick: a lit wall of arrows round the outside, folded, so that each way sees its own; before a bend to brake for, boards that count down to it. */
+export function* walls(q: Split, of: (s: number) => Kit, L: Lamps): Generator<void, void> {
+  const R = q.ribbon.id * RIBBON; let was = R;
+  for (const bend of q.bends) {
+    const a0 = ASK[bend.ask]; if (a0 > 1) {
+      const e = Math.sign(bend.turn), board = look(0xffffff, K.board, a0), N = Math.round((bend.to - bend.from + 36) / 10), at = (i: number) => { const p = place(bend.from - 18 + i * 5); p.sun = p.sky = 0; return { p, y: surface(p.b, e * p.b.w) - p.b.y }; };
+      for (let i = 0; i < N; i++) {
+        const a = at(2 * i), m = at(2 * i + 1), b = at(2 * i + 2), k = of(m.p.s), v = (q: typeof a, u: number, y: number) => off(q.p, e * (q.p.b.w + u), q.y + y), f = m.p.f; k.sun = k.sky = 0; k.ph = a0 === 4 ? (i % 2) * 48 * 0.5 + 1 : 0;
+        for (const [c, n] of [[a, neg(f)], [b, f]] as [typeof a, P3][]) k.quad(v(c, 5, 1.9), v(m, 2, 1.9), v(m, 2, 6.4), v(c, 5, 6.4), board, n, [-1, -1, 1, -1, 1, 1, -1, 1]); k.ph = 0;
+        k.quad(v(a, 5, 6.4), v(m, 2, 6.4), v(b, 5, 6.4), v(b, 6.4, 6.4), STEEL, [0, 1, 0]); k.quad(v(a, 5.1, 0.4), v(b, 5.1, 0.4), v(b, 5.1, 6.4), v(a, 5.1, 6.4), DARK, m.p.r.map((x) => x * e) as P3); k.beam(v(a, 1, -1.8), v(a, 5.4, 1.9), 0.3, STEEL, 3); if (i % 4 === 2) L.add(v(m, -2, 5), HUE[a0], 0.9, 40); if (i % 8 === 7) yield;
+      }
     }
-    yield;
+    if (a0 > 2) for (const [d, text] of [[150, "150"], [100, "100"], [50, "50"]] as const) {
+      const s = bend.from - d; if (s < was + 20) continue; const p = place(s), k = of(s), n = neg(p.f); k.sun = k.sky = 0; for (const e of [-1, 1]) { const y = surface(p.b, e * p.b.w) - p.b.y, u = e * (p.b.w + 5.6); if (!clear(p, u, y, 4.5)) continue; for (const x of [-2.6, 2.6]) k.beam(off(p, u + x, y - 2), off(p, u + x, y + 8), 0.28, STEEL, 3); k.beam(off(p, e * (p.b.w - 1), y - 2), off(p, u + e * 3, y - 2), 0.4, DARK); k.box(p, u - 4, u + 4, y + 2.2, y + 9.4, -0.25, 0.25, DARK, STEEL); figures(k, off(p, u, y + 6.9, -0.32), p.r, [0, 1, 0], n, text, 3.2, lamp(0xfff2dc, 1.9)); for (let i = 0; i < d / 50; i++) k.quad(off(p, u - 3.5, y + 2.6 + i * 0.85, -0.32), off(p, u + 3.5, y + 2.6 + i * 0.85, -0.32), off(p, u + 3.5, y + 3.15 + i * 0.85, -0.32), off(p, u - 3.5, y + 3.15 + i * 0.85, -0.32), lamp(HUE[3], 2.1), n); }
+    }
+    was = bend.to; yield;
   }
-  // rows of lamps on masts, from far outside to the road's edge; they run towards the gate
-  for (const e of [-1, 1]) for (let s = OPEN.from + 300; s < S1 - 20; s += 24) {
-    const p = place(s), t = clamp((s - OPEN.from - 300) / (S1 - OPEN.from - 340)), u = e * (p.b.w + mix(112, 6.5, 1 - (1 - t) ** 1.6)), g = land(p, u) - p.o[1], h = Math.max(g + 2.4, 0.6); k.sun = sunAt(...off(p, u, h)); k.beam(off(p, u, g - 1), off(p, u, h), 0.22, STEEL, 3); k.ph = s; const l = look(0xffffff, K.run, 3); k.box(p, u - 0.9, u + 0.9, h, h + 0.8, -0.9, 0.9, l, l, false); k.ph = 0;
-  }
+}
+/** The soft nose where two roads part, and the edge in the air where the practice road ends. */
+export function* ends(q: Split, of: (s: number) => Kit, L: Lamps): Generator<void, void> {
+  const R = q.ribbon.id * RIBBON, hue = q.ribbon.id, e = q.side; let s = R + 100; for (; s < R + 400; s += 2) { const p = place(s); if (beside(p, -e * (p.b.w + 1.3)).d > 1.4 + 1.2) break; }
+  // rows of soft barrels, more of them the wider the gap, and arrows to both sides over them
+  for (let i = 0; i < 4; i++) { const p = place(s + i * 4), gap = beside(p, -e * p.b.w).d, m = -e * (p.b.w + gap / 2), y = on(p, -e * p.b.w, 0)[1] - p.o[1], k = of(p.s), n = Math.max(1, Math.floor((gap - 2) / 2.6)); k.sun = k.sky = 0; for (let j = 0; j < n; j++) { const u = m + (j - (n - 1) / 2) * 2.6; k.beam(off(p, u, y - 1.2), off(p, u, y + 2.2), 1.25, i % 2 ? YELLOW : look(0xc8c4ba), 7); k.beam(off(p, u, y + 2.2), off(p, u, y + 2.5), 1.25, DARK, 7, 0.1); k.beam(off(p, u, y + 0.6), off(p, u, y + 1.3), 1.32, lamp(HUE[hue], 1.2), 7); } }
+  { const p = place(s + 18), gap = beside(p, -e * p.b.w).d, m = -e * (p.b.w + gap / 2), y = on(p, -e * p.b.w, 0)[1] - p.o[1], k = of(p.s), n = neg(p.f), H = 4.6; k.sun = k.sky = 0; k.box(p, m - 6.4, m + 6.4, y + 3.2, y + 3.6 + H, 0, 0.5, DARK, STEEL); for (const d of [-1, 1]) { k.quad(off(p, m + d * 0.2, y + 3.4, -0.1), off(p, m + d * 6.2, y + 3.4, -0.1), off(p, m + d * 6.2, y + 3.4 + H, -0.1), off(p, m + d * 0.2, y + 3.4 + H, -0.1), look(0xffffff, K.board, d === e ? hue : 0), n, [-1, -1, 1, -1, 1, 1, -1, 1]); k.beam(off(p, m + d * 2.2, y - 2.5), off(p, m + d * 2.2, y + 3.4), 0.4, STEEL, 4); } k.box(p, m - 3.4, m + 3.4, y - 3, y - 0.8, -3, 5, HAZARD); L.add(off(p, m, y + 5, -8), WARM, 1.6, 50); } yield;
+  // the edge: a lip of steel with a bright line, hazard below, arrows that point down at both sides
+  const p = place(R + q.ribbon.length), k = of(p.s), w = p.b.w; k.sun = k.sky = 0; k.box(p, -w - 0.9, w + 0.9, -2.4, 0.02, 0, 1.4, HAZARD, STEEL); k.quad(off(p, -w, -0.9, 1.46), off(p, w, -0.9, 1.46), off(p, w, -0.35, 1.46), off(p, -w, -0.35, 1.46), lamp(HUE[hue], 2.4), p.f); k.quad(off(p, -w, 0.05, 0.2), off(p, w, 0.05, 0.2), off(p, w, 0.05, 0.9), off(p, -w, 0.05, 0.9), lamp(0xfff0d0, 2.2), [0, 1, 0]);
+  for (const d of [-1, 1]) { const u = d * (w + 4.2); if (!clear(p, u, 2, 3)) continue; k.box(p, u - 2.3, u + 2.3, -1.5, 9.4, 0.1, 0.5, DARK, STEEL); for (const [z, n] of [[0, neg(p.f)], [0.6, p.f]] as [number, P3][]) k.quad(off(p, u - 2, 9, z), off(p, u - 2, -1, z), off(p, u + 2, -1, z), off(p, u + 2, 9, z), look(0xffffff, K.board, hue), n, [-1, -1, 1, -1, 1, 1, -1, 1]); k.beam(off(p, d * (w - 1), -1.6), off(p, u + d * 2, -1.6), 0.5, STEEL); L.add(off(p, u, 6, -4), HUE[hue], 1.4, 50); } L.add(off(p, 0, -6, 30), HUE[hue], 1.5, 70);
   yield;
-  // posts that show how high: a band every 3 m, a bright one where a glider's back is
-  for (let s = S0 + 48; s < S1; s += 48) { const p = place(s); for (const e of [-1, 1]) { const u = e * (p.b.w + 4.4), g = land(p, u) - p.o[1]; k.sun = sunAt(...off(p, u, 6)); k.beam(off(p, u, g - 1), off(p, u, 0), 0.5, CONCRETE); for (let j = 0; j < 5; j++) k.beam(off(p, u, j * 3), off(p, u, j * 3 + 2.6), 0.3, j % 2 ? BLACK : YELLOW, 4); k.box(p, u - 0.5, u + 0.5, 2.65, 3, -0.5, 0.5, lamp(CYAN, 2)); k.box(p, u - 0.5, u + 0.5, 14.6, 15.4, -0.5, 0.5, lamp(AMBER, 2.2)); } }
-  yield;
-  // three great arrows on the sand, before it begins: painted on it, in pieces that follow the ground
-  for (let i = 0; i < 3; i++) for (const e of [-1, 1]) for (let j = 0; j < 10; j++) {
-    const x = 610 + i * 46, at = (a: number, d: number, h: number): P3 => { const X = x - a * 0.9 + d, z = 306 + e * a; return [X, Math.max(landAt(X, z), landAt(X + 2, z), landAt(X - 2, z), landAt(X, z + 2), landAt(X, z - 2)) + h, -z]; }, a = j * 4.1, b = a + 4.1; k.sun = sunAt(x, landAt(x, 306) + 1, -306); k.sky = 1;
-    for (const [d0, d1, h, l] of [[0, 7, 0.1, look(0xc98a24)], [7, 13.4, 0.1, look(0xc98a24)], [13.4, 14.8, 0.14, look(0xffffff, K.run, 2.6)]] as const) { k.ph = GATE_B + 400 + i * 46; k.quad(at(a, d0, h), at(b, d0, h), at(b, d1, h), at(a, d1, h), l, up); k.ph = 0; }
-  }
-  // a beam into the sky over each gate
-  for (const [s, hex] of [[LAP - 4, 0xffb04a], [GATE_B - 4, 0x9fe2ff]] as const) { const p = place(s), A = s > GATE_B; for (const e of [-1, 1]) for (const r of [p.r, p.f]) { const a = off(p, e * 60, 38), v = (u: number, y: number): P3 => [a[0] + r[0] * u, a[1] + y, a[2] + r[2] * u], q = A ? 2.6 : 1.4; air.quad(v(-q, 0), v(q, 0), v(q * 5, A ? 420 : 220), v(-q * 5, A ? 420 : 220), sheet(hex, 1, A ? 0.85 : 0.38), up, [0, 0, 1, 0, 1, 1, 0, 1]); } }
 }

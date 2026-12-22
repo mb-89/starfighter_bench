@@ -107,7 +107,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
         void main(){ vec3 n = normalize(vP); vec2 c = cell(n*5.2), c2 = cell(n*13. + 4.); float e = c.y - c.x, e2 = c2.y - c2.x, w = fwidth(e);
           float vein = 1. - smoothstep(.05, .05 + w*1.5 + .02, e), fine = 1. - smoothstep(.03, .08, e2);
           float f = dot(normalize(vN), vV); vec3 k = mix(vec3(.80,.16,.02), vec3(1.15,.50,.10), smoothstep(.2, .95, 1. - c.x*.9 + f*.3));
-          k = mix(k, vec3(2.0,1.35,.6), vein*.85); k += vec3(.45,.2,.04)*fine*.5; k *= 1. + uHot*.7; k += vec3(1.3,.6,.2)*pow(1. - f, 3.) + vec3(2.)*uHit;
+          k = mix(k, vec3(2.0,1.35,.6), vein*.85); k += vec3(.45,.2,.04)*fine*.5; k *= 1. + uHot*.7; k += vec3(1.3,.6,.2)*pow(max(1. - f, 0.), 3.) + vec3(2.)*uHit;
           gl_FragColor = vec4(k, 1.); }`,
     })); core.add(ball);
     // the wreck, dead: no lamps

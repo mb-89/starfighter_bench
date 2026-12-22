@@ -5,8 +5,8 @@
 // keys go by place too (KeyboardEvent.code), so a layout fits every make and language.
 
 const STEER = ["up", "down", "left", "right"] as const;
-const ON_PAD = ["fire", "boost", "shield", "missile", "choose", "bank", "brake", "lock", "pause"] as const;
-const ON_KEYS = ["fire", "boost", "shield", "missile", "power", "bank", "brake", "lock", "pause"] as const;
+const ON_PAD = ["fire", "boost", "shield", "missile", "choose", "bank", "brake", "lock", "lift", "pause"] as const;
+const ON_KEYS = ["fire", "boost", "shield", "missile", "power", "bank", "brake", "lock", "lift", "pause"] as const;
 export type Steer = (typeof STEER)[number];
 /** choose: the click of the power stick, back to even; the stick itself is in flick.ts. Keys have a button and steer instead. */
 export type PadAction = (typeof ON_PAD)[number];
@@ -21,13 +21,13 @@ const DEFAULT: Binds = {
   // the left one comes second (shield, rail), then the top one (missiles) and the right one (on its side, and thrown).
   // Of the shoulder buttons only the big ones are used, as pedals: the right one boosts, the left one brakes and
   // steadies the aim. Power is on the free stick and its click.
-  pad: { fire: 0, boost: 7, shield: 2, missile: 3, choose: 11, brake: 6, bank: 1, lock: 13, pause: 9 },
+  pad: { fire: 0, boost: 7, shield: 2, missile: 3, choose: 11, brake: 6, bank: 1, lock: 13, lift: 12, pause: 9 },
   stick: "left",
   keys: {
     up: ["KeyW", "ArrowUp"], down: ["KeyS", "ArrowDown"], left: ["KeyA", "ArrowLeft"], right: ["KeyD", "ArrowRight"],
     // right hand by the letters, or left hand by the bottom row for those who steer with the arrows
     fire: ["Space", null], boost: ["ShiftLeft", "ShiftRight"], shield: ["KeyJ", "KeyX"], missile: ["KeyK", "KeyC"], power: ["KeyL", "KeyZ"],
-    brake: ["KeyQ", null], bank: ["KeyE", null], lock: ["KeyF", null], pause: [null, null], // Esc always pauses as well
+    brake: ["KeyQ", null], bank: ["KeyE", null], lock: ["KeyF", null], lift: ["KeyR", null], pause: [null, null], // Esc always pauses as well
   },
 };
 const copy = (): Binds => JSON.parse(JSON.stringify(DEFAULT));

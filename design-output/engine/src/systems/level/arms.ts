@@ -51,7 +51,7 @@ export function createArms(R: FleetModel, wall: Hull, inner: Hull, root: THREE.O
     vec2 hex(vec2 p){ vec2 r = vec2(1., 1.732), h = r*.5, a = mod(p, r) - h, b = mod(p - h, r) - h; vec2 g = dot(a,a) < dot(b,b) ? a : b; g = abs(g); return vec2(.5 - max(dot(g, normalize(r)), g.x), 0.); }
     void main(){ vec3 n = normalize(vP), q = abs(n); vec2 p = q.y > q.x && q.y > q.z ? n.xz/q.y : q.x > q.z ? n.zy/q.x : n.xy/q.z;
       float f = abs(dot(normalize(vN), vV)), e = 1. - smoothstep(.02, .09, hex(p*7.).x), w = .5 + .5*sin(n.y*9. - uT*2.6);
-      vec3 c = vec3(.10,.42,1.15)*(pow(1. - f, 2.2)*1.5 + e*(.10 + .30*w) + .035) + vec3(.7,.9,1.)*(pow(1. - f, 7.)*.8 + uHit*(e*1.1 + .12));
+      vec3 c = vec3(.10,.42,1.15)*(pow(max(1. - f, 0.), 2.2)*1.5 + e*(.10 + .30*w) + .035) + vec3(.7,.9,1.)*(pow(max(1. - f, 0.), 7.)*.8 + uHit*(e*1.1 + .12));
       gl_FragColor = vec4(c*uOn, 1.); }`, true)); shield.renderOrder = 17; cham.add(shield);
 
   return {

@@ -28,10 +28,11 @@ export function createPost(gl: THREE.WebGLRenderer): Post {
   const cam = new THREE.Camera(), scene = new THREE.Scene(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
   quad.frustumCulled = false; scene.add(quad);
   const px = { value: new THREE.Vector2() }, src = { value: null as THREE.Texture | null };
-  // down: 13 taps in five boxes; the first pass keeps only what is over white
+  // down: 13 taps in five boxes; the first pass keeps only what is over white (and nothing that is no number: one such
+  // pixel would spread into a glowing patch)
   const downFrag = (first: boolean) => /* glsl */ `
     varying vec2 vUv; uniform sampler2D tSrc; uniform vec2 uPx;
-    vec3 t(float x, float y){ vec3 c = texture2D(tSrc, vUv + vec2(x, y)*uPx).rgb; ${first ? "float m = max(c.r, max(c.g, c.b)); c = min(c * smoothstep(.98, 1.5, m), vec3(6.));" : ""} return c; }
+    vec3 t(float x, float y){ vec3 c = texture2D(tSrc, vUv + vec2(x, y)*uPx).rgb; ${first ? "if (!(c.r + c.g + c.b < 1e5)) return vec3(0.); float m = max(c.r, max(c.g, c.b)); c = min(c * smoothstep(.98, 1.5, m), vec3(6.));" : ""} return c; }
     void main(){
       vec3 a = t(-2.,2.), b = t(0.,2.), c = t(2.,2.), d = t(-2.,0.), e = t(0.,0.), f = t(2.,0.), g = t(-2.,-2.), h = t(0.,-2.), i = t(2.,-2.);
       vec3 j = t(-1.,1.), k = t(1.,1.), l = t(-1.,-1.), m = t(1.,-1.);

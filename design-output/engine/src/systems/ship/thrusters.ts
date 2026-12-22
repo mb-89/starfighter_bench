@@ -36,7 +36,9 @@ void main() {
 const FRAG = /* glsl */ `
 varying vec2 vUv; varying float vP;
 void main() {
-  float x = abs(vUv.x), u = vUv.y, across = pow(max(0.0, 1.0 - x * x), 1.6), core = pow(max(0.0, 1.0 - x), 3.0) * pow(1.0 - u, 2.0);
+  // (at the very edge the smoothing of the edges asks for places a hair outside: beyond the end 1 - u is below 0, a power of
+  // that is no number at all, and it glowed as a row of dots hanging in the air)
+  float x = abs(vUv.x), u = clamp(vUv.y, 0.0, 1.0), across = pow(max(0.0, 1.0 - x * x), 1.6), core = pow(max(0.0, 1.0 - x), 3.0) * pow(1.0 - u, 2.0);
   vec3 c = mix(vec3(0.32, 0.55, 1.0), vec3(1.0, 0.97, 0.9), clamp(core * 1.6, 0.0, 1.0));
   gl_FragColor = vec4(c * across * pow(1.0 - u, 1.7) * smoothstep(0.0, 0.03, u) * vP * 1.9 + c * core * vP, 1.0);
 }`;

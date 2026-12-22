@@ -29,7 +29,7 @@ export function createMenu(o: { resume(): void; quit(): void; restart(): void; t
   const byHand = () => `<table class="hand">
         <tr><th>Steer, aim</th><td>left thumb</td><th>Fire</th><td>${pic("fire")}</td></tr>
         <tr><th>Boost</th><td>${pic("boost")}</td><th>Bank: hold and steer; tap: a push that way</th><td>${pic("roll")}</td></tr>
-        <tr><th>Brake: slower, tighter turns</th><td>${pic("brake")}</td><th>Down onto the ground, and off it (training ground)</th><td>${pic("lock")}</td></tr>
+        <tr><th>Brake: slower, tighter turns</th><td>${pic("brake")}</td><th>Down onto the road, and off it (training ground)</th><td>${pic("lock")}</td></tr>
         <tr><th>Shield: tap turns its colour, hold loads the railgun</th><td>${pic("shield")}</td><th>Missiles: hold and sweep to lock, press again to fire</th><td>${pic("missile")}</td></tr>
         <tr><th>Power: tap a corner for drives, shields or weapons; the middle for even; or drag</th><td>${tri}</td><th></th><td></td></tr>
       </table>`;
@@ -48,7 +48,8 @@ export function createMenu(o: { resume(): void; quit(): void; restart(): void; t
         ${row("Bank: hold and steer, the ship goes on its side and turns faster", "bank")}
         ${line("Push: press it twice, up, down or to a side (a barrel roll)", `${text(pads.label("bank"))} ×2`, `${text(keyOf("bank"))} ×2`, "")}
         ${row("Brake: slower, and in open space much tighter turns", "brake")}
-        ${row("Down onto the ground, and off it (training ground)", "lock")}
+        ${row("Down onto the road (training ground)", "lock")}
+        ${row("Up off it again", "lift")}
         ${row("Shield: tap turns its colour, hold loads the railgun", "shield")}
         ${row("Missiles: hold and sweep to lock, press again to fire", "missile")}
         ${pads.pad.name ? line("Power: push to a point and let go; flick to a corner; click: even", `<kbd>${pads.triLabel()}</kbd>${btn("choose")}`, "", "") : ""}

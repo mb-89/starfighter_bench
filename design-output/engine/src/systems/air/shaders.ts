@@ -90,7 +90,7 @@ void main(){
     float depth = max(-h, 0.);
     vec4 w1 = MAP(tWisp, vP.xz + uT*2.5, 210.), w2 = PAM(tWisp, vP.xz - uT*1.3, 67.), w3 = MAP(tWisp, vP.xz, 1330.);
     vec2 wv = (vec2(w1.b, w1.a) - .5)*.34*exp(-px/9.) + (vec2(w2.a, w2.b) - .5)*.42*exp(-px/2.5) + (vec2(w3.b, w3.a) - .5)*.10;
-    vec3 wn = normalize(vec3(wv.x, 1., wv.y)); float cosi = max(dot(wn, -rd), .02), F = .02 + .98*pow(1. - cosi, 5.)*.72;
+    vec3 wn = normalize(vec3(wv.x, 1., wv.y)); float cosi = clamp(dot(wn, -rd), .02, 1.), F = .02 + .98*pow(1. - cosi, 5.)*.72;
     vec3 body = mix(vec3(.004,.042,.080), vec3(.012,.115,.140), exp(-depth/14.)); body = mix(body, vec3(.10,.36,.33), exp(-depth/2.6)*.8);
     vec3 r = reflect(rd, wn); r.y = abs(r.y); vec3 hv = normalize(uSun - rd);
     float slick = mix(420., 130., clamp(px/5., 0., 1.)), glit = pow(max(dot(wn, hv), 0.), slick);

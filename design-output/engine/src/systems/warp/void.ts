@@ -69,6 +69,10 @@ vec3 voidCol(vec3 ray) {
   return vec3(g + .92 * (pointGlow(ray, -1., uFront) + pointGlow(ray, 1., uBehind)));
 }`;
 
+/** The same black for something in the world that opens into it (the desert's gate): seen through it is the warp itself, by
+ *  the way you look and not by where on it you look. uSize: the picture in pixels. */
+export const VOID_THROUGH = COMMON.replace("varying vec2 vNdc;", "uniform vec2 uSize;\n#define vNdc (gl_FragCoord.xy/uSize*2. - 1.)");
+
 const VOID = COMMON + /* glsl */ `
 void main() { gl_FragColor = vec4(voidCol(viewRay()), 1.); }`;
 

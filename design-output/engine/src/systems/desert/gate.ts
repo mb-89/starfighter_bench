@@ -1,8 +1,9 @@
 // gate.ts — the warp gate of the base: a ring big enough for a cruiser, armoured in segments, held by clamps between two
-// concrete abutments over a launch trench, under the overhang of a mountain. In it, when it is open, the black of the warp,
-// winding. Its middle is the origin; the floor of the bay is 34 m below, the trench's 72 (sim/mission/terrain.ts, GATE).
+// concrete abutments over a launch trench, under the overhang of a mountain. When it is open you look through it into the
+// warp itself. Its middle is the origin; the floor of the bay is 34 m below, the trench's 72 (sim/mission/terrain.ts, GATE).
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { VOID_THROUGH } from "../warp/void.ts";
 import { FLOOR, GATE } from "../../sim/mission/terrain.ts";
 
 const PIT = -72;
@@ -59,14 +60,22 @@ export function createGate(): { group: THREE.Group; update(sec: number, open: nu
   group.add(new THREE.Mesh(mergeGeometries(lit)!, new THREE.ShaderMaterial({ uniforms: u, vertexShader: "attribute vec4 aC; varying vec3 vC; uniform float uT; void main(){ float k = aC.w < 0. ? 1. : .25 + 1.5*pow(max(0., 1. - fract(uT*1.4 - aC.w/22.)*3.), 2.); vC = aC.rgb*k; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }", fragmentShader: "varying vec3 vC; void main(){ gl_FragColor = vec4(vC, 1.); }" })));
   const lamps = new THREE.TorusGeometry(GATE.R + 0.3, 0.7, 8, 192);
   group.add(new THREE.Mesh(lamps, new THREE.ShaderMaterial({ uniforms: u, vertexShader: "varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }", fragmentShader: `uniform float uT, uOpen; varying vec2 vP; void main(){ float a = atan(vP.y, vP.x)/6.2831853, q = fract(a*24.), d = step(.12, q)*step(q, .88), run = pow(max(0., 1. - fract(a*2. - uT*.35)*2.2), 2.); gl_FragColor = vec4(mix(vec3(.10,.16,.22), vec3(.62,.86,1.), d*(.25 + .5*uOpen + run)), 1.); }` })));
-  // the opening
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(GATE.R + 0.6, 96), new THREE.ShaderMaterial({ uniforms: u, side: THREE.DoubleSide, transparent: true, depthWrite: false, vertexShader: "varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }", fragmentShader: `
-    uniform float uT, uOpen; varying vec2 vP;
+  // the opening: no picture on a disc but a hole. Through it is the warp, the very same as when you are in it: endless, with no
+  // point ahead in it (that comes when you choose where to go). Its edge, while it opens, is one line that wobbles.
+  const h = { uT: u.uT, uOpen: u.uOpen, uSize: { value: new THREE.Vector2(1, 1) }, uProjInv: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() }, uFront: { value: 0 }, uBehind: { value: 0 }, uPix: { value: 0.001 }, uTick: { value: 0 } };
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(GATE.R + 0.6, 96), new THREE.ShaderMaterial({ uniforms: h, side: THREE.DoubleSide, transparent: true, depthWrite: false,
+    // what is just behind its plane is in the warp already and stays in sight: the nose, going through. So it covers only what
+    // lies DEEP metres and more behind it (k is the same for all of it, so it stays a plane)
+    vertexShader: `varying vec2 vP; const float DEEP = 26.; void main(){ vP = position.xy; vec4 p = modelViewMatrix*vec4(position, 1.); gl_Position = projectionMatrix*p;
+      float d = max(abs(dot((modelViewMatrix*vec4(0., 0., 0., 1.)).xyz, normalize((modelViewMatrix*vec4(0., 0., 1., 0.)).xyz))), .01); gl_Position.z = projectionMatrix[2][2]*p.z + projectionMatrix[3][2]/(1. + DEEP/d); }`,
+    fragmentShader: VOID_THROUGH.replace("uniform float uFront, uBehind, uT, uPix, uTick;", "uniform float uFront, uBehind, uPix, uTick; const float uT = 0.;") + `
+    uniform float uOpen; varying vec2 vP;
     void main(){
-      float R = length(vP)/${GATE.R.toFixed(1)}, a = atan(vP.y, vP.x), l = log(R + .05), w = a*3. + l*6. + uT*2.2 + .5*sin(a*2. - uT*.9) + .25*sin(a*5. + l*9.), k = .5 + .5*sin(w);
-      // black, as the warp is, with bright edges that wind in
-      float edge = pow(k, 26.)*1.5 + pow(k, 5.)*.16, rim = smoothstep(.78, 1., R); vec3 c = vec3(.004) + mix(vec3(1.,.92,.80), vec3(.45,.75,1.), smoothstep(.2, .9, R))*edge*smoothstep(.02, .3, R) + vec3(.35,.7,1.1)*rim*rim*.9;
-      gl_FragColor = vec4(c, 1. - smoothstep(uOpen*1.05 - .06, uOpen*1.05, R));
-    }` })); group.add(disc);
-  return { group, update(sec, open) { u.uT.value = sec; const k = open * open * (3 - 2 * open); u.uOpen.value = k; disc.visible = k > 0.001; } };
+      float R = length(vP)/${GATE.R.toFixed(1)}, a = atan(vP.y, vP.x), w = uTick*.05, e = uOpen*1.08 + (1. - uOpen)*uOpen*.16*(.6*sin(a*3. + w) + .3*sin(a*5. - w*1.7) + .15*sin(a*11. + w*2.3)), px = max(fwidth(R), 1e-4), in_ = e - R;
+      if (in_ < -px) discard;
+      gl_FragColor = vec4(voidCol(viewRay()) + vec3(.86,.90,.96)*1.6*exp(-in_*in_/(9e-5 + px*px)), smoothstep(-px, px, in_)); // (the line lies on the ring once it is open)
+    }` }));
+  hole.onBeforeRender = (gl, _s, cam) => { const t = gl.getRenderTarget(); if (t) h.uSize.value.set(t.width, t.height); else gl.getDrawingBufferSize(h.uSize.value); h.uProjInv.value.copy(cam.projectionMatrixInverse); h.uCamWorld.value.copy(cam.matrixWorld); };
+  group.add(hole);
+  return { group, update(sec, open) { u.uT.value = sec; h.uTick.value = Math.floor(sec * 120) % 997; const k = open * open * (3 - 2 * open); u.uOpen.value = k; hole.visible = k > 0.001; } };
 }

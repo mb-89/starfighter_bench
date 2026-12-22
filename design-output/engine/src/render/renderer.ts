@@ -44,7 +44,7 @@ export interface Renderer {
   /** The level's models are loaded. */
   readonly ready: boolean;
   /** The training ground is there to be flown. */
-  readonly trainable: boolean;
+  readonly trainable: boolean; /** Button names for the screens over the track. */ labels(l: { bank: string; brake: string; stick: string; round: boolean }): void;
   readonly info: { calls: number; triangles: number };
 }
 
@@ -117,6 +117,7 @@ export function createRenderer(parent: HTMLElement): Renderer {
     get scale() { return scale; },
     get ready() { return level.ready; },
     get trainable() { return desert.ready; },
+    labels: desert.labels,
     silhouette() {
       const s = ship.outline();
       if (s && s.key !== sheetOf) { making?.return(undefined as never); making = makeSheet(gl, s.points()); sheetOf = s.key; }

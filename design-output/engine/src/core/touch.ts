@@ -147,7 +147,7 @@ export function createTouch(o: { pause(): void }): Touch {
       if (!any) stick.hidden = true;
       for (const id of down) { r.btn |= PADS[id].bit; if (id === "boost") r.boost = 1; if (id === "brake") r.brake = 1; }
       for (const id of Object.keys(PADS)) pads[id].classList.toggle("down", down.has(id));
-      if (lock) { lock = 0; r.btn |= BTN.lock; }
+      if (lock) { lock = 0; r.btn |= pads.lock.classList.contains("up") ? BTN.lift : BTN.lock; }
       if (dash) { dash = 0; r.btn |= BTN.dash; }
       const q = queue.shift(); if (q) { r.btn = (r.btn & ~(BTN.fire | BTN.shield | BTN.missile | BTN.power)) | q.btn; r.boost = q.boost; }
       return r;

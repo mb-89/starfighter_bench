@@ -573,7 +573,7 @@ function solid(time: THREE.IUniform<number>): THREE.Material {
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp(vFx.y + gR, .05, 1.);").replace("#include <metalnessmap_fragment>", "float metalnessFactor = kd == 3. || kd == 12. ? 0. : vFx.z;")
       .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += kd == 4. ? vec3(.16, .62, .72)*gL : diffuseColor.rgb*gL*(vFx.x < 1. ? vec3(1.29, 1.45, 1.65) : vec3(1.));")
       // panes show the sky
-      .replace("#include <opaque_fragment>", "if (kd == 4.) { vec3 v = normalize(vViewPosition), R = reflect(-v, normal); float y = dot(R, normalize((viewMatrix*vec4(0., 1., 0., 0.)).xyz)), F = .07 + .8*pow(1. - max(dot(normal, v), 0.), 4.); outgoingLight += mix(mix(vec3(.62,.46,.30), vec3(.72,.70,.66), smoothstep(-.12, .04, y)), vec3(.13,.28,.55), smoothstep(.02, .7, y))*F; }\n#include <opaque_fragment>");
+      .replace("#include <opaque_fragment>", "if (kd == 4.) { vec3 v = normalize(vViewPosition), R = reflect(-v, normal); float y = dot(R, normalize((viewMatrix*vec4(0., 1., 0., 0.)).xyz)), F = .07 + .8*pow(1. - clamp(dot(normal, v), 0., 1.), 4.); outgoingLight += mix(mix(vec3(.62,.46,.30), vec3(.72,.70,.66), smoothstep(-.12, .04, y)), vec3(.13,.28,.55), smoothstep(.02, .7, y))*F; }\n#include <opaque_fragment>");
   };
   m.customProgramCacheKey = () => "base-solid-v4"; return m;
 }

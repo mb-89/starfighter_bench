@@ -185,7 +185,7 @@ export function flyShip(w: World, p: Packed) {
   if (!alive || down || m.gl || !has(p, BTN.bank)) m.side = 0; else if (Math.abs(ix) > (m.side ? 0.6 : 0.25)) m.side = -Math.sign(ix); // it stays on that side until you let go, or steer hard the other way
   const bank = m.side, side = bank ? params.get("bank.side") : 1;
   m.plook = m.look;
-  if (m.train && has(p, BTN.lock) && alive) { if (m.gl) release(w); else attach(w); }
+  if (m.train && alive) { if (!m.gl && has(p, BTN.lock)) attach(w); else if (m.gl && has(p, BTN.lift)) release(w); }
   if (m.gl) race(w, a.sx, has(p, BTN.bank) && Math.abs(ix) > 0.1, boosting, tip === 0);
   else if (free && !m.auto) fly(w, boosting, tip === 2);
   else {

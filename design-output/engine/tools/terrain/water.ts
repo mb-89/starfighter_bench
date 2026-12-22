@@ -1,6 +1,6 @@
 // water.ts — rain on the worn ground: where it runs together, which hollows it fills and how far, and where a lake runs over.
 import { alpine, beside, CELL, FAR, FLOOR, HALF, lane, MOUNT, N, smooth, WATER } from "../../src/sim/mission/shape.ts";
-import { cave, STEP, TRACK } from "../../src/sim/mission/track.ts";
+import { APPROACH, GATE_B, HOOK, STEP, TRACK } from "../../src/sim/mission/track.ts";
 import { DX, DZ, flow, gather, type Flow } from "./flow.ts";
 
 export const RAIN = {
@@ -21,7 +21,7 @@ class Low { k: number[] = []; constructor(private y: Float32Array) {} less(a: nu
 export function dyke(C: number): Float32Array {
   const M = Math.round((N * CELL) / C) + 1, up = new Float32Array(M * M);
   for (let k = 0; k < up.length; k++) { const x = (k % M) * C - HALF, z = ((k / M) | 0) * C - HALF; up[k] = 6 * (1 - smooth(20, 60, beside(x, z))) + (z > MOUNT.lip - 30 && z < 0 ? 6 * (1 - smooth(10, 40, lane(x, z))) : 0); }
-  TRACK.forEach((b, i) => { if (cave(i * STEP)) return; const r = b.w + 14; for (let j = Math.ceil((b.z - r + HALF) / C); j <= (b.z + r + HALF) / C; j++) for (let q = Math.ceil((b.x - r + HALF) / C); q <= (b.x + r + HALF) / C; q++) if (Math.hypot(q * C - HALF - b.x, j * C - HALF - b.z) < r) up[j * M + q] = 40; });
+  [...APPROACH.bits, ...HOOK.bits, ...TRACK.slice(GATE_B / STEP)].forEach((b) => { const r = b.w + 14; for (let j = Math.ceil((b.z - r + HALF) / C); j <= (b.z + r + HALF) / C; j++) for (let q = Math.ceil((b.x - r + HALF) / C); q <= (b.x + r + HALF) / C; q++) if (Math.hypot(q * C - HALF - b.x, j * C - HALF - b.z) < r) up[j * M + q] = 40; });
   return up;
 }
 /** Springs: x, z, m³/s. The mountains go on beyond the edge of this world, and the snow on them melts: here their water comes up. */

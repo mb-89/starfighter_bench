@@ -1,87 +1,178 @@
-// track.ts — the racing track of the training ground (docs/TRAINING.md), as numbers: a closed ribbon in the world, for the
-// glider (glide.ts) and for the picture (systems/desert/track.ts) alike. From the straight on the plain through a gate into
-// the eastern massif, down through a cavern, out again, through the rim into the slit canyon, round its lake, and back up.
-// x, z, y as in terrain.ts; s: metres along it from the gate; u: metres to the right of its middle.
+// track.ts — the racing track of the training ground (docs/TRAINING.md), as numbers: ribbons in the world, for the glider
+// (glide.ts) and for the picture (systems/desert/track*.ts) alike. All you see of it from the valley is the way in: a straight
+// that runs at a tunnel, gate A. A second one, gate B, lies back in the shoulder of the ridge beside it: there a lap comes out,
+// on a curve that leads on to A. Who brakes and leans hard enough gets round into B from the straight, and drives it all backwards.
+// Behind the gates it goes 280 m down, into one huge cave. The main track runs straight through it; three roads branch off, each
+// to practise one thing, come round and jump back onto the main track before the first of them.
+// x, z, y as in terrain.ts. s: metres along a ribbon; every ribbon has its own ten thousand (RIBBON), so that one number says it
+// all. u: metres to the right of its middle.
 import { CELL, clamp, HALF, N, smooth } from "./shape.ts";
 
-// What it asks of you, one thing after the other, and less time each time; after each lot a stretch where you can breathe and
-// there is something to look at (how fast a bend can be taken: glide.ts):
-//   the cave      a long wide bend: just steer; let go of the trigger, and look at the hall
-//   the plain     straight on, breathe; then the short tunnel: steer the other way
-//   into the slit canyon: lean in, or you do not get round
-//   over its lake long bends, then one to lean in; up out of the canyon, straight, over a crest: breathe
-//   the field     lean right; a straight to gather speed, and a hairpin: brake; and at once lean the other way: the gate
-/** The places it goes through: x, z, y, half its width. The first one is the gate. */
-const POINTS: [number, number, number, number][] = [
-  [1500, 290, -14, 26], [1640, 290, -20, 24], [1770, 262, -38, 24], [1868, 180, -58, 26], [1912, 60, -68, 28], [1890, -65, -62, 26], [1800, -150, -42, 24], [1670, -172, -22, 24], [1500, -135, -19, 24], [1340, -85, -21, 22], [1195, -112, -22, 22], [1092, -225, -32, 24], [1125, -365, -50, 24], [1255, -450, -64, 22], [1370, -570, -72, 21], [1396, -730, -74, 21],
-  [1328, -900, -72, 21], [1190, -1000, -76, 22], [1020, -960, -79, 24], [905, -830, -76, 22], [800, -700, -62, 21], [672, -590, -36, 22], [540, -485, -12, 24], [455, -370, -27, 24], [462, -275, -29, 24], [535, -212, -29, 24], [655, -212, -28, 25], [770, -222, -25, 26], [862, -186, -22, 27], [880, -112, -22, 27], [815, -52, -24, 26], [715, -44, -26, 24], [612, -40, -28, 24], [553, 20, -29, 24], [556, 105, -27, 24], [598, 180, -23, 25], [680, 242, -19, 26], [800, 286, -15, 28], [1000, 291, -14, 30], [1250, 290, -14, 30],
-];
-export const STEP = 4;
+const DEG = Math.PI / 180;
+export const STEP = 4, RIBBON = 10000;
 /** One place of it: the middle, the way it goes (level), its slope, its bank (radians; + : the right side is lower), half its width, how it bends (1/m, + to the left). */
 export interface Bit { x: number; z: number; y: number; fx: number; fz: number; up: number; bank: number; w: number; bend: number }
-export const TRACK: Bit[] = [];
-{
-  const n = POINTS.length, raw: number[][] = [];
-  for (let i = 0; i < n; i++) { const a = POINTS[(i + n - 1) % n], b = POINTS[i], c = POINTS[(i + 1) % n], d = POINTS[(i + 2) % n]; for (let j = 0; j < 40; j++) { const u = j / 40; raw.push([0, 1, 2, 3].map((q) => 0.5 * (2 * b[q] + (c[q] - a[q]) * u + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * u * u + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * u ** 3))); } }
-  const at = [0]; for (let i = 0; i < raw.length; i++) { const a = raw[i], b = raw[(i + 1) % raw.length]; at.push(at[i] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
-  const L = at[raw.length], m = Math.round(L / STEP); let k = 0;
-  for (let i = 0; i < m; i++) { const s = (i / m) * L; while (at[k + 1] <= s) k++; const t = (s - at[k]) / (at[k + 1] - at[k]), a = raw[k], b = raw[(k + 1) % raw.length], q = a.map((v, j) => v + (b[j] - v) * t); TRACK.push({ x: q[0], z: q[1], y: q[2], w: q[3], fx: 0, fz: 0, up: 0, bank: 0, bend: 0 }); }
-  // (evened out: the bends come and go softly, or the glider would feel every place above)
-  const even = (key: "x" | "z" | "y" | "bend" | "bank", r: number, times: number) => { for (let t = 0; t < times; t++) { const v = TRACK.map((q) => q[key]); TRACK.forEach((q, i) => { let a = 0; for (let d = -r; d <= r; d++) a += v[(i + d + m) % m]; q[key] = a / (2 * r + 1); }); } };
-  even("x", 5, 3); even("z", 5, 3); even("y", 6, 3);
-  TRACK.forEach((q, i) => { const a = TRACK[(i + m - 1) % m], b = TRACK[(i + 1) % m], D = Math.hypot(b.x - a.x, b.z - a.z); q.fx = (b.x - a.x) / D; q.fz = (b.z - a.z) / D; q.up = (b.y - a.y) / D; });
-  TRACK.forEach((q, i) => { const a = TRACK[(i + m - 1) % m], b = TRACK[(i + 1) % m]; q.bend = (a.fx * b.fz - a.fz * b.fx) / Math.hypot(b.x - a.x, b.z - a.z); });
-  even("bend", 4, 2); TRACK.forEach((q) => { q.bank = clamp(-q.bend * 95, -0.55, 0.55); }); even("bank", 6, 2);
+/** A piece of the way: straight on (metres; a letter: as long as it must be to end where it should), or round (radius, degrees, + to the left). */
+type Piece = number | "a" | "b" | [number, number];
+export interface Ribbon { id: number; name: string; bits: Bit[]; length: number; closed: boolean }
+
+/** Follows the pieces from a place in a direction (degrees, 0 east, 90 north), with the two open lengths worked out so that it ends at `to`. marks: how far along each piece begins. */
+function trace(x: number, z: number, dir: number, pieces: Piece[], to?: [number, number], marks?: number[]): [number, number][] {
+  const go = (a: number, b: number, out?: [number, number][]) => {
+    let X = x, Z = z, t = dir * DEG, far = 0; out?.push([X, Z]);
+    for (const p of pieces) {
+      if (out) { marks?.push(far); far += Array.isArray(p) ? p[0] * Math.abs(p[1]) * DEG : p === "a" ? a : p === "b" ? b : p; }
+      if (Array.isArray(p)) { const [R, d] = p, n = Math.ceil((R * Math.abs(d) * DEG) / 2), q = (d * DEG) / n, c = 2 * R * Math.sin(Math.abs(q) / 2); for (let i = 0; i < n; i++) { X += Math.cos(t + q / 2) * c; Z += Math.sin(t + q / 2) * c; t += q; out?.push([X, Z]); } }
+      else { const L = p === "a" ? a : p === "b" ? b : p, n = Math.max(1, Math.ceil(Math.abs(L) / 2)); for (let i = 0; i < n; i++) { X += (Math.cos(t) * L) / n; Z += (Math.sin(t) * L) / n; out?.push([X, Z]); } }
+    }
+    return [X, Z];
+  };
+  let a = 0, b = 0;
+  if (to) { const o = go(0, 0), p = go(1, 0), q = go(0, 1), A = p[0] - o[0], B = q[0] - o[0], C = p[1] - o[1], D = q[1] - o[1], e = to[0] - o[0], f = to[1] - o[1], k = A * D - B * C; a = (e * D - B * f) / k; b = (A * f - C * e) / k; if (a < 0 || b < 0) console.warn(`track: a piece would run backwards (${a.toFixed(0)}, ${b.toFixed(0)})`); }
+  const out: [number, number][] = []; go(a, b, out); return out;
 }
-export const LAP = TRACK.length * STEP;
-export const near = (s: number) => TRACK[((Math.round(s / STEP) % TRACK.length) + TRACK.length) % TRACK.length];
+const RIBBONS: Ribbon[] = [];
+/** Makes a ribbon of it: evenly spaced, its bends coming and going softly. heights and widths: at [metres, value], in between softly. */
+function ribbon(id: number, name: string, raw: [number, number][], closed: boolean, heights: (s: number, L: number) => number, widths: (s: number, L: number) => number, level: (s: number, L: number) => number): Ribbon {
+  const at = [0], n = raw.length; for (let i = 0; i + 1 < n + (closed ? 1 : 0); i++) at.push(at[i] + Math.hypot(raw[(i + 1) % n][0] - raw[i][0], raw[(i + 1) % n][1] - raw[i][1]));
+  const L = at[at.length - 1], m = Math.round(L / STEP), bits: Bit[] = []; let k = 0;
+  for (let i = 0; i < m + (closed ? 0 : 1); i++) { const s = Math.min(L - 1e-6, (i / m) * L); while (at[k + 1] <= s) k++; const t = (s - at[k]) / (at[k + 1] - at[k] || 1), a = raw[k], b = raw[(k + 1) % n], S = i * STEP; bits.push({ x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, y: heights(S, m * STEP), w: widths(S, m * STEP), fx: 0, fz: 0, up: 0, bank: 0, bend: 0 }); }
+  const c = bits.length, of = (v: number[], i: number) => (closed ? v[(i + c) % c] : i < 0 ? 2 * v[0] - v[Math.min(c - 1, -i)] : i >= c ? 2 * v[c - 1] - v[Math.max(0, 2 * (c - 1) - i)] : v[i]);
+  const even = (key: "x" | "z" | "y" | "bend" | "bank", r: number, times: number) => { for (let t = 0; t < times; t++) { const v = bits.map((q) => q[key]); bits.forEach((q, i) => { let a = 0; for (let d = -r; d <= r; d++) a += of(v, i + d); q[key] = a / (2 * r + 1); }); } };
+  const nb = (i: number) => (closed ? [bits[(i + c - 1) % c], bits[(i + 1) % c]] : [bits[Math.max(0, i - 1)], bits[Math.min(c - 1, i + 1)]]);
+  even("x", 4, 3); even("z", 4, 3); even("y", 9, 3);
+  bits.forEach((q, i) => { const [a, b] = nb(i), D = Math.hypot(b.x - a.x, b.z - a.z); q.fx = (b.x - a.x) / D; q.fz = (b.z - a.z) / D; q.up = (b.y - a.y) / D; });
+  bits.forEach((q, i) => { const [a, b] = nb(i); q.bend = (a.fx * b.fz - a.fz * b.fx) / Math.hypot(b.x - a.x, b.z - a.z); });
+  even("bend", 3, 2); bits.forEach((q, i) => { q.bank = clamp(-q.bend * 95, -0.5, 0.5) * level(i * STEP, m * STEP); }); even("bank", 5, 2);
+  const r = { id, name, bits, length: closed ? c * STEP : (c - 1) * STEP, closed }; RIBBONS[id] = r; return r;
+}
+/** A soft line through [metres, value]. */
+const soft = (p: [number, number][]) => (s: number) => { if (s <= p[0][0]) return p[0][1]; for (let i = 0; i + 1 < p.length; i++) if (s < p[i + 1][0]) return p[i][1] + (p[i + 1][1] - p[i][1]) * smooth(p[i][0], p[i + 1][0], s); return p[p.length - 1][1]; };
+/** The same with straight lines: a slope that stays what it is (rounded off when it is made). */
+const ramp = (p: [number, number][]) => (s: number) => { if (s <= p[0][0]) return p[0][1]; for (let i = 0; i + 1 < p.length; i++) if (s < p[i + 1][0]) return p[i][1] + ((p[i + 1][1] - p[i][1]) * (s - p[i][0])) / (p[i + 1][0] - p[i][0]); return p[p.length - 1][1]; };
+const one = () => 1;
+
+// ── where it lies ──
+/** The ground at the way in; and the main track down in the cave. */
+export const TOP = -22, DEEP = -300;
+/** The two mouths: x, z and the way it goes there (degrees). */
+const IN = { x: 1632, z: 27, dir: -14.6 }, OUT = { x: 1262, z: -123, dir: 45 };
+/** How high the roads end over the main track when they jump back onto it. */
+const HOP = 13;
+/** The main track: into A, a plunge south, west through the cave, north and up again, out at B, and round to A. */
+{
+  const down = trace(IN.x, IN.z, IN.dir, [70, [300, -75.4], "a", [260, -90], "b", [230, -90], 20, [260, -75], 880, [260, 30], 120], [OUT.x, OUT.z]), out = trace(OUT.x, OUT.z, OUT.dir, ["a", [230, -59.6], "b"], [IN.x, IN.z]);
+  const L = (p: [number, number][]) => { let a = 0; for (let i = 0; i + 1 < p.length; i++) a += Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]); return a; }, B = L(down);
+  ribbon(0, "main", [...down, ...out.slice(1, -1)], true, ramp([[0, TOP], [90, TOP - 4], [1060, DEEP], [2760, DEEP], [B - 420, -112], [B - 80, TOP - 4], [B, TOP], [B + 900, TOP]]), soft([[0, 26], [600, 23], [1000, 24], [1240, 30], [2500, 30], [2800, 24], [B, 26]]), (s, l) => 1 - 0.85 * smooth(B - 120, B - 20, s) * (1 - smooth(l - 40, l, s)));
+}
+export const MAIN = RIBBONS[0], TRACK = MAIN.bits, LAP = MAIN.length;
+/** The ribbon a place belongs to, and how far along it. */
+export const ribbonOf = (s: number) => RIBBONS[Math.max(0, Math.floor((s + 500) / RIBBON))] ?? MAIN;
+export const near = (s: number) => { const r = ribbonOf(s), n = r.bits.length, i = Math.round((s - r.id * RIBBON) / STEP); return r.bits[r.closed ? ((i % n) + n) % n : clamp(i, 0, n - 1)]; };
 /** A place on it, between its bits. */
 export function bit(s: number): Bit {
-  const n = TRACK.length, q = ((s / STEP) % n + n) % n, i = Math.floor(q), t = q - i, a = TRACK[i], b = TRACK[(i + 1) % n], o = {} as Bit;
-  for (const k of ["x", "z", "y", "fx", "fz", "up", "bank", "w", "bend"] as const) o[k] = a[k] + (b[k] - a[k]) * t; return o;
+  const r = ribbonOf(s), T = r.bits, n = T.length, at = (s - r.id * RIBBON) / STEP, q = r.closed ? ((at % n) + n) % n : clamp(at, 0, n - 1.0001), i = Math.floor(q), t = q - i, a = T[i], b = T[(i + 1) % n], o = {} as Bit;
+  for (const k of ["x", "z", "y", "fx", "fz", "up", "bank", "w", "bend"] as const) o[k] = a[k] + (b[k] - a[k]) * t; if (!r.closed) { const e = at * STEP < 0 ? at * STEP : Math.max(0, at * STEP - r.length); o.x += o.fx * e; o.z += o.fz * e; } return o;
 }
-/** Where a place in the world is on it: s and u; from = where it was a moment ago (else it looks everywhere). */
-export function along(x: number, z: number, from?: number): { s: number; u: number } {
-  const n = TRACK.length; let best = 0, D = 1e18; const look = (i: number) => { const k = ((i % n) + n) % n, q = TRACK[k], d = (q.x - x) ** 2 + (q.z - z) ** 2; if (d < D) { D = d; best = k; } };
-  if (from === undefined) for (let i = 0; i < n; i++) look(i); else { const c = Math.round(from / STEP); for (let i = -12; i <= 12; i++) look(c + i); }
-  const q = TRACK[best], dx = x - q.x, dz = z - q.z, t = dx * q.fx + dz * q.fz, s = best * STEP + t, p = bit(s); return { s: ((s % LAP) + LAP) % LAP, u: (x - p.x) * p.fz - (z - p.z) * p.fx };
+/** Where a place in the world is on it: s and u. from: where it was a moment ago (then it looks only near there); or a ribbon, all of it. */
+export function along(x: number, z: number, from?: number, of: Ribbon = MAIN): { s: number; u: number } {
+  const r = from === undefined ? of : ribbonOf(from), T = r.bits, n = T.length, o = r.id * RIBBON; let best = 0, D = 1e18;
+  const look = (i: number) => { const k = r.closed ? ((i % n) + n) % n : i; if (k < 0 || k >= n) return; const q = T[k], d = (q.x - x) ** 2 + (q.z - z) ** 2; if (d < D) { D = d; best = k; } };
+  if (from === undefined) for (let i = 0; i < n; i++) look(i); else { const c = r.closed ? Math.round((from - o) / STEP) : clamp(Math.round((from - o) / STEP), 0, n - 1); for (let i = -12; i <= 12; i++) look(c + i); }
+  const q = T[best], t = (x - q.x) * q.fx + (z - q.z) * q.fz, s = best * STEP + t, p = bit(o + s); return { s: r.closed ? ((s % r.length) + r.length) % r.length : o + s, u: (x - p.x) * p.fz - (z - p.z) * p.fx };
 }
 /** How high its surface is, so far beside its middle. */
 export const surface = (b: Bit, u: number) => b.y - Math.sin(b.bank) * u;
+/** Gate A is at s = 0; gate B, where a lap ends. */
+export const GATE_B = Math.round(along(OUT.x, OUT.z).s / STEP) * STEP;
 
-/** The caves it goes through: from s to s, and how far the rock is from the middle (half width; the roof is `high` over it). */
-export const CAVES = [{ from: 0, to: 0, wide: 34, high: 30, hall: 92, tall: 88 }, { from: 0, to: 0, wide: 30, high: 26, hall: 30, tall: 26 }];
-{ const s = (x: number, z: number) => along(x, z).s; CAVES[0].to = s(1690, -170); CAVES[1].from = s(1330, -84); CAVES[1].to = s(1165, -130); }
-/** The cave at s: how wide (half) and how high it is there, or null. */
-export function cave(s: number): { w: number; h: number } | null {
-  for (const c of CAVES) if (s >= c.from && s <= c.to) { const t = (s - c.from) / (c.to - c.from), k = smooth(0.24, 0.46, t) * (1 - smooth(0.62, 0.84, t)); return { w: c.wide + (c.hall - c.wide) * k, h: c.high + (c.tall - c.high) * k }; }
-  return null;
+// ── the way in, and the hard way round into B ──
+const cos = Math.cos(IN.dir * DEG), sin = Math.sin(IN.dir * DEG);
+/** Where the curve out of B has come round onto the straight: from there on it is one road. */
+export const JOIN = along(IN.x - cos * 45, IN.z - sin * 45).s;
+{ const e = bit(JOIN), L = 760; ribbon(4, "approach", trace(e.x - cos * L, e.z - sin * L, IN.dir, [L]), false, () => TOP, soft([[0, 46], [300, 32], [L, 26]]), one);
+  const x = 1310, a = bit(4 * RIBBON); ribbon(5, "hook", trace(x, a.z + ((x - a.x) * sin) / cos, IN.dir, ["a", [84, -(180 - OUT.dir + IN.dir)], "b"], [OUT.x + 60 * Math.SQRT1_2, OUT.z + 60 * Math.SQRT1_2]), false, () => TOP, () => 27, () => 0.3); }
+export const APPROACH = RIBBONS[4], HOOK = RIBBONS[5];
+
+// ── the practice roads: what each asks of you, and the bends to do it in (how fast one can be taken: glide.ts) ──
+/** steer: the stick is enough. bank: only with the air brake. brake: only slower. both: only slower, and with the air brake. */
+export type Ask = "steer" | "bank" | "brake" | "both";
+/** A bend to practise: from, to (s), what it asks, its (smallest) radius, how far round (degrees, + left). */
+export interface Bend { from: number; to: number; ask: Ask; R: number; turn: number }
+/** A road that leaves the main track: at s there, which side (−1 left, 1 right), what it teaches; where it comes down again. */
+export interface Split { ribbon: Ribbon; ask: Ask; side: number; at: number; nose: number; land: number; bends: Bend[] }
+export const SPLITS: Split[] = [];
+/** The straight through the cave, from where to where. */
+const HALL = (() => { let a = 0; const n = TRACK.length; for (let i = 0; i < n; i++) if (Math.abs(TRACK[i].fx + 1) < 1e-4) { a = i; break; } let b = a; while (Math.abs(TRACK[b + 1].fx + 1) < 1e-4) b++; return { from: a * STEP, to: b * STEP }; })();
+/** A piece of it, what it asks, and whether the bend began with the piece before. */
+type Lesson = [Piece, Ask?, true?];
+/** land: where it comes down again (s, on whichever ribbon), beside: so far to the right of its middle. high: [share of its way, height over the cave's road]. */
+function split(id: number, name: string, ask: Ask, side: number, at: number, land: number, beside: number, way: Lesson[], w: number, high: [number, number][], thin = 0) {
+  const s0 = HALL.from + at, a = bit(s0), e = bit(land), off = side * (a.w - w), marks: number[] = [];
+  const pts = trace(a.x + a.fz * off, a.z - a.fx * off, 180, way.map((q) => q[0]), [e.x + e.fz * beside, e.z - e.fx * beside], marks);
+  const r = ribbon(id, name, pts, false, (s, L) => ramp([[0, DEEP], [190, DEEP], ...high.map(([t, y]) => [t * L, DEEP + y] as [number, number]), [L - 90, e.y + HOP], [L, e.y + HOP]])(s), (s, L) => w - thin * smooth(L - 330, L - 210, s), (s) => smooth(250, 310, s)); // (flat as long as it still lies on the main track)
+  const o = id * RIBBON, bends: Bend[] = []; way.forEach(([p, ask, on], i) => { if (!ask || !Array.isArray(p)) return; const q = on ? (way[i - 1][0] as [number, number]) : null; bends.push({ from: o + marks[q ? i - 1 : i], to: o + marks[i] + p[0] * Math.abs(p[1]) * DEG, ask, R: p[0], turn: p[1] + (q ? q[1] : 0) }); });
+  let nose = s0; for (let s = s0; s < s0 + 400; s += STEP) { const b = bit(s), q = along(b.x, b.z, undefined, r); if (Math.abs(q.u) > b.w + w) { nose = s; break; } }
+  SPLITS.push({ ribbon: r, ask, side, at: s0, nose, land, bends });
 }
-/** Two gates: A at s = 0, in the mountain, straight ahead when you come in; and B, out on the plain, where a lap ends. It can be
- *  driven the other way round, too. From B on to A it lies open: no rail, you may leave it there (up to just before A). */
-export const GATE_B = Math.round(along(555, 92).s / STEP) * STEP;
-export const OPEN = { from: GATE_B, to: along(1330, 290).s };
-{ const n = TRACK.length, k = GATE_B / STEP; for (let i = k; i < n; i++) TRACK[i].bank *= 1 - 0.8 * smooth(0, 12, i - k) * (1 - smooth(n - 14, n, i)); } // (nearly level there: no wall for who comes from the side)
-/** Between the gates, on the outside. */
-export const outside = (s: number) => s >= GATE_B;
-export const railed = (s: number) => s < OPEN.from || s > OPEN.to;
+// (1 and 2 come down side by side: so both get narrower towards their ends)
+// (a road leaves with 20° over 400 m radius, slowly enough to change your mind)
+split(1, "stick", "steer", -1, 430, HALL.from + 100, -13, [[60], [[400, 20]], [40], [[260, 70], "steer"], [120], [[260, 90], "steer"], ["a"], [[230, -60], "steer"], [120], [[240, 150], "steer"], ["b"], [[230, 90]], [200]], 18, [[0.2, 16], [0.5, 16], [0.62, 4], [0.8, 4], [0.9, 26], [0.945, 26]], 6);
+split(2, "air brake", "bank", 1, 720, HALL.from + 70, 13, [[60], [[400, -20]], [30], [[240, -110], "steer"], [60], [[140, -130], "bank"], [130], [[145, 100], "bank"], ["a"], [[270, -40]], [[128, -70], "bank", true], ["b"], [[230, -90]], [200]], 18, [[0.3, 10], [0.55, -14], [0.85, 26], [0.92, 26]], 6);
+split(3, "brake", "both", -1, 1000, RIBBON + SPLITS[0].ribbon.length - 790, 0, [[60], [[400, 20]], [120], [[240, 70], "steer"], ["b"], [[105, 100], "brake"], ["a"], [[95, -100], "brake"], [130], [[55, 130], "both"], [190], [[55, -110], "both"], [100], [[200, 160]], [120]], 18, [[0.2, -10], [0.35, -34], [0.7, -34], [0.9, 20]]);
 
-/** The ground is made to fit it, once (g: the heights, as in terrain.ts): cut away where it would stand in the way; brought up to
- *  its edge between the gates, so that you can drive onto it from anywhere; and kept over the roofs of the caves. */
+// ── what is round it ──
+/** The room it has: in a tunnel (half width, height, as a vault), in the open, or in the great cave and its side caves. */
+export type Place = "tunnel" | "open" | "cave";
+export const CAVES = (() => { let a = 0, b = GATE_B; while (bit(a).y > -178) a += STEP; while (bit(b).y > -190) b -= STEP; return [{ from: 0, to: a, wide: 34, high: 30 }, { from: b, to: GATE_B, wide: 34, high: 30 }]; })(); // (they open high up in the great cave's walls)
+/** The tunnel at s: how wide (half) and how high it is there, or null. */
+export function cave(s: number): { w: number; h: number } | null { if (s < 0 || s >= RIBBON) return null; for (const c of CAVES) if (s >= c.from && s <= c.to) return { w: c.wide, h: c.high }; return null; }
+export const placeOf = (s: number): Place => (outside(s) ? "open" : cave(s) ? "tunnel" : "cave");
+/** Between the gates, on the outside: here you may get off the ground. */
+export const outside = (s: number) => { const r = ribbonOf(s); return r === MAIN ? s >= GATE_B : r === APPROACH || r === HOOK; };
+export const railed = (s: number) => !outside(s) || (s < RIBBON && (s < GATE_B + 24 || s > LAP - 40));
+/** The ground between the three roads outside, paved too: x, z all round. */
+const YARD: [number, number][] = (() => { const o: [number, number][] = [], push = (s: number) => { const b = bit(s); o.push([b.x, b.z]); }; for (let s = 5 * RIBBON; s <= 5 * RIBBON + HOOK.length; s += 12) push(s); for (let s = along(o[o.length - 1][0], o[o.length - 1][1]).s; s < JOIN; s += 12) push(s); return o; })();
+/** Whether a place outside lies on the road: which ribbon, s and u; or null. from: the ribbon it is on, which it keeps as long as it can. */
+export function paved(x: number, z: number, from?: number): { s: number; u: number } | null {
+  const own = from === undefined ? null : ribbonOf(from); let far: { s: number; u: number } | null = null;
+  for (const r of own ? [own, APPROACH, MAIN, HOOK] : [APPROACH, MAIN, HOOK]) {
+    const q = r === own ? along(x, z, from) : along(x, z, r === MAIN ? OPEN_MID : undefined, r); if (r === MAIN && r !== own) { const c = openAt(x, z); q.s = c.s; q.u = c.u; }
+    if (!outside(q.s) || (!r.closed && (q.s < r.id * RIBBON - 4 || q.s > r.id * RIBBON + r.length + 4))) continue; if (Math.abs(q.u) <= bit(q.s).w) return q; if (r === own) far = q;
+  }
+  let inn = false; for (let i = 0, j = YARD.length - 1; i < YARD.length; j = i++) { const a = YARD[i], b = YARD[j]; if (a[1] > z !== b[1] > z && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) inn = !inn; }
+  return inn ? far ?? along(x, z, undefined, APPROACH) : null;
+}
+const OPEN_MID = (GATE_B + LAP) / 2;
+/** The nearest place on the main track's open part. */
+function openAt(x: number, z: number) { let s = GATE_B, D = 1e18; for (let i = GATE_B / STEP; i < TRACK.length; i++) { const q = TRACK[i], d = (q.x - x) ** 2 + (q.z - z) ** 2; if (d < D) { D = d; s = i * STEP; } } return along(x, z, s); }
+
+/** The next gate, going that way: 1 A, −1 B, 0 none; and how far it is. */
+export function ahead(s: number, way: number): { gate: number; far: number } {
+  const r = ribbonOf(s), t = s - r.id * RIBBON; if (r === APPROACH) return way > 0 ? { gate: 1, far: r.length - t + LAP - JOIN } : { gate: 0, far: 1e9 };
+  if (r === HOOK) return way > 0 ? { gate: -1, far: r.length - t + 60 } : { gate: 0, far: 1e9 };
+  return outside(s) ? (way > 0 ? { gate: 1, far: LAP - s } : { gate: -1, far: s - GATE_B }) : { gate: 0, far: 1e9 };
+}
+
+/** Where the ribbons meet inside: on the main track between `at` and a little past the nose, a road lies partly on it. */
+export function branch(s: number): Split | null { for (const q of SPLITS) { if (s < RIBBON) { if (s > q.at - 30 && s < q.nose + 60) return q; } else if (ribbonOf(s) === q.ribbon) return s - q.ribbon.id * RIBBON < q.nose - q.at + 60 ? q : null; } return null; }
+
+/** The ground is made to fit it, once (g: the heights, as in terrain.ts): level with it where it lies open, so that you can come
+ *  down onto it from anywhere; cut away before the mouths; and kept over the roofs of the tunnels. */
 export function* bed(g: Float32Array): Generator<void, void> {
-  const S = N + 1, low = new Float32Array(S * S).fill(1e9), high = new Float32Array(S * S).fill(-1e9), flat = new Float32Array(S * S), to = new Float32Array(S * S); let c = 0;
-  for (let i = 0; i < TRACK.length; i++) {
-    const s = i * STEP, b = TRACK[i], k = cave(s), in_ = k && cave(s - 24) && cave(s + 24), deep = k && cave(s - 52) && cave(s + 52), open = outside(s), R = deep ? k.w + 40 : open ? 110 : 60; if (in_ && !deep) continue;
+  const S = N + 1, low = new Float32Array(S * S).fill(1e9), high = new Float32Array(S * S).fill(-1e9), flat = new Float32Array(S * S); let c = 0;
+  for (const r of [MAIN, APPROACH, HOOK]) for (let i = 0; i < r.bits.length; i++) {
+    const s = r.id * RIBBON + i * STEP, b = r.bits[i], k = cave(s), open = outside(s), deep = k && s > 40 && s < GATE_B - 40, R = deep ? k.w + 40 : 150; if (!open && (!k || b.y + k.h < -120)) continue;
     const i0 = Math.ceil((b.x - R + HALF) / CELL), i1 = Math.floor((b.x + R + HALF) / CELL), j0 = Math.ceil((b.z - R + HALF) / CELL), j1 = Math.floor((b.z + R + HALF) / CELL);
     for (let j = j0; j <= j1; j++) for (let q = i0; q <= i1; q++) {
-      const x = q * CELL - HALF - b.x, z = j * CELL - HALF - b.z; if (Math.abs(x * b.fx + z * b.fz) > STEP) continue; // (every place by the bit beside it)
-      const u = x * b.fz - z * b.fx, e = Math.abs(u), n = j * S + q;
-      if (deep) { const r = e / (k.w + 6), t = b.y + k.h * Math.sqrt(Math.max(0, 1 - r * r)) + 9 - Math.max(0, e - k.w - 6) * 1.6; if (t > high[n]) high[n] = t; continue; }
-      const top = surface(b, clamp(u, -b.w, b.w));
-      if (open) { const w = 1 - smooth(b.w + 6, R, e); if (w > flat[n]) { flat[n] = w; to[n] = top - 0.7; } }
-      else low[n] = Math.min(low[n], top - 3 + Math.max(0, e - b.w - 7) * 2.4);
+      const x = q * CELL - HALF - b.x, z = j * CELL - HALF - b.z, end = r !== MAIN && (i === 0 || i === r.bits.length - 1); if (!end && Math.abs(x * b.fx + z * b.fz) > STEP) continue; // (every place by the bit beside it)
+      const u = x * b.fz - z * b.fx, e = end ? Math.hypot(x, z) : Math.abs(u), n = j * S + q;
+      if (deep) { const h = e / (k.w + 6), t = b.y + k.h * Math.sqrt(Math.max(0, 1 - h * h)) + 9 - Math.max(0, e - k.w - 6) * 1.6; if (t > high[n]) high[n] = t; continue; }
+      if (open) { const t = r === MAIN ? Math.min(smooth(GATE_B - 8, GATE_B + 60, s), smooth(LAP + 8, LAP - 60, s)) : 1, w = (1 - smooth(b.w + 5, b.w + 14 + 90 * t, e)); if (w > flat[n]) flat[n] = w; }
+      low[n] = Math.min(low[n], b.y - 0.7 + Math.max(0, e - b.w - 9) * (open ? 1.1 : 2.4));
     }
     if (++c % 30 === 0) yield;
   }
-  for (let k = 0; k < g.length; k++) { if (g[k] < high[k]) g[k] = high[k]; if (flat[k]) g[k] += (Math.min(to[k], low[k]) - g[k]) * flat[k]; if (g[k] > low[k]) g[k] = low[k]; }
+  for (let j = 0; j < S; j++) for (let q = 0; q < S; q++) { const x = q * CELL - HALF, z = j * CELL - HALF; if (x > 1250 && x < IN.x && z > -130 && z < 130 && !flat[j * S + q] && paved(x, z)) flat[j * S + q] = 1; }
+  for (let k = 0; k < g.length; k++) { if (g[k] < high[k]) g[k] = high[k]; if (flat[k]) g[k] += (TOP - 0.7 - g[k]) * flat[k]; if (g[k] > low[k]) g[k] = low[k]; }
 }

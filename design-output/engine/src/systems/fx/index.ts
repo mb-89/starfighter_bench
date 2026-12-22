@@ -57,7 +57,7 @@ export function createFx(): FxSystem {
       float cells(vec2 uv){ vec2 r = vec2(1., 1.7320508), h = r*.5, a = mod(uv, r) - h, b = mod(uv - h, r) - h; vec2 g = dot(a,a) < dot(b,b) ? a : b; return .5 - hexd(g); }
       void main(){
         vec2 uv = vP.xz*.42; float c = cells(uv), w = fwidth(c), up = smoothstep(.25, .7, abs(normalize(vM).y));
-        float line = (1. - smoothstep(.03, .03 + w*1.4, c)) * up * (1. - smoothstep(.25, .6, w)), rim = pow(1. - abs(dot(normalize(vN), normalize(vV))), 2.5);
+        float line = (1. - smoothstep(.03, .03 + w*1.4, c)) * up * (1. - smoothstep(.25, .6, w)), rim = pow(max(1. - abs(dot(normalize(vN), normalize(vV))), 0.), 2.5);
         float g = uOn*(rim*.55 + line*.12*(.5 + rim) + .012);
         for (int i = 0; i < 4; i++) if (uHit[i].w >= 0.) { float a = uHit[i].w, d = distance(vP, uHit[i].xyz)/9.; float q = a*2.6, wave = 1. - smoothstep(.0, .22, abs(d - q)); g += (wave*(.3 + line*1.6 + rim*.5) + (1. - smoothstep(0., .5, d))*(1. - a*2.)*step(a,.5)*1.2) * (1. - a) * .9; }
         if (g < .004) discard;

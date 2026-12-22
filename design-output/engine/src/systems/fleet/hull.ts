@@ -154,7 +154,7 @@ export function hullMaterial(o: HullOpts = {}): THREE.MeshStandardMaterial & { u
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
         { vec3 du = ax ? vec3(0,0,1) : ay ? vec3(0,0,1) : vec3(1,0,0), dv = ax ? vec3(0,1,0) : ay ? vec3(1,0,0) : vec3(0,1,0);
           normal = normalize(normal + (viewMatrix * vec4(gHullM * (du * gTilt.x + dv * gTilt.y), 0.)).xyz); }`)
-      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += mix(mix(vec3(1.9, .74, .17), vColor.rgb * 2.4, step(1.2, vSurf.w)), gFin, step(1.35, vSurf.w)) * step(.01, vSurf.w) * uGlow + gHullEmit;\n{ float rf = pow(1. - abs(dot(normalize(vViewPosition), normal)), 1.6); totalEmissiveRadiance += vec3(1., .58, .26) * uFlash * (.10 + 1.1*rf); }");
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += mix(mix(vec3(1.9, .74, .17), vColor.rgb * 2.4, step(1.2, vSurf.w)), gFin, step(1.35, vSurf.w)) * step(.01, vSurf.w) * uGlow + gHullEmit;\n{ float rf = pow(max(1. - abs(dot(normalize(vViewPosition), normal)), 0.), 1.6); totalEmissiveRadiance += vec3(1., .58, .26) * uFlash * (.10 + 1.1*rf); }");
     // the object's own axes in the world, for the relief
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying mat3 gHullM;").replace("#include <begin_vertex>", `#include <begin_vertex>
       #ifdef USE_INSTANCING
