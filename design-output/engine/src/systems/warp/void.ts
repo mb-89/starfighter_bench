@@ -3,20 +3,21 @@
 // What it has to show, at a glance: one space EATS the other. Going in, the void eats real
 // space; coming out, real space eats the void. One process, the sides swapped.
 //
-// The border is a thing in the world, not a mask on the screen. The eater comes at you from
-// straight ahead as a gullet: a wide tube round your course, whose end moves toward you, over
-// you and away behind. Far off its end is a small round hole; the closer it gets the more you
-// see that the end is not straight: a few big fingers run ahead of the rest, reach past you on
-// all sides, swell, and the gaps between them close. All of the drama (a circle when shut, a
-// ragged hand when near, a circle again behind you) is perspective, so it has depth and
-// parallax for free. Every pixel is one ray against that tube and a distance to a few fingers.
+// The eater is a SPIRAL that winds round your course and turns while it devours you. It lies on a
+// wide tube round the course, so it is a thing in the world, not a mask on the screen: far ahead a
+// small whirl, then its arms run past you on all sides, grow huge and close behind you. Along the
+// tube it is measured by s = asinh(z / R): there a spiral is a straight line and "nearer" is a
+// shift, so the whole thing is one outline over an angle, slid along s and turned. An outline has
+// no holes and no islands: nothing can come loose from the edge.
 //
-// The edge is one solid line, as thick as it is in the world: thin far away, broad next to you,
-// broadest where the edge moves fastest. Real space hangs on it like a cloth: near the edge it is
-// drawn out toward it, so stars turn into streaks and a planet bends over the lip. For this the
-// renderer hands over a picture of real space (`needsReal`).
+// The edge is frayed: wisps and threads stand on it like fur, lying back along the arms. Each
+// one is rooted in one point of the edge, which sets its length, so they are attached as well.
+// Real space hangs on the edge like a cloth, is dragged toward it and round with the arms, and its
+// last threads trail on inside the void. For this the renderer hands over a picture of real space
+// (`needsReal`).
 //
-// Everything is a pure function of the opening's angle (sim/warp.ts) and the warp's seed.
+// Everything is a pure function of the opening's angle (sim/warp.ts), the warp's seed and the scene's
+// clock (so it already turns slowly while the first rip hangs there).
 
 import * as THREE from "three";
 import type { View } from "../../render/view.ts";
@@ -27,17 +28,17 @@ import { clamp, lerp, smooth } from "../../core/math.ts";
 
 P.group("maw", "Warp border", [
   { id: "maw.size", label: "How wide it passes round you", min: 10, max: 60, step: 1, def: 24, unit: "m" },
-  { id: "maw.fingers", label: "Fingers", min: 3, max: 8, step: 1, def: 5 },
-  { id: "maw.reach", label: "Fingers: how far they run ahead", min: 0, max: 4, step: 0.05, def: 1.6 },
-  { id: "maw.lag", label: "Gaps: how long they stay open", min: 0, max: 4, step: 0.05, def: 2 },
-  { id: "maw.lean", label: "One side comes first", min: 0, max: 1.5, step: 0.05, def: 0.7 },
-  { id: "maw.rag", label: "Ragged", min: 0, max: 0.3, step: 0.01, def: 0.14 },
-  { id: "maw.curl", label: "Fingers: how much they curl", min: 0, max: 1, step: 0.02, def: 0.6 },
-  { id: "maw.line", label: "Border: thickness", min: 0, max: 4, step: 0.05, def: 1.6, unit: "m" },
-  { id: "maw.pull", label: "Real space: how far it is dragged", min: 0, max: 1.5, step: 0.02, def: 0.7 },
+  { id: "maw.arms", label: "Spiral: arms", min: 1, max: 6, step: 1, def: 3 },
+  { id: "maw.long", label: "Spiral: how far the arms reach past you", min: 0.5, max: 5, step: 0.05, def: 2.6 },
+  { id: "maw.wind", label: "Spiral: how far round you an arm winds", min: 0, max: 1.5, step: 0.05, def: 0.85, unit: "turns" },
+  { id: "maw.turn", label: "Spiral: how far it turns while it eats you", min: 0, max: 4, step: 0.05, def: 2, unit: "turns" },
+  { id: "maw.fray", label: "Edge: how frayed", min: 0, max: 1, step: 0.02, def: 0.6 },
+  { id: "maw.edge", label: "Edge: light", min: 0, max: 3, step: 0.05, def: 1 },
+  { id: "maw.drag", label: "What is eaten: how far it is dragged along", min: 0, max: 2, step: 0.05, def: 1 },
 ], { under: "warp" });
 
-const MAX = 8; // fingers
+/** How full the arms are: 0 = straight-sided points, towards 1 = broad arms with narrow gaps. */
+const FAT = "0.4";
 
 const VERT = /* glsl */ `
 varying vec2 vNdc;
@@ -74,66 +75,70 @@ uniform mat4 uViewProj;
 uniform sampler2D tReal;
 uniform float uEater;         // +1: the void eats real space; -1: real space eats the void
 uniform vec2 uOff;            // the camera, off the tube's axis
-uniform float uR, uWeb;       // the tube's radius; how far its end has come (z from the camera, + is behind you)
-uniform vec4 uFing[${MAX}];   // each finger: angle, z of the root, z of the tip, half width at the root
-uniform float uTip[${MAX}];   // and its half width at the tip
-uniform vec2 uCurl;           // how far they curl round (rad), over what length
-uniform vec4 uLean;           // the end leans and waves round the tube: amplitude and phase, twice
-uniform int uN;
-uniform float uLine, uPull, uBlend, uRag;
+uniform float uR, uRoot, uLong, uArms, uWind, uTurn; // the tube's radius; the spiral: its root and length along s, its arms, how they wind, how far it has turned
+uniform vec4 uUneven, uLean;  // no two arms alike: how they are spread round you, how far each one is
+uniform float uFray, uEdge, uPull, uSwirl;
 uniform vec3 uRim, uSeed;
-
-/** The tube is not quite round. */
-float wide(float phi) { return 1. + .13*sin(2.*phi + uSeed.x) + .07*sin(3.*phi + uSeed.y); }
 
 void main() {
   vec3 ray = viewRay();
-  // where this ray meets the tube
+  // where this ray meets the tube: the angle round it, and how far along as s = asinh(z/R). In (phi, s) a shape looks
+  // the same at any distance, only bigger or smaller, and a straight line is a spiral
   float A = max(dot(ray.xy, ray.xy), 1e-10), B = dot(uOff, ray.xy), C = dot(uOff, uOff) - uR*uR;
-  float t = (sqrt(B*B - A*C) - B) / A;
-  vec2 q = uOff + ray.xy * t;
-  float phi = atan(q.y, q.x), z = ray.z * t * wide(phi);
+  float t = (sqrt(B*B - A*C) - B) / A, z = ray.z * t / uR;
+  vec2 q = (uOff + ray.xy * t) / uR;
+  float phi = atan(q.y, q.x), s = sign(z) * log(abs(z) + sqrt(z*z + 1.));
 
-  // sd: distance to the edge along the tube (negative: already inside the eater); g: away from it
-  vec2 c1 = vec2(cos(phi - uLean.y), sin(phi - uLean.y)), c2 = vec2(cos(2.*phi - uLean.w), sin(2.*phi - uLean.w));
-  vec2 g = vec2((uLean.x*c1.y + 2.*uLean.z*c2.y) / uR, 1.);
-  float n = 1. / length(g), sd = (z - uWeb - uLean.x*c1.x - uLean.z*c2.x) * n; g *= n;
-  // the fingers curl round, all alike, so the gaps between them only ever narrow toward their root: no holes
-  float c = (z - uWeb) / uCurl.y; c = max(c, 0.); c = phi - uCurl.x * c*c/(1. + c*c) - .1*sin(2.2*c)/(1. + .3*c*c);
-  for (int i = 0; i < ${MAX}; i++) {
-    if (i >= uN) break;
-    vec4 f = uFing[i]; float tip = uTip[i];
-    float h = clamp((z - f.y) / (f.z - f.y), 0., 1.);
-    vec2 v = vec2(uR * (mod(c - f.x + 3.14159265, 6.2831853) - 3.14159265), z - mix(f.y, f.z, h));
-    // full at the root, drawn out to a round tip
-    float l = max(length(v), 1e-4), d = l - mix(f.w, tip, h*h*(3. - 2.*h));
-    v = normalize(v/l + vec2(0., 6.*h*(1. - h)*(f.w - tip)/(f.z - f.y)));
-    float k = clamp(.5 + .5*(sd - d)/uBlend, 0., 1.);
-    sd = mix(sd, d, k) - uBlend*k*(1. - k);
-    g = mix(g, v, k);
-  }
-  float len = clamp(length(g), .3, 1.); // small where two edges meet
-  // torn, not cut: the edge wavers, by metres, so it shows only when it is near
-  sd += uRag * len * (vnoise(vec3(q/uR*3.2, z/uR*1.7) + uSeed) - .5);
-  float px = max(length(vec2(dFdx(sd), dFdy(sd))), 1e-6);
+  // the arms, unwound: a is the angle in the spiral's own frame, h runs from an arm's root (0) to its tip (1).
+  // Eaten is everything below one outline over a, so nothing can ever come loose from it
+  float a = phi - uTurn - uWind*(s - uRoot);
+  vec2 c1 = vec2(cos(a), sin(a)), c2 = vec2(c1.x*c1.x - c1.y*c1.y, 2.*c1.x*c1.y); // two waves round the ring make the arms uneven
+  float b = a + dot(c1, uUneven.xy) + dot(c2, uUneven.zw), db = 1. + dot(c1, vec2(uUneven.y, -uUneven.x)) + 2.*dot(c2, vec2(uUneven.w, -uUneven.z));
+  float h = (s - uRoot)/uLong - dot(c1, uLean.xy) - dot(c2, uLean.zw), dh = -dot(c1, vec2(uLean.y, -uLean.x)) - 2.*dot(c2, vec2(uLean.w, -uLean.z));
+  vec2 nb = vec2(cos(uArms*b), sin(uArms*b));
+  float cs = .985*nb.x, arm = acos(cs)/uArms, da = .985*nb.y/sqrt(1. - cs*cs) * db; // off the arm's middle
+  // w: an arm's half width there: all of it at the root (P), a point at the tip
+  float P = 3.14159265/uArms, hc = clamp(h, 0., 1.), below = min(h, 0.);
+  float w1 = P * (${FAT} - 1. - 2.*${FAT}*hc), w = P*(1. - hc)*(1. + ${FAT}*hc) + w1*(h - hc) + 4.*P*below*below; w1 += 8.*P*below;
+  // sd: distance to the edge (negative: inside the eater); g: straight away from it
+  vec2 g = vec2(da - w1*dh, 0.); g.y = -uWind*g.x - w1/uLong;
+  float n = 1. / length(g), sd = (arm - w) * n; g *= n;
 
-  // the side real space is on, and how deep in it
-  float eaten = 1. - smoothstep(-.7*px, .7*px, sd), deep = sd * uEater;
-  vec3 real = vec3(0.), gone = vec3(0.);
-  if (deep > -px) {
-    // the cloth: what you see here comes from further away from the edge, the more the nearer it is
-    float s = max(1. - max(deep, 0.)/uPull, 0.), off = uPull * .27 * s*s*s * uEater;
-    float p2 = phi + g.x*off/uR;
-    vec4 c = uViewProj * vec4(uR*cos(p2) - uOff.x, uR*sin(p2) - uOff.y, (z + g.y*off) / wide(p2), 0.);
-    vec2 uv = c.xy / max(c.w, .02) * .5 + .5;
-    real = texture2D(tReal, uv).rgb;
+  // frayed: wisps and threads stand on the edge, lying back along the arm like fur in the wind. Each lies on a line
+  // u = constant, which runs from an arm's middle out and toward its tip and crosses the edge exactly once, and how far it
+  // reaches depends on u only: so all of them are attached. side: which edge of which arm, so no two are alike
+  float side = mod(floor(uArms*b/6.2831853 + .5), uArms)*2. + step(0., nb.y), u = s - uRoot*.8 - 1.3*arm; // .8: they creep along the arm
+  float px = max(length(vec2(dFdx(sd), dFdy(sd))), 1e-6), pu = length(vec2(dFdx(u), dFdy(u))); px = min(px, .03);
+  float far = smoothstep(2.2*uFray + .03, 2.7*uFray + .06, abs(sd)), n2 = 1., n3 = 1.; // far from the edge there is nothing of it
+  float n1 = .5 + .25*(sin(5.1*u + side*2.4 + uSeed.x) + sin(8.3*u - side*1.7 + uSeed.y));
+  if (far < 1.) { vec3 e = vec3(u, side, uRoot*.3) + uSeed; n2 = vnoise(e*vec3(19., 1.37, 1.)); n3 = vnoise(e*vec3(61., 2.71, 3.)); }
+  float r2 = (1. - abs(2.*n2 - 1.)) * (1. - smoothstep(.015, .045, pu)), r3 = (1. - abs(2.*n3 - 1.)) * (1. - smoothstep(.003, .009, pu)); // finer than a pixel: gone
+  float torn = smoothstep(.25, .75, n1); // torn in some places, nearly whole in others
+  float room = max(min(w, P - w), 0.), fray = min(2.*uFray, .45*room); // shorter where an arm or a gap is thin: it must not cut one, nor bridge the other
+  float d = sd - n * fray * (.9*(n1 - .5) + (.12 + .88*torn)*(.9*r2*r2*r2 + (.35 + .6*r2)*r3*r3*r3) - .25);
+  px = clamp(.75*length(vec2(dFdx(d), dFdy(d))), px, 9.*px); // the wisps' sides are steep
+  float eaten = mix(1. - smoothstep(-px, px, d), step(sd, 0.), far), in_ = max(-d, 0.);
+
+  // what is eaten is dragged to the edge and round with the arms, and its last threads trail on inside
+  // (the same distance once more, but smooth across the middle of an arm, or there would be a crease)
+  vec2 to = vec2(nb.y*db - w1*dh, 0.); to.y = -uWind*to.x - w1/uLong; float l = sqrt(dot(to, to) + .4);
+  float k = clamp(1. - abs(acos(.65*nb.x)/uArms - w)/(l*uPull), 0., 1.); k *= k*(3. - 2.*k);
+  vec2 from = vec2(phi, s) - g*min(sd*uEater, 0.)*uEater + to/l*(uEater*uPull*.3*k);
+  from.x += uSwirl * k;
+  vec4 c = uViewProj * vec4(cos(from.x)*uR - uOff.x, sin(from.x)*uR - uOff.y, .5*(exp(from.y) - exp(-from.y))*uR, 0.);
+  float thread = smoothstep(.3, .9, r2*.45 + r3*.6) * max(1.05*exp(-in_/(uFray*.8 + 1e-3)) - .05, 0.) * (1. - far) * min(abs(nb.y)*2.5, 1.);
+  float space = uEater > 0. ? 1. - eaten*(1. - thread) : eaten*(1. - .8*thread); // how much of real space shows here
+  vec3 col = vec3(0.);
+  if (space > .002) {
+    // the picture ends at the screen's edge: the closer to it, the less is dragged in from beyond
+    vec2 by = c.xy / max(c.w, .02) - vNdc, left = 1. - sign(by)*vNdc; by *= left / (left + abs(by) + 1e-4);
+    col = texture2D(tReal, (vNdc + by) * .5 + .5).rgb * space;
   }
-  if (deep < px) gone = voidCol(ray);
-  vec3 col = uEater > 0. ? mix(real, gone, eaten) : mix(gone, real, eaten);
-  // the border: one solid line, as thick as the edge moves: broad where it comes at you, thin along a finger's side
-  float ahead = max(g.y/len, 0.), w = max(uLine * len * (.28 + .72*ahead*ahead), px * max(1.6, .0024/uPix));
-  float line = eaten * smoothstep(-w - .7*px, -w + .7*px, sd);
-  gl_FragColor = vec4(mix(col, uRim * (1. - .3*clamp(-sd/w, 0., 1.)), line), 1.);
+  if (space < .998) col += voidCol(ray) * (1. - space);
+  // the light of the edge: a thin line where it is whole, a haze of threads where it is torn
+  float wl = max(uEdge*.008, px*.5);
+  float line = eaten * (1. - far) * min(room*n*12., 1.) * (exp(-in_*in_/(wl*wl))*mix(.7, .3, torn) + .12*thread + .05*exp(-in_/(uFray*.35 + 1e-3)));
+  gl_FragColor = vec4(col + uRim*min(uEdge, 1.)*line, 1.);
 }`;
 
 export interface Void {
@@ -152,9 +157,9 @@ export function createVoid(): Void {
   const ue = {
     ...u,
     uViewProj: { value: new THREE.Matrix4() }, tReal: { value: null as THREE.Texture | null }, uEater: { value: 1 },
-    uOff: { value: new THREE.Vector2() }, uR: { value: 1 }, uWeb: { value: 0 },
-    uFing: { value: Array.from({ length: MAX }, () => new THREE.Vector4()) }, uTip: { value: new Array(MAX).fill(0) as number[] }, uCurl: { value: new THREE.Vector2(0, 1) }, uLean: { value: new THREE.Vector4() }, uRag: { value: 0 }, uSeed: { value: new THREE.Vector3() }, uN: { value: 0 },
-    uLine: { value: 0 }, uPull: { value: 1 }, uBlend: { value: 1 }, uRim: { value: new THREE.Vector3(0.86, 0.9, 0.96) },
+    uOff: { value: new THREE.Vector2() }, uR: { value: 1 }, uRoot: { value: 0 }, uLong: { value: 1 }, uArms: { value: 3 }, uWind: { value: 0 }, uTurn: { value: 0 },
+    uUneven: { value: new THREE.Vector4() }, uLean: { value: new THREE.Vector4() }, uFray: { value: 0 }, uEdge: { value: 0 }, uPull: { value: 1 }, uSwirl: { value: 0 },
+    uSeed: { value: new THREE.Vector3() }, uRim: { value: new THREE.Vector3(0.86, 0.9, 0.96) },
   };
   const flat = { vertexShader: VERT, depthTest: false, depthWrite: false, blending: THREE.NoBlending };
   const all = new THREE.ShaderMaterial({ ...flat, fragmentShader: VOID, uniforms: u });
@@ -165,37 +170,29 @@ export function createVoid(): Void {
   quad.frustumCulled = warm.frustumCulled = false;
   scene.add(quad, warm);
 
-  /** The gullet for an opening of angle r (0 … π). */
-  function shape(r: number, seed: number) {
-    const R = P.get("maw.size"), n = Math.round(P.get("maw.fingers"));
-    // the end of the tube is seen at the angle r: that is where it is
-    const D = 1 / Math.tan(clamp(r, 0.002, Math.PI - 0.002)); // in radii ahead of you
-    const grown = smooth(clamp((9 - D) / 8, 0, 1));
-    ue.uR.value = R; ue.uN.value = n;
-    const web = (ue.uWeb.value = -R * (D + P.get("maw.lag") * grown));
-    // it does not come evenly: one side leads, like a wave. The angles vary with the seed, but round a pose that
-    // reads well: leaving the warp we see the part below and to the right of our course, so two fingers go there
-    // and the side they grow from is the one that comes last.
-    const turn = -0.25 + 0.4 * jitter(seed, 20), lean = ue.uLean.value.set(R * grown * P.get("maw.lean"), 2.4 + 0.7 * jitter(seed, 24), R * grown * P.get("maw.lean") * 0.45, jitter(seed, 22) * Math.PI);
-    const end = (a: number) => web + lean.x * Math.cos(a - lean.y) + lean.z * Math.cos(2 * a - lean.w);
-    const gap = (2 * Math.PI * R) / n;
-    ue.uCurl.value.set(P.get("maw.curl") * (jitter(seed, 21) > 0 ? 1 : -1), R * 1.8);
-    for (let i = 0; i < n; i++) {
-      const j = (k: number) => jitter(seed, 30 + i * 7 + k);
-      const a = turn + ((i + 0.3 * j(3)) * 2 * Math.PI) / n;
-      const go = smooth(clamp((6.5 + j(0) - D) / (5 + j(1)), 0, 1)); // each sets off in its own time
-      const swell = smooth(clamp((1.5 - D) / 3.5, 0, 1)); // passing you they swell and the gaps close
-      const wide = gap * (0.48 + 0.07 * j(2)) * (0.6 + 0.4 * go + 0.5 * swell);
-      const long = R * go * (P.get("maw.lag") + P.get("maw.reach") * (1 + 0.5 * j(4)));
-      const root = end(a) - wide * 1.02;
-      ue.uFing.value[i].set(a, root, root + wide * 0.5 + long, wide);
-      ue.uTip.value[i] = wide * lerp(0.95, 0.24 + 0.05 * j(5) + 0.35 * swell, go);
-    }
-    ue.uRag.value = P.get("maw.rag") * R * grown;
+  /** The spiral for an opening of angle r (0 … π), t seconds into the scene. */
+  function shape(r: number, seed: number, t: number, entering: boolean) {
+    const at = Math.log(Math.tan(clamp(r, 0.002, Math.PI - 0.002) / 2)); // the opening's edge, in the shader's s
+    const grown = smooth(clamp((at + 3.2) / 2.4, 0, 1)), way = jitter(seed, 21) > 0 ? 1 : -1;
+    const long = lerp(0.5, P.get("maw.long"), grown);
+    ue.uR.value = P.get("maw.size"); ue.uArms.value = Math.round(P.get("maw.arms"));
+    ue.uLong.value = long; ue.uRoot.value = at - long * 0.5;
+    // it turns from the start, faster and faster as it opens (not with the shudder of the first rip: it never turns
+    // back), and the arms trail behind the turn, so they sweep outward over you
+    ue.uTurn.value = way * 2 * Math.PI * P.get("maw.turn") * ((Math.max(r, 0.2) / Math.PI) ** 0.6 + 0.17 * t) + jitter(seed, 20) * Math.PI;
+    ue.uWind.value = (-way * 2 * Math.PI * P.get("maw.wind")) / P.get("maw.long");
+    const wave = (v: THREE.Vector4, one: number, two: number, salt: number) => {
+      const x = jitter(seed, salt) * Math.PI, y = jitter(seed, salt + 1) * Math.PI;
+      v.set(one * Math.sin(x), one * Math.cos(x), two * Math.sin(y), two * Math.cos(y));
+    };
+    wave(ue.uUneven.value, 0.3, 0.1, 22);
+    wave(ue.uLean.value, 0.16, 0.065, 24);
+    ue.uFray.value = P.get("maw.fray") * lerp(0.25, 0.4, grown);
+    ue.uEdge.value = P.get("maw.edge");
+    const drag = P.get("maw.drag") * lerp(0.4, 1, grown) * (entering ? 1 : 0.55); // coming out it is the eater that is bent: less, you want to see where you arrive
+    ue.uPull.value = Math.max(0.01, 0.9 * drag);
+    ue.uSwirl.value = -way * 0.26 * drag;
     ue.uSeed.value.set((seed * 0.618) % 17, (seed * 0.414) % 13, (seed * 0.732) % 11);
-    ue.uBlend.value = gap * 0.3 * grown + 1e-3;
-    ue.uLine.value = P.get("maw.line");
-    ue.uPull.value = Math.max(0.01, P.get("maw.pull") * R * lerp(0.4, 1, grown));
   }
 
   return {
@@ -209,7 +206,7 @@ export function createVoid(): Void {
         const entering = v.cap.dir[2] > 0; // what is left of real space is behind you: the void eats
         ue.tReal.value = real; ue.uEater.value = entering ? 1 : -1;
         ue.uViewProj.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
-        shape(entering ? Math.PI - v.cap.theta : v.cap.theta, v.cap.seed);
+        shape(entering ? Math.PI - v.cap.theta : v.cap.theta, v.cap.seed, v.t, entering);
         // the tube runs along the ship's course, a little to one side; the camera stays well inside it
         const side = jitter(v.cap.seed, 23) * Math.PI, by = ue.uR.value * 0.25;
         const off = ue.uOff.value.set(v.cam.pos[0] - v.ship.pos[0] + by * Math.cos(side), v.cam.pos[1] - v.ship.pos[1] + by * Math.sin(side)), far = off.length(), most = ue.uR.value * 0.55;
