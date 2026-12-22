@@ -752,3 +752,6 @@ shoot at the rear", not: the ship looks at what chases it.
 - **Hangar (owner, 2026-12-22):** "it's a bit empty. It doesn't make a lot of sense that there's only one ship there. And then it's
   exactly the ship that we see later. It's more like the hangar is full. It's not completely full because some ships are outside, but
   there's a lot of ships in there, and one of them is the one we see later."
+
+**Guns, once more (2026-12-22, with two pictures from The Expanse: strings of short, separate, evenly spaced dashes)**
+> I'm not sure if you're going in the right direction with the guns. Look at how it looks in the expanse. Maybe we're doing it the wrong way around. Maybe the trails need to be short, but the cadence needs to be even higher. Like, I don't know. What did we say? 1,200 per barrel, maybe make it 6,000 per barrel. And then up to, or 4,000 and up to 6,000 per barrel. And then make the trails less. Maybe that's the right approach.

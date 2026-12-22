@@ -11,7 +11,7 @@ import { F, S, K, type Fx } from "../../sim/mission/types.ts";
 import { KIT } from "./kit.ts";
 import { SCORE, LENGTH } from "./music.ts";
 import { MOUTH } from "../../sim/mission/level1.ts";
-import { cadence, tipped } from "../../sim/mission/energy.ts";
+import { E, cadence, tipped } from "../../sim/mission/energy.ts";
 import { rayNear } from "../../sim/mission/boss.ts";
 import { JOBS } from "./render.ts";
 import * as params from "../../core/params.ts";
@@ -133,7 +133,7 @@ export function createAudio(o: { mute: boolean }): Audio {
       for (const f of m.fx) if (f.t <= m.t && !heard.has(f.id)) { heard.add(f.id); if (m.t - f.t < 30) effect(f, m, sx); }
       if (heard.size > 400) { const now = new Set(m.fx.map((f) => f.id)); for (const id of heard) if (!now.has(id)) heard.delete(id); }
       // the guns: one tearing sound at the pace they really fire; a crack as they open up, and the last round rings out
-      const firing = m.mode !== 1 && m.shots > 0 && m.t - m.fired < 5, full = tipped(m) === 2, pace = cadence(m) / 1200;
+      const firing = m.mode !== 1 && m.shots > 0 && m.t - m.fired < 5, full = tipped(m) === 2, pace = cadence(m) / E.rounds;
       if (firing !== shooting) { play(full ? "shotBig" : "shot", firing ? 0.5 : 0.8, 0, 0, firing ? 1.15 : 0.95, firing ? 0.15 : 0.5); shooting = firing; }
       run("guns", firing && !full ? 0.75 + 0.3 * m.pw[2] : 0, pace, firing ? 0.006 : 0.022); run("shells", firing && full ? 1 : 0, pace, firing ? 0.006 : 0.022);
 

@@ -12,8 +12,10 @@ export const E = {
   cap: 0.8, over: 0.7,
   boostRate: 0.075, boostUse: 0.17, // per second, in shares
   shieldRate: 0.042, shieldWait: 1.1,
-  // the guns: rounds per barrel and minute with an even split, with the weapons in overload, overheated, and as a turret
-  rounds: 1200, most: 1800, least: 300, shells: 480,
+  // the guns: rounds per barrel and minute with an even split, once they run hot; with the weapons in overload, and as a
+  // turret; with next to no power; overheated
+  rounds: 5000, most: 6000, low: 1700, least: 1000,
+  shell: 13, // as a turret every so many-th round is a shell that bursts
   cool: 0.34, // how fast they cool when you let go (per second)
   tap: 0.2, // seconds: shorter is a tap
   freeAfter: 0.32, // held this long with nothing else: steering moves the point
@@ -104,10 +106,10 @@ export function closeTip(m: Mission) {
 
 /** How fast the guns fire now: rounds per barrel and minute. The hotter the faster. */
 export function cadence(m: Mission): number {
-  if (tipped(m) === 2) return E.shells;
+  if (tipped(m) === 2) return E.most;
   if (m.jam) return E.least;
-  const w = m.pw[2], base = w >= E.over ? E.most : w >= 1 / 3 ? E.rounds + (E.most - E.rounds) * ((w - 1 / 3) / (E.over - 1 / 3)) : 500 + (E.rounds - 500) * (w * 3);
-  return Math.min(E.most, base * (0.65 + 0.35 * Math.min(1, m.heat / 0.55) + 0.15 * Math.max(0, m.heat - 0.6)));
+  const w = m.pw[2], base = w >= E.over ? E.most : w >= 1 / 3 ? E.rounds + (E.most - E.rounds) * ((w - 1 / 3) / (E.over - 1 / 3)) : E.low + (E.rounds - E.low) * (w * 3);
+  return Math.min(E.most, base * (0.8 + 0.2 * Math.min(1, m.heat / 0.55)));
 }
 /** What a tick of fire heats them. With an even split you can hold on for some nine seconds; let go for a quarter of the
  *  time and it stays where it is. In overload it never gets there. */

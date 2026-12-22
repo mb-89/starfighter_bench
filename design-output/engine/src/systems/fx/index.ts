@@ -20,7 +20,7 @@ import { Lines, Sprites, SP, type RGB } from "./batch.ts";
 
 export const HUE: Record<string, RGB> = { drive: [0.25, 1, 0.5], shieldB: [0.2, 0.55, 1], shieldV: [0.66, 0.3, 1], weapon: [1, 0.24, 0.16] };
 export const polHue = (p: number): RGB => (p === 1 ? HUE.shieldV : HUE.shieldB);
-const AMBER: RGB = [1, 0.62, 0.18], FIRE: RGB = [1, 0.5, 0.16], WHITE: RGB = [1, 0.95, 0.85];
+const AMBER: RGB = [1, 0.62, 0.18], TRACER: RGB = [1, 0.46, 0.17], FIRE: RGB = [1, 0.5, 0.16], WHITE: RGB = [1, 0.95, 0.85];
 
 /** Ages as they are drawn: seconds since it happened. */
 export interface Flash { x: number; y: number; z: number; g: number; c: RGB }
@@ -132,28 +132,19 @@ export function createFx(): FxSystem {
       /** Something that flies straight: where it is in the picture, and how it moves there as you see it. */
       const fly = (b: { x: number; y: number; d: number; vx: number; vy: number; vd: number }): number[] => { const k = (1 - a) / 120, q = mapped(b.x - b.vx * k, b.y - b.vy * k, Z(b.d - b.vd * k)), x = q[0], y = q[1], z = q[2]; rail.toPic(b.vx, b.vy, b.vd, b.d, u3); return [x, y, z, u3[0] - own[0], u3[1], u3[2] - own[2]]; };
 
-      // ── your rounds: every one of them a tracer, white-hot at its head; the streams show where you have been aiming ──
+      // ── your rounds: every one of them a short, separate dash. From each barrel they hang in a string of beads, and the
+      // strings show where you have been aiming, and how you have rolled. At this rate a round flies further in one picture
+      // than the gap to the next: the eye would see the strings stand still, or run backwards. So every fifth is brighter ──
       plain(() => {
-        // out of a barrel roll: a thread of glowing smoke down the middle of the stream (the mean of four rounds, one from
-        // each gun), so that you see it wind itself up
-        const lately: number[][] = []; let from: number[] | null = null;
         for (const b of m.p) {
-          const [x, y, z, vx, vy, vz] = fly(b);
-          if (!b.tw) { lately.length = 0; from = null; }
-          else {
-            lately.push([x, y, z]); if (lately.length > 4) lately.shift();
-            const to = [0, 1, 2].map((i) => lately.reduce((q, r) => q + r[i], 0) / lately.length), f = Math.min(1, (1.15 - (b.t + a) / 120) * 2.5);
-            if (from && f > 0 && Math.hypot(from[0] - to[0], from[1] - to[1], from[2] - to[2]) < 60) lines.add(from[0], from[1], from[2], to[0], to[1], to[2], 0.3 + (b.t + a) * 0.014, 0.3 + (b.t + a) * 0.014, b.hv === 2 ? AMBER : HUE.weapon, 0.9 * f, 0.9 * f, 0.2);
-            from = to;
-          }
-          const n = b.tw ? 18 : b.hv === 2 ? 15 : b.hv ? 12 : 9.5, V = Math.hypot(vx, vy, vz) || 1, q = Math.min(n, (b.t + a) * V / 120) / V, g = b.hv ? 4.4 : 3.6;
-          lines.add(x - vx * q, y - vy * q, z - vz * q, x, y, z, b.hv === 2 ? 0.1 : 0.05, b.hv === 2 ? 0.34 : b.hv ? 0.24 : 0.19, b.hv === 2 ? AMBER : HUE.weapon, 0.25, g, 0.85);
+          const [x, y, z, vx, vy, vz] = fly(b), V = Math.hypot(vx, vy, vz) || 1, hot = Math.floor(b.n / 4) % 5 === 0 ? 1 : 0, far = Math.hypot(x, y, z), w = (0.045 + far * 0.0012) * (b.hv === 2 ? 1.5 : hot ? 1.3 : 1), q = Math.min(2.2 + far * 0.006 + (b.hv === 2 ? 1.2 : 0), ((b.t + a) * V) / 120) / V;
+          lines.add(x - vx * q, y - vy * q, z - vz * q, x, y, z, w, w, b.hv === 2 ? AMBER : TRACER, hot ? 4.4 : 2.4, hot ? 5 : 2.8, 0.22);
         }
         // the muzzles: where the barrels end, as the ship lies now, each as old as its last round
-        const lie = m.mode === 5 ? astern(L.look, v.ship.roll) : { yaw: v.ship.yaw, pitch: -v.ship.pitch, roll: v.ship.roll }, per = (cadence(m) * 4) / 7200, shell = m.p.length > 0 && m.p[m.p.length - 1].hv === 2;
+        const lie = m.mode === 5 ? astern(L.look, v.ship.roll) : { yaw: v.ship.yaw, pitch: -v.ship.pitch, roll: v.ship.roll }, per = (cadence(m) * 4) / 7200, shell = m.pw[2] > 0.99;
         if (T - m.fired < 6 && m.mode !== 1) for (let j = 0; j < 4; j++) {
           const age = T - m.fired + j / per, n = (((m.gi - 1 - j) % 4) + 4) % 4; if (age > (shell ? 5 : 3.2)) continue;
-          const q = muzzle([0, 3, 1, 2][n], m.aim.gx + L.wr[0], m.aim.gy + L.wr[1], lie, m.mode === 5), k = age / (shell ? 5 : 3.2); sprites.add(SP.flash, px + q[0], py + q[1], pz + q[2] - 0.1, m.mode === 5 ? 0.6 : shell ? 1.25 : 0.55 + 0.25 * m.pw[2], k, (m.gi - j) * 0.37, 0, [2.2, 1, 0.5]);
+          const q = muzzle([0, 3, 1, 2][n], m.aim.gx + L.wr[0], m.aim.gy + L.wr[1], lie, m.mode === 5), k = age / (shell ? 5 : 3.2); sprites.add(SP.flash, px + q[0], py + q[1], pz + q[2] - 0.1, m.mode === 5 ? 0.35 : shell ? 0.6 : 0.3 + 0.15 * m.pw[2], k, (m.gi - j) * 0.37, 0, [2.2, 1, 0.5]);
         }
         if (T - m.fired < 3) flashes.push({ x: px, y: py, z: pz - 2, g: shell ? 0.05 : 0.02, c: FIRE });
       });

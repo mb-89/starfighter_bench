@@ -203,15 +203,16 @@ export function flyShip(w: World, p: Packed) {
   if (!shooting) m.gun = 1; // the first round is ready
   else {
     m.used |= USED.fire;
-    const big = over(m, 2), shell = tip === 2, per = (cadence(m) * 4) / 7200, eye = open(w);
+    const big = over(m, 2), full = tip === 2, per = (cadence(m) * 4) / 7200, eye = open(w);
     const lie = down ? astern(m.look, s.roll) : { yaw: m.nose.yaw, pitch: m.nose.pitch, roll: s.roll }, wr = wring(s.rolling, s.rollT, s.roll), gx = a.gx + wr[0], gy = a.gy + wr[1], [tx, ty] = boresight(gx, gy, lie, down ? JOINT_BACK : JOINT); // along the barrels
-    const len = Math.hypot(tx, ty, 1), V = drift(w), R = target ? Math.max(40, lead(w, target).r) : 260, P = [0, 0, 0], Q = [0, 0, 0], loose = shell ? 0.004 : 0.0022;
+    const len = Math.hypot(tx, ty, 1), V = drift(w), R = target ? Math.max(40, lead(w, target).r) : 260, P = [0, 0, 0], Q = [0, 0, 0], loose = full ? 0.003 : 0.0018;
     for (m.gun += per; m.gun >= 1; m.gun--) {
+      const shell = full && m.gi % E.shell === 0;
       const g = [0, 3, 1, 2][m.gi++ % 4], [ox, oy, oz] = muzzle(g, gx, gy, lie, down), late = ((m.gun - 1) / per) * DT * G.boltSpeed; // it left a part of a tick ago
       // the four barrels meet at the target
       const dx = (tx + rs(m) * loose - ox / R) / len, dy = (ty + rs(m) * loose - oy / R) / len, dz = -1 / len;
       eye.toRail(ox + dx * late, oy + dy * late, oz + dz * late, m.d, P); eye.toRail(dx * G.boltSpeed, dy * G.boltSpeed, dz * G.boltSpeed, m.d, Q);
-      m.p.push({ x: s.x + P[0], y: s.y + P[1], d: m.d + P[2], vx: Q[0] + (free ? V[0] : 0), vy: Q[1], vd: Q[2] + V[2], t: 0, dmg: shell ? 2.2 : big ? 0.42 : 0.17, g, hv: shell ? 2 : big ? 1 : 0, tw: s.rolling ? 1 : 0 });
+      m.p.push({ x: s.x + P[0], y: s.y + P[1], d: m.d + P[2], vx: Q[0] + (free ? V[0] : 0), vy: Q[1], vd: Q[2] + V[2], t: 0, dmg: shell ? 1.3 : full ? 0.11 : big ? 0.127 : 0.04, g, hv: shell ? 2 : big ? 1 : 0, n: m.shots });
       m.shots++; m.fired = m.t;
     }
   }
