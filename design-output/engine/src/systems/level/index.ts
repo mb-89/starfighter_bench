@@ -19,6 +19,7 @@ import { solidAt, rockHits } from "../../sim/mission/player.ts";
 import { upOf } from "../../sim/mission/foes.ts";
 import { K, F, type Enemy, type Mission } from "../../sim/mission/types.ts";
 import { createFx } from "../fx/index.ts";
+import { createHunter } from "./hunter.ts";
 import { rockGeometry, rockMaterial } from "./rocks.ts";
 
 type Hull = ReturnType<typeof hullMaterial>;
@@ -116,12 +117,12 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
     const rocks = Array.from({ length: 5 }, (_, i) => new Copies(rockGeometry(i, 8), rm, 40, root)), farRocks = rocks.map((_, i) => new Copies(rockGeometry(i, 5), rm, 40, root, false)); // the same shapes, plainer, beyond 450 m
     const pools = { [K.interceptor]: new Pool(f.interceptor, root), [K.swarmer]: new Pool(f.swarmer, root), [K.turret]: new Pool(f.turret, root), [K.platform]: new Pool(f.platform, root), [K.frigate]: new Pool(f.frigate, root), [K.gunship]: new Pool(f.gunship, root) } as Record<number, Pool>;
     // what the ship flies round on its way down
-    const junk = new THREE.Mesh(rockGeometry(2, 9), rm); junk.castShadow = true; junk.visible = false; root.add(junk);
+    const junk = new Copies(rockGeometry(2, 9), rm, 1, root), hunter = createHunter(f.hunter, root);
     // who leaves the carrier when it goes
     const away = [new Copies(f.pod.parts[0].geo, hullMaterial(f.pod.wear), LEAVING, root, false), ...f.interceptor.parts.map((p) => new Copies(p.geo, hullMaterial(f.interceptor.wear), LEAVING, root, false))];
     // compile now, on the title, not when the first one flies in
     for (const p of Object.values(pools)) { p.next(); p.done(); }
-    return { mats, halves, hull, drives, hangar, gateWall, plug, exitbay, bend1, bend2, c, field, cham, core, petals, ring1, ring2, ball, sunU, wrecks, rocks, farRocks, pools, away, junk };
+    return { mats, halves, hull, drives, hangar, gateWall, plug, exitbay, bend1, bend2, c, field, cham, core, petals, ring1, ring2, ball, sunU, wrecks, rocks, farRocks, pools, away, junk, hunter };
   }
 
   const O = [0, 0, 0], L1 = new THREE.Matrix4(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1), E3 = new THREE.Euler();
@@ -146,6 +147,8 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
     const out = d < THROAT || d > BAY2 - 50; // its outside is seen
     b.hull.visible = b.drives.visible = !dead && out; for (const q of [b.hull, b.drives]) inWorld(q, wreck.x, wreck.y, wreck.z);
     for (const q of b.halves) { q.g.visible = dead; if (!dead) continue; const h = half(q.side, gone0); inWorld(q.g, (q.side > 0 ? 0 : -3300) + h.x + wreck.x, h.y + wreck.y, -1000 + h.z + wreck.z, h.yaw); q.g.rotateZ(h.roll); q.g.rotateX(h.pitch); q.mat.u.uTime.value = sec; q.mat.u.uGlow.value = 0.2; }
+    // the second boss: asleep where you come in; and after you on the way down
+    if (m.mode >= 4) { b.hunter.docked(false, true, sec); b.hunter.fight(m, a, d, sec); } else b.hunter.docked(d > MOUTH - 700 && d < THROAT + 60, false, sec);
     // everyone who can gets off it
     if (gone0 > 0 && gone0 < 45) for (let i = 0; i < LEAVING; i++) { const e = leaver(i, gone0); if (!e) continue; const p = atCarrier(e.p[0], e.p[1], e.p[2], O); M.compose(P.set(p[0], p[1], p[2]), Q.setFromEuler(E3.set(Math.asin(clamp(e.v[1] / Math.hypot(...e.v), -1, 1)), Math.atan2(-e.v[0], -e.v[2]) - rail.f.h, e.kind ? 0 : e.t * 0.8 + i, "YXZ")), S1.setScalar(e.kind ? 0.55 : 1.8)); E3.order = "XYZ"; if (e.kind) for (const c of b.away.slice(1)) c.add(M); else b.away[0].add(M); S1.set(1, 1, 1); }
     for (const c of b.away) c.done();
@@ -201,9 +204,8 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
 
     // ── the enemies ──
     const T = m.t - 1 + a, sx = v.level!.x, sy = v.level!.y;
-    b.junk.visible = false;
     for (const e of m.e) {
-      if (e.k === K.debris) { const D = lerp(e.pd, e.d, a), at = mapped(lerp(e.px, e.x, a), lerp(e.py, e.y, a), d - D); b.junk.visible = true; b.junk.position.set(at[0], at[1], at[2]); b.junk.rotation.set(sec * 1.3 + e.ox, sec * 0.9, sec * 0.4); b.junk.scale.setScalar(6.5); continue; }
+      if (e.k === K.debris) { const D = lerp(e.pd, e.d, a), at = mapped(lerp(e.px, e.x, a), lerp(e.py, e.y, a), d - D); b.junk.add(M.compose(P.set(at[0], at[1], at[2]), Q.setFromEuler(E3.set(sec * 1.3 + e.ox, sec * 0.9, sec * 0.4)), S1.setScalar(6.5))); S1.set(1, 1, 1); continue; }
       const pool = b.pools[e.k]; if (!pool) continue;
       const zz = d - lerp(e.pd, e.d, a); if (zz < -3200) continue;
       const u = pool.next(), g = u.g, x = lerp(e.px, e.x, a), y = lerp(e.py, e.y, a);
@@ -239,7 +241,8 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
     const fog = scene.fog as THREE.Fog;
     fog.near = lerp(1e5, 260, ins > 0.5 ? 1 : 0); fog.far = lerp(1e6, m.mode === 2 ? 1500 : 1500, ins > 0.5 ? 1 : 0); fog.color.setHex(m.mode === 3 ? 0x1c0703 : 0x05070c);
     if (ins > 0.02) {
-      head.position.set(v.ship.pos[0], v.ship.pos[1] + 0.8, -2); head.target.position.set(v.ship.pos[0] * 0.8, v.ship.pos[1] * 0.8, -110); // where you look head.intensity = 420 * ins;
+      head.position.set(v.ship.pos[0], v.ship.pos[1] + 0.8, -2); head.target.position.set(v.ship.pos[0] * 0.8, v.ship.pos[1] * 0.8, -110); // where you look
+      head.intensity = 420 * ins;
       if (d > ARENA - 130 && d < OUT - 30 && m.mode !== 3) {
         // the core lights its own chamber
         const c = lamps[0], o = m.boss.open; { const q = mapped(0, 0, d - CORE); c.position.set(q[0], q[1], q[2]); } c.color.setRGB(1, 0.62, 0.28); c.intensity = (5200 + o * 5200 + (m.boss.phase === 4 ? 9000 : 0)) * (0.94 + 0.06 * Math.sin(sec * 9));

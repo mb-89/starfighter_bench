@@ -51,7 +51,7 @@ export function hunterStep(w: World) {
   h.spread = clamp((T - 1.2) / 1.6, 0, 1);
   // its parts come off: each is seen, heard, and throws it back
   for (const e of mine) if (e.hp <= 0 && !e.n) {
-    e.n = 1; e.t = 0; e.vx = b.vx; e.vy = b.vy; m.kills++; h.press = 0; h.r += e.k === K.plate ? 9 : e.k === K.pod ? 14 : e.k === K.node ? 24 : 0; m.shake = Math.max(m.shake, 0.4);
+    e.n = 1; e.shot = m.t; e.vx = b.vx; e.vy = b.vy; m.kills++; h.press = 0; h.r += e.k === K.plate ? 9 : e.k === K.pod ? 14 : e.k === K.node ? 24 : 0; m.shake = Math.max(m.shake, 0.4);
     emit(m, e.k === K.plate ? F.boom : F.bigBoom, e.x, e.y, e.d, { vd: w.speed, s: e.k === K.plate ? 1.6 : 1.5, a: e.k });
     if (e.k === K.spine) {
       h.stage = 3; h.t = 0; m.b = []; for (const q of m.e) if (q.k === K.rocket) q.hp = 0;
