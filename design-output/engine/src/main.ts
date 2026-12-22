@@ -201,6 +201,7 @@ const start = (data: Saved) => {
     menu.names(f);
   };
   names((c) => ({ Bank: "E", Brake: "Q" })[c] ?? c.replace("Key", "")); keyNames().then(names);
+  let asked = false;
   const title = createTitle({ touch: () => touch.on, start: () => { send |= BTN.start; if (touch.on) touch.full(); } });
   const size = () => { const a = document.getElementById("app")!; hud.resize(W || a.clientWidth, H || a.clientHeight); };
   size(); addEventListener("resize", size);
@@ -235,6 +236,9 @@ const start = (data: Saved) => {
     input[4] |= carry | send;
     carry = send = 0;
     if (world.scene === "title" && input[4] & BTN.start) { if (!freeFlight) input[4] |= title.btn; freeFlight = false; }
+    // the training ground is worked out while the title shows: pressed before that, it waits here for the rest
+    if (world.scene !== "title" || !(title.btn & BTN.training)) asked = false; else if (input[4] & BTN.training) asked = true;
+    if (asked) { if (renderer.trainable) { input[4] |= BTN.start | title.btn; asked = false; } else input[4] &= ~(BTN.start | title.btn); } title.wait(asked);
     if (menu.open) acc = 0;
     let alpha = 1;
     if (!clock.paused && !menu.open) {

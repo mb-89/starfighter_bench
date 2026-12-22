@@ -4,4 +4,4 @@ import { light, LS } from "./light.ts";
 
 const post = (m: object) => (self as unknown as { postMessage(m: object): void }).postMessage(m);
 const g = heights(); post({ g });
-const l = new Uint8Array(LS * LS * 2); for (const _ of light(g, l)); post({ l });
+const l = new Uint8Array(LS * LS * 4); for (const _ of light(g, l)); post({ l });

@@ -4,10 +4,12 @@
 import { type Box, BASE_BOXES } from "./base.ts";
 
 export const FLOOR = -34;
+/** The water lies at one level everywhere: wherever the ground goes below it, there is a lake or a stream. */
+export const WATER = FLOOR - 58;
 /** The grid: N × N squares of CELL metres. */
-export const N = 960, CELL = 3.5, HALF = (N * CELL) / 2;
+export const N = 1200, CELL = 4, HALF = (N * CELL) / 2;
 /** Up to where you fly; and up to where the fine ground goes (beyond it, only looked at: systems/desert). */
-export const EDGE = 1500, FAR = 1640;
+export const EDGE = 2150, FAR = 2340;
 /** The warp gate south of the base: a ring that stands upright, its middle at y = 0. You come out of it going north. */
 export const GATE = { z: -262, R: 25, r: 3.1 };
 /** Its two feet: x, z (= −GATE.z) and size, as the base's boxes. */
@@ -22,33 +24,44 @@ export function noise(x: number, z: number): number {
 }
 const fbm = (x: number, z: number, n: number) => { let s = 0, a = 0.5; for (let i = 0; i < n; i++) { s += noise(x, z) * a; x = x * 2.03 + 17.3; z = z * 2.03 - 9.1; a *= 0.5; } return s; };
 
-/** The canyon's middle: a smooth line through these places, and how wide it is there (half). It leaves the plain west of the
- *  base and comes back to it from the south. */
-const BENDS: [number, number, number][] = [[-330, 130, 64], [-560, 190, 52], [-850, 300, 46], [-1130, 260, 44], [-1270, 10, 42], [-1180, -270, 38], [-930, -360, 36], [-700, -430, 34], [-660, -650, 32], [-740, -880, 32], [-620, -1070, 30], [-420, -1090, 32], [-270, -920, 36], [-225, -700, 42], [-170, -470, 60]];
-export const CANYON: [number, number, number][] = (() => {
-  const o: [number, number, number][] = [];
-  for (let i = 0; i + 1 < BENDS.length; i++) {
-    const a = BENDS[Math.max(0, i - 1)], b = BENDS[i], c = BENDS[i + 1], d = BENDS[Math.min(BENDS.length - 1, i + 2)];
-    for (let j = 0; j < 14; j++) { const u = j / 14; o.push([0, 1, 2].map((q) => 0.5 * (2 * b[q] + (c[q] - a[q]) * u + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * u * u + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * u ** 3)) as [number, number, number]); }
+/** The big gorges: smooth lines through these places (x, z), and how wide the bottom is there (half). They start level with
+ *  the plain and go down below the water in between. */
+type Bend = [number, number, number];
+const BENDS: Bend[][] = [
+  // the red canyon, west of the base: out, round, and back from the south
+  [[-330, 130, 64], [-560, 190, 52], [-850, 300, 46], [-1130, 260, 44], [-1270, 10, 42], [-1180, -270, 38], [-930, -360, 36], [-700, -430, 34], [-660, -650, 32], [-740, -880, 32], [-620, -1070, 30], [-420, -1090, 32], [-270, -920, 36], [-225, -700, 42], [-170, -470, 60]],
+  // the great gorge, through the mountains in the north, with a lake in a cauldron
+  [[-60, 640, 110], [-90, 900, 74], [60, 1130, 60], [150, 1330, 54], [40, 1530, 72], [120, 1740, 160], [420, 1790, 84], [700, 1660, 58], [980, 1640, 56], [1180, 1430, 62], [1100, 1190, 74], [960, 980, 100]],
+  // the slit in the south-east, with a round hole in it
+  [[520, -470, 70], [700, -600, 40], [860, -760, 34], [1010, -900, 118], [1190, -1010, 34], [1330, -900, 30], [1400, -680, 36], [1290, -450, 48], [1120, -260, 80]],
+];
+const smoothed = (B: Bend[]): Bend[] => {
+  const o: Bend[] = [];
+  for (let i = 0; i + 1 < B.length; i++) {
+    const a = B[Math.max(0, i - 1)], b = B[i], c = B[i + 1], d = B[Math.min(B.length - 1, i + 2)];
+    for (let j = 0; j < 14; j++) { const u = j / 14; o.push([0, 1, 2].map((q) => 0.5 * (2 * b[q] + (c[q] - a[q]) * u + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * u * u + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * u ** 3)) as Bend); }
   }
-  o.push(BENDS[BENDS.length - 1]); return o;
-})();
-/** How far from the canyon's middle, and how wide it is there. */
-function canyon(x: number, z: number): [number, number] {
-  let D = 1e9, w = 40; if (x > 330 || z > 700) return [1e3, w];
-  for (let i = 0; i + 1 < CANYON.length; i++) {
-    const a = CANYON[i], b = CANYON[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)), q = (x - a[0] - dx * t) ** 2 + (z - a[1] - dz * t) ** 2;
-    if (q < D) { D = q; w = a[2] + (b[2] - a[2]) * t; }
+  o.push(B[B.length - 1]); return o;
+};
+export const GORGES = BENDS.map(smoothed), CANYON = GORGES[0];
+const REACH = 420, AREA = GORGES.map((g) => [Math.min(...g.map((q) => q[0])) - REACH, Math.max(...g.map((q) => q[0])) + REACH, Math.min(...g.map((q) => q[1])) - REACH, Math.max(...g.map((q) => q[1])) + REACH]);
+/** How far outside a gorge's bottom (below 0: over it; up to about REACH), how far along it (0 … 1), and how far from its middle. */
+function gorge(k: number, x: number, z: number): [number, number, number] {
+  const A = AREA[k]; if (x < A[0] || x > A[1] || z < A[2] || z > A[3]) return [REACH, 0, REACH + 60];
+  const L = GORGES[k]; let D = 1e9, w = 40, at = 0;
+  for (let i = 0; i + 1 < L.length; i++) {
+    const a = L[i], b = L[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)), q = (x - a[0] - dx * t) ** 2 + (z - a[1] - dz * t) ** 2;
+    if (q < D) { D = q; w = a[2] + (b[2] - a[2]) * t; at = (i + t) / (L.length - 1); }
   }
-  return [Math.sqrt(D), w];
+  D = Math.sqrt(D); return [D - w, at, D];
 }
 
 /** Rock needles: x, z, how thick, how high. */
-export const NEEDLES: [number, number, number, number][] = [[-470, 640, 26, 150], [-600, 760, 21, 118], [-720, 690, 30, 176], [-560, 900, 18, 96], [-840, 820, 24, 140], [-700, 960, 28, 160], [-420, 860, 20, 126], [-880, 1010, 20, 108], [-560, 1080, 24, 134], [-960, 700, 22, 122], [-350, 730, 15, 84], [-760, 830, 16, 92],
+export const NEEDLES: [number, number, number, number][] = [[-470, 640, 30, 250], [-600, 760, 25, 190], [-720, 690, 36, 310], [-560, 900, 22, 160], [-840, 820, 28, 240], [-700, 960, 34, 340], [-420, 860, 24, 210], [-880, 1010, 24, 180], [-560, 1080, 30, 280], [-960, 700, 26, 200], [-350, 730, 17, 120], [-760, 830, 18, 150],
   // and buttes, broad ones, on the plain
-  [360, 600, 52, 74], [610, 470, 36, 96], [930, 610, 60, 88], [680, 70, 58, 66], [900, 20, 74, 104], [300, 930, 40, 58], [250, -640, 44, 70], [780, -900, 50, 92], [330, -1010, 34, 60], [1190, 430, 44, 80], [-170, 1130, 56, 84]];
+  [360, 640, 52, 110], [640, 470, 38, 170], [960, 610, 62, 150], [720, 90, 58, 96], [1010, 20, 78, 190], [330, 930, 44, 130], [250, -640, 46, 120], [700, -960, 54, 170], [330, -1010, 36, 105], [1230, 430, 46, 140], [-230, 1000, 40, 160], [120, -1350, 60, 180], [520, -1420, 40, 240]];
 /** Places that stay open: x, z, how far. */
-const OPEN: [number, number, number][] = [[0, 0, 520], [40, 760, 330], [150, 1120, 300], [840, 800, 420], [1080, 330, 420], [520, -780, 330], [520, -1180, 280], [700, -250, 420], [-650, 850, 420], [60, -700, 300], [40, -480, 260], [350, -60, 260]];
+const OPEN: [number, number, number][] = [[-650, 850, 420], [760, 800, 440], [1080, 330, 420], [420, -1100, 420]];
 /** Stone arches: x, z, how it is turned (0: you fly through going north), the opening's half width, how thick; and how high its middle stands. */
 export const ARCHES: { x: number; z: number; yaw: number; R: number; r: number; up: number }[] = [
   { x: 0, z: 520, yaw: 0.1, R: 46, r: 13, up: 2 }, { x: -640, z: 640, yaw: -0.7, R: 34, r: 10, up: 6 }, { x: 420, z: 330, yaw: 1.0, R: 38, r: 11, up: 0 }, { x: 640, z: -520, yaw: 2.2, R: 40, r: 12, up: 3 }, { x: -790, z: 900, yaw: 0.5, R: 30, r: 9, up: 8 },
@@ -57,25 +70,45 @@ export const ARCHES: { x: number; z: number; yaw: number; R: number; r: number; 
 /** An arch is thicker at its feet: by how much, at this height (the sine of the angle). */
 export const foot = (s: number) => 1 + 0.35 * Math.max(0, 0.6 - s);
 
-/** A mesa's side, from its foot (0) to its top (1): rubble, a cliff, a ledge, a cliff. */
-const steps = (t: number) => 0.2 * smooth(0, 0.42, t) + 0.44 * smooth(0.4, 0.52, t) + 0.05 * smooth(0.52, 0.72, t) + 0.31 * smooth(0.72, 0.84, t);
+/** How high the rock stands, so far inside its edge (m): a wall, a ledge, a wall, a ledge, a last wall. */
+const wall = (d: number, H: number) => 0.44 * H * smooth(-3, 34, d) + 12 * smooth(30, 96, d) + 0.34 * H * smooth(90, 122, d) + 10 * smooth(120, 180, d) + 0.22 * H * smooth(170, 196, d);
+/** Rubble at the foot of a wall. */
+const rubble = (d: number, wide: number, high: number) => high * smooth(-wide, 6, d) ** 1.6;
+/** Towers: one in each square, some high, some not. */
+function towers(x: number, z: number, size: number, rough: number): number {
+  const i = Math.floor(x / size), k = Math.floor(z / size); let m = 0;
+  for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const p = i + a, q = k + b, h = hash(p + 311, q - 97), X = (p + 0.2 + 0.6 * hash(p, q + 7)) * size, Z = (q + 0.2 + 0.6 * hash(p - 5, q)) * size, r = size * (0.22 + 0.26 * hash(p + 9, q + 3)); m = Math.max(m, h * h * (1 - smooth(r * 0.45, r * 1.15, Math.hypot(x - X, z - Z) + rough * 0.7))); }
+  return m;
+}
+/** How much of the high mountains there is in this direction: 1 in the north, 0 in the south. */
+export const alpine = (x: number, z: number) => { const r = Math.hypot(x, z) || 1; return ((1 + (z * 0.985 - x * 0.17) / r) / 2) ** 2 * smooth(300, 900, r); };
 
 /** The height over the plain, worked out in full. */
 export function rise(x: number, z: number): number {
-  const r = Math.hypot(x, z), calm = smooth(215, 460, r) * smooth(60, 160, Math.hypot(x, z - GATE.z));
-  let h = calm * (9 + 11 * fbm(x / 310, z / 310, 4) + 3.5 * (1 - Math.abs(noise(x / 95 + z / 260, z / 120)))) ;
-  // mesas, where nothing asks for room
-  let open = 0; for (const o of OPEN) open = Math.max(open, 1 - smooth(o[2] * 0.62, o[2], Math.hypot(x - o[0], z - o[1]) + 34 * noise(x / 90, z / 90)));
-  const wx = x + 60 * noise(x / 210, z / 210 + 5), wz = z + 60 * noise(x / 210 + 9, z / 210), rough = 7 * noise(x / 26, z / 26) + 3.2 * noise(x / 11, z / 11);
-  let t = smooth(0.02, 0.2, fbm(wx / 520 + 3.7, wz / 520 + 1.2, 3) + rough * 0.0016) * (1 - open);
-  t = Math.max(t, smooth(EDGE + 10, EDGE + 105, r + 60 * noise(x / 130, z / 130) + rough) * (0.55 + 0.45 * smooth(-0.3, 0.3, noise(x / 300 + 40, z / 300))));
-  let top = 78 + 62 * (0.5 + 0.5 * noise(x / 640 + 11, z / 640)) + 26 * noise(x / 230, z / 230 + 30) + 4 * fbm(x / 60, z / 60, 3);
-  // the canyon lies in a high plain of its own
-  const [D, w] = canyon(x, z), base = 1 - smooth(220, 340, r), slim = smooth(-330, -215, x), high = (1 - smooth(100 - 55 * slim, 190 - 95 * slim, D + 40 * noise(x / 120 + 3, z / 120) + rough)) * smooth(300, 520, r); t = Math.max(t, high); top = mix(top, 104 + 9 * fbm(x / 140, z / 140, 3), high);
-  h += Math.max(0, top - h) * steps(t);
-  for (const n of NEEDLES) { const d = Math.hypot(x - n[0], z - n[1]); if (d < n[2] * 2.6) { const a = d + rough * 0.45 + 2 * noise(x / 7, z / 7), up = n[3] * (0.86 * (1 - smooth(n[2] * 0.62, n[2] * 0.98, a)) + 0.14 * (1 - smooth(n[2] * 0.9, n[2] * 2.4, a))); h = Math.max(h, h + up * (1 + 0.02 * rough)); } }
-  if (D < w + 70) { const cut = steps(clamp((D + rough * 0.8 - w) / 34)), floor = 2 + 3 * noise(x / 40, z / 40) + 0.02 * D; h = mix(Math.min(h, floor), h, cut); }
-  return mix(h, 0, base);
+  const r = Math.hypot(x, z), A = alpine(x, z), calm = smooth(240, 520, Math.hypot(x - clamp(x, -10, 200), z)) * smooth(60, 160, Math.hypot(x, z - GATE.z));
+  // flutes and buttresses: they shift where a wall stands, the same at every height
+  const n1 = noise(x / 74, z / 74), n2 = noise(x / 31 + 5, z / 31), n3 = noise(x / 12.5, z / 12.5 + 9), rough = 15 * (1 - 2 * Math.abs(n1)) + 7 * (1 - 2 * Math.abs(n2)) + 2.6 * n3;
+  let h = calm * (9 + 11 * fbm(x / 310, z / 310, 4) + 3.5 * (1 - Math.abs(noise(x / 95 + z / 260, z / 120))));
+  // the mountains' edge round the plain, near in the north and far in the south; and the gorges that wander through them
+  let edge = r - (1880 - 860 * A) + 130 * noise(x / 340, z / 340 + 5) + 55 * noise(x / 130 + 9, z / 130);
+  for (const o of OPEN) edge = Math.min(edge, Math.hypot(x - o[0], z - o[1]) - o[2] + 50 * noise(x / 110, z / 110));
+  const vx = x + 150 * noise(x / 260, z / 260 + 4), vz = z + 150 * noise(x / 260 - 7, z / 260), a = 0.6, ux = vx * a - vz * 0.8, uz = vx * 0.8 + vz * a, vein = Math.abs(noise(ux / 520 + 2.4, uz / 520 - 6.1) + 0.3 * noise(ux / 210, uz / 210 + 3)) * 400 - 50;
+  // the high plain the red canyon lies in
+  const g0 = gorge(0, x, z), g1 = gorge(1, x, z), g2 = gorge(2, x, z), slim = smooth(-330, -215, x);
+  const red = Math.min(215 - 130 * slim - g0[2] + 40 * noise(x / 120 + 3, z / 120), (r - 330) * 1.2, x < 0 ? 1e3 : -1e3), se = Math.min(190 - g2[2] + 40 * noise(x / 120, z / 120 + 8), (Math.hypot(x - 230, z) - 480) * 1.0, x > 0 ? 1e3 : -1e3);
+  const path = Math.min(g0[0], g1[0], g2[0]), land = Math.max(Math.min(edge, vein), red, se), d = Math.min(land, path) + rough;
+  const H = land === red && red > edge ? 215 + 30 * noise(x / 260, z / 260) : land === se && se > edge ? 190 + 50 * noise(x / 260, z / 260) : (150 + 600 * A) * (0.86 + 0.42 * noise(x / 390 + 7, z / 390));
+  if (d > -130) {
+    h += Math.min(rubble(Math.max(edge, red, se) + rough, 60 + 60 * A, 24 + 46 * A), rubble(path + rough, 30, 26), rubble(Math.max(vein, -edge, red, se) + rough, 34, 30));
+    if (d > -4) { h += wall(d, H); const up = smooth(110, 230, d); if (up > 0) h += up * (A * (300 * towers(x, z, 150, rough) + 120 * towers(x + 70, z - 40, 62, rough)) + (1 - A) * 46 * towers(x, z, 210, rough) + 14 * n1); }
+  }
+  // the bottoms go down below the water
+  const deep = (g: [number, number, number]) => smooth(0, 0.17, g[1]) * smooth(1, 0.83, g[1]) * (1 - smooth(-4, 50, g[0]));
+  const D0 = deep(g0), D1 = deep(g1), D2 = deep(g2), D3 = smooth(-0.15, 0.25, noise(x / 800 + 3, z / 800)) * (1 - smooth(0, 60, vein)) * smooth(40, 260, edge), down = Math.max(D0, D1, D2, D3), g = D0 === down ? g0 : D1 === down ? g1 : g2;
+  if (down > 0) h = h * (1 - 0.9 * down * (1 - smooth(-6, 14, d))) - (74 + 5 * n1 - 30 * (D3 === down ? 0.2 : Math.min(1, g[2] / Math.max(20, g[2] - g[0])) ** 2)) * down;
+  for (const n of NEEDLES) { const D = Math.hypot(x - n[0], z - n[1]); if (D < n[2] * 2.8) { const a = D + rough * 0.42, up = n[3] * (0.62 * (1 - smooth(n[2] * 0.72, n[2] * 1.02, a)) + 0.28 * (1 - smooth(n[2] * 0.42, n[2] * 0.62, a)) + 0.1 * (1 - smooth(n[2] * 0.9, n[2] * 2.6, a))); h += up * (1 + 0.012 * rough); } }
+  // flat where the base stands
+  return h * smooth(222, 330, Math.max(Math.hypot(x - clamp(x, -10, 190), z), 0));
 }
 
 /** How high the middle of each arch lies: they stand on the ground. */
@@ -96,8 +129,10 @@ export function given(g: Float32Array): void { if (!grid) { grid = g; work = nul
 /** Goes on with it for so many milliseconds; true when it is done. */
 export function ahead(ms: number): boolean { if (grid) return true; work ??= bake(); const t = performance.now(); while (performance.now() - t < ms) if (work.next().done) { work = null; return true; } return false; }
 
-/** The ground's height at a place. */
-export function groundAt(x: number, z: number): number {
+/** What lies under a place: the ground, or the water over it. */
+export const groundAt = (x: number, z: number) => Math.max(WATER, landAt(x, z));
+/** The ground's height at a place, under water too. */
+export function landAt(x: number, z: number): number {
   const g = heights(), u = clamp((x + HALF) / CELL, 0, N - 0.001), v = clamp((z + HALF) / CELL, 0, N - 0.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * S + i;
   return (g[k] * (1 - a) + g[k + 1] * a) * (1 - b) + (g[k + S] * (1 - a) + g[k + S + 1] * a) * b;
 }

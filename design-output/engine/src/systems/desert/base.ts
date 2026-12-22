@@ -371,6 +371,7 @@ function bush(): THREE.BufferGeometry {
 }
 
 // —— materials ——
+// The ground is moved and turned under the ship while one flies: every place and direction in here is in the mesh's own space.
 /** One clock for everything that moves here: water, falls, leaves, cloth. */
 const clock = { value: 0 };
 export function tick(sec: number): void { clock.value = sec; }
@@ -390,7 +391,7 @@ function solid(time: THREE.IUniform<number>): THREE.Material {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = time;
     // cloth moves; both its sides (the one that looks up a little, and the other) the same way
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aFx; varying vec4 vFx; varying vec2 vU; varying vec3 vP, vG; uniform float uTime;").replace("#include <begin_vertex>", "#include <begin_vertex>\nif (aFx.w > 6.5 && aFx.w < 7.5) transformed += normal*(normal.y > 0. ? 1. : -1.)*uv.y*(.25 + .4*sin(uTime*2.6 + position.x*.9 + position.z*.7));\nvFx = aFx; vU = uv; vP = (modelMatrix*vec4(position, 1.)).xyz; vG = mat3(modelMatrix)*normal;");
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aFx; varying vec4 vFx; varying vec2 vU; varying vec3 vP, vG; uniform float uTime;").replace("#include <begin_vertex>", "#include <begin_vertex>\nif (aFx.w > 6.5 && aFx.w < 7.5) transformed += normal*(normal.y > 0. ? 1. : -1.)*uv.y*(.25 + .4*sin(uTime*2.6 + position.x*.9 + position.z*.7));\nvFx = aFx; vU = uv; vP = position; vG = normal;");
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec4 vFx; varying vec2 vU; varying vec3 vP, vG; uniform float uTime; float gL;\n${NOISE}`)
       .replace("#include <color_fragment>", /* glsl */ `#include <color_fragment>
         float kd = floor(vFx.w + .5), up = normalize(vG).y; vec2 fu = fwidth(vU); vec2 wp = vP.xz + vP.y*.37; float fp = length(fwidth(wp)); gL = vFx.x; vec3 dc = diffuseColor.rgb;
@@ -428,7 +429,7 @@ function solid(time: THREE.IUniform<number>): THREE.Material {
 function flat(): THREE.Material {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -12 });
   m.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 aG; varying vec2 vK, vU; varying vec3 vP;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvK = aG; vU = uv; vP = (modelMatrix*vec4(position, 1.)).xyz;");
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 aG; varying vec2 vK, vU; varying vec3 vP;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvK = aG; vU = uv; vP = position;");
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec2 vK, vU; varying vec3 vP;\n${NOISE}`).replace("#include <color_fragment>", /* glsl */ `#include <color_fragment>
       float fp = length(fwidth(vP.xz)), n = bf(vP.xz*.22, fp*.22), n2 = bf(vP.xz*1.3 + 40., fp*1.3), a = diffuseColor.a;
       if (vK.x > 0.) { a = smoothstep(.5 - .22, .5 + .22, a + ((n*.65 + n2*.35) - .5)*vK.x*2.4*(1. - abs(a*2. - 1.)*.55))*min(1., a*1.6 + .1)*step(.001, a); diffuseColor.rgb *= .78 + .3*n2 + .16*n; }
@@ -451,8 +452,8 @@ export function waterMaterial(o: { depth?: number; feet?: { x: number; z: number
   const m = new THREE.MeshStandardMaterial({ color: 0x0f3a3c, roughness: 0.09, metalness: 0, envMapIntensity: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -24 });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = time;
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float aD; varying float vD; varying vec3 vP;").replace("#include <begin_vertex>", `#include <begin_vertex>\nvD = ${o.depth === undefined ? "aD" : f1(o.depth)}; vP = (modelMatrix*vec4(position, 1.)).xyz;`);
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\nvarying float vD; varying vec3 vP; uniform float uTime;\n${NOISE}`)
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float aD; varying float vD; varying vec3 vP, vI;").replace("#include <begin_vertex>", `#include <begin_vertex>\nvD = ${o.depth === undefined ? "aD" : f1(o.depth)}; vP = position; vI = transpose(mat3(modelMatrix))*((modelMatrix*vec4(position, 1.)).xyz - cameraPosition);`);
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\nvarying float vD; varying vec3 vP, vI; uniform float uTime; uniform highp mat4 modelViewMatrix;\n${NOISE}`)
       .replace("#include <color_fragment>", /* glsl */ `#include <color_fragment>
         vec2 fl = vP.xz - uTime*vec2(${f1(flow[0])}, ${f1(flow[1])}); float wx = length(fwidth(vP.xz)), sh = vD + (bf(vP.xz*.12, wx*.12) - .5)*.3*smoothstep(0., .25, vD), dp = smoothstep(.1, .85, sh); diffuseColor.rgb = mix(vec3(.10,.66,.56), vec3(.006,.30,.36), dp); diffuseColor.a = smoothstep(0., .14, vD)*mix(.38, .92, smoothstep(.02, .7, sh));
         // light that the ripples gather on the bed
@@ -463,13 +464,13 @@ export function waterMaterial(o: { depth?: number; feet?: { x: number; z: number
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.92,.96,.95), foam); diffuseColor.a = max(diffuseColor.a, foam*.92);`)
       .replace("#include <normal_fragment_maps>", /* glsl */ `vec2 gr = vec2(0.); { vec2 p = fl; float px = wx;
         for (int i = 0; i < 6; i++){ float k = float(i), A = k*2.4 + .5, f = 1.1*pow(1.55, k); vec2 d = vec2(cos(A), sin(A)); gr += d*cos(dot(p, d)*f + uTime*sqrt(f)*1.7 + 2.5*bn(p*.25 + k*3. + uTime*.07))*.016*clamp(1.5 - px*f*.5, 0., 1.); }
-        gr *= .35 + 1.3*bn(p*.09 + uTime*.05) + 2.*(1. - smoothstep(2., 12., fd)); normal = normalize((viewMatrix*vec4(normalize(vec3(-gr.x, 1., -gr.y)), 0.)).xyz); }`)
+        gr *= .35 + 1.3*bn(p*.09 + uTime*.05) + 2.*(1. - smoothstep(2., 12., fd)); normal = normalize((modelViewMatrix*vec4(-gr.x, 1., -gr.y, 0.)).xyz); }`)
       // the sky, and before it the dark line of palms on the far shore
-      .replace("#include <opaque_fragment>", /* glsl */ `{ vec3 I = normalize(vP - cameraPosition), N = normalize(vec3(-gr.x, 1., -gr.y)), R = reflect(I, N); float F = .02 + .98*pow(1. - clamp(dot(-I, N), 0., 1.), 5.), y = max(R.y, 0.);
+      .replace("#include <opaque_fragment>", /* glsl */ `{ vec3 I = normalize(vI), N = normalize(vec3(-gr.x, 1., -gr.y)), R = reflect(I, N); float F = .02 + .98*pow(1. - clamp(dot(-I, N), 0., 1.), 5.), y = max(R.y, 0.);
         vec3 sky = mix(vec3(.74,.68,.58), vec3(.10,.25,.54), pow(smoothstep(0., .8, y), .6)); ${T ? `vec2 el = vec2(${f1(T.rx)}, ${f1(T.rz)}), c = (vP.xz - vec2(${f1(T.x)}, ${f1(T.z)}))/el, d = normalize(R.xz + 1e-5)/el; float B = dot(c, d), A = dot(d, d), T = (-B + sqrt(max(0., B*B - A*(dot(c, c) - 1.))))/A; vec2 hit = c + d*T; float an = atan(hit.y, hit.x), h = (T + 4.)*R.y/max(length(R.xz), .05), tree = 1.5 + 11.*smoothstep(.45, .75, bn(vec2(an*4. + 20., 3.)))*(.5 + .8*bn(vec2(an*26. + 90., h*.5)));
         sky = mix(vec3(.05,.085,.022), sky, smoothstep(tree - 1., tree + 1., h));` : ""} outgoingLight = mix(outgoingLight, sky, (F*.95 + .02)*smoothstep(0., .1, vD)*(1. - foam)); }\n#include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => "base-water-v3" + JSON.stringify(o); return m;
+  m.customProgramCacheKey = () => "base-water-v4" + JSON.stringify(o); return m;
 }
 
 /** Falling water. uv: across 0..1, metres along the way (a second sheet in the same mesh: across 3..4). y0: height of its foot, h: how far it falls. */
@@ -477,13 +478,13 @@ export function fallMaterial(o: { y0?: number; h?: number } = {}): THREE.Materia
   const time = clock, y0 = o.y0 ?? 0, h = o.h ?? 17;
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uTime = time; sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vU; varying float vH;").replace("#include <begin_vertex>", `#include <begin_vertex>\nvU = uv; vH = ((modelMatrix*vec4(position, 1.)).y - ${y0.toFixed(2)})*${(17 / h).toFixed(4)};`);
+    sh.uniforms.uTime = time; sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vU; varying float vH;").replace("#include <begin_vertex>", `#include <begin_vertex>\nvU = uv; vH = (position.y - ${y0.toFixed(2)})*${(17 / h).toFixed(4)};`);
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec2 vU; varying float vH; uniform float uTime;\n${NOISE}`).replace("#include <color_fragment>", /* glsl */ `#include <color_fragment>
       float k = step(2., vU.x), s = vU.x - k*3., px = length(fwidth(vU*vec2(5., 1.))), go = vU.y*(k > .5 ? .30 : .24) - uTime*2.6, st = bf(vec2(s*13. + k, go), px*.5)*.6 + bf(vec2(s*34. + 5.*k, go*1.7), px)*.4, e = smoothstep(0., .22, s)*(1. - smoothstep(.78, 1., s)), low = 1. - smoothstep(1., 16., vH);
       diffuseColor.rgb = mix(vec3(.10,.55,.58), vec3(.93,.97,.96), smoothstep(.34, .6, st + low*.18)); diffuseColor.a = smoothstep(.12, .5, e*(.55 + st*.9) - (1. - e)*.3)*mix(.96, .7, low*low)*smoothstep(-.1, 1.2, vH);`)
       .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += diffuseColor.rgb*.18;");
   };
-  m.customProgramCacheKey = () => `base-fall-v2 ${y0} ${h}`; return m;
+  m.customProgramCacheKey = () => `base-fall-v3 ${y0} ${h}`; return m;
 }
 
 function leafy(sway: number): THREE.Material {

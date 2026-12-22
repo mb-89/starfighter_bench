@@ -43,6 +43,8 @@ export interface Renderer {
   silhouette(): Sheet | null;
   /** The level's models are loaded. */
   readonly ready: boolean;
+  /** The training ground is there to be flown. */
+  readonly trainable: boolean;
   readonly info: { calls: number; triangles: number };
 }
 
@@ -113,6 +115,7 @@ export function createRenderer(parent: HTMLElement): Renderer {
     passes,
     get scale() { return scale; },
     get ready() { return level.ready; },
+    get trainable() { return desert.ready; },
     silhouette() {
       const s = ship.outline();
       if (s && s.key !== sheetOf) { making?.return(undefined as never); making = makeSheet(gl, s.points()); sheetOf = s.key; }

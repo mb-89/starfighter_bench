@@ -20,6 +20,8 @@
       #title.up .row { pointer-events: auto; }
       #title b { font: 500 17px Saira, system-ui, sans-serif; letter-spacing: 0.24em; text-transform: uppercase; color: #6e776b; transition: color 0.12s; }
       #title .on b { color: #dfe5da; }
+      #title .wait b { animation: wait 0.9s ease-in-out infinite alternate; }
+      @keyframes wait { to { opacity: 0.35; } }
       #title .key { display: grid; place-items: center; min-width: 28px; height: 28px; padding: 0 9px; margin-right: 14px; font: 500 14px/1 Saira, system-ui, sans-serif; color: #dfe5da; border: 1.5px solid rgba(223, 229, 218, 0.75); border-radius: 6px; }
       #title .key.round { padding: 0; border-radius: 14px; }
       #title .key:empty { display: none; }

@@ -20,6 +20,8 @@ export interface Title {
   readonly btn: number;
   /** Before the input is read, once per frame: the controller chooses. up: the title is there to be used. */
   hands(now: number, up: boolean): void;
+  /** It was asked for, and is not ready yet. */
+  wait(on: boolean): void;
   /** After the frame: how far it is faded in, and the ship's outline once there is one. */
   draw(now: number, opacity: number, sheet: Sheet | null): void;
 }
@@ -32,7 +34,7 @@ export function createTitle(o: { start(): void; touch(): boolean }): Title {
   let at = -1, up = false, rest = false, held: { id: number; x: number; y: number } | null = null, mouse = "";
   const choose = (i: number) => {
     i = Math.max(0, Math.min(ROWS.length - 1, i)); if (i === at) return; at = i;
-    rows.forEach((r, j) => { r.classList.toggle("on", j === i); r.setAttribute("aria-current", String(j === i)); });
+    rows.forEach((r, j) => { r.classList.toggle("on", j === i); r.classList.remove("wait"); r.setAttribute("aria-current", String(j === i)); });
     rows[i].querySelector(".ship")!.appendChild(ship);
   };
   choose(0);
@@ -64,6 +66,7 @@ export function createTitle(o: { start(): void; touch(): boolean }): Title {
       const pad = pads.pad.using, word = o.touch() ? "" : pad ? pads.yesLabel() : "Enter";
       for (const k of keys) { if (k.textContent !== word) k.textContent = word; k.classList.toggle("round", pad); }
     },
+    wait(on) { rows[at].classList.toggle("wait", on); },
     draw(now, opacity, sheet) {
       el.style.opacity = String(opacity); el.classList.toggle("up", up && opacity > 0.3);
       if (opacity <= 0) return;
