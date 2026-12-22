@@ -246,7 +246,11 @@ the planet system that `main` had meanwhile, plus what the owner asked for after
 
 **Next, in the owner's order (2026-12-22; their words are at the end of `design-input/NOTES.md`):**
 
-1. **Controls.** First, and with the owner. Then the balance of heat (`E` in `src/sim/mission/energy.ts`, the
+1. **Controls.** Started 2026-12-22: controller first, keys as the fallback, everything mappable in the pause menu
+   (`src/core/binds.ts`, `src/core/pad.ts`; table in the engine's README). Chrome and Edge have their own driver
+   for the Switch Pro Controller (USB and Bluetooth, sticks calibrated, rumble). Tested only with a simulated one
+   (`tools/pad.mjs`): the owner tries the real one, then the layout is discussed with them. A controller press does
+   not unlock sound in every browser: one click or key does. Then the balance of heat (`E` in `src/sim/mission/energy.ts`, the
    heat per shot in `player.ts`).
 2. **No freezes.** The owner saw it when the big ship came into view: about half a second. Measured with
    `node tools/hitch.mjs` (jumping to the start of the level, where the dreadnought is in sight; software

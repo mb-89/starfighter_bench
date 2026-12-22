@@ -8,6 +8,8 @@ import "@fontsource/saira/latin-300.css";
 import "@fontsource/saira/latin-500.css";
 import { boot, keepState, put, onClaude } from "./core/host.ts";
 import { initInput, sampleInput, held, active, setMission, setFingers, keyNames, NEUTRAL, BTN, type Packed } from "./core/input.ts";
+import { binds, type Action } from "./core/binds.ts";
+import * as pads from "./core/pad.ts";
 import { createTouch, mobile } from "./core/touch.ts";
 import { createMenu } from "./core/menu.ts";
 import { createHud } from "./systems/hud/index.ts";
@@ -176,19 +178,38 @@ const start = (data: Saved) => {
     quit: () => { pause(false); send |= BTN.quit; },
     restart: () => { pause(false); const w = worldAt("level", 0); rec.cut(w); world = w; },
   });
-  function pause(on: boolean) { menu.show(on); document.body.classList.toggle("menu", on); }
+  function pause(on: boolean) { if (!on) pads.muteHeld(); menu.show(on); document.body.classList.toggle("menu", on); }
   pauseNow = () => { if (world.scene === "level" && world.m!.mode !== 4) pause(!menu.open); };
-  keyNames().then((f) => { hud.key(f); menu.names(f); });
+  // hints name the button of what is in your hands
+  const HINTS: Record<string, Action> = { Space: "fire", ShiftLeft: "boost", KeyJ: "shield", KeyK: "missile", KeyL: "power" };
+  const names = (f: (c: string) => string) => {
+    hud.key((c) => { const a = HINTS[c]; return !a ? f(c) : pads.pad.using ? pads.label(a) : f(binds.keys[a][0] ?? binds.keys[a][1] ?? c); });
+    menu.names(f);
+  };
+  names((c) => c.replace("Key", "")); keyNames().then(names);
   const titleEl = document.getElementById("title")!;
-  const size = () => { const a = document.getElementById("app")!; hud.resize(W || a.clientWidth, H || a.clientHeight); titleEl.lastElementChild!.textContent = touch.on ? "TAP" : "ENTER"; };
+  const size = () => { const a = document.getElementById("app")!; hud.resize(W || a.clientWidth, H || a.clientHeight); };
   size(); addEventListener("resize", size);
   addEventListener("keydown", (e) => {
     if ((e.target as HTMLElement).tagName === "INPUT") return;
-    if (e.code === "Escape" && world.scene === "level" && world.m!.mode !== 4 && !e.repeat) { pause(!menu.open); e.preventDefault(); }
+    if ((e.code === "Escape" || binds.keys.pause.includes(e.code)) && world.scene === "level" && world.m!.mode !== 4 && !e.repeat) { pause(!menu.open); e.preventDefault(); }
     if (e.code === "KeyT" && world.scene === "title" && dev?.open) freeFlight = true;
   });
   document.addEventListener("visibilitychange", () => { if (document.hidden && world.scene === "level" && !demo) pause(true); });
-  let freeFlight = false, padWas = false;
+  let freeFlight = false;
+  const inLevel = () => world.scene === "level" && world.m!.mode !== 4;
+  /** The controller, once per frame: pause, the pause menu, and what the title asks for. */
+  function hands(now: number) {
+    pads.poll();
+    const p = pads.pad;
+    if (p.using && touch.on) touch.release();
+    document.body.classList.toggle("pad", p.using);
+    const word = touch.on ? "TAP" : p.using ? pads.yesLabel() : "ENTER", el = titleEl.lastElementChild!;
+    if (el.textContent !== word) el.textContent = word;
+    if (p.lost && inLevel() && !demo) pause(true); // it fell asleep or its cable came out
+    if (menu.open) menu.pad(now);
+    else if (pads.hit("pause") && inLevel()) pause(true);
+  }
 
   // ── loop ──
   let last = performance.now(), acc = 0, carry = 0, lastDraw = last;
@@ -196,11 +217,11 @@ const start = (data: Saved) => {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     setMission(world.scene === "level");
+    hands(now);
     const input = sampleInput();
     input[4] |= carry | send;
     carry = send = 0;
     if (world.scene === "title" && input[4] & BTN.start) { if (!freeFlight) input[4] |= BTN.game; freeFlight = false; }
-    { const st = !!(navigator.getGamepads?.() ?? []).find((q) => q?.connected)?.buttons[9]?.pressed; if (st && !padWas && world.scene === "level" && world.m!.mode !== 4) pause(!menu.open); padWas = st; }
     if (menu.open) acc = 0;
     let alpha = 1;
     if (!clock.paused && !menu.open) {

@@ -1,6 +1,9 @@
-// input.ts — keyboard + gamepad, sampled once per rendered frame into a PACKED
+// input.ts — keyboard, controller (pad.ts) and touch (touch.ts), sampled once per rendered frame into a PACKED
 // input: five integers. The sim only ever sees packed inputs, so what the
 // recorder stores is exactly what the sim used: replays are bit-identical.
+
+import { pad, held as padHeld, hit, hitButton, amount } from "./pad.ts";
+import { binds, boundKey, type Action, type Steer } from "./binds.ts";
 
 /** [moveX -127..127, moveY -127..127, boost 0..255, brake 0..255, buttons bitmask] */
 export type Packed = [number, number, number, number, number];
@@ -36,7 +39,6 @@ export const active = (p: Packed) => p[0] !== 0 || p[1] !== 0 || p[2] !== 0 || p
 
 const keys = new Set<string>();
 const pressed = new Set<string>(); // keydowns since the last sample
-let gpPrev = 0;
 let wired = false;
 
 const isTyping = (e: Event) => {
@@ -51,15 +53,14 @@ export function initInput() {
     if (isTyping(e)) return;
     if (!e.repeat) pressed.add(e.code);
     keys.add(e.code);
-    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) e.preventDefault();
+    // the page must not scroll or search; a focused button keeps its Space
+    if (!(e.target as HTMLElement).closest?.("button") && !e.ctrlKey && !e.metaKey && (e.code === "Space" || e.code.startsWith("Arrow") || (mission && boundKey(e.code)))) e.preventDefault();
   });
   addEventListener("keyup", (e) => keys.delete(e.code));
   addEventListener("blur", () => keys.clear());
 }
 
 const q = (v: number, n: number) => Math.round(Math.max(-1, Math.min(1, v)) * n);
-const DZ = 0.14;
-const dz = (v: number) => (Math.abs(v) < DZ ? 0 : (v - Math.sign(v) * DZ) / (1 - DZ));
 
 /** True while a mission runs: Space fires and Enter only starts; Esc is the page's (pause). */
 let mission = false;
@@ -74,38 +75,28 @@ export function sampleInput(): Packed {
   const k = (...c: string[]) => c.some((x) => keys.has(x) || pressed.has(x));
   const p = (...c: string[]) => c.some((x) => pressed.has(x));
 
-  let x = (k("KeyD", "ArrowRight") ? 1 : 0) - (k("KeyA", "ArrowLeft") ? 1 : 0);
-  let y = (k("KeyS", "ArrowDown") ? 1 : 0) - (k("KeyW", "ArrowUp") ? 1 : 0);
-  let b = k("ShiftLeft", "ShiftRight") ? 1 : 0;
-  let r = !mission && k("ControlLeft", "ControlRight") ? 1 : 0;
+  const down = (a: Action | Steer) => binds.keys[a].some((c) => c !== null && (keys.has(c) || pressed.has(c)));
+  const tapped = (a: Action) => binds.keys[a].some((c) => c !== null && pressed.has(c));
+
+  let x = +down("right") - +down("left"), y = +down("down") - +down("up");
+  let b = +down("boost"), r = !mission && k("ControlLeft", "ControlRight") ? 1 : 0;
   let btn = 0;
-  if (p("KeyQ")) btn |= BTN.rollL;
-  if (p("KeyE")) btn |= BTN.rollR;
+  if (tapped("rollL")) btn |= BTN.rollL;
+  if (tapped("rollR")) btn |= BTN.rollR;
   if (p("Enter") || (!mission && p("Space"))) btn |= BTN.start;
   if (!mission && p("Escape", "Backspace")) btn |= BTN.back;
-  if (k("Space")) btn |= BTN.fire;
-  // right hand by the letters, or left hand by the bottom row for those who steer with the arrows
-  if (k("KeyJ", "KeyX")) btn |= BTN.shield;
-  if (k("KeyK", "KeyC")) btn |= BTN.missile;
-  if (k("KeyL", "KeyZ")) btn |= BTN.power;
+  for (const a of ["fire", "shield", "missile", "power"] as const) if (down(a)) btn |= BTN[a];
   pressed.clear();
 
-  const pad = (navigator.getGamepads?.() ?? []).find((g) => g && g.connected) ?? null;
-  if (pad) {
-    const ax = pad.axes, on = (i: number) => !!pad.buttons[i]?.pressed;
-    const gx = dz(ax[0] ?? 0), gy = dz(ax[1] ?? 0);
-    if (gx) x = gx;
-    if (gy) y = gy;
-    b = Math.max(b, pad.buttons[7]?.value ?? 0);
-    if (!mission) r = Math.max(r, pad.buttons[6]?.value ?? 0);
-    else { if (on(0)) btn |= BTN.fire; if (on(2)) btn |= BTN.shield; if (on(3)) btn |= BTN.missile; if (on(6)) btn |= BTN.power; }
-    let now = 0;
-    if (on(4)) now |= BTN.rollL;
-    if (on(5)) now |= BTN.rollR;
-    if ((!mission && on(0)) || on(9)) now |= BTN.start;
-    if (!mission && on(8)) now |= BTN.back;
-    btn |= now & ~gpPrev;
-    gpPrev = now;
+  if (pad.name) {
+    if (pad.x || pad.y) { x = pad.x; y = pad.y; }
+    b = Math.max(b, amount("boost"));
+    if (!mission) r = Math.max(r, amount("power"));
+    else for (const a of ["fire", "shield", "missile", "power"] as const) if (padHeld(a)) btn |= BTN[a];
+    if (hit("rollL")) btn |= BTN.rollL;
+    if (hit("rollR")) btn |= BTN.rollR;
+    if (hit("pause") || hitButton(0) || hitButton(1)) btn |= BTN.start; // on the title, and after the end
+    if (!mission && hitButton(8)) btn |= BTN.back;
   }
   const f = fingers?.();
   if (f) { if (f.x || f.y) { x = f.x; y = f.y; } b = Math.max(b, f.boost); btn |= f.btn; }
@@ -114,7 +105,7 @@ export function sampleInput(): Packed {
 
 /** What is printed on these keys on this keyboard (a German Z is not where an English one is). */
 export async function keyNames(): Promise<(code: string) => string> {
-  const base: Record<string, string> = { Space: "Space", ShiftLeft: "Shift", Escape: "Esc", Enter: "Enter", ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→" };
+  const base: Record<string, string> = { Space: "Space", ShiftLeft: "Shift", ShiftRight: "R Shift", ControlLeft: "Ctrl", ControlRight: "R Ctrl", AltLeft: "Alt", AltRight: "R Alt", Tab: "Tab", CapsLock: "Caps", Backspace: "⌫", Escape: "Esc", Enter: "Enter", ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→" };
   let map: Map<string, string> | null = null;
   try { map = await (navigator as unknown as { keyboard?: { getLayoutMap(): Promise<Map<string, string>> } }).keyboard?.getLayoutMap() ?? null; } catch { /* not allowed here */ }
   return (c) => base[c] ?? (map?.get(c) ?? c.replace(/^Key|^Digit/, "")).toUpperCase();

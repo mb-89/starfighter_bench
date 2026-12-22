@@ -83,10 +83,10 @@
       #hud { position: fixed; inset: 0; pointer-events: none; }
       #menu { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(4, 6, 9, 0.8); overflow: auto; padding: 16px; font: 500 15px/1.35 Saira, system-ui, sans-serif; }
       #menu[hidden] { display: none; }
-      #menu .box { width: min(680px, 100%); }
+      #menu .box { width: min(820px, 100%); }
       #menu table { width: 100%; border-collapse: collapse; }
-      #menu th { text-align: left; font-weight: 300; color: #cfd8df; padding: 6px 14px 6px 0; }
-      #menu td { padding: 6px 6px 6px 0; white-space: nowrap; }
+      #menu th { text-align: left; font-weight: 300; color: #cfd8df; padding: 5px 14px 5px 0; }
+      #menu td { padding: 5px 10px 5px 0; white-space: nowrap; }
       #menu tr + tr { border-top: 1px solid rgba(200, 212, 222, 0.13); }
       #menu kbd { display: inline-block; min-width: 27px; text-align: center; font: inherit; font-size: 13px; padding: 2px 7px; margin-right: 4px; border: 1px solid rgba(223, 230, 234, 0.7); border-radius: 5px; background: rgba(8, 11, 15, 0.6); }
       #menu i { font-style: normal; color: var(--dim); margin: 0 5px 0 1px; }
@@ -94,6 +94,11 @@
       #menu button:hover { background: #1d252d; }
       #menu button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       #menu button[aria-pressed="true"] { border-color: #fff; color: #fff; }
+      body.pad #menu button:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+      #menu .bind { min-width: 30px; padding: 2px 8px; font-size: 13px; border-radius: 5px; margin-right: 4px; border-color: rgba(223, 230, 234, 0.7); }
+      #menu .bind.wait { border-color: var(--accent); color: var(--accent); }
+      #menu .seen { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 30px; margin: 10px 0 0; font-weight: 300; font-size: 14px; color: var(--dim); }
+      #menu .seen button { padding: 3px 11px; font-size: 13px; }
       #menu .main { background: #dfe6ea; color: #0a0d10; border-color: #dfe6ea; }
       #menu .main:hover { background: #fff; }
       #menu .pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }

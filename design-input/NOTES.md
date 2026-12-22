@@ -535,3 +535,10 @@ series starts from it. What is not right yet:
 - **More on "nothing behind it":** no need to build what is not seen, and it must not cost performance; "we don't
   need to overdo it". But the ship "is something that's supposed to be used in universe, so it has to be
   reasonable with its design choices. We can't just slap stuff onto it that doesn't have a meaning."
+
+## Controls (owner, 2026-12-22)
+
+- "I suppose this game is played best on controllers": the main thing used is a controller (the owner has a Switch
+  Pro). If none is detected, the keyboard is the fallback.
+- One overall control system, and "everything needs to be mappable".
+- The layout itself is discussed after the owner has played with it.

@@ -21,15 +21,26 @@ node tools/gallery.mjs ship/heron:q frigate:close   # models under the game's li
 In the address: `?dev` panel open and the place is remembered · `?demo` it plays itself ·
 `?mute` · `?ship=heron` (draftc, heron, bulwark) · `?hud=left` (right, ship, centre) · `?planet=first`.
 
-## Keys
+## Controls
 
-| Key | Does |
-| --- | --- |
-| WASD / arrows | steer, aim · Space fire · Shift boost · Q/E barrel roll |
-| J (X) | shield: tap turns its colour, hold loads the railgun |
-| K (C) | missiles: hold and sweep to lock, press again to fire |
-| L (Z) | power: tap toggles centre and last split, hold and steer moves it, with Shift / J / Space it jumps to a corner |
-| Esc | pause: every control, the ship, where the triangle sits |
+The controller comes first; keys take over when there is none, and both work at any time. Everything
+below can be changed in the pause menu (choose a button, press the new one) and is remembered in the
+browser. On the title the start word turns from ENTER to the controller's own button once one is found:
+press any button on it.
+
+| Does | Switch Pro (by place on others) | Keys |
+| --- | --- | --- |
+| steer, aim | left stick | WASD / arrows |
+| fire · boost | ZR · B | Space · Shift |
+| barrel roll | L / R | Q / E |
+| shield: tap turns its colour, hold loads the railgun | Y | J (X) |
+| missiles: hold and sweep to lock, press again to fire | A | K (C) |
+| power: tap toggles centre and last split, hold and steer moves it, with boost / shield / fire it jumps to a corner | ZL | L (Z) |
+| pause: every control, the ship, where the triangle sits | + | Esc |
+
+Code: `src/core/binds.ts` (what does what, as data), `src/core/pad.ts` (which controller, its stick, its
+button names), `src/core/input.ts` (all devices into one packed input). Sliders "Controller stick" are in the
+workbench panel. Test with a simulated controller: `node tools/pad.mjs --part=play` and `--part=menu`.
 
 With the workbench panel open (`` ` ``): P pause · , and . one frame (hold to scrub, Shift = 10) ·
 [ and ] speed · 1 realtime · C screenshot · V next sky · T then Enter: free flight.

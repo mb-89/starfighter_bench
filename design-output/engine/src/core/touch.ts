@@ -20,6 +20,8 @@ export interface Touch {
   readonly inset: { l: number; r: number; t: number; b: number };
   readonly k: number; // size of the controls: 1 on a usual phone
   read(): TouchInput | null;
+  /** Keys or a controller took over: the controls on the screen go away until the next touch. */
+  release(): void;
   /** After each frame: what to show, and which button the level hints at. */
   update(o: { scene: string; m: Mission | null; menu: boolean; tri: Tri; dt: number }): void;
 }
@@ -106,14 +108,15 @@ export function createTouch(o: { pause(): void }): Touch {
     }
   };
   addEventListener("pointerup", up); addEventListener("pointercancel", up);
-  addEventListener("keydown", () => { if (!qs.has("touch")) use(false); }, { capture: true }); // a tablet with a keyboard
+  const release = () => { if (!qs.has("touch")) use(false); };
+  addEventListener("keydown", release, { capture: true }); // a tablet with a keyboard
   // the page must not scroll, zoom or select while you play
   for (const ev of ["touchmove", "gesturestart", "contextmenu", "dblclick"]) addEventListener(ev, (e) => { if (on && !(e.target as HTMLElement).closest?.("#menu, #dev")) e.preventDefault(); }, { passive: false });
   ui.querySelector(".pause")!.addEventListener("click", (e) => { e.stopPropagation(); o.pause(); });
 
   let hull = 1;
   return {
-    get on() { return on; }, inset, get k() { return k; },
+    get on() { return on; }, inset, get k() { return k; }, release,
     read() {
       if (!on) return null;
       const r: TouchInput = { x: 0, y: 0, boost: 0, btn: 0 };
