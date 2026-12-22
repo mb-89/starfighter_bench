@@ -13,7 +13,7 @@ import { pathToFileURL } from "node:url";
 import { loadCAD } from "./occ-node.mjs";
 import { build, defaults, b64 } from "../src/pipeline.js";
 
-const ALL = ["interceptor", "swarmer", "turret", "platform", "frigate", "wreck", "carrier", "reactor"];
+const ALL = ["interceptor", "swarmer", "turret", "platform", "frigate", "wreck", "carrier", "reactor", "gunship", "cruiser", "pod"];
 const args = process.argv.slice(2);
 const only = args.filter((a) => !a.startsWith("--"));
 const names = only.length ? only : ALL;

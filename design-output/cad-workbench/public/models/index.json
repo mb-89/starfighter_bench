@@ -98,5 +98,20 @@
     "file": "reactor",
     "name": "Fleet: reactor",
     "rev": 1
+  },
+  {
+    "file": "gunship",
+    "name": "Fleet: gunship",
+    "rev": 1
+  },
+  {
+    "file": "cruiser",
+    "name": "Fleet: cruiser",
+    "rev": 1
+  },
+  {
+    "file": "pod",
+    "name": "Fleet: escape pod",
+    "rev": 1
   }
 ]

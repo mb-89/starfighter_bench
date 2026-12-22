@@ -17,6 +17,8 @@ let root = new THREE.Group(); scene.add(root);
   scene.remove(root); root = new THREE.Group(); scene.add(root);
   const m = fleet[name], mat = hullMaterial(only[0] === "hull" ? { ...m.wear, panel: 38, windows: 5, edge: 1.2 } : m.wear); mat.u.uBurn.value = burn;
   for (const p of m.parts) if (!hide.includes(p.id) && (!only.length || only.includes(p.id))) { const q = new THREE.Mesh(p.geo, mat); q.castShadow = q.receiveShadow = true; root.add(q); }
+  // "+guns" among the hidden parts puts the turrets on the model's mounts, aimed ahead
+  if (hide.includes("+guns")) for (const g of m.mounts) for (const p of fleet.turret.parts) { const q = new THREE.Mesh(p.geo, mat); q.position.set(...(g.at as [number, number, number])); q.scale.setScalar(fleet.turret.scale / m.scale); if (g.up[1] < 0) q.rotation.z = Math.PI; q.castShadow = q.receiveShadow = true; root.add(q); }
   const box = new THREE.Box3().setFromObject(root), c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2;
   const d = new THREE.Vector3(view[0], view[1], view[2]).normalize(), k = view[3] ?? 1;
   if (view.length > 4) c.set(view[4], view[5], view[6]);
