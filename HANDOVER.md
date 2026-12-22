@@ -242,14 +242,14 @@ the planet system that `main` had meanwhile, plus what the owner asked for after
 - **Touch** (`src/core/touch.ts`): stick under the left thumb, buttons under the right, the triangle is a
   control itself (tap a corner, tap the middle, drag). It produces the same packed input as the keys. Held
   upright, the page lies on its side. Test: `node tools/phone.mjs` (`--size=390x844` for upright).
-- **Not checked by an agent:** on a real phone, a real graphics card, a gamepad, by ear.
+- **Not checked by an agent:** on a real phone, a real graphics card, by ear.
 
 **Next, in the owner's order (2026-12-22; their words are at the end of `design-input/NOTES.md`):**
 
 1. **Controls.** Started 2026-12-22: controller first, keys as the fallback, everything mappable in the pause menu
    (`src/core/binds.ts`, `src/core/pad.ts`; table in the engine's README). Chrome and Edge have their own driver
-   for the Switch Pro Controller (USB and Bluetooth, sticks calibrated, rumble). Tested only with a simulated one
-   (`tools/pad.mjs`): the owner tries the real one, then the layout is discussed with them. A controller press does
+   for the Switch Pro Controller (USB and Bluetooth, sticks calibrated, rumble). The owner's real one
+   works on the game's page (2026-12-22); `tools/pad.mjs` tests with a simulated one. Next: the layout, with the owner. A controller press does
    not unlock sound in every browser: one click or key does. Then the balance of heat (`E` in `src/sim/mission/energy.ts`, the
    heat per shot in `player.ts`).
 2. **No freezes.** The owner saw it when the big ship came into view: about half a second. Measured with
