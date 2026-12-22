@@ -650,3 +650,11 @@ While it was being built (owner):
   - "We are still getting a hit animation if we touch the walls, even with the shields activated. That shouldn't happen."
   - Sounds: "They are too much", to be talked about at some point.
   - "Work all of that in, and then we stop for now."
+
+### The boss, as the owner means it (2026-12-22, after seeing the rebuilt one)
+
+- **The planes come from the rings themselves.** "You had these two rings with that gimbal that were rotating around the core. My idea was that they project outwards from their own center through their own radius, like a plane of plasma or whatever." So each ring spans its own plane, from its rim out to the chamber's wall, and the plane tumbles with the ring. (Built instead: two projectors throwing upright walls of light. Wrong.)
+- You can only fly through a plane **if your shield is at max.**
+- **Free flight.** "We are in free flight mode, and so you have to avoid these two planes. You have some turrets on the side or something, maybe some enemy fighters, and then you have to find the time to actually switch into gun mode and shoot at the core."
+- **The escape:** "We really have to get through an F-Zero feeling, which means also drifting and braking and accelerating and corners, but we're going to do it later."
+- That the test pilot loses its ships in the escape is okay: it "is not really representative of what humans can do."

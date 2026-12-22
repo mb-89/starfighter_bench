@@ -483,6 +483,10 @@ $4.1 more up to 16:26 UTC, plus the closing turns, about $5 in all; not in the t
   ripple, no red, no blast (`bump`, `m.red`). The gate takes any shield in overload, not only 100 %.
 - **Sounds**: only turned down (telegraph, enemy shots, shield, flak, overload). The talk about them is still to come.
 
+- **The boss is not what the owner meant** (`design-input/NOTES.md`, "The boss, as the owner means it"): the two gimbal rings
+  should each span a plane of plasma outward from their own rim, in a free-flight battle with turrets and fighters. The two
+  upright walls (`rays`, `heads`) go when that is built. After it: the escape with drifting, braking and corners.
+
 ## Planet system (2026-12-20): proposal and workbench
 
 - **What:** `design-output/planets/` is a standalone WebGL workbench. Planets, moons, rings, belts and stars
