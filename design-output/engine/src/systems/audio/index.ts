@@ -138,7 +138,7 @@ export function createAudio(o: { mute: boolean }): Audio {
       const alive = m.mode !== 1, out = m.mode === 4 ? clamp(1 - m.mt / 500) : 1, b = v.burn, ins = v.inside;
       run("engine", alive ? (0.45 + 0.7 * m.pw[0]) * out : 0, 0.82 + 0.35 * m.pw[0] + 0.5 * b); run("boost", alive ? b * (0.6 + 0.4 * m.pw[0]) * out : 0, 0.8 + 0.4 * b);
       run("hum", alive && m.pw[1] > 0.99 ? 0.9 : 0, 1); run("railCharge", m.dwell > 0 ? 0.35 + 0.65 * Math.min(1, m.dwell) : 0, 0.8 + 1.1 * Math.min(1, m.dwell));
-      run("reactor", m.mode === 2 ? 0.75 : m.mode === 0 && ins > 0.5 ? 0.12 : 0, m.boss.phase >= 3 ? 1.25 : 1, 0.4); run("beam", m.mode === 2 && rayNear(m) ? 0.5 : 0, 1, 0.12);
+      run("reactor", m.mode === 2 ? 0.75 : m.mode === 0 && ins > 0.5 ? 0.12 : 0, m.boss.phase >= 3 ? 1.25 : 1, 0.4); run("beam", m.mode === 2 && rayNear(w) ? 0.5 : 0, 1, 0.12);
       run("fire", m.mode === 3 ? clamp(1.15 - m.fire / 170, 0.15, 1.1) : 0, 0.8 + 0.3 * clamp(1 - m.fire / 200), 0.2);
       // warnings: two short beeps, once, when it happens, and then silence. The next time only after it was good again
       if (m.t < 3) { low.hull = low.shield = false; warned.clear(); }

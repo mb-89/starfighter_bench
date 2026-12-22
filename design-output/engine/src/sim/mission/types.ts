@@ -3,7 +3,7 @@
 // what is ahead of you by r is drawn at z = −r.
 
 /** Enemy kinds. */
-export const K = { interceptor: 0, swarmer: 1, turret: 2, platform: 3, frigate: 4, emitter: 5, core: 6, rock: 7, gunship: 8, rocket: 9, hunter: 10, plate: 11, node: 12, spine: 13 } as const;
+export const K = { interceptor: 0, swarmer: 1, turret: 2, platform: 3, frigate: 4, emitter: 5, core: 6, rock: 7, gunship: 8, rocket: 9, hunter: 10, plate: 11, node: 12, spine: 13, pod: 14 } as const;
 /** Shot kinds: small arms, heavy gun, and the two charged ones (polarity 0 blue, 1 violet). */
 export const S = { small: 0, heavy: 1, blue: 2, violet: 3 } as const;
 /** Effects. The renderer draws them as functions of their age, the sound plays once per id. */

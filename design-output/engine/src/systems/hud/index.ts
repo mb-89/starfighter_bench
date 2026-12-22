@@ -9,7 +9,8 @@
 import * as THREE from "three";
 import type { View } from "../../render/view.ts";
 import type { World } from "../../sim/world.ts";
-import { rays } from "../../sim/mission/boss.ts";
+import { nextSheet } from "../../sim/mission/boss.ts";
+import { open as pose } from "../../sim/mission/see.ts";
 import { mapped } from "../../render/bend.ts";
 import { CORE, THROAT, FLAK } from "../../sim/mission/level1.ts";
 import { K, S, F, SHIPS, type Mission } from "../../sim/mission/types.ts";
@@ -48,7 +49,7 @@ export function createHud(parent: HTMLElement): Hud {
   const v3 = new THREE.Vector3();
   function resize(w: number, h: number) { W = w; H = h; R = Math.min(devicePixelRatio, 2); el.width = Math.round(w * R); el.height = Math.round(h * R); el.style.width = w + "px"; el.style.height = h + "px"; }
   /** World → screen, or null behind you. */
-  const on = (cam: THREE.PerspectiveCamera, x: number, y: number, z: number): [number, number, number] | null => { const w = mapped(x, y, z); v3.set(w[0], w[1], w[2]).applyMatrix4(cam.matrixWorldInverse); const d = -v3.z; if (d < 1) return null; v3.applyMatrix4(cam.projectionMatrix); return [(v3.x * 0.5 + 0.5) * W, (0.5 - v3.y * 0.5) * H, (H * 0.5) / Math.tan((cam.fov * Math.PI) / 360) / d]; };
+  const on = (cam: THREE.PerspectiveCamera, x: number, y: number, z: number, flat = false): [number, number, number, number] | null => { const w = flat ? [x, y, z] : mapped(x, y, z); v3.set(w[0], w[1], w[2]).applyMatrix4(cam.matrixWorldInverse); const d = -v3.z; if (d < 1) return null; v3.applyMatrix4(cam.projectionMatrix); return [(v3.x * 0.5 + 0.5) * W, (0.5 - v3.y * 0.5) * H, (H * 0.5) / Math.tan((cam.fov * Math.PI) / 360) / d, d]; };
   const line = (a: P2, b: P2, c: string, w: number) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); };
   const ring = (x: number, y: number, r: number, c: string, w: number, a0 = 0, a1 = 6.2832) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(x, y, r, a0, a1); g.stroke(); };
   const mix = (a: P2, b: P2, t: number): P2 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
@@ -161,37 +162,39 @@ export function createHud(parent: HTMLElement): Hud {
   }
 
   /**
-   * The state round the aim point. In the middle the hull, a full circle. Left the shield and the boost, right
-   * the weapons and the missiles: arcs that fill from the bottom, in steps of a fifth, each with its button
+   * The state round the aim point. In the middle the hull, a full circle. Then, small, the boost
+   * (left) and the missiles (right); outside and large what you keep an eye on: the shield (left) and the guns (right). Arcs that fill from the bottom, in steps of a fifth, each with its button
    * where it starts and its icon where it ends.
    */
   function reticle(m: Mission, x: number, y: number, u: number, t: number, al: number) {
-    const span = 1.05, lw = 9.5 * u, inner = 118 * u, outer = 153 * u, lvl = [m.boost, m.shield, m.heat], hue = (i: number) => (i === 0 ? HUES.d : i === 1 ? (m.pol ? HUES.sV : HUES.sB) : HUES.w)[m.pw[i] >= E.over ? 1 : 0];
+    const span = 1.05, inner = 107 * u, outer = 151 * u, thick = 15.5 * u, thin = 6.5 * u, lvl = [m.boost, m.shield, m.heat], hue = (i: number) => (i === 0 ? HUES.d : i === 1 ? (m.pol ? HUES.sV : HUES.sB) : HUES.w)[m.pw[i] >= E.over ? 1 : 0];
     // side −1 left, 1 right; 0 is the arc's lower end, 1 its upper one
     const ang = (side: number, v: number) => (side > 0 ? span - 2 * span * v : Math.PI - span + 2 * span * v);
-    const arc = (side: number, r: number, a: number, b: number, c: string, w = lw) => { if (b <= a) return; g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(x, y, r, ang(side, a), ang(side, b), side > 0); g.stroke(); };
-    const cut = (side: number, r: number, a: number, b: number, c: string, w = lw) => { const gap = (1.1 * u) / (2 * span * r); for (let k = 0; k < 5; k++) arc(side, r, Math.max(a, k * 0.2 + gap), Math.min(b, (k + 1) * 0.2 - gap), c, w); };
+    const arc = (side: number, r: number, a: number, b: number, c: string, w: number) => { if (b <= a) return; g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(x, y, r, ang(side, a), ang(side, b), side > 0); g.stroke(); };
+    const cut = (side: number, r: number, a: number, b: number, c: string, w: number) => { const gap = (1.1 * u) / (2 * span * r); for (let k = 0; k < 5; k++) arc(side, r, Math.max(a, k * 0.2 + gap), Math.min(b, (k + 1) * 0.2 - gap), c, w); };
     const end = (side: number, r: number, v: number): P2 => [x + Math.cos(ang(side, v)) * r, y + Math.sin(ang(side, v)) * r];
     g.globalAlpha = al; g.lineCap = "butt"; g.shadowColor = "rgba(0,0,0,.9)"; g.shadowBlur = 3 * u;
     const low = m.hull < 0.31, hull = low ? (Math.sin(t * 9) > 0 ? "#ff5a42" : "#a3392b") : INK, R0 = 74 * u, gap = (1.1 * u) / R0, fifth = (Math.PI * 2) / 5;
     for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + k * fifth + gap, L = fifth - 2 * gap, f = clamp(m.hull * 5 - k); ring(x, y, R0, FAINT, 3 * u, a, a + L); if (f > 0.01) ring(x, y, R0, hull, 8.5 * u, a, a + L * f); }
     g.fillStyle = "#fff"; g.beginPath(); g.arc(x, y, Math.max(1.2, 1.5 * u), 0, 7); g.fill(); // where you aim: a point, no more
-    for (const [i, side, r, key] of [[1, -1, inner, "KeyJ"], [0, -1, outer, "ShiftLeft"], [2, 1, inner, "Space"], [4, 1, outer, "KeyK"]] as const) {
-      if (i === 4) for (let k = 0; k < G.missiles; k++) { const w = 1 / G.missiles, a = k * w + 0.012, L = w - 0.024, f = clamp(m.mis - k); arc(side, r, a, a + L, FAINT, lw * 0.4); arc(side, r, a, a + L * f, f < 1 ? "rgba(223,230,234,.55)" : k < m.locks.length ? HUES.w[1] : INK); }
+    for (const [i, side, r, key] of [[1, -1, outer, "KeyJ"], [0, -1, inner, "ShiftLeft"], [2, 1, outer, "Space"], [4, 1, inner, "KeyK"]] as const) {
+      if (m.mode === 5 && i < 2) continue; // a turret has neither
+      const lw = r === outer ? thick : thin;
+      if (i === 4) for (let k = 0; k < G.missiles; k++) { const w = 1 / G.missiles, a = k * w + 0.012, L = w - 0.024, f = clamp(m.mis - k); arc(side, r, a, a + L, FAINT, lw * 0.4); arc(side, r, a, a + L * f, f < 1 ? "rgba(223,230,234,.55)" : k < m.locks.length ? HUES.w[1] : INK, lw); }
       else {
         const on = m.pw[i], c = hue(i), full = on * lvl[i];
         cut(side, r, 0, tipOpen(m, i) ? 1 : E.cap, FAINT, lw * 0.4);
-        arc(side, r, E.over - 0.005, E.over + 0.005, DIM); // from here on it is in overload
-        cut(side, r, 0, full, i === 2 && m.jam ? (Math.sin(t * 26) > 0 ? "#fff" : c) : c);
-        if (i === 0 && m.dry) cut(side, r, 0, Math.max(full, on * 0.04), "rgba(255,255,255,.75)");
-        if (i === 1 && m.dwell > 0) cut(side, r, Math.max(0, full - m.dwell), full, "#fff"); // what the rail has taken
-        arc(side, r, on - 0.01, on + 0.01, c, lw * 1.7); // its share: it fills only up to here
+        arc(side, r, E.over - 0.005, E.over + 0.005, DIM, lw); // from here on it is in overload
+        cut(side, r, 0, full, i === 2 && m.jam ? (Math.sin(t * 26) > 0 ? "#fff" : c) : c, lw);
+        if (i === 0 && m.dry) cut(side, r, 0, Math.max(full, on * 0.04), "rgba(255,255,255,.75)", lw);
+        if (i === 1 && m.dwell > 0) cut(side, r, Math.max(0, full - m.dwell), full, "#fff", lw); // what the rail has taken
+        arc(side, r, on - 0.01, on + 0.01, c, lw + 6 * u); // its share: it fills only up to here
       }
-      const p = end(side, r, 1 + (15 * u) / (2 * span * r)), q = end(side, r, (-17 * u) / (2 * span * r)), n = name(key), s = SHORT[n] ?? n, h = 12.5 * u;
-      icon(i, p[0], p[1], 8.5 * u, i === 4 ? INK : hue(i), m);
+      const p = end(side, r, 1 + (15 * u) / (2 * span * r)), q = end(side, r, (-17 * u) / (2 * span * r)), n = name(key), s = SHORT[n] ?? n, h = (r === outer ? 13.5 : 10.5) * u, F = (r === outer ? 16 : 13) * u;
+      icon(i, p[0], p[1], (r === outer ? 10.5 : 7.5) * u, i === 4 ? INK : hue(i), m);
       g.fillStyle = "rgba(5,8,11,.55)"; g.beginPath(); g.arc(q[0], q[1], h, 0, 7); g.fill(); ring(q[0], q[1], h, "rgba(223,230,234,.75)", Math.max(1, u));
-      g.fillStyle = INK; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `600 ${15 * u}px Saira, system-ui, sans-serif`;
-      const w = g.measureText(s).width; if (w > h * 1.6) g.font = `600 ${(15 * u * h * 1.6) / w}px Saira, system-ui, sans-serif`;
+      g.fillStyle = INK; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `600 ${F}px Saira, system-ui, sans-serif`;
+      const w = g.measureText(s).width; if (w > h * 1.6) g.font = `600 ${(F * h * 1.6) / w}px Saira, system-ui, sans-serif`;
       g.fillText(s, q[0], q[1] + u); g.globalAlpha = al;
     }
     g.shadowBlur = 0; g.globalAlpha = 1;
@@ -201,13 +204,14 @@ export function createHud(parent: HTMLElement): Hud {
    *  large there, how strong. It grows as you come closer, thins out just before you reach it, and once you are past it
    *  is gone. Nothing is ever pushed to the edge of the screen. */
   function hang(cam: THREE.PerspectiveCamera, at: [number, number, number], r: number, d: number): { x: number; y: number; s: number; al: number } | null {
-    const p = on(cam, at[0], at[1], d - at[2]), al = clamp(((at[2] - d) / r - 2) / 1.4);
+    const p = on(cam, at[0], at[1], d - at[2]), al = p ? clamp((p[3] / r - 2) / 1.4) : 0;
     return p && al > 0 ? { x: p[0], y: p[1], s: r * p[2], al } : null;
   }
   /** Where the hazard's sign hangs, and how large it is there. */
-  function sign(m: Mission, a: number, d: number): { at: [number, number, number]; r: number } | null {
+  function sign(w: World, m: Mission, a: number, d: number): { at: [number, number, number]; r: number } | null {
     const e = m.rid >= 0 && m.e.find((q) => q.id === m.rid); if (e) return { at: [e.x, e.y + 36, lerp(e.pd, e.d, a)], r: 32 }; // over the frigate, and with it
-    if (m.mode === 2 && m.risk === 2) { const u = rays(lerp(m.boss.pray, m.boss.ray, a)), q = Math.abs(u[0]) < Math.abs(u[1]) ? u[0] : u[1]; return { at: [Math.sin(q) * 96, 0, CORE - Math.cos(q) * 96], r: 12 }; } // on the wall of light, and with it
+    if (m.mode === 2 && m.risk === 2) { const n = nextSheet(w); return n && { at: n.at, r: 11 }; } // on the sheet, where you will meet it
+    if (m.mode === 5) return null; // (below: before you, wherever you look)
     if (m.risk === 4) return { at: [0, 0, Math.ceil((d + 60) / 320) * 320], r: 15 }; // the fire is behind you: signs along the way out
     if (m.mode === 2) return { at: [0, 0, CORE], r: 18 };
     if (m.zone === 1) return { at: [0, 52, THROAT], r: 31 }; // over the gate, clear of the reticle that points at it
@@ -283,7 +287,7 @@ export function createHud(parent: HTMLElement): Hud {
 
       if (m.mode === 4) {
         // the result: how many, how long
-        const q = clamp((m.mt / 120 - 6.4) / 0.8) * (1 - clamp((m.mt / 120 - 14.2) / 0.6)); g.globalAlpha = q; g.textAlign = "center"; g.textBaseline = "alphabetic"; g.shadowColor = "rgba(0,0,0,.9)"; g.shadowBlur = 14 * u;
+        const q = clamp((m.mt / 120 - 2.6) / 0.8) * (1 - clamp((m.mt / 120 - 10.6) / 0.6)); g.globalAlpha = q; g.textAlign = "center"; g.textBaseline = "alphabetic"; g.shadowColor = "rgba(0,0,0,.9)"; g.shadowBlur = 14 * u;
         const secs = Math.round(m.used ? (m.t - m.mt) / 120 : 0), cols = [[String(m.kills), "KILLS"], [`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`, "TIME"], [String(m.deaths), "SHIPS LOST"]];
         cols.forEach(([n, l], i) => { const x = W / 2 + (i - 1) * 250 * u, y = H * 0.8; g.fillStyle = "#eef3f5"; g.font = `300 ${84 * u}px Saira, sans-serif`; g.fillText(n, x, y); g.fillStyle = "rgba(223,230,234,.7)"; g.font = `500 ${15 * u}px Saira, sans-serif`; g.fillText(l.split("").join("\u200a"), x, y + 32 * u); });
         g.shadowBlur = 0; g.globalAlpha = 1; return;
@@ -296,16 +300,17 @@ export function createHud(parent: HTMLElement): Hud {
 
       // ── the hazard's sign, where the hazard is; first, so that everything else lies over it ──
       if (m.risk >= 2) {
-        const ok = m.safeT > 0, D = v.level?.d ?? m.d, show = clamp(m.riskT / 12) * (ok && (m.risk === 4 || m.risk === 3) ? 1 - clamp((m.safeT - 60) / 60) : 1), w0 = sign(m, a, D), q = w0 && hang(cam, w0.at, w0.r, D);
+        const ok = m.safeT > 0, D = v.level?.d ?? m.d, show = clamp(m.riskT / 12) * (ok && (m.risk === 4 || m.risk === 3) ? 1 - clamp((m.safeT - 60) / 60) : 1), w0 = sign(w, m, a, D), q = m.mode === 5 ? { x: W / 2, y: H * 0.5, s: 190 * u, al: 1 } : w0 && hang(cam, w0.at, w0.r, D);
         if (q) warning(m, q.x, q.y, q.s, t, q.al * show * (1 - 0.75 * up), T ? null : this.stick ? "stick" : "key");
       }
 
       // ── on the enemies ──
       const Z = (pd: number, d: number) => (v.level?.d ?? m.d) - lerp(pd, d, a);
       for (const e of m.e) {
+        if (e.hp <= 0 || e.k === K.hunter || (e.k >= K.node && e.s)) continue;
         const p = on(cam, lerp(e.px, e.x, a), lerp(e.py, e.y, a), Z(e.pd, e.d)); if (!p) continue;
-        const size = (e.k === K.core ? 40 : e.k === K.emitter ? 13 : e.k === K.platform ? 17 : e.k === K.frigate ? 24 : 5) * p[2], big = e.k >= K.platform;
-        if (m.ping > 0 && e.k !== K.core && !m.locks.includes(e.id) && e.d - m.d < m.ping * 9) brackets(p[0], p[1], Math.max(9 * u, size), "rgba(140,215,255,.55)", 1);
+        const size = (e.k === K.core ? 40 : e.k === K.platform ? 17 : e.k === K.frigate || e.k === K.gunship ? 24 : e.k === K.plate || e.k === K.node || e.k === K.spine ? 8 : 5) * p[2], big = e.k >= K.platform && e.k !== K.rocket;
+        if (m.ping > 0 && e.k !== K.core && !m.locks.includes(e.id) && p[3] < m.ping * 9) brackets(p[0], p[1], Math.max(9 * u, size), "rgba(140,215,255,.55)", 1);
         if (m.locks.includes(e.id)) { const n = m.locks.filter((q) => q === e.id).length; brackets(p[0], p[1], Math.max(12 * u, size * 1.15), HUES.w[1], 2.2, 0.785); if (n > 1) { g.fillStyle = HUES.w[1]; g.font = `500 ${14 * u}px Saira`; g.textAlign = "left"; g.fillText("×" + n, p[0] + Math.max(14 * u, size), p[1] - 10 * u); } }
         if (e.k === K.core) {
           if (m.boss.phase >= 1 && m.boss.phase < 4) { // the one large lock-on, and what is left of it
@@ -317,8 +322,8 @@ export function createHud(parent: HTMLElement): Hud {
 
       // ── where you aim: a small mark that moves, and draws to what the guns will hit ──
       const tg = m.aim.on >= 0 ? m.e.find((e) => e.id === m.aim.on) : null, ax = lerp(m.aim.px, m.aim.x, a), ay = lerp(m.aim.py, m.aim.y, a);
-      const far = tg ? Math.max(30, tg.d - m.d) : 260, L = tg ? lead(w, tg) : null;
-      const free = on(cam, sx + ax * 260, sy + ay * 260, -260), aim = L ? on(cam, L.X, L.Y, -far) : free;
+      const L = tg ? lead(w, tg) : null; if (m) pose(w);
+      const free = on(cam, sx + ax * 260, sy + ay * 260, -260, true), aim = L ? on(cam, L.X, L.Y, L.Z, true) : free;
       if (free && m.zone !== 0 && m.pw[0] < 0.99) {
         if (aim && (tg || !round)) { const hot = !!tg, c = hot ? "#ffb9a8" : INK, r = (hot ? 9 : 7) * u; g.shadowColor = "#000"; g.shadowBlur = 4; ring(aim[0], aim[1], r, c, 1.8); g.fillStyle = c; g.beginPath(); g.arc(aim[0], aim[1], 1.5 * u, 0, 7); g.fill(); if (hot) { for (let k = 0; k < 4; k++) { const q = 0.785 + k * 1.5708; line([aim[0] + Math.cos(q) * r * 1.35, aim[1] + Math.sin(q) * r * 1.35], [aim[0] + Math.cos(q) * r * 1.9, aim[1] + Math.sin(q) * r * 1.9], c, 1.8); } line([free[0], free[1]], [aim[0], aim[1]], "rgba(255,185,168,.22)", 1); g.fillStyle = "rgba(223,230,234,.6)"; g.beginPath(); g.arc(free[0], free[1], 1.8 * u, 0, 7); if (!round) g.fill(); } g.shadowBlur = 0; }
         if (round) { /* the ring shows the heat */ } else if (m.jam) ring((aim ?? free)[0], (aim ?? free)[1], 15 * u, Math.sin(t * 24) > 0 ? "#fff" : HUES.w[1], 2.2, -Math.PI / 2, -Math.PI / 2 + 6.2832 * m.heat);

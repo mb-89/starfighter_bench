@@ -78,7 +78,7 @@ export function enter(w: World, scene: SceneId) {
   }
   if (scene === "warpin") {
     const c = w.cam;
-    Object.assign(w.from, { x: s.x, y: s.y, vx: s.vx, vy: s.vy, roll: s.roll, pitch: s.pitch, speed: w.speed, cx: c.x - s.x, cy: c.y - s.y, cz: c.z, fov: c.fov });
+    Object.assign(w.from, { x: w.m ? picX(w) : s.x, y: s.y, vx: s.vx, vy: s.vy, roll: s.roll, pitch: s.pitch, speed: w.speed, cx: c.x - (w.m ? picX(w) : s.x), cy: c.y - s.y, cz: c.z, fov: c.fov });
     w.ap.v = 0; // whatever braking was left is done
     w.tear = noTear(w.tick);
   }

@@ -12,6 +12,9 @@ export interface Attitude { yaw: number; pitch: number; roll: number } // yaw to
 export const JOINT = 0.17;
 /** The barrels' ends, in the ship's own frame (Draft C at flight size): right, up, ahead. The other three are its mirror images. */
 export const MUZZLE: V = [0.465, 0.09, 0.7];
+/** The same with the guns swung round, to shoot over the tail: how far their joints then go, and where the barrels end.
+ *  Told as you see it when you look back: right, up, ahead (which is the ship's stern). */
+export const JOINT_BACK = 0.62, BACK: V = [0.465, 0.09, 1.11];
 
 const clamp = (v: number, m: number) => Math.max(-m, Math.min(m, v));
 const turn = (a: number, b: number, q: number): [number, number] => { const c = Math.cos(q), s = Math.sin(q); return [a * c - b * s, a * s + b * c]; };
@@ -22,10 +25,10 @@ export function toShip([x, y, z]: V, q: Attitude): V { [z, x] = turn(z, x, -q.ya
 /** Where barrel g ends, from the ship's middle: 0, 1 the upper pair (left, right), 2, 3 the lower. */
 export const barrel = (g: number, q: Attitude, at: V = MUZZLE): V => toWorld([g % 2 ? at[0] : -at[0], g < 2 ? at[1] : -at[1], -at[2]], q);
 /** How the guns' joints stand to point along (x, y) per unit ahead: right and up, in radians, as far as they go. */
-export function gunTurn(x: number, y: number, q: Attitude): [number, number] { const [a, b, c] = toShip([x, y, -1], q); return [clamp(Math.atan2(a, -c), JOINT), clamp(Math.atan2(b, Math.hypot(a, c)), JOINT)]; }
+export function gunTurn(x: number, y: number, q: Attitude, far = JOINT): [number, number] { const [a, b, c] = toShip([x, y, -1], q); return [clamp(Math.atan2(a, -c), far), clamp(Math.atan2(b, Math.hypot(a, c)), far)]; }
 /** Where the barrels then really point, per unit ahead: the shots go there. */
-export function boresight(x: number, y: number, q: Attitude): [number, number] {
-  const [r, u] = gunTurn(x, y, q), d = toWorld([Math.sin(r) * Math.cos(u), Math.sin(u), -Math.cos(r) * Math.cos(u)], q);
+export function boresight(x: number, y: number, q: Attitude, far = JOINT): [number, number] {
+  const [r, u] = gunTurn(x, y, q, far), d = toWorld([Math.sin(r) * Math.cos(u), Math.sin(u), -Math.cos(r) * Math.cos(u)], q);
   return [d[0] / -d[2], d[1] / -d[2]];
 }
 

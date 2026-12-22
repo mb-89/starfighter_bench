@@ -1,6 +1,6 @@
 // player.ts — your ship in a mission: steering and the aim point, boost, guns and heat,
 // the railgun and polarity, missiles, salvage drones, and taking hits.
-import { barrel, boresight, heavy, JOINT, turned } from "./attitude.ts";
+import { BACK, barrel, boresight, heavy, JOINT, JOINT_BACK, MUZZLE, turned } from "./attitude.ts";
 import type { World } from "../world.ts";
 import { BTN, has, mx, my, type Packed } from "../../core/input.ts";
 import { type Mission, type Enemy, type Bolt, K, F, USED } from "./types.ts";
@@ -32,7 +32,7 @@ export const G = {
   radius: 1.5,
 };
 /** How big each kind is to a bolt. */
-export const SIZE: Record<number, number> = { 0: 4.4, 1: 3.2, 2: 4.6, 3: 9, 4: 11, 5: 8, 6: 34, 8: 10, 9: 2.6, 10: 9, 11: 7, 12: 5, 13: 6 };
+export const SIZE: Record<number, number> = { 0: 4.4, 1: 3.2, 2: 4.6, 3: 9, 4: 11, 5: 8, 6: 34, 8: 10, 9: 2.6, 10: 9, 11: 7, 12: 5, 13: 6, 14: 5.6 };
 /** Half the size of the long ones: they are hit wherever the hull is met. */
 export const HULL: Record<number, { hx: number; hy: number; hz: number }> = { 4: { hx: 10, hy: 11, hz: 80 }, 8: { hx: 12, hy: 8, hz: 33 } };
 /** Both carry guns of their own, which go first, and go down with them. */
@@ -186,7 +186,7 @@ export function flyShip(w: World, p: Packed) {
     const L = target ? lead(w, target) : a, k = 1 - Math.exp(-DT / 0.03), N = m.nose;
     a.pgx = a.gx; a.pgy = a.gy; a.gx += (L.x - a.gx) * k; a.gy += (L.y - a.gy) * k;
     // the nose after the guns: slowly, and the sooner the less joint they have left
-    const ty = -Math.atan(a.gx), tp = Math.atan2(a.gy, Math.hypot(1, a.gx)), far = Math.min(1, Math.max(Math.abs(ty - N.yaw), Math.abs(tp - N.pitch)) / JOINT), q = params.get("nose.slow") + (params.get("nose.fast") - params.get("nose.slow")) * far * far;
+    const ty = down ? 0 : -Math.atan(a.gx), tp = down ? 0 : Math.atan2(a.gy, Math.hypot(1, a.gx)), far = Math.min(1, Math.max(Math.abs(ty - N.yaw), Math.abs(tp - N.pitch)) / JOINT), q = params.get("nose.slow") + (params.get("nose.fast") - params.get("nose.slow")) * far * far;
     N.pyaw = N.yaw; N.ppitch = N.pitch;
     [N.yaw, N.wy] = heavy(N.yaw, N.wy, ty, q, DT); [N.pitch, N.wp] = heavy(N.pitch, N.wp, tp, q, DT);
     s.pitch = -N.pitch; // (as the ship systems take it: down)
@@ -200,10 +200,10 @@ export function flyShip(w: World, p: Packed) {
   else {
     m.used |= USED.fire;
     const big = over(m, 2), shell = tip === 2, per = (cadence(m) * 4) / 7200, eye = open(w);
-    const lie = { yaw: m.nose.yaw, pitch: m.nose.pitch, roll: s.roll }, [tx, ty] = boresight(a.gx, a.gy, lie); // along the barrels
+    const lie = { yaw: m.nose.yaw, pitch: m.nose.pitch, roll: s.roll }, [tx, ty] = boresight(a.gx, a.gy, lie, down ? JOINT_BACK : JOINT); // along the barrels
     const len = Math.hypot(tx, ty, 1), V = drift(w), R = target ? Math.max(40, lead(w, target).r) : 260, P = [0, 0, 0], Q = [0, 0, 0], loose = shell ? 0.004 : 0.0022;
     for (m.gun += per; m.gun >= 1; m.gun--) {
-      const g = [0, 3, 1, 2][m.gi++ % 4], [ox, oy, oz] = barrel(g, lie), late = ((m.gun - 1) / per) * DT * G.boltSpeed; // it left a part of a tick ago
+      const g = [0, 3, 1, 2][m.gi++ % 4], [ox, oy, oz] = barrel(g, lie, down ? BACK : MUZZLE), late = ((m.gun - 1) / per) * DT * G.boltSpeed; // it left a part of a tick ago
       // the four barrels meet at the target
       const dx = (tx + rs(m) * loose - ox / R) / len, dy = (ty + rs(m) * loose - oy / R) / len, dz = -1 / len;
       eye.toRail(ox + dx * late, oy + dy * late, oz + dz * late, m.d, P); eye.toRail(dx * G.boltSpeed, dy * G.boltSpeed, dz * G.boltSpeed, m.d, Q);
@@ -231,7 +231,7 @@ export function flyShip(w: World, p: Packed) {
   if (pow.chord) { m.rail = 0; m.dwell = 0; }
   m.polT++;
 
-  missiles(w, alive && !down && m.mode !== 4 && !pow.chord && has(p, BTN.missile));
+  missiles(w, alive && !(down && !dive.armed(m)) && m.mode !== 4 && !pow.chord && has(p, BTN.missile));
   recharge(m, shooting, boosting);
   if (m.inv > 0) m.inv--;
   if (m.red > 0) m.red--;
@@ -311,7 +311,7 @@ function missiles(w: World, down: boolean) {
     if (r.t <= 0) { r.x = s.x; r.y = s.y - 0.4; r.d = m.d; keep.push(r); continue; }
     let e = m.e.find((q) => q.id === r.to);
     if (!e) { let bd = 260; for (const q of m.e) { if (q.k === K.core || q.hp <= 0) continue; const c = Math.hypot(q.x - r.x, q.y - r.y, q.d - r.d); if (c < bd) { bd = c; e = q; } } if (e) r.to = e.id; }
-    const sec = r.t / 120, spd = (m.arena ? 0 : w.speed) + 60 + Math.min(1, sec * 1.6) * 330;
+    const sec = r.t / 120, spd = (m.arena || m.mode === 5 ? 0 : w.speed) + 60 + Math.min(1, sec * 1.6) * 330;
     if (sec > 0.12) {
       let gx = 0, gy = 0, gd = 1;
       if (e) { const D = Math.hypot(e.x - r.x, e.y - r.y, e.d - r.d), t = D / Math.max(60, spd - 60); gx = e.x + e.vx * t - r.x; gy = e.y + e.vy * t - r.y; gd = e.d + e.vd * t - r.d; }

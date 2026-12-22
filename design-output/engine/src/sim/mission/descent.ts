@@ -33,6 +33,9 @@ export const HUNT = 0.5; // from here on the hunter has you
 const ease = (x: number) => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t); };
 const near = (to: number, a: number) => a + Math.atan2(Math.sin(to - a), Math.cos(to - a));
 
+/** How far the guns are swung round to shoot over the tail (0…1): they turn while the view does, and back at the end. */
+export const swung = (m: Mission, a: number) => (m.mode !== 5 ? 0 : m.dv.phase === 3 ? 1 - ease(((m.dv.t + a) / 120 - 1.4) / 1.4) : ease(((m.mt - 1 + a) / 120 - 2.2) / 1.5));
+
 export const dive = {
   speed: (m: Mission) => (m.mode === 4 ? 150 : 125 + 85 * ease((m.mt / 120 - 2) / 14)),
   armed: (m: Mission) => m.mt / 120 > LEAVE.armed && m.dv.phase < 3,

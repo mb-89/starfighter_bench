@@ -11,6 +11,7 @@
 // steps run in their order: the guns go in before the wings fold, and come out
 // after the wings are out. Boosting changes nothing but the afterburners.
 
+import { JOINT, JOINT_BACK } from "../../sim/mission/attitude.ts";
 import * as THREE from "three";
 import { wearU } from "../../forge/material.ts";
 import { hullMaterial, type HullU } from "../fleet/hull.ts";
@@ -70,6 +71,7 @@ export interface Placing {
 
 export interface ShipModel {
   aimMax: number; // how far its guns turn (radians)
+  swings: boolean; // its guns can swing round to shoot over its tail (poses back, backX, backY)
   root: THREE.Group;
   name: string;
   at: number;
@@ -181,7 +183,23 @@ function aimMax(file: MeshFile) {
   return Math.hypot(...gun) || 0.17;
 }
 
+/** Guns in a fork with two crossed joints (Draft C) can swing round: over the outside, away from the hull, until they point
+ *  over the tail; and from there they reach further to every side. Adds the poses to the model; false: it has no such guns. */
+function swing(file: MeshFile): boolean {
+  let any = false;
+  for (const p of file.parts) {
+    if (!/^gun\.[TB][LR]\.(mount|receiver)$/.test(p.id) || p.motions.some((m) => m.pose === "back")) continue;
+    const turns = p.motions.filter((m) => m.rotate && (m.pose === "aimX" || m.pose === "aimY"));
+    for (const m of turns) { const r = m.rotate!; p.motions.push({ pose: m.pose === "aimX" ? "backX" : "backY", rotate: { ...r, from: (r.from ?? 0) * (JOINT_BACK / JOINT), to: (r.to ?? 0) * (JOINT_BACK / JOINT) } }); }
+    if (!p.id.endsWith("receiver") || !turns.length) continue;
+    const r = turns[0].rotate!, [ax, ay] = r.axis, q = r.pivot ?? [0, 0, 0], out = -ay * q[0] + ax * q[1]; // (axis × ahead)·(which side it is on)
+    p.motions.unshift({ pose: "back", rotate: { axis: r.axis, pivot: q, from: 0, to: out > 0 ? Math.PI : -Math.PI } }); any = true;
+  }
+  return any;
+}
+
 export function buildShip(file: MeshFile): ShipModel {
+  const swings = swing(file);
   const root = new THREE.Group();
   const mats: { u: HullU; m: THREE.Material; glow: PartFile["glow"] }[] = [];
   const mat = (glow: PartFile["glow"]) => { const m = hullMaterial({ panel: 1.5, edge: 0.05, grime: 0.5, relief: 0.35, seed: 3, smooth: true }); m.side = THREE.DoubleSide; mats.push({ u: m.u, m, glow }); return m; };
@@ -212,11 +230,11 @@ export function buildShip(file: MeshFile): ShipModel {
   const thrusters = createThrusters(file.parts.map((p, i) => [p.id === "hull", geos[i]]), zMin, zMax);
   root.add(thrusters.root);
 
-  const defs: Pose = Object.fromEntries(file.poses.map((p) => [p.id, p.def]));
+  const defs: Pose = { backX: 0.5, backY: 0.5, ...Object.fromEntries(file.poses.map((p) => [p.id, p.def])) };
   const mode = (id: string) => file.modes.find((m) => m.id === id);
   const M = new THREE.Matrix4();
   return {
-    root, name: file.name, at: file.at, aimMax: aimMax(file), triangles, length: zMax - zMin,
+    root, name: file.name, at: file.at, aimMax: aimMax(file), swings, triangles, length: zMax - zMin,
     place(s) {
       const q: Pose = { ...defs };
       playSteps(q, mode("battle"), 1);

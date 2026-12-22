@@ -11,7 +11,7 @@ for (const seed of seeds) {
   const w = newWorld("title", seed * 1000), pilot = createPilot(seed);
   let end: Mission | null = null, big = 0, won = false, deaths = 0, last = "";
   const where: string[] = [];
-  for (let i = 0; i < 120 * 900; i++) {
+  for (let i = 0; i < 120 * 1100; i++) {
     step(w, pilot(w));
     const m = w.m;
     if (!m) { if (end) break; continue; } // the last ship was lost: back on the title

@@ -686,3 +686,28 @@ always see where the flak shots come from. They should always come from a turret
 came near. "There needs to be more stuff happening around us": turrets that shoot at you, things that fly out of the carrier
 towards you. No static platforms there: the formation moves towards the planet. "We work our way through the formation, through
 the destroyers that accompany the carrier, towards the carrier."
+
+**The hunter's shape** (owner, 2026-12-22, while it was being built): "for the ship that follows us, its silhouette needs to be
+different, because we're looking at the front of it … a rocket frigate? … The idea would be it has a lot of rocket pods. The
+rockets shoot out. We might destroy some of the pods." With a shape like the others "they would need to strafe or fly in a way
+that we actually have something to shoot at." The rest is left to us. Decided: wide and open seen from the front, six rocket
+pods on outriggers that can be shot off (each one gone means fewer rockets), and it swings to the side when it fires.
+
+**Turret mode, how it looks** (owner, 2026-12-22): "Basically, the guns flip around and look into the back. We don't have rockets
+then anymore. We could still have rockets. We don't have a shield and we don't have a boost. So Draft C supports that. The
+Bulwark doesn't support that. Do it with Draft C first, and then we have to think about it." Decided: rockets stay for now.
+
+**The gauges round the reticle change places** (owner, 2026-12-22): missiles "are easy to understand, it's just the number", and
+boost "mostly is not that important": both go in. "The outer ones have to be the shield and the guns, because that's something
+you have to keep in mind." With the guns "you want to find the sweet spot. We're not showing it, but you can aim for it if you
+figure it out. So it needs to be bigger. And having the shield bigger is also better."
+
+**The chase, once more** (owner, 2026-12-22): "The ship is flying towards the planet, and we flip the guns around to the rear and
+shoot at the rear", not: the ship looks at what chases it.
+- "You're basically a defence platform. You don't need to see the tip of the ship any more, you're just firing at the screen.
+  You're not moving around on the screen: always in the middle, down below, moving a bit to the left and the right, but that's
+  just an animation." We control only the firing.
+- "We would also see our own trails, and if the programmed course flies corners, we would see the corners."
+- "The ship avoids something: we move in a corner, and then a bit of debris or an asteroid flies past us from the bottom and
+  crashes into an enemy."
+- **Trails** "still have these dots where they stop. We just want trails that end at some point."

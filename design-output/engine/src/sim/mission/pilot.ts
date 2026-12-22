@@ -7,7 +7,8 @@ import { K, S } from "./types.ts";
 import { lead, solidAt, rockHits, G } from "./player.ts";
 import { SOLIDS, ROOM, CORE } from "./level1.ts";
 import { over, tipped } from "./energy.ts";
-import { rayNear } from "./boss.ts";
+import { rayNear, coreOpen } from "./boss.ts";
+import { seen } from "./see.ts";
 import { along } from "./util.ts";
 
 export function createPilot(seed: number, delay = 30) {
@@ -25,10 +26,13 @@ export function createPilot(seed: number, delay = 30) {
     const [hw, lo, hi] = along(ROOM, m.d);
     let tx = 0, ty = 2, urgent = 0;
     let best = null as null | (typeof m.e)[number], bs = 1e9;
+    const free = m.arena === 1, down = m.mode === 5;
     for (const e of m.e) {
-      const r = e.d - m.d;
-      if (r < 30 || r > 480 || (e.k === K.core && m.boss.phase < 3) || (e.k === K.emitter && r > 160)) continue;
-      const L = lead(w, e), c = Math.hypot(L.x, L.y) * 260 + r * 0.35 - (e.k === K.emitter ? 60 : 0) + (e.k === K.platform || e.k === K.frigate ? 90 : 0);
+      if (e.hp <= 0 || e.t < 0 || e.k === K.hunter || (e.k >= K.node && e.k <= K.spine && e.s)) continue;
+      const P = seen(w, e.x, e.y, e.d), r = P[2];
+      if (r < 20 || r > 520 || (e.k === K.core && tipped(m) !== 2)) continue;
+      // on the way down: what will reach you first, then what is nearest to where you aim
+      const L = lead(w, e), c = Math.hypot(L.x - (down ? m.aim.x : 0), L.y - (down ? m.aim.y : 0)) * 260 + r * (e.k === K.rocket || e.k === K.swarmer ? 0.6 : 0.35) - (e.k === K.rocket ? 260 - r * 0.4 : e.k === K.swarmer ? 60 : e.k === K.core ? 200 : 0) + (e.k === K.platform || e.k === K.frigate ? 90 : 0);
       if (c < bs) { bs = c; best = e; }
     }
     let ax = 0, ay = 0;
@@ -39,6 +43,7 @@ export function createPilot(seed: number, delay = 30) {
       tx = Math.max(-hw, Math.min(hw, L.X)); ty = Math.max(lo, Math.min(hi, L.Y));
       if (best.k >= K.turret && best.k <= K.frigate) { tx = L.X * 0.6; ty = L.Y * 0.7; }
     }
+    if (free || down) return turret(w, best, ax, ay);
     // what is in the way: keep the nearest clear spot
     for (let i = 0; i < SOLIDS.length; i++) {
       const o = SOLIDS[i], r = o.d - m.d, see = Math.max(110, w.speed * 1.9);
@@ -64,13 +69,12 @@ export function createPilot(seed: number, delay = 30) {
     }
     // shots about to hit: step aside
     for (const b of m.b) {
-      const r = b.d - m.d, v = w.speed - b.vd;
+      const r = b.d - m.d, v = Math.max(30, w.speed - b.vd);
       if (r < 4 || r > 90) continue;
       const t = r / v, X = b.x + b.vx * t - s.x - s.vx * t * 0.6, Y = b.y + b.vy * t - s.y - s.vy * t * 0.6;
       if (b.k >= S.blue) { if (b.k - S.blue !== m.pol && t < 0.7 && Math.hypot(X, Y) < 5 && tap <= 0 && rnd() < 0.5) tap = 8; continue; }
       if (Math.hypot(X, Y) < 4.5) { if (!urgent) { tx = s.x - Math.sign(X || rnd() - 0.5) * 16; ty = s.y - Math.sign(Y || rnd() - 0.5) * 9; } if (b.k === S.small && rnd() < 0.02) btn |= rnd() < 0.5 ? BTN.rollL : BTN.rollR; }
     }
-    if (m.mode === 2 && m.boss.phase >= 2) { if (!urgent) { tx = Math.sin(m.t / 200) * 18; ty = Math.cos(m.t / 260) * 8; } }
     // ── keys: pushed or not ──
     const dx = tx - (s.x + s.vx * 0.16), dy = ty - (s.y + s.vy * 0.16), dead = urgent ? 1.6 : 3.2;
     kx = Math.abs(dx) < dead ? 0 : Math.sign(dx); ky = Math.abs(dy) < dead ? 0 : Math.sign(dy);
@@ -80,13 +84,12 @@ export function createPilot(seed: number, delay = 30) {
     if (best && Math.hypot(ax - m.aim.x, ay - m.aim.y) < 0.24 && m.heat < 0.93 && !m.jam && railT <= 0) btn |= BTN.fire;
     // ── power: what the moment asks for ──
     let want = -1;
-    if (m.zone === 3) want = rayNear(m) ? 1 : 2; // the reactor: shield when a wall of light comes, else weapons
-    else if (m.zone >= 0) want = m.zone;
+    if (m.zone >= 0) want = m.zone;
     else if (m.flak > 0 || m.hint === 2 || flakT > 0) { want = 1; flakT = m.flak > 0 || m.hint === 2 ? 150 : flakT - 1; }
     else if (m.hull < 0.45 && m.shield < 0.4) want = 1;
     else if (best && (best.k === K.platform || best.k === K.frigate || best.k === K.emitter) && m.shield * m.pw[1] > 0.05) want = 2;
     const has = m.zone >= 0 ? tipped(m) === want : want < 0 ? !over(m, 0) && !over(m, 1) && !over(m, 2) : over(m, want);
-    if (!has && !chord && n - flickAt > (m.zone === 3 ? 40 : 90)) { chord = { axis: want, t: 0 }; flickAt = n; }
+    if (!has && !chord && n - flickAt > 90) { chord = { axis: want, t: 0 }; flickAt = n; }
     if (chord) {
       btn &= ~(BTN.fire | BTN.shield | BTN.missile); boost = 0;
       const t = chord.t++;
@@ -100,10 +103,37 @@ export function createPilot(seed: number, delay = 30) {
       // missiles at clusters and the big ones
       if (misHold > 0) { misHold--; btn |= BTN.missile; if (misHold === 0) misT = 24; }
       else if (misT > 0) { misT--; if (misT < 9 && m.locks.length) btn |= BTN.missile; if (misT === 0) flickAt = n; }
-      else if (m.mis >= 4 && best && n - flickAt > 160 && m.mode !== 3 && m.boss.phase !== 2) misHold = 70;
+      else if (m.mis >= 4 && best && n - flickAt > 160 && m.mode !== 3) misHold = 70;
     }
     return [kx * 127, -ky * 127, boost, 0, btn];
   }
+  /** Flying freely in the reactor, and as a gun: the stick turns the view (and aims within it). */
+  function turret(w: World, best: { id: number } | null, ax: number, ay: number): Packed {
+    const m = w.m!, s = w.ship, free = m.arena === 1, gun = tipped(m) === 2; let btn = 0, boost = 0;
+    let want = free ? (rayNear(w) ? 1 : coreOpen(w) || (gun && m.risk === 3) ? 2 : -1) : 2, X = 0, Y = 0;
+    if (free && !gun) {
+      // round the core at a good distance, and turn to it when nothing comes
+      const P = seen(w, 0, 0, CORE), bearing = Math.atan2(P[0], P[2]), R = Math.hypot(P[0], P[2]), off = rayNear(w) ? 1.5 : R > 170 ? 0.35 : R > 120 ? 0.9 : 1.6;
+      const to = bearing - Math.sign(bearing || 1) * off; X = Math.abs(to) < 0.12 ? 0 : Math.sign(to); Y = Math.abs(P[1]) < 14 ? 0 : Math.sign(P[1]);
+      if (best && Math.hypot(ax, ay) < 0.3 && !rayNear(w)) { X = Math.abs(ax - m.aim.x) > 0.05 ? Math.sign(ax - m.aim.x) : 0; Y = Math.abs(ay - m.aim.y) > 0.05 ? Math.sign(ay - m.aim.y) : 0; }
+      if (best && Math.hypot(ax - m.aim.x, ay - m.aim.y) < 0.15 && m.heat < 0.93 && !m.jam) btn |= BTN.fire;
+    } else if (best) {
+      X = Math.abs(ax - m.aim.x) > 0.03 ? Math.sign(ax - m.aim.x) : 0; Y = Math.abs(ay - m.aim.y) > 0.03 ? Math.sign(ay - m.aim.y) : 0;
+      if (Math.abs(ax) > 0.5) X = Math.sign(ax);
+      if (Math.hypot(ax - m.aim.x, ay - m.aim.y) < 0.14) btn |= BTN.fire;
+    } else if (free) { const P = seen(w, 0, 0, CORE); X = Math.sign(P[0]); }
+    else if (m.look !== undefined && Math.abs(m.dv.sw) > 0.1) X = Math.sign(m.dv.sw);
+    const has = want < 0 ? !over(m, 0) && !over(m, 1) && !over(m, 2) : tipped(m) === want;
+    if (!has && !chord && n - flickAt > 45 && (free || m.mt > 5.5 * 120)) { chord = { axis: want, t: 0 }; flickAt = n; }
+    if (chord) {
+      btn = 0; const t = chord.t++;
+      if (chord.axis < 0) { if (t < 9) btn |= BTN.power; }
+      else { if (t < 30) btn |= BTN.power; if (t >= 10 && t < 22) { if (chord.axis === 2) btn |= BTN.fire; else if (chord.axis === 1) btn |= BTN.shield; else boost = 255; } }
+      if (t > 36) chord = null;
+    }
+    void s; return [X * 127, -Y * 127, boost, 0, btn];
+  }
+
   /** The keys at this tick. */
   return function pilot(w: World): Packed {
     n++;

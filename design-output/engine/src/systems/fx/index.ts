@@ -3,19 +3,21 @@
 // exactly what was there.
 import * as THREE from "three";
 import type { View } from "../../render/view.ts";
+import type { World } from "../../sim/world.ts";
+import { drift } from "../../sim/mission/see.ts";
 import { F, S, K, type Fx, type Mission } from "../../sim/mission/types.ts";
 import { lerp, clamp, rng } from "../../core/math.ts";
-import { rail, mapped } from "../../render/bend.ts";
-import { BLOW } from "../../sim/mission/index.ts";
+import { atCarrier, rail, mapped, wreck } from "../../render/bend.ts";
 import { ARENA, CORE, EXIT } from "../../sim/mission/level1.ts";
-import { rays } from "../../sim/mission/boss.ts";
-import { barrel } from "../../sim/mission/attitude.ts";
+import { cadence } from "../../sim/mission/energy.ts";
+import { createSheets } from "./sheets.ts";
+import { fires, leaver, LEAVING, onHalf } from "../level/fall.ts";
+import { BACK, barrel } from "../../sim/mission/attitude.ts";
 import { flak, screen } from "./flak.ts";
 import { Lines, Sprites, SP, type RGB } from "./batch.ts";
 
 export const HUE: Record<string, RGB> = { drive: [0.25, 1, 0.5], shieldB: [0.2, 0.55, 1], shieldV: [0.66, 0.3, 1], weapon: [1, 0.24, 0.16] };
 export const polHue = (p: number): RGB => (p === 1 ? HUE.shieldV : HUE.shieldB);
-const HOT: RGB = [1, 0.42, 0.14];
 const AMBER: RGB = [1, 0.62, 0.18], FIRE: RGB = [1, 0.5, 0.16], WHITE: RGB = [1, 0.95, 0.85];
 
 /** Ages as they are drawn: seconds since it happened. */
@@ -23,8 +25,11 @@ export interface Flash { x: number; y: number; z: number; g: number; c: RGB }
 
 export interface FxSystem { group: THREE.Group; update(v: View, pix: number): void; flashes: Flash[] }
 
+/** Just enough of a world to ask how the ship moves. */
+const w0 = (m: Mission, v: View) => ({ m, ship: { vx: 0, vy: 0 }, speed: v.speed }) as unknown as World;
+
 export function createFx(): FxSystem {
-  const group = new THREE.Group(), lines = new Lines(2600), sprites = new Sprites(1800);
+  const group = new THREE.Group(), lines = new Lines(4200), sprites = new Sprites(2400);
   group.add(lines.mesh, sprites.mesh);
   // broken plates, thrown out and spinning
   const shard = new THREE.BufferGeometry();
@@ -55,19 +60,8 @@ export function createFx(): FxSystem {
   }));
   shield.renderOrder = 21; shield.scale.set(1.62, 0.8, 2.1); group.add(shield);
 
-  // the sheet of light that sweeps out of the core
-  const shU2 = { uC: { value: new THREE.Color() }, uT: { value: 0 }, uG: { value: 0 } };
-  const sheetG = new THREE.PlaneGeometry(1, 1, 1, 1); sheetG.translate(0.5, 0, 0);
-  const sheet = new THREE.Mesh(sheetG, new THREE.ShaderMaterial({
-    vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }",
-    fragmentShader: /* glsl */ `varying vec2 vUv; uniform vec3 uC; uniform float uT, uG;
-      void main(){ float y = abs(vUv.y - .5)*2., env = smoothstep(1., .75, y)*smoothstep(0., .06, vUv.x)*(1. - vUv.x*.35);
-        float a = fract(vUv.y*46. - vUv.x*2.), w = fwidth(vUv.y*46. - vUv.x*2.), l = 1. - smoothstep(.10, .10 + w, abs(a - .5)); l = mix(.2, l, 1. - smoothstep(.3, .8, w));
-        float f = fract(vUv.x*7. - uT*3.4), p = smoothstep(.0,.08,f)*smoothstep(.5,.1,f);
-        gl_FragColor = vec4(uC*env*uG*(.30 + l*(.5 + p*1.8)), 0.); }`,
-    uniforms: shU2, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-  }));
-  const sheets = [sheet, sheet.clone()]; for (const q of sheets) { q.renderOrder = 18; q.frustumCulled = false; group.add(q); }
+  // the reactor's sheets of plasma
+  const sheets = createSheets(); group.add(sheets.group);
 
   const flashes: Flash[] = [];
 
@@ -105,16 +99,19 @@ export function createFx(): FxSystem {
     }
   }
 
-  /** The carrier comes apart from inside before it goes: fires break out of its far side, nearer and nearer to each other. */
-  function dying(m: Mission, sec: number) {
-    void sec; const t = m.mt / 120; if (t > BLOW + 0.6) return;
+  /** The carrier comes apart from inside, breaks, and burns on; and everyone who can leaves it. */
+  const W = [0, 0, 0], Q = [0, 0, 0];
+  function dying(air: number) {
+    const sec = wreck.sec; if (sec < 0) return;
     lines.bend = sprites.bend = null;
-    for (let i = 0; i < 46; i++) {
-      const r = rng(i * 71 + 9), t0 = 0.2 + (BLOW - 0.3) * Math.sqrt(r()), x = -4500 + r() * 5600, y = (r() - 0.5) * 420, q = rail.world(x, y, -2010 + r() * 30, W), s = 5 + r() * 9;
-      if (t > t0 && t < t0 + 2.6) boom({ id: i * 41, k: 1, x: q[0], y: q[1], d: 0, t: 0, vx: 0, vy: 0, vd: 0, a: 0, s } as unknown as Fx, t - t0, q[2], 1);
+    fires(sec, (id, x, y, z, t, s) => { onHalf(x, y, z, sec, W); const q = atCarrier(W[0], W[1], W[2], W); if (air < 1) boom({ id, k: 1, x: q[0], y: q[1], d: 0, t: 0, vx: 0, vy: 0, vd: 0, a: 0, s: s * (1 + sec * 0.012) } as unknown as Fx, t, q[2], 1); });
+    for (let i = 0; i < LEAVING; i++) {
+      const e = leaver(i, sec); if (!e) continue;
+      const p = atCarrier(e.p[0], e.p[1], e.p[2], W), L = e.kind ? 0.5 : 0.9, q = atCarrier(e.p[0] - e.v[0] * L, e.p[1] - e.v[1] * L, e.p[2] - e.v[2] * L, Q), g = clamp(e.t * 2) * clamp((14 - e.t) / 2);
+      lines.add(q[0], q[1], q[2], p[0], p[1], p[2], 0.2, e.kind ? 1.5 : 1.1, e.kind ? FIRE : AMBER, 0, 2.6 * g, 0.5);
+      if (e.kind === 0 && (e.t * 1.6 + i * 0.37) % 1 < 0.18) sprites.add(SP.glow, p[0], p[1], p[2], 9, 0, 0, 0, [1, 0.3, 0.16], 1.6 * g); // its beacon
     }
   }
-  const W = [0, 0, 0];
 
   return {
     group, flashes,
@@ -125,25 +122,39 @@ export function createFx(): FxSystem {
       if (!L) return;
       const m: Mission = L.m, a = L.a, T = m.t - 1 + a, sec = T / 120;
       const Z = (d: number) => L.d - d, Zi = (pd: number, d: number) => L.d - lerp(pd, d, a);
-      lines.begin(pix); sprites.begin(m.mode === 4); lines.bend = sprites.bend = mapped;
-      const sx = v.ship.pos[0], sy = v.ship.pos[1];
+      lines.begin(pix); sprites.begin(); lines.bend = sprites.bend = mapped;
+      const sx = L.x, sy = L.y, [px, py, pz] = v.ship.pos; // beside the rail, and in the picture
+      const plain = (f: () => void) => { lines.bend = sprites.bend = null; f(); lines.bend = sprites.bend = mapped; }; // for what is placed in the picture itself
+      const u3 = [0, 0, 0], own = [0, 0, 0]; { const q = drift(w0(m, v)); rail.toPic(q[0], 0, q[2], L.d, own); }
+      /** Something that flies straight: where it is in the picture, and how it moves there as you see it. */
+      const fly = (b: { x: number; y: number; d: number; vx: number; vy: number; vd: number }): number[] => { const k = (1 - a) / 120, q = mapped(b.x - b.vx * k, b.y - b.vy * k, Z(b.d - b.vd * k)), x = q[0], y = q[1], z = q[2]; rail.toPic(b.vx, b.vy, b.vd, b.d, u3); return [x, y, z, u3[0] - own[0], u3[1], u3[2] - own[2]]; };
 
-      // ── your bolts: red, straight, white-hot in overload ──
-      for (const b of m.p) {
-        const k = 1 - a, x = b.x - b.vx * k / 120, y = b.y - b.vy * k / 120, z = Z(b.d - b.vd * k / 120), n = b.hv ? 7.5 : 5.2, q = n / 660;
-        lines.add(x - b.vx * q, y - b.vy * q, z + (b.vd - v.speed) * q, x, y, z, b.hv ? 0.13 : 0.085, b.hv ? 0.24 : 0.15, HUE.weapon, 0.5, b.hv ? 3.6 : 2.6, b.hv ? 0.8 : 0.45);
-      }
-      // the muzzles: where the barrels end, as the ship lies now
-      const lie = { yaw: v.ship.yaw, pitch: -v.ship.pitch, roll: v.ship.roll };
-      if (m.gun > 0 && m.shots > 0) { const big = m.pw[2] >= 0.7, age = (big ? 12 : 13) - m.gun + a; if (age < 4) for (let i = 0; i < (big ? 4 : 1); i++) { const g = big ? i : (m.gi - 1) % 4; const q = barrel(g, lie); sprites.add(SP.flash, sx + q[0], sy + q[1], q[2] - 0.1, big ? 0.8 : 0.55, age / 4, g * 0.3 + m.gi, 0, [1.8, 0.7, 0.4]); } }
+      // ── your rounds: every one of them a tracer, white-hot at its head; the streams show where you have been aiming ──
+      plain(() => {
+        for (const b of m.p) {
+          const [x, y, z, vx, vy, vz] = fly(b), n = b.hv === 2 ? 15 : b.hv ? 12 : 9.5, V = Math.hypot(vx, vy, vz) || 1, q = Math.min(n, (b.t + a) * V / 120) / V, g = b.hv ? 4.4 : 3.6;
+          lines.add(x - vx * q, y - vy * q, z - vz * q, x, y, z, b.hv === 2 ? 0.1 : 0.05, b.hv === 2 ? 0.34 : b.hv ? 0.24 : 0.19, b.hv === 2 ? AMBER : HUE.weapon, 0.25, g, 0.85);
+        }
+        // the muzzles: where the barrels end, as the ship lies now, each as old as its last round
+        const lie = { yaw: v.ship.yaw, pitch: -v.ship.pitch, roll: v.ship.roll }, per = (cadence(m) * 4) / 7200, shell = m.p.length > 0 && m.p[m.p.length - 1].hv === 2;
+        if (T - m.fired < 6 && m.mode !== 1) for (let j = 0; j < 4; j++) {
+          const age = T - m.fired + j / per, n = (((m.gi - 1 - j) % 4) + 4) % 4; if (age > (shell ? 5 : 3.2)) continue;
+          const q = barrel([0, 3, 1, 2][n], lie, m.mode === 5 ? BACK : undefined), k = age / (shell ? 5 : 3.2); sprites.add(SP.flash, px + q[0], py + q[1], pz + q[2] - 0.1, shell ? 1.25 : 0.55 + 0.25 * m.pw[2], k, (m.gi - j) * 0.37, 0, [2.2, 1, 0.5]);
+        }
+        if (T - m.fired < 3) flashes.push({ x: px, y: py, z: pz - 2, g: shell ? 0.05 : 0.02, c: FIRE });
+      });
 
       // ── theirs: orbs; round and blue or cornered and violet when charged ──
-      for (const b of m.b) {
-        const k = 1 - a, x = b.x - b.vx * k / 120, y = b.y - b.vy * k / 120, z = Z(b.d - b.vd * k / 120), pulse = 1;
-        const c: RGB = b.k === S.blue ? HUE.shieldB : b.k === S.violet ? HUE.shieldV : AMBER, sz = (b.k === S.small ? 0.85 : b.k === S.heavy ? 1.35 : 1.75) * pulse;
+      plain(() => { for (const b of m.b) {
+        const [x, y, z, vx, vy, vz] = fly(b), c: RGB = b.k === S.blue ? HUE.shieldB : b.k === S.violet ? HUE.shieldV : AMBER, sz = (b.k === S.small ? 0.85 : b.k === S.heavy ? 1.35 : 1.75) * (m.mode === 5 ? 1.5 : 1);
         sprites.add(b.k === S.violet ? SP.diamond : SP.orb, x, y, z, sz, 0, b.id, b.k === S.violet ? sec * 3 : 0, c, 1.7);
-        const q = 0.05; lines.add(x - b.vx * q, y - b.vy * q, z + (b.vd - v.speed) * q, x, y, z, 0.02, sz * 0.32, c, 0, 1.2, 0);
-      }
+        const q = m.mode === 5 ? 0.12 : 0.05; lines.add(x - vx * q, y - vy * q, z - vz * q, x, y, z, 0.02, sz * 0.32, c, 0, 1.2, 0);
+      } });
+      // rockets: their fire, and the smoke they leave
+      for (const e of m.e) if (e.k === K.rocket) plain(() => {
+        const [x, y, z, vx, vy, vz] = fly(e), V = Math.hypot(vx, vy, vz) || 1; sprites.add(SP.flash, x - vx / V * 1.6, y - vy / V * 1.6, z - vz / V * 1.6, 2.6, 0.1, sec * 9 + e.id, 0, [2.2, 1, 0.45]); sprites.add(SP.glow, x, y, z, 4.5, 0, 0, 0, FIRE, 1.1);
+        for (let i = 0; i < 9; i++) { const t = ((sec * 3 + i / 9) % 1) * 0.55, r = rng(e.id * 31 + i + Math.floor(sec * 3 + i / 9) * 9); if (t < e.t / 120) sprites.add(SP.fire, x - vx * t * 0.8, y - vy * t * 0.8, z - vz * t * 0.8, 0.5 + t * 3.4, 0.3 + t * 1.2, r(), r() * 6, WHITE, 1, 0.7); }
+      });
 
       // ── missiles and their smoke ──
       for (const r of m.r) {
@@ -172,7 +183,12 @@ export function createFx(): FxSystem {
             if (t < 0.07) sprites.add(SP.flash, x, y, z + 1, 2.1 * f.s, t / 0.07, r(), 0, f.a ? [1.4, 1.1, 0.8] : [2, 0.9, 0.5]);
             for (let i = 0; i < 6; i++) { const q = r() * 6.28, vv = 14 + r() * 30, u = r() * 22, g = 2 * (1 - t / 0.3), t0 = Math.max(0, t - 0.04); lines.add(x + Math.cos(q) * vv * t0, y + Math.sin(q) * vv * t0, z + u * t0, x + Math.cos(q) * vv * t, y + Math.sin(q) * vv * t, z + u * t, 0.02, 0.07, AMBER, g * 0.2, g, 0.5); }
             break; }
-          case F.flak: { const r = rng(f.id), near = Math.hypot(f.x - sx, f.y - sy) < 14 && z0 > -50, al = near ? 0.3 : 1, k = near ? 0.45 : 1; /* a hit on you must not hide what is behind it */ if (t < 0.09) { sprites.add(SP.flash, f.x, f.y, z0, 7 * f.s, t / 0.09, r(), 0, [2, 1.5, 1]); flashes.push({ x: f.x, y: f.y, z: z0, g: 0.6 * (1 - t / 0.09), c: WHITE }); }
+          case F.flak: if (f.a === 9) { // one of yours: sharp, bright, and gone
+            if (t > 0.5) break; const r = rng(f.id), z = z0 - f.vd * t; if (t < 0.1) { sprites.add(SP.flash, f.x, f.y, z, 9, t / 0.1, r(), 0, [2.6, 1.7, 0.9]); sprites.add(SP.glow, f.x, f.y, z, 8, 0, 0, 0, FIRE, 1.6 * (1 - t / 0.1)); }
+            sprites.add(SP.ring, f.x, f.y, z, 2 + 9 * Math.sqrt(t / 0.5), t / 0.5, r(), 0, [1.5, 0.8, 0.4], 1.2); for (let i = 0; i < 2; i++) sprites.add(SP.fire, f.x + (r() - 0.5) * 3, f.y + (r() - 0.5) * 3, z + r(), 1.6 + t * 5, 0.15 + t * 1.7, r(), r() * 6, WHITE, 1, 0.8);
+            for (let i = 0; i < 9; i++) { const q = r() * 6.28, e = r() * 2 - 1, c = Math.sqrt(1 - e * e), vv = 26 + r() * 34, t1 = Math.max(0, t - 0.05), g = 2.4 * (1 - t / 0.5); lines.add(f.x + Math.cos(q) * c * vv * t1, f.y + Math.sin(q) * c * vv * t1, z + e * vv * t1, f.x + Math.cos(q) * c * vv * t, f.y + Math.sin(q) * c * vv * t, z + e * vv * t, 0.02, 0.09, AMBER, g * 0.2, g, 0.5); }
+            break; }
+          { const r = rng(f.id), near = Math.hypot(f.x - sx, f.y - sy) < 14 && z0 > -50, al = near ? 0.3 : 1, k = near ? 0.45 : 1; /* a hit on you must not hide what is behind it */ if (t < 0.09) { sprites.add(SP.flash, f.x, f.y, z0, 7 * f.s, t / 0.09, r(), 0, [2, 1.5, 1]); flashes.push({ x: f.x, y: f.y, z: z0, g: 0.6 * (1 - t / 0.09), c: WHITE }); }
             for (let i = 0; i < 4; i++) { const u = t / (0.8 + r() * 0.45), q = r() * 6.28, d = (0.6 + 1.3 * Math.sqrt(t)) * f.s; if (u < 1) sprites.add(SP.fire, f.x + Math.cos(q) * d, f.y + Math.sin(q) * d, z0 + r(), (1.1 + r() + t * 1.4) * f.s * k, Math.min(1, 0.32 + u * 0.68), r(), q, WHITE, 1, al); else r(); }
             for (let i = 0; i < 6; i++) { const q = r() * 6.28, vv = (30 + r() * 30) * f.s; if (t < 0.2) lines.add(f.x + Math.cos(q) * vv * t * 0.6, f.y + Math.sin(q) * vv * t * 0.6, z0, f.x + Math.cos(q) * vv * t, f.y + Math.sin(q) * vv * t, z0, 0.02, 0.06, AMBER, 0, 2 * (1 - t / 0.2), 0.4); }
             break; }
@@ -183,10 +199,15 @@ export function createFx(): FxSystem {
           case F.crash: { if (t > 0.7) break; const r = rng(f.id); if (t < 0.1) sprites.add(SP.flash, f.x, f.y, z0, 8, t / 0.1, 0, 0, [2.2, 1.4, 0.8]); for (let i = 0; i < 26; i++) { const q = r() * 6.28, vv = 12 + r() * 44, u = 10 + r() * 60, g = 2.6 * (1 - t / 0.7), t0 = Math.max(0, t - 0.05); lines.add(sx + Math.cos(q) * vv * t0, sy + Math.sin(q) * vv * t0, u * t0, sx + Math.cos(q) * vv * t, sy + Math.sin(q) * vv * t, u * t, 0.02, 0.09, AMBER, 0, g, 0.5); } break; }
           case F.armour: if (t < 0.25) { sprites.add(SP.ring, f.x, f.y, z0 + 2, 1 + t * 14, t / 0.25, f.id, 0, [1, 0.9, 0.7], 1.2); } break;
           case F.rail: {
-            if (t > 0.65) break; const c = polHue(f.a), g = (1 - t / 0.65) ** 2, w = 0.16 + f.s * 0.9, R = 640, x0 = f.x, y0 = f.y - 0.3, z1 = z0 - 1;
-            lines.add(x0, y0, z1, x0 + f.vx * R, y0 + f.vy * R, z1 - R, w * (0.3 + g), w * (0.6 + g * 1.6), c, 5 * g, 5 * g, 1);
-            const N = 90; for (let i = 0; i < N; i++) { const q = (i / N) ** 1.5 * 340 + 4, q2 = ((i + 1) / N) ** 1.5 * 340 + 4, an = i * 0.62, an2 = an + 0.62, rr = (0.35 + t * 5.5) * (0.6 + w), gg = 1.7 * g; lines.add(x0 + f.vx * q + Math.cos(an) * rr, y0 + f.vy * q + Math.sin(an) * rr, z1 - q, x0 + f.vx * q2 + Math.cos(an2) * rr, y0 + f.vy * q2 + Math.sin(an2) * rr, z1 - q2, 0.05, 0.05, c, gg, gg, 0.2); }
-            if (t < 0.14) { sprites.add(SP.flash, sx, sy - 0.3, -3, 7 + f.s * 9, t / 0.14, 0.2, 0, [c[0] * 3 + 0.5, c[1] * 3 + 0.5, c[2] * 3 + 0.5]); flashes.push({ x: sx, y: sy, z: -5, g: 1.2 * (1 - t / 0.14), c }); }
+            if (t > 0.65) break; const c = polHue(f.a), g = (1 - t / 0.65) ** 2, w = 0.16 + f.s * 0.9, R = 640, q0 = mapped(f.x, f.y - 0.3, z0 - 1), x0 = q0[0], y0 = q0[1], z1 = q0[2];
+            // straight on from where it was fired, the way you looked then
+            const th = rail.turn(f.d) + f.b, C = Math.cos(th), N0 = Math.sin(th), P = (rx: number, ry: number, ah: number): [number, number, number] => { const x = f.vx * ah + rx, z = -ah; return [x0 + x * C + z * N0, y0 + f.vy * ah + ry, z1 - x * N0 + z * C]; };
+            plain(() => {
+              lines.add(...P(0, 0, 0), ...P(0, 0, R), w * (0.3 + g), w * (0.6 + g * 1.6), c, 5 * g, 5 * g, 1);
+              const N = 90; for (let i = 0; i < N; i++) { const q = (i / N) ** 1.5 * 340 + 4, q2 = ((i + 1) / N) ** 1.5 * 340 + 4, an = i * 0.62, an2 = an + 0.62, rr = (0.35 + t * 5.5) * (0.6 + w), gg = 1.7 * g; lines.add(...P(Math.cos(an) * rr, Math.sin(an) * rr, q), ...P(Math.cos(an2) * rr, Math.sin(an2) * rr, q2), 0.05, 0.05, c, gg, gg, 0.2); }
+              if (t < 0.14) sprites.add(SP.flash, px, py - 0.3, pz - 3, 7 + f.s * 9, t / 0.14, 0.2, 0, [c[0] * 3 + 0.5, c[1] * 3 + 0.5, c[2] * 3 + 0.5]);
+            });
+            if (t < 0.14) flashes.push({ x: sx, y: sy, z: -5, g: 1.2 * (1 - t / 0.14), c });
             break; }
           case F.breach: { boom({ ...f, s: f.s * 1.2 } as Fx, t, z0, 1); if (t < 1.1) { const k = t / 1.1; sprites.add(SP.ring, f.x, f.y, z0 - f.vd * t, 10 + 120 * (1 - (1 - k) ** 2), k, 1, 0, [1.4, 1.1, 0.9], 2); } break; }
           case F.coreDeath: {
@@ -194,34 +215,32 @@ export function createFx(): FxSystem {
             sprites.add(SP.glow, f.x, f.y, z0, 60 + 130 * k, 0, 0, 0, [2.4, 1.5, 0.7], k * 2.2 * (t < 2.9 ? 1 : 0)); if (t < 1.4) sprites.add(SP.ring, f.x, f.y, z0, 30 + 230 * k, k, 3, 0, [1.8, 1.1, 0.6], 2);
             flashes.push({ x: 0, y: 0, z: z0, g: 6 * (1 - k * 0.5), c: AMBER }); break; }
           case F.giant: {
-            // seen from in front of you, looking back: the whole ship goes
-            const k = t / 5; const g = t < 0.35 ? t / 0.35 : Math.exp(-(t - 0.35) * 1.5);
+            // the whole ship goes: far from you, and you see it
+            const back: typeof lines.bend = lines.bend; lines.bend = sprites.bend = (x, y, z) => atCarrier(x - 1750, y, z - z0 - 1000, u3); const k = t / 5; const g = t < 0.35 ? t / 0.35 : Math.exp(-(t - 0.35) * 1.5);
             sprites.add(SP.glow, 0, 0, z0, 2600, 0, 0, 0, [3.2, 2.5, 1.7], g * 2.4); sprites.add(SP.star, 0, 0, z0, 900 + 900 * k, 0, 0, 0, [3, 2, 1.1], g * 2);
             for (let i = 0; i < 2; i++) { const u = clamp((t - 0.25 - i * 0.35) / 3.8); if (u > 0 && u < 1) sprites.add(SP.ring, 0, 0, z0, 3600 * (1 - (1 - u) ** 2.4), u, i, i * 0.6, [1.9, 1.35, 1], 1.7); }
             const r = rng(5); for (let i = 0; i < 46; i++) { const q = r() * 6.28, b = Math.acos(r() * 2 - 1), t0 = r() * 0.7, u = (t - 0.2 - t0) / (2.6 + r() * 2), vv = 150 + r() * 620, S0 = 90 + r() * 150, sd = r(); if (u > 0 && u < 1) { const D = (1 - Math.exp(-(t - t0) * 1.1)); sprites.add(SP.fire, Math.sin(b) * Math.cos(q) * vv * D * 1.5, Math.sin(b) * Math.sin(q) * vv * D * 0.8, z0 + Math.cos(b) * vv * D * 1.6, S0 * (0.6 + u), u, sd, q, WHITE); } }
             for (let i = 0; i < 160; i++) { const q = r() * 6.28, b = Math.acos(r() * 2 - 1), vv = 260 + r() * 900, L0 = 1.5 + r() * 2.8; if (t > L0) continue; const D = (x: number) => (1 - Math.exp(-x * 0.8)) * vv * 1.6, d1 = D(t), d0 = D(Math.max(0, t - 0.09)), dx = Math.sin(b) * Math.cos(q), dy = Math.sin(b) * Math.sin(q), dz = Math.cos(b), gg = 3 * (1 - t / L0); lines.add(dx * d0, dy * d0, z0 + dz * d0, dx * d1, dy * d1, z0 + dz * d1, 0.6, 3.2, AMBER, 0, gg, 0.6); }
-            break; }
+            lines.bend = sprites.bend = back; break; }
         }
       }
 
-      if (m.mode === 0 || m.mode === 1) { flak(L.d, sx, sy, sec, lines, sprites, flashes); for (const e of m.e) if (e.k === K.frigate && e.hp > 0) screen(e.id, e.x, e.y, Z(lerp(e.pd, e.d, a)), e.vd, sx, sy, sec, lines, sprites, flashes); }
+      if (m.mode === 0 || (m.mode === 1 && !m.arena && !m.out)) { flak(L.d, sx, sy, sec, lines, sprites, flashes); for (const e of m.e) if (e.k === K.frigate && e.hp > 0) screen(e.id, e.x, e.y, Z(lerp(e.pd, e.d, a)), e.vd, sx, sy, sec, lines, sprites, flashes); }
 
       // guns about to fire glow, with the colour of what is coming
       for (const e of m.e) {
         const x = lerp(e.px, e.x, a), y = lerp(e.py, e.y, a), z = Zi(e.pd, e.d);
-        if (e.s > 0 && e.k !== K.core) { const c = e.pol >= 0 ? polHue(e.pol) : AMBER, k = 1 - e.s / (e.k === K.turret ? 60 : 50); sprites.add(e.pol === 1 ? SP.diamond : SP.orb, x, y, z + 1.5, (e.k === K.emitter ? 4.5 : 1.8) * (0.3 + 0.9 * k), 0, 0, sec * 2, c, 0.6 + 1.6 * k); }
-        // the emitters hold the core by a line of light each
-        if (e.k === K.emitter) { const c = polHue(e.pol), zc = Z(CORE); for (let i = 0; i < 7; i++) { const q = i / 7, q2 = (i + 1) / 7, j = (u: number, s: number) => Math.sin(u * 19 + sec * 23 + s + e.id) * 1.8 * Math.sin(u * 3.14); lines.add(lerp(x, 0, q) + j(q, 0), lerp(y, 0, q) + j(q, 2), lerp(z, zc, q), lerp(x, 0, q2) + j(q2, 0), lerp(y, 0, q2) + j(q2, 2), lerp(z, zc, q2), 0.5, 0.5, c, 1.3, 1.3, 0.35); } }
+        if (e.s > 0 && e.k <= K.turret) { const c = e.pol >= 0 ? polHue(e.pol) : AMBER, k = 1 - e.s / (e.k === K.turret ? 60 : 50); sprites.add(e.pol === 1 ? SP.diamond : SP.orb, x, y, z + 1.5, (e.k === K.node ? 4 : 1.8) * (m.mode === 5 ? 1.5 : 1) * (0.3 + 0.9 * k), 0, 0, sec * 2, c, 0.6 + 1.6 * k); }
       }
       // the ping: a ring that runs out ahead, and where things have been
       if (m.ping > 0 && m.mode !== 1) {
         const t = (m.ping + a) / 120, q = (t % 1.3) / 1.3; sprites.add(SP.ring, sx, sy, -q * 420, 6 + q * 220, 0.8 + q * 0.19, 2, 0, [0.5, 0.9, 1], 2.4);
-        for (const e of m.e) { if (e.k > K.turret || e.d - m.d > m.ping * 9) continue; const p = [...e.tr, e.x, e.y, e.d], c: RGB = m.locks.includes(e.id) ? [1, 0.35, 0.25] : [0.45, 0.85, 1]; for (let i = 0; i + 5 < p.length; i += 3) { const g = (i / p.length) * 0.9; lines.add(p[i], p[i + 1], Z(p[i + 2]), p[i + 3], p[i + 4], Z(p[i + 5]), 0.1, 0.12, c, g, g, 0); } }
+        for (const e of m.e) { if (e.k > K.turret || Math.abs(e.d - m.d) > m.ping * 9) continue; const p = [...e.tr, e.x, e.y, e.d], c: RGB = m.locks.includes(e.id) ? [1, 0.35, 0.25] : [0.45, 0.85, 1]; for (let i = 0; i + 5 < p.length; i += 3) { const g = (i / p.length) * 0.9; lines.add(p[i], p[i + 1], Z(p[i + 2]), p[i + 3], p[i + 4], Z(p[i + 5]), 0.1, 0.12, c, g, g, 0); } }
       }
       // loading the rail: light gathers at the lance
-      if (m.dwell > 0) { const c = polHue(m.pol), k = clamp(m.dwell / 0.4), r = rng(9); sprites.add(SP.orb, sx, sy - 0.35, -3.2, 0.5 + 1.5 * k + 0.1 * Math.sin(sec * 60), 0, 0, 0, c, 1.4 + k); for (let i = 0; i < 12; i++) { const q = r() * 6.28, u = 1 - ((sec * (1.3 + r()) + r()) % 1), R = u * 4.2; lines.add(sx + Math.cos(q) * R, sy - 0.35 + Math.sin(q) * R, -3.2 + u, sx + Math.cos(q) * R * 0.8, sy - 0.35 + Math.sin(q) * R * 0.8, -3.2 + u * 0.8, 0.02, 0.05, c, 0, 1.6 * (1 - u), 0.3); } }
+      if (m.dwell > 0) plain(() => { const sx = px, sy = py, c = polHue(m.pol), k = clamp(m.dwell / 0.4), r = rng(9); sprites.add(SP.orb, sx, sy - 0.35, -3.2, 0.5 + 1.5 * k + 0.1 * Math.sin(sec * 60), 0, 0, 0, c, 1.4 + k); for (let i = 0; i < 12; i++) { const q = r() * 6.28, u = 1 - ((sec * (1.3 + r()) + r()) % 1), R = u * 4.2; lines.add(sx + Math.cos(q) * R, sy - 0.35 + Math.sin(q) * R, -3.2 + u, sx + Math.cos(q) * R * 0.8, sy - 0.35 + Math.sin(q) * R * 0.8, -3.2 + u * 0.8, 0.02, 0.05, c, 0, 1.6 * (1 - u), 0.3); } });
       // low hull: it smokes and spits
-      if (m.hull < 0.55 && m.mode !== 1 && m.mode !== 4) { const r = rng(Math.floor(sec * 24)), n = m.hull < 0.31 ? 9 : 5; for (let i = 0; i < n; i++) { const u = ((sec * 1.6 + i / n) % 1), q = rng(i + Math.floor(sec * 1.6 + i / n) * 17); sprites.add(SP.fire, sx + (q() - 0.5) * 1.6 + u * (q() - 0.5) * 2, sy + 0.2 + u * 0.8, 1 + u * 17, 0.35 + u * 1.25, 0.3 + u * 0.7, q(), q() * 6, WHITE, 1, 0.8); } if (r() < 0.3) lines.add(sx, sy, 0.5, sx + (r() - 0.5) * 3, sy + (r() - 0.5) * 2, 2 + r() * 3, 0.02, 0.05, AMBER, 0, 2, 0.5); }
+      if (m.hull < 0.55 && m.mode !== 1 && m.mode !== 4) plain(() => { const sx = px, sy = py, k = v.wake, r = rng(Math.floor(sec * 24)), n = m.hull < 0.31 ? 9 : 5; for (let i = 0; i < n; i++) { const u = ((sec * 1.6 + i / n) % 1), q = rng(i + Math.floor(sec * 1.6 + i / n) * 17); sprites.add(SP.fire, sx + (q() - 0.5) * 1.6 + u * (q() - 0.5) * 2 + k[0] * u * 17, sy + 0.2 + u * 0.8, pz + k[2] * (1 + u * 17), 0.35 + u * 1.25, 0.3 + u * 0.7, q(), q() * 6, WHITE, 1, 0.8); } if (r() < 0.3) lines.add(sx, sy, 0.5, sx + (r() - 0.5) * 3, sy + (r() - 0.5) * 2, 2 + r() * 3, 0.02, 0.05, AMBER, 0, 2, 0.5); });
 
       // ── the way out: it burns ahead of you too, and the fire's sparks overtake you ──
       if (m.mode === 3) {
@@ -231,26 +250,15 @@ export function createFx(): FxSystem {
         const zf = Z(m.fire); if (zf < 60) for (let i = 0; i < 40; i++) { const r = rng(i + Math.floor(sec * 7) * 0), q = r() * 6.28, R = Math.sqrt(r()) * 52, u = (sec * (0.6 + r() * 0.5) + r()) % 1; sprites.add(SP.fire, Math.cos(q) * R, Math.sin(q) * R * 0.68, zf - r() * 30, 13 + u * 12, u * 0.6, r(), q + u, WHITE); }
       }
       // dust and embers in the chamber
-      if (m.mode === 2) for (let i = 0; i < 90; i++) { const r = rng(i * 17 + 1), an = r() * 6.28 + v.level!.m.boss.a + sec * 0.02, R = 40 + r() * 190, y = (r() - 0.5) * 150 + Math.sin(sec * 0.4 + i) * 4, x = Math.sin(an) * R, z = Z(CORE) + Math.cos(an) * R; if (z < 4) lines.add(x, y, z, x + 0.9, y + 0.1, z, 0.03, 0.05, AMBER, 0.1, 0.9, 0); }
-      // ── the two walls of light, from their projectors out to the chamber's wall ──
-      const walls = m.mode === 2 && (m.boss.phase === 2 || m.boss.phase === 3); for (const q of sheets) q.visible = walls;
-      if (walls) {
-        const an = rays(lerp(m.boss.pray, m.boss.ray, a)), zc = Z(CORE), up = m.boss.phase === 2 ? clamp((m.boss.t + a) / 90) : 1;
-        shU2.uC.value.setRGB(...HOT); shU2.uT.value = sec; shU2.uG.value = 1.5 * up;
-        sheets.forEach((q, i) => {
-          const s = Math.sin(an[i]), c = Math.cos(an[i]), R0 = i ? 72 : 58, R1 = R0 + (246 - R0) * up;
-          q.position.set(s * R0, 0, zc + c * R0); q.scale.set(R1 - R0, 150, 1); q.rotation.set(0, an[i] - Math.PI / 2, 0);
-          for (let k = -3; k <= 3; k++) lines.add(s * R0, k * 3, zc + c * R0, s * R1, k * 24, zc + c * R1, 0.5, 0.35, HOT, 2.4 * up, 1.4 * up, 0.5);
-          sprites.add(SP.glow, s * R0, 0, zc + c * R0, 26, 0, 0, 0, HOT, 1.6 * up);
-          if (Math.abs(an[i]) < 0.35) flashes.push({ x: s * 150, y: 0, z: 4, g: 1.1, c: HOT });
-        });
-      }
+      if (m.mode === 2) for (let i = 0; i < 90; i++) { const r = rng(i * 17 + 1), an = r() * 6.28 + sec * 0.02, R = 40 + r() * 190, y = (r() - 0.5) * 150 + Math.sin(sec * 0.4 + i) * 4, x = Math.sin(an) * R, z = Z(CORE) + Math.cos(an) * R; lines.add(x, y, z, x + 0.9, y + 0.1, z, 0.03, 0.05, AMBER, 0.1, 0.9, 0); }
+      // ── the two sheets, out of the rings to the wall ──
+      sheets.update(m, a, sec, L.d, m.boss.phase >= 1 && m.boss.phase <= 4 && L.d > ARENA - 400 && L.d < EXIT && m.mode !== 3);
 
       const on = m.mode === 1 ? 0 : clamp((m.pw[1] - 0.66) / 0.12) * (m.shield > 0.01 ? 1 : 0) * 0.8 + (m.pw[1] > 0.99 ? 0.9 : 0);
-      shield.visible = on > 0 || hits > 0; shield.position.set(sx, sy, 0.1); shU.uOn.value = on; shU.uT.value = sec; shU.uC.value.setRGB(...polHue(m.pol));
+      shield.visible = on > 0 || hits > 0; shield.position.set(px, py, pz + 0.1); shU.uOn.value = on; shU.uT.value = sec; shU.uC.value.setRGB(...polHue(m.pol));
       debris.count = nd; debris.instanceMatrix.needsUpdate = true; debris.visible = nd > 0;
       for (const f of flashes) { const q = mapped(f.x, f.y, f.z); f.x = q[0]; f.y = q[1]; f.z = q[2]; }
-      if (m.mode === 4) dying(m, sec);
+      if (m.out) dying(v.air?.k ?? 0);
       lines.end(); sprites.end();
     },
   };

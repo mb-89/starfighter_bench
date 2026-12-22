@@ -23,7 +23,7 @@ import { createVoid } from "../systems/warp/void.ts";
 import { createShip } from "../systems/ship/index.ts";
 import { createPassTimer, type PassTimer } from "../core/passes.ts";
 import { mobile } from "../core/touch.ts";
-import { bent, rail } from "./bend.ts";
+import { fallen, bent, rail } from "./bend.ts";
 import { createLevel } from "../systems/level/index.ts";
 
 export interface Renderer {
@@ -131,7 +131,7 @@ export function createRenderer(parent: HTMLElement): Renderer {
       cam.fov = v.cam.fov;
       cam.updateProjectionMatrix();
       cam.updateMatrixWorld();
-      bent.on = inLevel; if (v.level) rail.set(v.level.d);
+      bent.on = inLevel; if (v.level) { const q = v.level; rail.set(q.d, q.look, q.x, q.pic); fallen(q.m, q.a); }
       skyCam.quaternion.setFromAxisAngle(up, v.turn).multiply(cam.quaternion);
       skyCam.fov = cam.fov;
       skyCam.updateProjectionMatrix();
