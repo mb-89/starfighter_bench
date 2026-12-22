@@ -40,7 +40,8 @@ owner. Collected 2026-12-20.
 - **Beatable on keyboard by a first-time player within a few tries.** A good player plays better,
   not just longer.
 - **What can kill you is seen before you are in it, and who does it is seen too.** Flak burns in its place long before
-  you arrive, fed by tracers. A warning triangle names the remedy where the power triangle has it (owner, 2026-12-22).
+  you arrive, fed by tracers. A warning triangle, projected onto the danger, shows the
+  remedy where the power triangle has it, and the stick; no key names beside it (owner, 2026-12-22).
 - **Three ships per level, never more** (owner, 2026-12-22).
 - **Every timer and limit leaves a human margin:** at least twice what a human-limited pilot
   needs. (Series 1: a 48 s boss window that a perfect bot clears in 26 s was too tight for

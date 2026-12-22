@@ -9,6 +9,8 @@
 import * as THREE from "three";
 import type { View } from "../../render/view.ts";
 import type { World } from "../../sim/world.ts";
+import { beamAt, B } from "../../sim/mission/boss.ts";
+import { ARENA, CORE, THROAT, FLAK } from "../../sim/mission/level1.ts";
 import { K, S, F, SHIPS, type Mission } from "../../sim/mission/types.ts";
 import { BTN } from "../../core/input.ts";
 import { settle, CENTRE, E } from "../../sim/mission/energy.ts";
@@ -159,18 +161,20 @@ export function createHud(parent: HTMLElement): Hud {
   /**
    * The state round the aim point. In the middle the hull, a full circle. Left the shield and the boost, right
    * the weapons and the missiles: arcs that fill from the bottom, in steps of a fifth, each with its button
-   * where it starts and its icon where it ends.
+   * where it starts and its icon where it ends. quiet: 1 while a warning lies behind it, which then has the word.
    */
-  function reticle(m: Mission, x: number, y: number, u: number, t: number, al: number) {
-    const span = 1.05, lw = 6 * u, inner = 51 * u, outer = 70 * u, lvl = [m.boost, m.shield, m.heat], hue = (i: number) => (i === 0 ? HUES.d : i === 1 ? (m.pol ? HUES.sV : HUES.sB) : HUES.w)[m.pw[i] >= E.over ? 1 : 0];
+  function reticle(m: Mission, x: number, y: number, u: number, t: number, al: number, quiet: number) {
+    al *= 1 - 0.45 * quiet;
+    const span = 1.05, lw = 8.5 * u, inner = 77 * u, outer = 105 * u, lvl = [m.boost, m.shield, m.heat], hue = (i: number) => (i === 0 ? HUES.d : i === 1 ? (m.pol ? HUES.sV : HUES.sB) : HUES.w)[m.pw[i] >= E.over ? 1 : 0];
     // side −1 left, 1 right; 0 is the arc's lower end, 1 its upper one
     const ang = (side: number, v: number) => (side > 0 ? span - 2 * span * v : Math.PI - span + 2 * span * v);
     const arc = (side: number, r: number, a: number, b: number, c: string, w = lw) => { if (b <= a) return; g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(x, y, r, ang(side, a), ang(side, b), side > 0); g.stroke(); };
     const cut = (side: number, r: number, a: number, b: number, c: string, w = lw) => { const gap = (1.1 * u) / (2 * span * r); for (let k = 0; k < 5; k++) arc(side, r, Math.max(a, k * 0.2 + gap), Math.min(b, (k + 1) * 0.2 - gap), c, w); };
     const end = (side: number, r: number, v: number): P2 => [x + Math.cos(ang(side, v)) * r, y + Math.sin(ang(side, v)) * r];
     g.globalAlpha = al; g.lineCap = "butt"; g.shadowColor = "rgba(0,0,0,.9)"; g.shadowBlur = 3 * u;
-    const low = m.hull < 0.31, hull = low ? (Math.sin(t * 9) > 0 ? "#ff5a42" : "#a3392b") : INK, R0 = 31 * u, gap = (1.1 * u) / R0, fifth = (Math.PI * 2) / 5;
-    for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + k * fifth + gap, L = fifth - 2 * gap, f = clamp(m.hull * 5 - k); ring(x, y, R0, FAINT, 5 * u * 0.4, a, a + L); if (f > 0.01) ring(x, y, R0, hull, 5 * u, a, a + L * f); }
+    const low = m.hull < 0.31, hull = low ? (Math.sin(t * 9) > 0 ? "#ff5a42" : "#a3392b") : INK, R0 = 47 * u, gap = (1.1 * u) / R0, fifth = (Math.PI * 2) / 5;
+    for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + k * fifth + gap, L = fifth - 2 * gap, f = clamp(m.hull * 5 - k); ring(x, y, R0, FAINT, 3 * u, a, a + L); if (f > 0.01) ring(x, y, R0, hull, 7.5 * u, a, a + L * f); }
+    g.fillStyle = "#fff"; g.beginPath(); g.arc(x, y, 3.4 * u, 0, 7); g.fill(); // where you aim
     for (const [i, side, r, key] of [[1, -1, inner, "KeyJ"], [0, -1, outer, "ShiftLeft"], [2, 1, inner, "Space"], [4, 1, outer, "KeyK"]] as const) {
       if (i === 4) for (let k = 0; k < G.missiles; k++) { const w = 1 / G.missiles, a = k * w + 0.012, L = w - 0.024, f = clamp(m.mis - k); arc(side, r, a, a + L, FAINT, lw * 0.4); arc(side, r, a, a + L * f, f < 1 ? "rgba(223,230,234,.55)" : k < m.locks.length ? HUES.w[1] : INK); }
       else {
@@ -182,32 +186,59 @@ export function createHud(parent: HTMLElement): Hud {
         if (i === 1 && m.dwell > 0) cut(side, r, Math.max(0, full - m.dwell), full, "#fff"); // what the rail has taken
         arc(side, r, on - 0.01, on + 0.01, c, lw * 1.7); // its share: it fills only up to here
       }
-      const p = end(side, r, 1 + (11 * u) / (2 * span * r)), q = end(side, r, (-13 * u) / (2 * span * r)), n = name(key), s = SHORT[n] ?? n, h = 8.6 * u;
-      icon(i, p[0], p[1], 6.5 * u, i === 4 ? INK : hue(i), m);
+      if (quiet > 0.98) continue;
+      const p = end(side, r, 1 + (15 * u) / (2 * span * r)), q = end(side, r, (-17 * u) / (2 * span * r)), n = name(key), s = SHORT[n] ?? n, h = 11 * u;
+      g.globalAlpha = al * (1 - quiet);
+      icon(i, p[0], p[1], 8.5 * u, i === 4 ? INK : hue(i), m);
       g.fillStyle = "rgba(5,8,11,.55)"; g.beginPath(); g.arc(q[0], q[1], h, 0, 7); g.fill(); ring(q[0], q[1], h, "rgba(223,230,234,.75)", Math.max(1, u));
-      g.fillStyle = INK; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `600 ${12 * u}px Saira, system-ui, sans-serif`;
-      const w = g.measureText(s).width; if (w > h * 1.6) g.font = `600 ${(12 * u * h * 1.6) / w}px Saira, system-ui, sans-serif`;
-      g.fillText(s, q[0], q[1] + 0.8 * u);
+      g.fillStyle = INK; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `600 ${15 * u}px Saira, system-ui, sans-serif`;
+      const w = g.measureText(s).width; if (w > h * 1.6) g.font = `600 ${(15 * u * h * 1.6) / w}px Saira, system-ui, sans-serif`;
+      g.fillText(s, q[0], q[1] + u); g.globalAlpha = al;
     }
     g.shadowBlur = 0; g.globalAlpha = 1;
   }
 
+  /** Where the danger is that the level warns of: x, y, distance along the way; null when it is behind you. */
+  function danger(m: Mission, a: number): [number, number, number] | null {
+    if (m.hint === 4) return null; // the fire
+    if (m.hint === 5) return [beamAt((m.boss.t - 1 + a) / 120).x * 0.55, 0, lerp(CORE, ARENA, 0.55)]; // on the wall of light, and with it
+    if (m.mode === 2) return [0, 0, CORE];
+    if (m.zone === 1) return [0, 0, THROAT];
+    return [0, 0, Math.max((FLAK.at + FLAK.to) / 2, m.d + 150)]; // the middle of the field, and once past that, what is left of it
+  }
   /**
-   * Something is about to kill you, and what saves you: a red warning triangle that stands like the power
-   * triangle, with the remedy as a pill at the corner it has there, so it says where to push the stick.
+   * Something is about to kill you, and what saves you: a warning triangle projected onto the danger, as on the
+   * glass of a fighter: light only, dim, with the lines of the projector in it. It stands like the power triangle,
+   * with the remedy as a pill at the corner it has there, so it says where to push the stick. It is large and thin:
+   * when you fly straight at the danger, the reticle stands inside it. In the middle the !, under it what to use: the stick, or the key for the power.
    */
-  function warning(m: Mission, x: number, y: number, s: number, t: number, al: number) {
-    const i = [1, 2, 0, 1][m.hint - 2], beat = 0.5 + 0.5 * Math.sin(t * 9), C: P2[] = [[x, y - s], [x - s * 0.95, y + s * 0.66], [x + s * 0.95, y + s * 0.66]], red = "#ff3524";
-    g.globalAlpha = al; g.shadowColor = "rgba(0,0,0,.9)"; g.shadowBlur = s * 0.2; g.lineJoin = "round";
-    g.beginPath(); C.forEach((c, k) => (k ? g.lineTo(c[0], c[1]) : g.moveTo(c[0], c[1]))); g.closePath();
-    g.fillStyle = `rgba(150,14,6,${0.35 + 0.35 * beat})`; g.fill(); g.strokeStyle = red; g.lineWidth = s * 0.11; g.stroke(); g.shadowBlur = 0;
-    g.lineCap = "round"; line([x, y - s * 0.36], [x, y + s * 0.14], "#fff", s * 0.13); g.fillStyle = "#fff"; g.beginPath(); g.arc(x, y + s * 0.4, s * 0.08, 0, 7); g.fill(); g.lineCap = "butt";
+  function warning(m: Mission, x: number, y: number, s: number, t: number, al: number, by: "stick" | "key" | null) {
+    const i = [1, 2, 0, 1][m.hint - 2], beat = 0.5 + 0.5 * Math.sin(t * 9), C: P2[] = [[x, y - s], [x - s * 0.95, y + s * 0.66], [x + s * 0.95, y + s * 0.66]], red = m.hint === 4 ? "#ffc4b4" : "#ff4a34"; // on the way out everything is red already
+    const turn = m.hint === 5, pol = turn ? 1 - m.pol : m.pol, c = i === 0 ? HUES.d[1] : i === 2 ? HUES.w[1] : (pol ? HUES.sV : HUES.sB)[1], p = C[i], h = s * 0.3, w = turn ? h * 2.1 : h * 1.5;
+    const shape = () => { g.beginPath(); C.forEach((q, k) => (k ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.closePath(); }, pill = () => { g.beginPath(); g.roundRect(p[0] - w / 2, p[1] - h / 2, w, h, h / 2); };
+    al *= 0.5 + 0.06 * beat + 0.4 * Math.exp(-Math.max(0, m.hintT - 30) / 45); g.save(); // it lights up, then stays as quiet as an instrument g.lineJoin = "round"; g.globalAlpha = al;
+    shape(); if (m.hint === 4) { g.fillStyle = "rgba(0,0,0,.62)"; g.fill(); }
+    g.strokeStyle = m.hint === 4 ? "rgba(0,0,0,.75)" : "rgba(0,0,0,.4)"; g.lineWidth = s * 0.05; g.stroke(); // so that it holds against bright fire
+    g.shadowColor = red; g.shadowBlur = s * 0.12; g.fillStyle = "rgba(255,60,40,.04)"; g.fill(); g.strokeStyle = red; g.lineWidth = s * 0.02; g.stroke();
+    g.lineCap = "round"; line([x, y - s * 0.5], [x, y - s * 0.19], red, s * 0.055); g.fillStyle = red; g.beginPath(); g.arc(x, y - s * 0.06, s * 0.034, 0, 7); g.fill(); g.lineCap = "butt";
     // the remedy, in its overload colour; for the wrong shield: the other one, and the button that turns it
-    const turn = m.hint === 5, pol = turn ? 1 - m.pol : m.pol, c = i === 0 ? HUES.d[1] : i === 2 ? HUES.w[1] : (pol ? HUES.sV : HUES.sB)[1], p = C[i], h = s * 0.62, w = turn ? h * 2.1 : h * 1.5;
-    g.beginPath(); g.roundRect(p[0] - w / 2, p[1] - h / 2, w, h, h / 2); g.fillStyle = "#06090c"; g.fill(); g.strokeStyle = c; g.lineWidth = s * (0.05 + 0.05 * beat); g.stroke();
+    g.globalCompositeOperation = "destination-out"; g.shadowBlur = 0; g.globalAlpha = 1; pill(); g.fillStyle = "#000"; g.fill(); g.globalCompositeOperation = "source-over"; g.globalAlpha = al * 0.5; g.fill(); g.globalAlpha = Math.min(1, al * 1.2);
+    g.shadowColor = c; g.shadowBlur = s * 0.1; pill(); g.globalAlpha *= 0.16; g.fillStyle = c; g.fill(); g.globalAlpha = Math.min(1, al * 1.2); g.strokeStyle = c; g.lineWidth = s * 0.018; g.stroke();
     icon(i, p[0] - (turn ? h * 0.42 : 0), p[1], h * 0.3, c, { pol } as Mission);
-    if (turn) { g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle"; const n = SHORT[name("KeyJ")] ?? name("KeyJ"); g.font = `600 ${h * 0.6}px Saira, system-ui, sans-serif`; g.fillText(n, p[0] + h * 0.45, p[1] + h * 0.04); }
-    g.lineJoin = "miter"; g.globalAlpha = 1;
+    if (turn) { g.fillStyle = c; g.textAlign = "center"; g.textBaseline = "middle"; const n = SHORT[name("KeyJ")] ?? name("KeyJ"); g.font = `600 ${h * 0.6}px Saira, system-ui, sans-serif`; g.fillText(n, p[0] + h * 0.45, p[1] + h * 0.04); }
+    if (!turn && by) {
+      // what to do it with: the stick, pushed that way (or the key that opens the power, with the way)
+      const X = x, Y = y + s * 0.34, R = s * 0.15, dx = [0, -0.866, 0.866][i], dy = [-1, 0.5, 0.5][i], k = R * (0.25 + 0.5 * (0.5 - 0.5 * Math.cos(t * 5)));
+      g.globalCompositeOperation = "destination-out"; g.shadowBlur = 0; g.globalAlpha = 1; g.beginPath(); g.arc(X, Y, R * 1.25, 0, 7); g.fillStyle = "#000"; g.fill(); g.globalCompositeOperation = "source-over"; g.globalAlpha = al * 0.55; g.fill(); g.globalAlpha = Math.min(1, al * 1.2);
+      const kx = by === "stick" ? X + dx * k : X, ky = by === "stick" ? Y + dy * k : Y, q = R * 0.62;
+      if (by === "stick") { ring(X, Y, R, INK, s * 0.016); ring(kx, ky, q, INK, s * 0.022); } else { g.beginPath(); g.roundRect(X - q, Y - q, q * 2, q * 2, q * 0.35); g.strokeStyle = INK; g.lineWidth = s * 0.02; g.stroke(); }
+      const a = Math.atan2(dy, dx), tip = R * 1.62; g.fillStyle = c; g.beginPath(); for (const [v, w] of [[0, tip], [0.3, tip * 0.8], [-0.3, tip * 0.8]]) g.lineTo(X + Math.cos(a + v) * w, Y + Math.sin(a + v) * w); g.closePath(); g.fill();
+      const n = by === "stick" ? name("Stick")[0].toUpperCase() : SHORT[name("KeyL")] ?? name("KeyL"); g.fillStyle = INK; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `600 ${q * (n.length > 1 ? 0.7 : 1.25)}px Saira, system-ui, sans-serif`; g.fillText(n, kx, ky + q * 0.08);
+    }
+    // the projector's lines, slowly running
+    g.globalCompositeOperation = "destination-out"; g.shadowBlur = 0; g.globalAlpha = 0.3; g.fillStyle = "#000"; const step = Math.max(3, s * 0.024), y0 = y - s * 1.3, run = (t * step * 2) % step;
+    for (let q = y0 + run; q < y + s * 1.3; q += step) g.fillRect(x - s * 1.7, q, s * 3.4, step * 0.4);
+    g.restore();
   }
   /** Key names that would not fit in a small circle. */
   const SHORT: Record<string, string> = { Space: "␣", Shift: "⇧", "R Shift": "⇧", Enter: "↵", Tab: "⇥" };
@@ -231,7 +262,7 @@ export function createHud(parent: HTMLElement): Hud {
     g.fillStyle = "rgba(8,11,15,.62)"; g.strokeStyle = down ? "#fff" : "rgba(223,230,234,.85)"; g.lineWidth = 1.4; g.beginPath(); g.roundRect(x, y, w, h, h * 0.18); g.fill(); g.stroke();
     g.fillStyle = down ? "#fff" : INK; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(s, x + w / 2, y + h * 0.54); return w;
   }
-  const HINT: Record<number, string[]> = { 1: ["Space"], 2: ["KeyL", "+", "KeyJ"], 3: ["KeyL", "+", "Space"], 4: ["KeyL", "+", "ShiftLeft"], 5: ["KeyJ"], 6: ["KeyJ", "…"], 7: ["KeyK"] };
+  const HINT: Record<number, string[]> = { 1: ["Space"], 6: ["KeyJ", "…"], 7: ["KeyK"] };
 
   let pop = 0, lastKills = 0, up = 0, stay = 0, was: number[] = [...CENTRE]; const tri = { x: -999, y: 0, s: 1 };
   return {
@@ -256,6 +287,14 @@ export function createHud(parent: HTMLElement): Hud {
       else if (round) counts(m, 26 * u, 24 * u, u, pop);
       else cluster(m, 26 * u, 26 * u, u, t, pop);
       if (m.mode === 1) return;
+
+      let quiet = 0;
+      // ── the warning, on the danger; first, so that everything else lies over it ──
+      if (m.hint >= 2 && m.hint <= 5) {
+        const at = danger(m, a), b = m.hint === 5 ? beamAt((m.boss.t - 1 + a) / 120) : null, past = b && b.on ? clamp((Math.sign(Math.floor((m.boss.t / 120) / (B.sweep + B.rest)) % 2 ? -1 : 1) * (sx - b.x) + 12) / 10) : 1, /* a wall that has gone by is no danger */ q = at && on(cam, at[0], at[1], (v.level?.d ?? m.d) - at[2]), s = 205 * u * (at ? 1 + 0.2 * clamp(1 - (at[2] - m.d) / 500) : 0.6), edge = s * 1.05;
+        const f = on(cam, sx + lerp(m.aim.px, m.aim.x, a) * 260, sy + lerp(m.aim.py, m.aim.y, a) * 260, -260); if (q && f && Math.hypot(q[0] - f[0], q[1] - f[1]) < s * 0.95) quiet = clamp(m.hintT / 12) * past * (1 - up);
+        warning(m, q ? clamp(q[0], edge, W - edge) : W / 2, q ? clamp(q[1], edge, H - edge) : H - s * 0.85, s, t, clamp(m.hintT / 12) * past * (1 - 0.75 * up), T ? null : this.stick ? "stick" : "key"); // what is behind you: at the lower edge
+      }
 
       // ── on the enemies ──
       const Z = (pd: number, d: number) => (v.level?.d ?? m.d) - lerp(pd, d, a);
@@ -289,21 +328,18 @@ export function createHud(parent: HTMLElement): Hud {
       else {
         if (m.pw.some((q, i) => Math.abs(q - was[i]) > 1e-4)) stay = 0.6; else stay -= dt; was = [...m.pw];
         up = clamp(up + (this.choice || stay > 0 || m.hold > 0 ? dt / 0.07 : -dt / 0.18)); ss *= 0.9 + 0.1 * up;
-        if (round) reticle(m, free ? free[0] : cx, free ? free[1] : cy, u, t, 1 - 0.8 * up);
+        if (round) reticle(m, free ? free[0] : cx, free ? free[1] : cy, u, t, 1 - 0.8 * up, quiet);
         if (up > 0) chooser(m, cx, cy, ss, t, this.choice && settle(m, this.choice), up);
       }
       Object.assign(tri, { x: cx, y: cy, s: ss });
-      const push = this.stick && !T && m.hint >= 2 && m.hint <= 4;
-      if ((T || (push && up > 0.5)) && m.hint >= 2 && m.hint <= 4 && m.hintT > 20) { // this corner
+      if (T && m.hint >= 2 && m.hint <= 4 && m.hintT > 20) { // this corner
         const i = [1, 2, 0][m.hint - 2], q = (t * 1.6) % 1, x = cx + [0, -0.866, 0.866][i] * ss, y = cy + [-1, 0.5, 0.5][i] * ss; g.globalAlpha = 1 - q; ring(x, y, ss * (0.12 + 0.42 * q), "#fff", 3); g.globalAlpha = 1; ring(x, y, ss * 0.12, "#fff", 2);
       }
 
-      // ── the one hint: only while the level asks for something you are not doing ──
-      if (m.hint >= 2 && m.hint <= 5) { const s = Math.max(56 * u, T ? 30 : 0); warning(m, W / 2, (T ? T.inset.t + 8 : 34 * u) + s * 1.1, s, t, clamp(m.hintT / 12)); }
-      // the keys for it: at once on a keyboard; on a controller, whose stick the warning already shows, only if nothing happens
-      if (!T && m.hint && m.hint !== 5 && m.hintT > (m.hint === 1 ? 0 : push ? 300 : 20)) {
-        const keys = push ? ["Stick", ["↙", "↘", "↑"][m.hint - 2], "Click"] : HINT[m.hint], h = 34 * u, gap = 9 * u, beat = Math.sin(t * 7) > 0; g.globalAlpha = clamp((m.hintT - (push ? 300 : 20)) / 25);
-        g.font = `500 ${h * 0.52}px Saira`; const ws = keys.map((k) => (k.length === 1 ? 14 * u : Math.max(h, g.measureText(name(k)).width + h * 0.7))); let x = W / 2 - (ws.reduce((p, q) => p + q, 0) + gap * (keys.length - 1)) / 2; const y = H * 0.84;
+      // ── the keys of something you have not used yet. Never beside a warning: that shows by itself what to do ──
+      if (!T && (m.hint === 1 || m.hint >= 6) && m.hintT > (m.hint === 1 ? 0 : 20)) {
+        const keys = HINT[m.hint], h = 34 * u, gap = 9 * u, beat = Math.sin(t * 7) > 0; g.globalAlpha = clamp((m.hintT - 20) / 25);
+        g.font = `500 ${h * 0.52}px Saira`; const ws = keys.map((k) => (k.length === 1 ? 14 * u : Math.max(h, g.measureText(name(k)).width + h * 0.7))); let x = W / 2 - (ws.reduce((p, q) => p + q, 0) + gap * (keys.length - 1)) / 2; const y = H * 0.86;
         keys.forEach((k, i) => { if (k.length === 1) { g.fillStyle = INK; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `500 ${h * 0.55}px Saira`; g.fillText(k, x + ws[i] / 2, y + h * 0.52); } else keycap(x, y, name(k), h, beat && (i === 2 || keys.length < 3)); x += ws[i] + gap; });
         g.globalAlpha = 1;
       }

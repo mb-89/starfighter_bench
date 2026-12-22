@@ -578,5 +578,16 @@ series starts from it. What is not right yet:
   golden bursts and glowing splinters), with "traces from the thing who fires". "The ships can't start their flak
   field while you're already in it, because that will just kill you."
 - **Warnings:** a red warning triangle with the remedy as a small pill in its overload colour, the pill "in the same
-  orientation" as in the power triangle, "so you know where to flick the stick".
+  orientation" as in the power triangle, "so you know where to flick the stick". It is **projected onto the danger**,
+  like on a fighter's head-up display: "if I fly to the side of the flak field, I see it moving away from me", the
+  colours "a bit dim". It shows the right stick being pushed towards the remedy, and **no buttons beside it**: "the same
+  icon shows up in the overlay, and I think they can get it from there. It's show, don't tell. They can do a bit of
+  thinking. It's actually fun." The "!" stands in the middle, under it the icon of what you use: the right stick, or the
+  key for it on a keyboard.
+- **A warning travels with its danger** "as a general rule": if the danger has a position it moves with it (the
+  reactor's sweeping wall of light); what is behind you goes to the lower edge. "Not too intrusive: it's an overlay
+  in the HUD of the pilot."
+- **Idea, not decided:** a free flight mode in places like the reactor, as in Lylat Wars. "But I have to play it first."
+- **The reticle 50 % larger and thicker "for now", with a dot in the middle** "so we know where we are aiming".
+- **Six missiles stay six:** the ships carry six.
 - **Three ships per level, never more,** shown as ×3 at the ship. Built: losing the third leads back to the title.
