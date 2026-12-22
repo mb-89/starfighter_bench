@@ -19,7 +19,7 @@ import { drift, seen } from "./see.ts";
 
 /** core: what it takes; at three the last part begins. cell: what a shield reactor takes. rim: where each ring's sheet begins.
  *  shield: how large the shield round the core is. early: how long before a sheet is on you that you are told. */
-export const B = { core: 1000, three: 480, cell: 75, rim: [62, 48], shield: 45, early: 1.6, spin: [0.12, 0.16, 0.21] };
+export const B = { core: 800, three: 390, cell: 36, rim: [62, 48], shield: 45, early: 1.6, spin: [0.12, 0.16, 0.21] };
 type V = [number, number, number];
 const unit = (az: number, el: number): V => [Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)];
 /** Which way the two sheets face (x, y, d): 0 the outer ring's, 1 the inner's. The inner ring hangs in the outer one, about

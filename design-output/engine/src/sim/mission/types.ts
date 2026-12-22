@@ -53,6 +53,8 @@ export interface Mission {
   gv: [number, number]; // and this is how you move there: sideways, along
   push: [number, number]; // what is left of a push: to the right, up
   side: number; // banking: which side it lies on, −1 … 1 (to the left)
+  sway: number; psway: number; // how far the ship is aside in the picture, flying freely
+  ring: number; ringT: number; // the training ground's next ring
   br: number; // how hard you brake, 0…1: the aim gets finer with it
   auto: number; // 1: the ship flies itself for a moment
   fired: number; // tick of the last round

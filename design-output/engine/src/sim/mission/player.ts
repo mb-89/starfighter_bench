@@ -1,5 +1,6 @@
 // player.ts — your ship in a mission: steering and the aim point, boost, guns and heat,
 // the railgun and polarity, missiles, salvage drones, and taking hits.
+import { fly, leaning, pace } from "./flight.ts";
 import { through } from "../camera.ts";
 import { astern, boresight, heavy, JOINT, JOINT_BACK, muzzle, turned, wring } from "./attitude.ts";
 import type { World } from "../world.ts";
@@ -22,6 +23,8 @@ params.group("nose", "Nose (turns after the guns)", [
 params.group("thr", "Thrusters", [{ id: "thr.drag", label: "Drag they work against (0: they only start and stop it)", min: 0, max: 5, step: 0.1, def: 1.5, unit: "1/s" }]);
 params.group("bank", "Bank (ship on its side)", [
   { id: "bank.lean", label: "Leans into a turn by itself", min: 0, max: 1, step: 0.02, def: 0, unit: "rad" },
+  { id: "brake.fine", label: "On the brake: the aim is finer by", min: 0, max: 0.8, step: 0.05, def: 0.2 },
+  { id: "brake.slow", label: "On the brake: the aim is slower by", min: 0, max: 2, step: 0.05, def: 0, unit: "×" },
   { id: "bank.side", label: "Faster to the sides", min: 1, max: 2, step: 0.05, def: 1.35, unit: "×" },
   { id: "bank.turn", label: "How quickly it turns over", min: 4, max: 24, step: 1, def: 12 },
 ]);
@@ -33,8 +36,6 @@ export const G = {
   missiles: 6, missileTime: 18, lockFade: 4,
   radius: 1.5,
 };
-/** Flying freely, m/s: at cruise, on the brake, boosting. */
-export const FREE = { fly: 52, slow: 13, boost: 112 };
 /** How big each kind is to a bolt. */
 export const SIZE: Record<number, number> = { 0: 4.4, 1: 3.2, 2: 4.6, 3: 9, 4: 11, 5: 8, 6: 34, 8: 10, 16: 7, 9: 2.6, 10: 9, 11: 7, 12: 5, 13: 6, 14: 5.6 };
 /** Half the size of the long ones: they are hit wherever the hull is met. */
@@ -117,13 +118,13 @@ function pick(w: World, wide: number): Enemy | null {
 export const edgeTurn = (q: number) => Math.sign(q) * Math.max(0, (Math.abs(q) - 0.4) / 0.6);
 
 /** How far the ship's camera turns with the aim: up and down it follows a turret further. (view.ts draws it so.) */
-export const camUp = (m: Mission) => 4 + 26 * (m.mode === 5 || m.arena ? clamp((m.shape[2] - 0.75) / 0.25, 0, 1) : 0);
+export const camUp = (m: Mission) => 4 + 26 * (m.mode === 5 ? clamp((m.shape[2] - 0.75) / 0.25, 0, 1) : m.arena ? 0.4 : 0);
 /** The aim for a stick held at (x, y): in the middle small and fine, fully over it runs along the edge of the screen,
  *  corners too, so that everything you see can be hit. The second pair: the fine part alone, which the camera follows. */
 export function aimFor(w: World, x: number, y: number): [number, number, number, number] {
-  const m = w.m!, down = m.mode === 5, free = m.arena === 1, gun = down || (free && tipped(m) === 2);
+  const m = w.m!, down = m.mode === 5, free = m.arena === 1, gun = down;
   const L = Math.hypot(x, y), r = Math.max(Math.abs(x), Math.abs(y)), k = L > 1e-6 ? Math.min(1, L) / r : 0, qx = x * k, qy = y * k; // a stick's round way, stretched to a square
-  const fine = 1 - 0.55 * m.br, cx = qx * G.aimX * fine, cy = qy * fine * (down ? (y > 0 ? 0.62 : 0.3) : gun ? 0.6 : free ? 0.4 : G.aimY);
+  const fine = 1 - params.get("brake.fine") * m.br, cx = qx * G.aimX * fine, cy = qy * fine * (down ? (y > 0 ? 0.62 : 0.3) : gun ? 0.6 : free ? 0.4 : G.aimY);
   const D = 40 + params.get("cam.dist"), up = params.get("cam.look") - params.get("cam.height");
   const [ex, ey] = through(qx * EDGE, qy * EDGE, down ? 0 : Math.atan2(cx * 5, D), down ? Math.atan2(cy * 16, 42.5) : Math.atan2(up + cy * camUp(m), D), w.cam.fov + (down ? 0 : clamp((w.speed - 115) / 70, 0, 1) * 14));
   const far = Math.min(1, Math.max(Math.abs(qx), Math.abs(qy))) ** 4;
@@ -153,11 +154,11 @@ export function flyShip(w: World, p: Packed) {
     m.used |= USED.boost;
   }
   // a turret: everything else is switched off. In the reactor the ship drifts to a stop, on the way down it flies itself
-  const free = m.arena === 1, down = m.mode === 5, gunner = down || (free && tip === 2 && !m.auto);
+  const free = m.arena === 1, down = m.mode === 5, gunner = down;
   let v = along(SPEEDS, m.d)[0];
   if (m.mode === 4 || down) v = dive.speed(m);
   else if (gunner) v = 5;
-  else if (free && !m.auto) v = boosting ? FREE.boost : FREE.fly + (FREE.slow - FREE.fly) * m.br;
+  else if (free && !m.auto) v = pace(w, boosting, tip === 2);
   else if (tip === 0) v = boosting ? 188 : 172;
   else if (boosting) v += over(m, 0) ? 88 : 50;
   if (!free && !down && m.mode !== 4) v *= 1 - 0.4 * m.br;
@@ -169,36 +170,30 @@ export function flyShip(w: World, p: Packed) {
   const nim = m.pw[0] < 1 / 3 ? 0.8 + 0.6 * m.pw[0] : 1 + 0.75 * (m.pw[0] - 1 / 3); // 0.8 … 1 … 1.35 (1.5 at the tip)
   const a = m.aim;
   a.px = a.x; a.py = a.y;
-  // braking: the same push of the stick moves the aim less far, and slower
-  const ka = (i: number) => 1 - Math.exp(-DT / ((i ? G.aimTau : G.aimBack) * (1 + m.br)));
+  // (braking: the same small push of the stick moves the aim a little less far)
+  const ka = (i: number) => 1 - Math.exp(-DT / ((i ? G.aimTau : G.aimBack) * (1 + params.get("brake.slow") * m.br)));
   a.sx += (ix - a.sx) * ka(ix); a.sy += (iy - a.sy) * ka(iy); a.pcx = a.cx; a.pcy = a.cy; [a.x, a.y, a.cx, a.cy] = aimFor(w, a.sx, a.sy);
-  const acc = 235 * nim * (1 - 0.45 * m.br), top = 52 * nim;
+  const acc = 235 * nim, top = 52 * nim;
   // on its side: the wings carry it left and right, so it is faster there
   const v0x = s.vx, v0y = s.vy, n0 = { ...m.nose };
   if (!alive || down || !has(p, BTN.bank)) m.side = 0; else if (Math.abs(ix) > (m.side ? 0.6 : 0.25)) m.side = -Math.sign(ix); // it stays on that side until you let go, or steer hard the other way
   const bank = m.side, side = bank ? params.get("bank.side") : 1;
-  if (!free && !down) s.vx += ix * acc * side * DT;
-  if (!gunner && !m.auto) s.vy += iy * acc * 0.86 * DT;
-  const damp = Math.exp(-5.2 * DT);
-  s.vx *= damp; s.vy *= damp;
-  const sp = Math.hypot(s.vx / side, s.vy);
-  if (sp > top && !s.rolling) { s.vx *= top / sp; s.vy *= top / sp; }
   m.plook = m.look;
-  if (down) dive.fly(w, edgeTurn(a.sx));
+  if (free && !m.auto) fly(w, bank);
   else {
-    s.x += (s.vx + m.push[0] * (free ? 0 : 1)) * DT; s.y += (s.vy + m.push[1]) * DT;
-    if (!free) { const [hw, lo, hi] = along(ROOM, m.d); edge(s, "x", "vx", -hw, hw); edge(s, "y", "vy", lo, hi); }
-    else if (!m.auto) {
-      // flying freely: the stick turns the ship, and it goes where it points; as a turret it only turns
-      if (m.arm < 0) edge(s, "y", "vy", -MAIN.y, MAIN.y);
-      const quick = -(gunner ? edgeTurn(a.sx) * 1.5 : a.sx * 1.3 * nim * (boosting ? 0.8 : 1) * (bank ? 1.45 : 1)) * (1 - 0.5 * m.br) * (1 - Math.abs(m.wall)) + m.wall * 1.7;
-      m.wy += (quick - m.wy) * (1 - Math.exp(-DT * 9)); m.look += m.wy * DT;
-      const go = 1 - Math.exp(-DT * (gunner ? 1.1 : 5)), V = gunner ? 0 : w.speed;
-      m.gv[0] += (-Math.sin(m.look) * V - m.gv[0]) * go; m.gv[1] += (Math.cos(m.look) * V - m.gv[1]) * go;
-      s.x += (m.gv[0] + Math.cos(m.look) * m.push[0]) * DT; m.d += (m.gv[1] + Math.sin(m.look) * m.push[0]) * DT;
+    if (!down) s.vx += ix * acc * side * DT;
+    if (!gunner && !m.auto) s.vy += iy * acc * 0.86 * DT;
+    const damp = Math.exp(-5.2 * DT);
+    s.vx *= damp; s.vy *= damp;
+    const sp = Math.hypot(s.vx / side, s.vy);
+    if (sp > top && !s.rolling) { s.vx *= top / sp; s.vy *= top / sp; }
+    if (down) dive.fly(w, edgeTurn(a.sx));
+    else {
+      s.x += (s.vx + m.push[0] * (free ? 0 : 1)) * DT; s.y += (s.vy + m.push[1]) * DT;
+      if (!free) { const [hw, lo, hi] = along(ROOM, m.d); edge(s, "x", "vx", -hw, hw); edge(s, "y", "vy", lo, hi); }
     }
   }
-  if (!s.rolling) [s.roll, m.nose.wr] = heavy(s.roll, m.nose.wr, down ? dive.lean(w) : bank ? s.roll + Math.max(-1.8, Math.min(1.8, (bank * TAU) / 4 - s.roll)) : -(s.vx / 52) * params.get("bank.lean"), params.get("bank.turn") * (bank ? 1.7 : 0.8), DT);
+  if (!s.rolling) [s.roll, m.nose.wr] = heavy(s.roll, m.nose.wr, down ? dive.lean(w) : bank ? s.roll + Math.max(-1.8, Math.min(1.8, (bank * TAU) / 4 - s.roll)) : free && !m.auto ? leaning(w) : -(s.vx / 52) * params.get("bank.lean"), params.get("bank.turn") * (bank ? 1.7 : 0.8), DT);
   if (s.rollCd > 0) s.rollCd -= DT;
   // ── the push: up, down, or to a side, and then it is a barrel roll; without the stick to the side it lies on ──
   if (alive && !gunner && !m.auto && !s.rolling && s.rollCd <= 0 && has(p, BTN.dash)) {
@@ -230,7 +225,7 @@ export function flyShip(w: World, p: Packed) {
     const drag = params.get("thr.drag"), now = [(s.vx - v0x) / DT + drag * s.vx + m.push[0] * 5, (s.vy - v0y) / DT + drag * s.vy + m.push[1] * 5, (N.wy - n0.wy) / DT, (N.wp - n0.wp) / DT, (N.wr - n0.wr) / DT], kv = 1 - Math.exp(-DT / 0.03);
     m.pacc = m.acc; m.acc = m.acc.map((v, i) => v + (now[i] - v) * kv);
   }
-  const fire = alive && m.mode !== 4 && has(p, BTN.fire) && !pow.chord && tip !== 0 && tip !== 1 && m.arms >= 1; // (only guns that are out can fire)
+  const fire = alive && m.mode !== 4 && has(p, BTN.fire) && !pow.chord && tip !== 0 && (tip !== 1 || free) && m.arms >= 1; // (only guns that are out can fire)
   const shooting = fire && !(down && !dive.armed(m));
   if (!shooting) m.gun = 1; // the first round is ready
   else {
@@ -442,7 +437,7 @@ function burst(w: World, b: Bolt, hit: Enemy | null) {
 /** Bolts fly straight, hit enemies, chip rocks, and stop at walls. */
 export function bolts(w: World) {
   const m = w.m!, near: number[] = [], even = evenHere(w), sparks = m.t % 3 === 0;
-  if (!m.arena) for (let i = 0; i < SOLIDS.length; i++) { const q = SOLIDS[i]; if (q.d > m.d - 40 && q.d < m.d + 760) near.push(i); }
+  if (!m.arena || m.mode === 6) for (let i = 0; i < SOLIDS.length; i++) { const q = SOLIDS[i]; if (q.d > m.d - (m.arena ? 760 : 40) && q.d < m.d + 760) near.push(i); }
   const out: Bolt[] = [], all = m.p; m.p = [];
   for (const b of all) {
     b.t++;
@@ -475,7 +470,7 @@ export function bolts(w: World) {
       if (Math.abs(b.x - c.x) < q.hw && Math.abs(b.y - c.y) < q.hh) { if (sparks) emit(m, F.spark, b.x, b.y, q.d - q.hd - 0.3, { a: 1 }); gone = true; break; }
     }
     // the walls: of the chamber, and of the ways through the ship, which turn while a round does not
-    if (!gone && m.arena && solid(m, b.x, b.y, b.d - CORE)) { if (sparks) emit(m, F.spark, x0, y0, d0, { a: 1 }); gone = true; }
+    if (!gone && m.arena && m.mode !== 6 && solid(m, b.x, b.y, b.d - CORE)) { if (sparks) emit(m, F.spark, x0, y0, d0, { a: 1 }); gone = true; }
     if (!gone && !m.arena && b.d > THROAT && b.d < EXIT) { const [hw, lo, hi] = along(ROOM, b.d); if (Math.abs(b.x) > hw + 14 || b.y < lo - 14 || b.y > hi + 14) { if (sparks) emit(m, F.spark, clamp(b.x, -hw - 13, hw + 13), clamp(b.y, lo - 13, hi + 13), b.d, { a: 1 }); gone = true; } }
     if (!gone) out.push(b);
   }

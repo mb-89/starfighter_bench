@@ -6,6 +6,7 @@
 //
 // Reading the whole triangle: the point is the split. From it a line of equal share runs to each
 // side; where it lands is how much that side's bar can hold, and the bar fills up to it.
+import { RINGS, TRAIN } from "../../sim/mission/ground.ts";
 import * as THREE from "three";
 import type { View } from "../../render/view.ts";
 import type { World } from "../../sim/world.ts";
@@ -320,6 +321,17 @@ export function createHud(parent: HTMLElement): Hud {
             for (let k = 0; k < 4; k++) { const q = -Math.PI / 2 + (k / 4) * 6.2832; line([p[0] + Math.cos(q) * rr * 1.03, p[1] + Math.sin(q) * rr * 1.03], [p[0] + Math.cos(q) * rr * 1.1, p[1] + Math.sin(q) * rr * 1.1], INK, 1.6); }
           }
         } else if ((big || e.max > 6) && e.hp < e.max && m.t - e.hit < 160) ring(p[0], p[1], Math.max(12 * u, size * 0.9), INK, 2, -Math.PI / 2, -Math.PI / 2 + 6.2832 * (e.hp / e.max));
+      }
+
+      // ── flying freely: where the next thing is that you want, when it is not in the picture ──
+      if (m.arena && m.mode !== 1 && m.arm < 0) {
+        const D = v.level?.d ?? m.d, at: [number, number, number][] = m.mode === 6 ? [[RINGS[m.ring % RINGS.length][0], RINGS[m.ring % RINGS.length][1], TRAIN.d + RINGS[m.ring % RINGS.length][2]]] : m.boss.phase === 1 ? [0, 1, 2, 3].filter((i) => (m.boss.cells >> i) & 1).map(mouth) : [[0, 0, CORE]];
+        for (const [x, y, d] of at) {
+          const w3 = mapped(x, y, D - d); v3.set(w3[0], w3[1], w3[2]).applyMatrix4(cam.matrixWorldInverse); const t0 = Math.tan((cam.fov * Math.PI) / 360), nx = v3.x / (t0 * cam.aspect), ny = v3.y / t0, z = -v3.z;
+          if (z > 0 && Math.abs(nx) < z * 0.96 && Math.abs(ny) < z * 0.94) continue;
+          const l = Math.max(Math.abs(nx), Math.abs(ny) , 1e-6), ex = W / 2 + (nx / l) * (W / 2 - 34 * u), ey = H / 2 - (ny / l) * (H / 2 - 34 * u), q = Math.atan2(-ny * H, nx * W), k = 11 * u; g.save(); g.globalAlpha = 0.8; g.translate(ex, ey); g.rotate(q); g.strokeStyle = m.mode === 6 ? "#7dffc8" : HUES.sB[1]; g.lineWidth = 2.6 * u; g.beginPath(); g.moveTo(-k * 0.6, -k); g.lineTo(k * 0.5, 0); g.lineTo(-k * 0.6, k); g.stroke(); g.restore();
+        }
+        g.globalAlpha = 1;
       }
 
       // ── the ways to the shield reactors that still run; and at the first gates, the button that gets you through ──

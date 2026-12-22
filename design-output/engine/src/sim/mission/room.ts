@@ -5,6 +5,7 @@
 //
 // An arm's own coordinates: p outwards from the core, u across (the way in at −LEG, the way out at +LEG), y up from its own
 // height. The chamber's: x to the right, z = d − CORE along your way in.
+import type { Way } from "./flight.ts";
 import type { World } from "../world.ts";
 import { type Mission, type Enemy, F, USED } from "./types.ts";
 import { DT, clamp, emit } from "./util.ts";
@@ -67,32 +68,44 @@ export function inSight(w: World, e: Enemy): boolean {
 /** Where the way into an arm is, in the chamber. */
 export const mouth = (i: number): [number, number, number] => { const [x, z] = global(i, 404, -ARM.leg); return [x, ARMS[i].y, CORE + z]; };
 
-const TURN = 1.7; // rad/s, what the ship itself does when it turns you along a wall (player.ts)
-/** Turn towards a heading in the arm (0 outwards, +90° across towards the way out), this strongly. */
-const towards = (w: World, i: number, want: number, k: number) => {
-  const m = w.m!, a = ARMS[i], [fp, fu] = [-Math.sin(m.look) * AX[i][0] + Math.cos(m.look) * AX[i][1], -Math.sin(m.look) * AX[i][2] + Math.cos(m.look) * AX[i][3]], now = Math.atan2(fu, fp);
-  const q = Math.atan2(Math.sin(want - now), Math.cos(want - now)), to = -Math.sign(q) * a.k; // to the left is +
-  if (m.aim.x * to > 0.1) k *= 0.35; // you hold against it: your word counts more
-  return to * k * clamp(Math.abs(q) * 3, 0, 1);
-};
+const BEND = 24, IN = MID - BEND; // the middle of an arm's way: out, round a corner, across the hall, round a corner, back
+/** Where the way's middle is, seen from (p, u): which way it leads there (0 outwards, a quarter towards the way out), how far
+ *  you are beside it towards the outside of its turns, how much it bends per metre, and how wide it is. */
+function middle(p: number, u: number): { to: number; out: number; bend: number; lim: number; tall: number } {
+  const E = ARM.leg - BEND, Q = Math.PI / 2, wide = { lim: 21, tall: ARM.tall - 1.5 }, thin = { lim: ARM.w - 2, tall: ARM.h - 0.8 };
+  if (p < IN) return u < 0 ? { to: 0, out: -(u + ARM.leg), bend: 0, ...thin } : { to: 2 * Q, out: u - ARM.leg, bend: 0, ...thin };
+  if (Math.abs(u) < E) return { to: Q, out: p - MID, bend: 0, ...wide };
+  const a = u < 0 ? Math.atan2(p - IN, -(u + E)) : Q + Math.atan2(u - E, p - IN), R = Math.hypot(p - IN, Math.abs(u) - E); return { to: a, out: R - BEND, bend: 1 / BEND, ...thin };
+}
+/** Is it on its way into an arm? Which one, or −1: ahead of you, not too far beside, and you fly towards it. */
+export function intoMouth(w: World): number {
+  const m = w.m!, s = w.ship, z = m.d - CORE, V = Math.hypot(m.gv[0], m.gv[1]) || 1;
+  for (let i = 0; i < 4; i++) {
+    const [p, u] = local(i, s.x, z), fp = (m.gv[0] * AX[i][0] + m.gv[1] * AX[i][1]) / V, fu = (m.gv[0] * AX[i][2] + m.gv[1] * AX[i][3]) / V; if (p < 120 || p > 420 || fp < 0.6) continue;
+    const t = (400 - p) / fp, du = u + ARM.leg, dy = s.y - ARMS[i].y, far = Math.max(0, 400 - p);
+    if (Math.abs(du) < 14 + far * 0.45 && Math.abs(dy) < 12 + far * 0.4 && Math.abs(du + fu * t) < 60 && Math.abs(dy + (s.vy / V) * t) < 60) return i;
+  }
+  return -1;
+}
+/** The corridor you are in, for flight.ts: inside an arm wholly, and before its mouth more and more, like a funnel. */
+export function wayAt(w: World): Way | null {
+  const m = w.m!, s = w.ship; if (m.mode !== 2 || !m.arena) return null;
+  const i = m.arm >= 0 ? m.arm : intoMouth(w); if (i < 0) return null;
+  const [p, u] = local(i, s.x, m.d - CORE), q = middle(p, m.arm < 0 ? Math.min(u, -1) : u), k = ARMS[i].k, c = m.arm >= 0 ? 1 : clamp((p - 215) / 150, 0, 1); if (c <= 0) return null;
+  const f = Math.cos(q.to), g = Math.sin(q.to), x = f * AX[i][0] + g * AX[i][2], zz = f * AX[i][1] + g * AX[i][3]; // where it leads, in the chamber
+  const more = m.arm < 0 ? Math.max(0, 385 - p) * 0.6 : 0, y = s.y - ARMS[i].y;
+  return { c: c * c * (3 - 2 * c), to: Math.atan2(-x, zz), bend: q.bend * -k, off: q.out * -k, offy: y, lim: q.lim + more, limy: q.tall + more };
+}
 
 /** You, in the rooms: walls you slide along, gates that stop you, corners it helps you round. After you have moved. */
 export function confine(w: World) {
   const m = w.m!, s = w.ship; let z = m.d - CORE;
   const c = Math.abs(Math.cos(s.roll)), n = Math.abs(Math.sin(s.roll)), wide = 2 * c + 0.45 * n, high = 2 * n + 0.45 * c, f = [-Math.sin(m.look), Math.cos(m.look)];
-  m.wall = 0;
   for (let i = 0; i < 4; i++) { const on = m.arm === i && part(...local(i, s.x, z)) > 0; m.boss.doors[i] = clamp(m.boss.doors[i] + (on ? DT * 1.6 : -DT * 1.2), 0, 1); }
   if (m.arm < 0) {
-    for (let i = 0; i < 4; i++) {
-      // the way in: from here on you belong to the arm; close to it, it draws you to its middle
-      const [p, u] = local(i, s.x, z), du = u + ARM.leg, dy = s.y - ARMS[i].y, ahead = f[0] * AX[i][0] + f[1] * AX[i][1]; if (p < 250) continue;
-      if (Math.abs(du) < 34 && Math.abs(dy) < 30 && ahead > 0.85) {
-        const k = clamp((p - 250) / 90, 0, 1) * DT * 1.9, [gx, gz] = global(i, 0, -du * k); s.x += gx; m.d += gz; z = m.d - CORE; s.y -= dy * k;
-        if (Math.hypot(s.x, z) > MAIN.fly - 3 && Math.abs(du) < ARM.w && Math.abs(dy) < ARM.h) { m.arm = i; return; }
-        if (Math.abs(du) < 16 && Math.abs(dy) < 14) return wallAt(w, z, true);
-      }
-    }
-    return wallAt(w, z, false);
+    const i = intoMouth(w);
+    if (i >= 0) { const [p, u] = local(i, s.x, z), du = u + ARM.leg, dy = s.y - ARMS[i].y; if (p > 388 && Math.abs(du) < ARM.w && Math.abs(dy) < ARM.h) { m.arm = i; m.wall = 0; return; } if (p > 330) return; }
+    return wallAt(w, z);
   }
   const i = m.arm, a = ARMS[i], v = w.speed; let [p, u] = local(i, s.x, z), y = s.y - a.y;
   if (p < ARM.in) { m.arm = -1; m.was = []; return; }
@@ -106,22 +119,13 @@ export function confine(w: World) {
     if (p < ARM.out + wide && !mouth) { p = ARM.out + wide; met(-fp * v); }
     if (Math.abs(u) > ARM.end - 3) { met(Math.sign(u) * fu * v); u = Math.sign(u) * (ARM.end - 3); }
     { const du = u - ARM.cell, dp = p - MID, R = Math.hypot(du, dp); if (R < 9) { u = ARM.cell + (du / (R || 1)) * 9; p = MID + (dp / (R || 1)) * 9; met(v * 0.6); } }
-    if (u > ARM.leg - 40 && fp < -0.4 && p < MID) u += (ARM.leg - u) * DT * 1.6; // and into the mouth of the way out
-    // round the corners: into the hall, and out of it in front of the reactor
-    const r = v / TURN;
-    if (u < 0 && fp > 0.25 && p > MID - r) m.wall = towards(w, i, Math.PI / 2, 1);
-    else if (u > ARM.leg - r - 3 && fp > -0.99) m.wall = towards(w, i, Math.atan2(ARM.leg - u, ARM.out - 40 - p), 1);
-    else { const side = fp > 0 ? ARM.far - p : p - ARM.out, t = side / Math.max(1, Math.abs(fp) * v); if (t < 0.7) m.wall = towards(w, i, fu > -0.2 ? Math.PI / 2 : -Math.PI / 2, clamp((0.7 - t) / 0.45, 0, 1)); }
   } else {
     const mid = where ? ARM.leg : -ARM.leg, lim = ARM.w - wide, out = u - mid;
-    if (Math.abs(out) > lim) { u = mid + Math.sign(out) * lim; met(Math.sign(out) * fu * v); }
-    const r = v / TURN, t = (lim - Math.sign(fu) * (u - mid)) / Math.max(0.5, Math.abs(fu) * v);
-    if (!where && fp > 0.3 && p > MID - r) m.wall = towards(w, i, Math.PI / 2, 1);
-    else if (t < 0.8) m.wall = towards(w, i, fp > 0 ? 0 : Math.PI, clamp((0.8 - t) / 0.5, 0, 1));
+    if (Math.abs(out) > lim) { u = mid + Math.sign(out) * lim; met(Math.min(TOUCH, Math.sign(out) * fu * v)); }
     // the next gate on your way: it draws you to its hole a little; and it stops you if you miss it
     if (!where) for (const g of a.gates) {
       const h = hole(g, m.t), q = (g.p - p) * Math.sign(fp || 1);
-      if (q > THICK && q < 60) { const k = DT * 1.5 * clamp((60 - q) / 25, 0, 1); u += (mid + h.u - u) * k; y += (h.y - y) * k * 1.6; }
+      if (q > THICK && q < 60) { const k = DT * 2 * clamp((60 - q) / 25, 0, 1); u += (mid + h.u - u) * k; y += (h.y - y) * k * 1.6; }
       if (Math.abs(p - g.p) < THICK + 1.5) {
         if (g.kind === "slot" && n > 0.9) m.used |= USED.bank;
         // how far beside the hole you are; a wing's breadth of it only scrapes: you slip in
@@ -148,12 +152,10 @@ function strike(w: World, v: number) {
   else if (v > TOUCH && m.inv <= 0) { bump(m, 0.04 + 0.08 * clamp((v - TOUCH) / (CRASH - TOUCH), 0, 1), s, s); m.gv[0] *= 0.6; m.gv[1] *= 0.6; }
   else if (m.t % 5 === 0 && v > 5) { emit(m, F.spark, s.x + Math.cos(m.look), s.y - 0.4, m.d + Math.sin(m.look), { a: 1 }); m.shake = Math.max(m.shake, 0.1); }
 }
-/** Round the chamber: near the wall, and near the core, the ship is turned along it. in: it flies into an arm. */
-function wallAt(w: World, z: number, into: boolean) {
-  const m = w.m!, s = w.ship, R = Math.hypot(s.x, z) || 1, ox = s.x / R, oz = z / R, f = [-Math.sin(m.look), Math.cos(m.look)], l = [-Math.cos(m.look), -Math.sin(m.look)];
-  const outward = f[0] * ox + f[1] * oz, side = l[0] * ox + l[1] * oz, turret = w.speed < 9, D = Math.hypot(R, s.y), near = 84, from = MAIN.fly - 30 - w.speed * 0.7;
-  m.wall = turret ? 0 : !into && outward > -0.1 && R > from ? (side < 0 ? 1 : -1) * clamp((R - from) / 45, 0, 1) * clamp(outward + 0.35, 0, 1) : outward < 0 && D < 150 ? (side > 0 ? 1 : -1) * clamp((150 - D) / 45, 0, 1) * clamp(-outward, 0, 1) : 0;
-  if (R > MAIN.fly) { strike(w, outward * w.speed); s.x = ox * MAIN.fly; m.d = CORE + oz * MAIN.fly; const o = m.gv[0] * ox + m.gv[1] * oz; if (o > 0) { m.gv[0] -= ox * o; m.gv[1] -= oz * o; } }
+/** The chamber's wall, and the core with its rings: you slide along them. (Before you get there the ship turns back: flight.ts) */
+function wallAt(w: World, z: number) {
+  const m = w.m!, s = w.ship, R = Math.hypot(s.x, z) || 1, ox = s.x / R, oz = z / R, D = Math.hypot(R, s.y), near = 84;
+  if (R > MAIN.fly) { s.x = ox * MAIN.fly; m.d = CORE + oz * MAIN.fly; const o = m.gv[0] * ox + m.gv[1] * oz; if (o > 0) { m.gv[0] -= ox * o; m.gv[1] -= oz * o; } strike(w, Math.min(TOUCH, o)); }
   if (Math.abs(s.y) > 66 && R < 46) { s.x = ox * 46; m.d = CORE + oz * 46; } // the column over the core
   if (D < near) { const k = near / (D || 1); s.x *= k; s.y *= k; m.d = CORE + z * k; }
 }

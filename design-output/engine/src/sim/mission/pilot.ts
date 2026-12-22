@@ -129,22 +129,25 @@ export function createPilot(seed: number, delay = 30) {
     } else if (free && !gun && m.boss.cells && want < 0) {
       // to the next shield reactor: round the core, before the way in, and in
       if (goal < 0 || !((m.boss.cells >> goal) & 1)) { let bd = 1e9; for (let i = 0; i < 4; i++) if ((m.boss.cells >> i) & 1) { const [x, z] = global(i, 280, -ARM.leg), D = Math.hypot(x - s.x, z - m.d + CORE); if (D < bd) { bd = D; goal = i; } } }
-      const z = m.d - CORE, [p, u] = local(goal, s.x, z), off = Math.abs(u + ARM.leg); if (!lined) lined = Math.hypot(p - 150, u + ARM.leg) < 45; else if (off > 50 || p < 80) lined = false; let [gx, gz] = global(goal, lined ? Math.max(p + 60, 300) : 150, -ARM.leg);
-      const dx = gx - s.x, dz = gz - z, L = Math.hypot(dx, dz) || 1, k = clamp(-(s.x * dx + z * dz) / (L * L), 0, 1), cx = s.x + dx * k, cz = z + dz * k, C = Math.hypot(cx, cz); if (!lined && C < 150 && L > 60) { gx = (cx / (C || 1)) * 230; gz = (cz / (C || 1)) * 230; }
-      const q = turnTo(w, gx, gz), dy = ARMS[goal].y - s.y - s.vy * 0.4; X = Math.abs(q) < 0.04 ? 0 : clamp(q * 2, -1, 1); Y = Math.abs(dy) < 1.5 ? 0 : clamp(dy * 0.12, -1, 1); br = lined && (Math.abs(q) > 0.5 || (p > 290 && (off > 5 || Math.abs(dy) > 5))) ? 1 : 0;
+      // the reticle goes on its mouth, the ship follows; round the core if that stands between; from too close beside it, out again first
+      const z = m.d - CORE, [p, u] = local(goal, s.x, z), off = Math.abs(u + ARM.leg); if (off > 45 && p > 250) lined = false; else if (off < 45 + Math.max(0, 200 - p) * 0.8 || p < 60) lined = true;
+      let [gx, gz] = global(goal, lined ? 392 : 90, -ARM.leg), gy = ARMS[goal].y;
+      const dx = gx - s.x, dz = gz - z, L = Math.hypot(dx, dz) || 1, k = clamp(-(s.x * dx + z * dz) / (L * L), 0, 1), cx = s.x + dx * k, cz = z + dz * k, C = Math.hypot(cx, cz); if (C < 105 && L > 60 && k > 0) { gx = (cx / (C || 1)) * 170; gz = (cz / (C || 1)) * 170; }
+      const q = turnTo(w, gx, gz), D = Math.hypot(gx - s.x, gz - z); [X, Y] = stickFor(w, Math.tan(clamp(q, -1.1, 1.1)) * 1.3, clamp(((gy - s.y - s.vy * 0.3) / Math.max(40, D)) * 1.4, -0.7, 0.7)); br = Math.abs(q) > 1 ? 1 : 0;
       if (best && Math.hypot(ax - m.aim.x, ay - m.aim.y) < 0.15 && m.heat < 0.93 && !m.jam) btn |= BTN.fire;
-    } else if (free && !gun) {
-      // round the core at a good distance, and turn to it when nothing comes
-      const P = seen(w, 0, 0, CORE), bearing = Math.atan2(P[0], P[2]), R = Math.hypot(P[0], P[2]), off = rayNear(w) ? 1.5 : away ? 2.4 : 0; if (R < 130) away = true; else if (R > 230) away = false;
-      const to = bearing - Math.sign(bearing || 1) * off; X = Math.abs(to) < 0.12 ? 0 : Math.sign(to); Y = Math.abs(P[1]) < 14 ? 0 : Math.sign(P[1]);
-      if (best && Math.hypot(ax - m.aim.x, ay - m.aim.y) < 0.15 && m.heat < 0.93 && !m.jam) btn |= BTN.fire;
+    } else if (free) {
+      // runs at the core: in with all power in the guns, past it before you are on it, out, round, and in again
+      const z = m.d - CORE, R = Math.hypot(s.x, z), P = seen(w, 0, 0, CORE); if (R < 130) away = true; else if (R > 270) away = false;
+      const side = P[0] > 0 ? -1 : 1, q = away ? Math.atan2(P[0], P[2]) + side * 1.9 : Math.atan2(P[0], P[2]); let y = clamp(((away ? 20 : 0) - s.y - s.vy * 0.3) / 120, -0.6, 0.6), x = Math.tan(clamp(Math.atan2(Math.sin(q), Math.cos(q)), -1.1, 1.1)) * 1.3;
+      want = rayNear(w) ? 1 : !away && Math.abs(q) < 0.8 ? 2 : gun ? 2 : -1;
+      if (best && (!away || best.k !== K.core)) { x = ax; y = ay; if (Math.hypot(ax - m.aim.x, ay - m.aim.y) < 0.1 + (SIZE[best.k] * 0.6) / Math.max(30, seen(w, best.x, best.y, best.d)[2]) && !m.jam && m.heat < 0.95) btn |= BTN.fire; }
+      [X, Y] = stickFor(w, x, y); br = !away && Math.abs(q) > 1 ? 1 : 0;
     } else if (best) {
       // (a thumb on a stick: it can hold any place, a little late and a little off)
       const wide = SIZE[best.k] * 0.6 / Math.max(30, seen(w, best.x, best.y, best.d)[2]);
       [X, Y] = stickFor(w, ax, ay);
       if (Math.hypot(ax - m.aim.x, ay - m.aim.y) < 0.1 + wide) btn |= BTN.fire;
-    } else if (free) { const P = seen(w, 0, 0, CORE); X = Math.sign(P[0]); }
-    else if (m.look !== undefined && Math.abs(m.dv.sw) > 0.1) X = Math.sign(m.dv.sw);
+    } else if (m.look !== undefined && Math.abs(m.dv.sw) > 0.1) X = Math.sign(m.dv.sw);
     const has = want < 0 ? !over(m, 0) && !over(m, 1) && !over(m, 2) : tipped(m) === want;
     if (!has && !chord && n - flickAt > 45 && (free || m.mt > 5.5 * 120)) { chord = { axis: want, t: 0 }; flickAt = n; }
     if (chord) {

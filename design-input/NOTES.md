@@ -784,3 +784,11 @@ shoot at the rear", not: the ship looks at what chases it.
 
 **One flight physics, corridor as a field (owner, 2026-12-22)**
 > don't change the wings or anything about free flight mode. Just change the way the thing behaves. … we need to get free flight mode going first, and then we can do a proper flying through the corridor, because actually some parts of the corridor also feel weird, like going in corners. … the physics should actually be the same in both, but in the corridor, it is so narrow that you can't turn around. And if you get to the side of it, you get damped. So you can't leave the corridor, and you have a certain drift towards the center of the corridor. And only when we use the brakes … the brakes allow very tight turning, but in the corridor they don't. The corridor really pulls you towards its center line. … think about how other systems do it. … And then in free flight mode, we just don't have that corridor and nothing pulls you anywhere. … So maybe we need to get the free flight physics right first. That would mean have a training level or something.
+
+**Reticle first, brake (owner, 2026-12-22)**
+> you actually control mainly the reticle, and the ship really follows the reticle, right? And then … the way the reticle moves when braking is weird. … when you brake, the ship moves even less, but the reticle, I don't know if I like the feel of this. … I suppose it is how I specified it, but it's still weird. I guess we have to put some fine tuning in at some point.
+
+**The reactor's ducts (owner, 2026-12-22, on the version before the new flight physics)**
+> The way these ducts work here, it kind of reminds me of the water temple in Majora's Mask. That was really a bad thing to copy if you copied that. Yeah, that doesn't work.
+
+(Not copied, but alike: narrow pipes that look the same and carry you along. The ducts need another idea; open.)

@@ -1,6 +1,8 @@
 // foes.ts — what the enemies do. Flyers chase a point along a path given in your frame
 // (level1.ts PATHS) through a spring, so they swing wide and bank like things with mass;
 // turrets ride on what carries them; every shot is announced by a glow a moment before.
+import { TRAIN } from "./ground.ts";
+import { hover } from "./training.ts";
 import { inSight, solid } from "./room.ts";
 import { BATTERIES } from "./fleet.ts";
 import { rail3 } from "./rail.ts";
@@ -17,7 +19,7 @@ import { MOUNTS } from "./mounts.ts";
 
 // the small ones fall to one or two rounds of the guns (0.04 each): the stream passes over a line of them and it is gone
 // (owner). There are many of them; the big ones are for missiles, the rail and staying on them
-const HP: Record<number, number> = { 0: 0.06, 1: 0.04, 2: 0.06, 3: 46, 4: 140, 5: 26, 6: 1500, 8: 60, 9: 0.04, 10: 1e6, 11: 50, 12: 80, 13: 240, 14: 44, 16: 75 };
+const HP: Record<number, number> = { 0: 0.06, 1: 0.04, 2: 0.06, 3: 46, 4: 140, 5: 26, 6: 1500, 8: 60, 9: 0.04, 10: 1e6, 11: 50, 12: 80, 13: 240, 14: 44, 16: 36 };
 export function foe(m: Mission, k: number, x: number, y: number, d: number, o: Partial<Enemy> = {}): Enemy {
   const e: Enemy = { id: ++m.ids, k, x, y, d, vx: 0, vy: 0, vd: 0, px: x, py: y, pd: d, hp: HP[k], max: HP[k], t: 0, s: 0, par: -1, mi: 0, yaw: 0, pol: -1, cd: 120 + Math.floor(rnd(m) * 160), n: 0, hit: -999, path: -1, ox: 0, oy: 0, tr: [], ...o };
   m.e.push(e);
@@ -84,18 +86,19 @@ const muzzles = BATTERIES.map((q) => rail3(q[0], q[2] + 50, 8200));
 
 /** A fighter in the reactor's chamber: it flies as you do, always forward. It comes at you, breaks off, and comes again. */
 function prowl(w: World, e: Enemy) {
-  const m = w.m!, s = w.ship, z = e.d - CORE, R = Math.hypot(e.x, z) || 1, dx = s.x - e.x, dd = m.d - e.d, D = Math.hypot(dx, dd), f = [-Math.sin(e.yaw), Math.cos(e.yaw)], left = [-f[1], f[0]];
+  const m = w.m!, s = w.ship, T = m.mode === 6, z = e.d - (T ? TRAIN.d : CORE), W = T ? 620 : 330, R = Math.hypot(e.x, z) || 1, dx = s.x - e.x, dd = m.d - e.d, D = Math.hypot(dx, dd), f = [-Math.sin(e.yaw), Math.cos(e.yaw)], left = [-f[1], f[0]];
   if (e.t % 420 === 0 || D < 45) e.mi = 150; // away from you for a while
   if (e.mi > 0) e.mi--;
   let tx = e.mi ? -dx : dx, td = e.mi ? -dd : dd; const L = Math.hypot(tx, td) || 1; tx /= L; td /= L;
   if (m.arm >= 0) { tx = -z / R; td = e.x / R; } // you are in an arm: it circles until you come out
-  if (R > 330) { const k = (R - 330) / 22; tx -= (e.x / R) * k; td -= (z / R) * k; }
-  if (R < 150) { const k = (150 - R) / 26, o = e.x * f[1] - z * f[0] > 0 ? 1 : -1; tx += (e.x / R) * k + (z / R) * 0.5 * k * o * 0; td += (z / R) * k; }
+  if (R > W) { const k = (R - W) / 22; tx -= (e.x / R) * k; td -= (z / R) * k; }
+  if (!T && R < 150) { const k = (150 - R) / 26, o = e.x * f[1] - z * f[0] > 0 ? 1 : -1; tx += (e.x / R) * k + (z / R) * 0.5 * k * o * 0; td += (z / R) * k; }
   const side = tx * left[0] + td * left[1], ahead = tx * f[0] + td * f[1], turn = clamp(Math.atan2(side, ahead) * 2.2, -1.25, 1.25);
   e.ox += (turn - e.ox) * (1 - Math.exp(-DT * 4)); e.yaw += e.ox * DT; // ox: how fast it turns (it banks with it)
   const y = clamp((m.arm < 0 ? s.y : 0) + Math.sin(e.t / 90 + e.id) * 12, -125, 130); e.vy += ((y - e.y) * 1.6 - e.vy * 2.2) * DT;
   e.vx = -Math.sin(e.yaw) * 72; e.vd = Math.cos(e.yaw) * 72;
   e.x += e.vx * DT; e.y += e.vy * DT; e.d += e.vd * DT;
+  if (T) return;
   // it can only shoot where it points
   gun(w, e, dx * f[0] + dd * f[1] > D * 0.93 ? D : 0, 70, 260);
 }
@@ -119,6 +122,7 @@ export function foes(w: World, live: boolean) {
       }
       continue;
     }
+    if (m.mode === 6 && e.k === K.swarmer) { hover(e); continue; }
     if (m.arena && e.k === K.interceptor) { prowl(w, e); trace(e); continue; }
     if (e.k === K.interceptor || e.k === K.swarmer) {
       if (e.t < 0) { if (!e.fr) e.d = m.d + pathAt(e.path, 0)[2] + -e.t * 0.2; e.vd = w.speed; continue; }

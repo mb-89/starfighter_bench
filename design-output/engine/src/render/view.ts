@@ -3,6 +3,7 @@
 // A View is a pure function of (world, alpha, variants), so a paused frame
 // always looks the same, and the frame tool can render any frame headless.
 
+import { camUp } from "../sim/mission/player.ts";
 import type { V3 } from "../core/math.ts";
 import { lerp, lerpAngle, clamp, wobble } from "../core/math.ts";
 import type { World, SceneId } from "../sim/world.ts";
@@ -110,14 +111,14 @@ function levelView(v: View, w: World, a: number): View {
   const d = lerp(m.pd, m.d, a), T = (m.t - 1 + a) / 120;
   const X = lerp(s.px, s.x, a), Y = lerp(s.py, s.y, a), look = lerp(m.plook, m.look, a);
   place(v, m, a, d, look, X, Y);
-  v.phase = m.mode === 1 ? "lost" : m.mode === 2 ? `reactor ${m.boss.phase}` : m.mode === 3 ? "escape" : m.mode === 4 ? "over the ground" : m.mode === 5 ? (m.dv.phase === 2 ? `hunter ${m.hn.stage}` : `down ${m.dv.phase}/${m.dv.wave}`) : `level ${Math.round(m.d)}`;
+  v.phase = m.mode === 1 ? "lost" : m.mode === 2 ? `reactor ${m.boss.phase}` : m.mode === 6 ? "training" : m.mode === 3 ? "escape" : m.mode === 4 ? "over the ground" : m.mode === 5 ? (m.dv.phase === 2 ? `hunter ${m.hn.stage}` : `down ${m.dv.phase}/${m.dv.wave}`) : `level ${Math.round(m.d)}`;
   const N = m.nose, lie = { yaw: lerp(N.pyaw, N.yaw, a), pitch: lerp(N.ppitch, N.pitch, a), roll: v.ship.roll };
   v.level!.wr = wring(s.rolling, s.rollT, v.ship.roll);
   v.ship.yaw = lie.yaw; v.ship.pitch = -lie.pitch; // (the ship systems turn it the other way round)
   const A = m.acc.map((q, i) => lerp(m.pacc[i], q, a)); // the acceleration it has, in its own frame
   A[0] -= m.arena ? w.speed * m.wy : w.speed * w.speed * (headingAt(d + 4) - headingAt(d - 4)) / 8; // where the way turns, something has to push it round
   if (m.mode !== 1 && m.mode !== 4) v.level!.push = { move: toShip([A[0], A[1], m.br * (m.mode === 5 ? 0 : 60)], lie), turn: spin(A[2], A[3], A[4], lie) };
-  const gun = m.mode === 5 || m.arena ? clamp((m.shape[2] - 0.75) / 0.25) : 0; // a turret: everything else is off
+  const gun = m.mode === 5 ? clamp((m.shape[2] - 0.75) / 0.25) : 0; // a turret: everything else is off
   const boost = m.mode === 5 ? 0 : clamp((w.speed - 66) / 60);
   v.burn = m.mode === 1 ? 0 : boost;
   v.throttle = (0.75 + 0.25 * boost) * (1 - 0.92 * gun);
@@ -126,8 +127,9 @@ function levelView(v: View, w: World, a: number): View {
   // shake: from hits, blasts, the ship coming apart round you
   const k = m.shake * 0.62;
   v.cam.pos = [v.cam.pos[0] + wobble(T * 1.3, 1) * k * 0.6, v.cam.pos[1] + wobble(T * 1.3, 2) * k * 0.6, v.cam.pos[2]];
-  v.cam.target = [v.cam.target[0] + wobble(T * 1.3, 4) * k * 2.2 + lerp(m.aim.pcx, m.aim.cx, a) * 5, v.cam.target[1] + wobble(T * 1.3, 5) * k * 2.2 + lerp(m.aim.pcy, m.aim.cy, a) * (4 + 26 * gun), v.cam.target[2]];
+  v.cam.target = [v.cam.target[0] + wobble(T * 1.3, 4) * k * 2.2 + lerp(m.aim.pcx, m.aim.cx, a) * 5, v.cam.target[1] + wobble(T * 1.3, 5) * k * 2.2 + lerp(m.aim.pcy, m.aim.cy, a) * camUp(m), v.cam.target[2]];
   v.cam.roll = -(s.roll - (s.rolling ? s.rollDir * turned(s.rollT) * Math.PI * 2 : 0)) * 0.05 + wobble(T, 3) * k * 0.05;
+  if (m.arena) { const q = lerp(m.psway, m.sway, a); v.cam.pos[0] -= q; v.cam.target[0] -= q * 0.8; } // in a turn the ship goes ahead of the camera
   if (m.mode !== 5) v.cam.fov += clamp((w.speed - 115) / 70) * 14;
   if (m.mode === 5) {
     // it flies on down, and you look back over it: from just above its nose, so that it lies low in the picture, always in the middle
@@ -135,7 +137,7 @@ function levelView(v: View, w: World, a: number): View {
     v.cam.pos = [lerp(C[0], near(0, 0), k), lerp(C[1], near(1, 1.9), k), lerp(C[2], 2.5, k)];
     v.cam.target = [lerp(v.cam.target[0], S[0], k), lerp(v.cam.target[1], S[1] + 1.9 + lerp(m.aim.pcy, m.aim.cy, a) * 16, k), -40];
   }
-  if (m.mode >= 4) v.air = { k: lerp(m.dv.pk, m.dv.k, a), dist: d - EXIT, back: -look };
+  if (m.mode === 4 || m.mode === 5) v.air = { k: lerp(m.dv.pk, m.dv.k, a), dist: d - EXIT, back: -look };
   const hit = m.mode !== 4 ? m.red / 42 : 0; // only what went through to the hull
   v.hurt = Math.min(0.9, hit * 0.5) + (m.mode === 1 ? 0.6 : 0) + (m.hull < 0.31 && m.mode !== 4 ? 0.22 + 0.1 * Math.sin(T * 7) : 0);
   v.ab = Math.min(1, Math.max(0, m.shake - 0.25) * 0.5); // only when something really hits: the picture stays sharp

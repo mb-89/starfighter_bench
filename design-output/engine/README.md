@@ -94,6 +94,8 @@ With the workbench panel open (`` ` ``): P pause · , and . one frame (hold to s
   down the ship flies by itself, the course swings (`rail.ts`, turns behind `HOME`), the guns point backwards, and
   `m.dv.tr` remembers where you were (your trail). `hunter.ts` (sim) and `systems/level/hunter.ts` (picture) are the
   second boss: which parts it still has, and how they come off.
+- **Free flight** (`src/sim/mission/flight.ts`): one physics. The stick moves the reticle, the nose goes there, the ship flies where the nose points, and the view comes round after it; the brake makes the circle small, banking makes the turn hard. Nothing steers for you, except at the edge of the world, where the ship turns back. A corridor is the same physics with a field on top (`Way`): it leads you along, draws you to its middle and takes the speed out of any move to its side. All numbers are in the workbench under "Free flight". The level before and after the reactor still flies the old way.
+- **Flight training** (`training.ts`, its numbers in `ground.ts`): open space with rocks, a course of rings and rows of targets; nothing can end the ship. Pause menu → Flight training, or the workbench's warp points.
 - **The reactor's rooms** (`src/sim/mission/room.ts`): one chamber (radius 420) and four arms, all as numbers: walls, gates, halls, doors.
   The ship is about 4 wide, a passage 16. `confine` keeps you in, helps you round corners and through a gate's middle; `TOUCH` and
   `CRASH` say how fast you may meet a wall (a touch, a scrape, the end). Things in an arm have `path = 10 + arm` and are only
@@ -151,5 +153,7 @@ scaled to the seed ship's size on screen; boosting opens the main thruster.
 
 ## Backlog (owner)
 
+- **The reactor's ducts need another idea**: they feel like the pipes of a water temple (narrow, alike, they carry you along). Open.
+- **The level's corridor on the new physics**, once free flight feels right.
 - **Explosions as a simulation**: burns and blasts still look like textures; the idea of the game is that there are none. Later.
 - F-Zero feeling for the escape; Bulwark's turret mode; sound redesign; red borders round danger zones.

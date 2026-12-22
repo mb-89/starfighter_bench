@@ -22,6 +22,7 @@ import { takeShot } from "./core/shot.ts";
 import { DT } from "./sim/tuning.ts";
 import { type World, type SceneId, SCENES, WORLD_V, newWorld } from "./sim/world.ts";
 import { step, worldAt } from "./sim/step.ts";
+import { TRAIN } from "./sim/mission/ground.ts";
 import { jumpTo, PLACES, progress } from "./sim/mission/index.ts";
 import { createPilot } from "./sim/mission/pilot.ts";
 import { createRenderer } from "./render/renderer.ts";
@@ -181,6 +182,7 @@ const start = (data: Saved) => {
     touch: () => touch.on,
     resume: () => pause(false),
     quit: () => { pause(false); send |= BTN.quit; },
+    train: () => { pause(false); warpTo(PLACES.findIndex((q) => q.d === TRAIN.d)); },
     restart: () => { pause(false); const w = worldAt("level", 0); rec.cut(w); world = w; },
   });
   function pause(on: boolean) { if (!on) pads.muteHeld(); menu.show(on); document.body.classList.toggle("menu", on); }

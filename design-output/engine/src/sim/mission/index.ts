@@ -8,6 +8,8 @@ import { flyShip, bolts, drones, hurt, solidAt, rockHits, G, FRIGATE, inFlak, bu
 import { batteries, foes, shots, spawn } from "./foes.ts";
 import { bossStep, startBoss, startEscape, rayNear, coreOpen } from "./boss.ts";
 import { descentStep, startDescent, LEAVE, WAVES } from "./descent.ts";
+import { TRAIN } from "./ground.ts";
+import { startTraining, trainingStep } from "./training.ts";
 import { newHunter } from "./hunter.ts";
 import { lookAt } from "./rail.ts";
 import { CENTRE, E, closeTip, over, tipped, tipOpen } from "./energy.ts";
@@ -22,7 +24,7 @@ export function newMission(seed = 1): Mission {
     mis: G.missiles, ping: 0, locks: [], lockT: 0, launchT: 0, dwell: 0, dwellId: -1,
     e: [], b: [], p: [], r: [], dr: [], fx: [], kills: 0, deaths: 0, kcp: 0, rk: [],
     boss: { phase: 0, t: 0, a: 0, pa: 0, open: 0, popen: 0, beam: 0, ray: 0, pray: 0, hp: 1, cells: 15, doors: [0, 0, 0, 0] },
-    look: 0, plook: 0, wy: 0, arm: -1, was: [], arena: 0, gv: [0, 60], push: [0, 0], side: 0, br: 0, auto: 0, wall: 0, fired: -99, out: 0, dv: { k: 0, pk: 0, wave: 0, t: 0, sw: 0, phase: 0, tr: [], ev: null, dg: 0 }, hn: newHunter(),
+    look: 0, plook: 0, wy: 0, arm: -1, was: [], arena: 0, gv: [0, 60], push: [0, 0], side: 0, sway: 0, psway: 0, ring: 0, ringT: 0, br: 0, auto: 0, wall: 0, fired: -99, out: 0, dv: { k: 0, pk: 0, wave: 0, t: 0, sw: 0, phase: 0, tr: [], ev: null, dg: 0 }, hn: newHunter(),
     fire: -1e6, zone: -1, broke: 0, used: 0, risk: 0, riskT: 0, safeT: 0, rid: -1, hint: 0, hintT: 0, flak: 0,
   };
 }
@@ -73,6 +75,12 @@ function crash(w: World) {
     }
     if (!hit || m.inv > 40) continue;
     const L = Math.hypot(nx, ny) || 1;
+    if (m.arena) { // flying freely: off it, and round it
+      const D = Math.hypot(s.x - q.x, s.y - q.y, r) || 1, u = [(s.x - q.x) / D, (s.y - q.y) / D, -r / D], v = m.gv[0] * u[0] + s.vy * u[1] + m.gv[1] * u[2], far = q.r! * 0.9 + G.radius;
+      s.x = q.x + u[0] * far; s.y = q.y + u[1] * far; m.d = q.d + u[2] * far;
+      if (v < 0) { m.gv[0] -= u[0] * v * 1.3; s.vy -= u[1] * v * 1.3; m.gv[1] -= u[2] * v * 1.3; if (v < -20) { bump(m, 0.1, s, s); w.speed *= 0.7; } }
+      return;
+    }
     const took = bump(m, q.t === "rock" ? 0.22 : 0.27, s, s), k = took ? 0.6 : 1;
     s.vx = (nx / L) * 62 * k; s.vy = (ny / L) * 52 * k; w.speed *= took ? 0.88 : 0.72;
     return;
@@ -159,7 +167,7 @@ export function missionStep(w: World, p: Packed, live = true) {
   const goal = (i: number) => clamp((m.pw[i] - 0.4) / 0.4, 0, 1) * 0.75 + (m.pw[i] > 0.99 ? 0.25 : 0);
   for (let i = 0; i < 3; i++) m.shape[i] += (goal(i) - m.shape[i]) * (1 - Math.exp(-DT * 9));
   const swing = (q: number, open: boolean, s: number) => clamp(q + (open ? DT : -DT) / s, 0, 1), tip = tipped(m);
-  m.wings = swing(m.wings, over(m, 0), 0.28); m.arms = swing(m.arms, tip !== 0 && tip !== 1, 0.35);
+  m.wings = swing(m.wings, over(m, 0), 0.28); m.arms = swing(m.arms, tip !== 0 && (tip !== 1 || m.arena === 1), 0.35);
   m.shape[3] += ((m.dwell > 0 ? 1 : 0) - m.shape[3]) * (1 - Math.exp(-DT * (m.dwell > 0 ? 10 : 5)));
 
   while (m.mode === 0 && m.next < SCRIPT.length && SCRIPT[m.next].at <= m.d) {
@@ -170,6 +178,7 @@ export function missionStep(w: World, p: Packed, live = true) {
   foes(w, live && m.mode !== 4);
   if (m.mode === 2 || (m.mode === 1 && m.arena)) bossStep(w);
   if (m.mode === 5) descentStep(w);
+  if (m.mode === 6) trainingStep(w);
   bolts(w);
   shots(w);
   drones(w);
@@ -196,6 +205,7 @@ void K; void rs;
 
 /** Places worth warping to (the workbench's buttons). */
 export const PLACES = [
+  { label: "Flight training", note: "open space, rings, targets, no danger: free flight", d: TRAIN.d },
   { label: "Asteroids", note: "the start: into the asteroid field", d: 0 },
   { label: "Carrier", note: "out of the asteroids: the fleet, and the carrier ahead", d: CHECKPOINTS[2] },
   { label: "Flank", note: "along the carrier's side to the hangar's mouth", d: CHECKPOINTS[4] },
@@ -211,6 +221,7 @@ export function jumpTo(w: World, d: number, phase = 1) {
   if (d < HOME) cp = Math.min(cp, 8);
   w.m = newMission(w.tick + 3); w.m.cp = cp; w.m.boss.phase = phase; w.m.boss.cells = phase > 1 ? 0 : 15; w.m.t = 1200;
   respawn(w); w.m.fx = []; w.m.inv = 0;
+  if (d === TRAIN.d) { startTraining(w); w.m.next = SCRIPT.length; return; }
   if (cp >= 9) w.m.out = w.m.t - 40 * 120;
   if (cp < 7) { w.m.d = w.m.pd = d; const n = SCRIPT.findIndex((ev) => ev.at >= d - 500); w.m.next = n < 0 ? SCRIPT.length : n; }
   if (cp === 8) { w.m.d = w.m.pd = d; w.m.fire = d - 300; w.m.zone = 0; w.m.pw = [1, 0, 0]; w.speed = 172; }

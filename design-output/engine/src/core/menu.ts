@@ -11,7 +11,7 @@ export interface Menu {
   pad(now: number): void;
 }
 
-export function createMenu(o: { resume(): void; quit(): void; restart(): void; touch(): boolean }): Menu {
+export function createMenu(o: { resume(): void; quit(): void; restart(): void; train(): void; touch(): boolean }): Menu {
   const el = document.getElementById("menu")!;
   let open = false, name = (c: string) => c.replace("Key", ""), drawn = "";
   /** What waits for its new button: "pad:fire", "stick:" or "key:fire:0". */
@@ -58,7 +58,7 @@ export function createMenu(o: { resume(): void; quit(): void; restart(): void; t
         ${line("Pause", btn("pause"), "<kbd>Esc</kbd>", key(0, "pause"))}
       </table><p class="seen"><span>${seen()}</span>${B.changed() ? '<button data-a="reset">Reset controls</button>' : ""}</p>`}
       ${pick(ships, "Ship")}${o.touch() ? "" : pick(spots, "Display")}
-      <div class="go"><button data-a="resume" class="main">Resume</button><button data-a="restart">Start over</button><button data-a="quit">Leave the mission</button></div>
+      <div class="go"><button data-a="resume" class="main">Resume</button><button data-a="restart">Start over</button><button data-a="train">Flight training</button><button data-a="quit">Leave the mission</button></div>
     </div>`;
     if (was) (buttons().find((b) => id(b) === was) ?? (el.querySelector(".main") as HTMLElement)).focus();
   }
@@ -79,7 +79,7 @@ export function createMenu(o: { resume(): void; quit(): void; restart(): void; t
     const b = (e.target as HTMLElement).closest("button"); if (!b) return;
     if (b.dataset.v) { const [s, v] = b.dataset.v.split(":"); variants.set(s, v); draw(); return; }
     if (b.dataset.b) { wait = wait === b.dataset.b ? "" : b.dataset.b; draw(); return; }
-    ({ resume: o.resume, quit: o.quit, restart: o.restart, reset: () => { B.reset(); wait = ""; draw(); } } as Record<string, () => void>)[b.dataset.a!]?.();
+    ({ resume: o.resume, quit: o.quit, restart: o.restart, train: o.train, reset: () => { B.reset(); wait = ""; draw(); } } as Record<string, () => void>)[b.dataset.a!]?.();
   });
   const done = () => { wait = ""; pads.muteHeld(); draw(); };
   addEventListener("keydown", (e) => {
