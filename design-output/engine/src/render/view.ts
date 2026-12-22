@@ -116,7 +116,7 @@ function levelView(v: View, w: World, a: number): View {
   v.ship.yaw = lie.yaw; v.ship.pitch = -lie.pitch; // (the ship systems turn it the other way round)
   const A = m.acc.map((q, i) => lerp(m.pacc[i], q, a)); // the acceleration it has, in its own frame
   A[0] -= m.arena ? w.speed * m.wy : w.speed * w.speed * (headingAt(d + 4) - headingAt(d - 4)) / 8; // where the way turns, something has to push it round
-  if (m.mode !== 1 && m.mode !== 4) v.level!.push = { move: toShip([A[0], A[1], 0], lie), turn: spin(A[2], A[3], A[4], lie) };
+  if (m.mode !== 1 && m.mode !== 4) v.level!.push = { move: toShip([A[0], A[1], m.br * (m.mode === 5 ? 0 : 60)], lie), turn: spin(A[2], A[3], A[4], lie) };
   const gun = m.mode === 5 || m.arena ? clamp((m.shape[2] - 0.75) / 0.25) : 0; // a turret: everything else is off
   const boost = m.mode === 5 ? 0 : clamp((w.speed - 66) / 60);
   v.burn = m.mode === 1 ? 0 : boost;

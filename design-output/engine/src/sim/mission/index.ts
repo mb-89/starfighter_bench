@@ -21,8 +21,8 @@ export function newMission(seed = 1): Mission {
     gun: 0, gi: 0, shots: 0, rail: 0, pol: 0, polT: 999,
     mis: G.missiles, ping: 0, locks: [], lockT: 0, launchT: 0, dwell: 0, dwellId: -1,
     e: [], b: [], p: [], r: [], dr: [], fx: [], kills: 0, deaths: 0, kcp: 0, rk: [],
-    boss: { phase: 0, t: 0, a: 0, pa: 0, open: 0, popen: 0, beam: 0, ray: 0, pray: 0, hp: 1 },
-    look: 0, plook: 0, wy: 0, arena: 0, gv: [0, 60], auto: 0, wall: 0, fired: -99, out: 0, dv: { k: 0, pk: 0, wave: 0, t: 0, sw: 0, phase: 0, tr: [], ev: null, dg: 0 }, hn: newHunter(),
+    boss: { phase: 0, t: 0, a: 0, pa: 0, open: 0, popen: 0, beam: 0, ray: 0, pray: 0, hp: 1, cells: 15, doors: [0, 0, 0, 0] },
+    look: 0, plook: 0, wy: 0, arm: -1, was: [], arena: 0, gv: [0, 60], push: [0, 0], side: 0, br: 0, auto: 0, wall: 0, fired: -99, out: 0, dv: { k: 0, pk: 0, wave: 0, t: 0, sw: 0, phase: 0, tr: [], ev: null, dg: 0 }, hn: newHunter(),
     fire: -1e6, zone: -1, broke: 0, used: 0, risk: 0, riskT: 0, safeT: 0, rid: -1, hint: 0, hintT: 0, flak: 0,
   };
 }
@@ -33,7 +33,7 @@ export const END = { all: 12, early: 3.5 };
 
 export function respawn(w: World) {
   const m = w.m!, cp = m.cp, fresh = newMission(1);
-  const keep = { t: m.t, seed: m.seed, ids: m.ids, cp, kills: m.kcp, kcp: m.kcp, deaths: m.deaths, used: m.used, pol: m.pol, fx: m.fx, broke: cp >= 6 ? 1 : 0, out: cp >= 9 ? m.out : 0, pw: m.pw, boss: { ...fresh.boss, phase: m.boss.phase, ray: m.boss.ray, pray: m.boss.ray }, rk: m.rk };
+  const keep = { t: m.t, seed: m.seed, ids: m.ids, cp, kills: m.kcp, kcp: m.kcp, deaths: m.deaths, used: m.used, pol: m.pol, fx: m.fx, broke: cp >= 6 ? 1 : 0, out: cp >= 9 ? m.out : 0, pw: m.pw, boss: { ...fresh.boss, phase: m.boss.phase, ray: m.boss.ray, pray: m.boss.ray, cells: m.boss.cells }, rk: m.rk };
   Object.assign(m, fresh, keep);
   closeTip(m);
   m.d = m.pd = CHECKPOINTS[cp]; m.inv = 200;
@@ -92,7 +92,7 @@ function zones(w: World) {
   let z = -1;
   if (m.mode === 0 && !m.broke && m.d > BREACH_ZONE[0] && m.d < BREACH_ZONE[1]) z = 1;
   else if (m.mode === 0 && m.broke && m.zone === 1 && m.d < BREACH_ZONE[1]) z = 1;
-  else if (m.mode === 2 && m.boss.phase < 4) z = 3; // the reactor: both, and you change between them
+  else if (m.mode === 2 && m.boss.phase < 4 && m.arm < 0) z = 3; // the reactor: both, and you change between them; in its arms you fly
   else if (m.mode === 3) z = 0;
   else if (m.mode === 5) z = 2;
   if (z !== m.zone) {
@@ -209,7 +209,7 @@ export function jumpTo(w: World, d: number, phase = 1) {
   let cp = 0; CHECKPOINTS.forEach((c, i) => { if (d >= c - 1) cp = i; });
   if (d < TUNNEL_END - 60) cp = Math.min(cp, 6);
   if (d < HOME) cp = Math.min(cp, 8);
-  w.m = newMission(w.tick + 3); w.m.cp = cp; w.m.boss.phase = phase; w.m.t = 1200;
+  w.m = newMission(w.tick + 3); w.m.cp = cp; w.m.boss.phase = phase; w.m.boss.cells = phase > 1 ? 0 : 15; w.m.t = 1200;
   respawn(w); w.m.fx = []; w.m.inv = 0;
   if (cp >= 9) w.m.out = w.m.t - 40 * 120;
   if (cp < 7) { w.m.d = w.m.pd = d; const n = SCRIPT.findIndex((ev) => ev.at >= d - 500); w.m.next = n < 0 ? SCRIPT.length : n; }

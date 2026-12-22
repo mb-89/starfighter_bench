@@ -3,7 +3,7 @@
 // what is ahead of you by r is drawn at z = −r.
 
 /** Enemy kinds. */
-export const K = { interceptor: 0, swarmer: 1, turret: 2, platform: 3, frigate: 4, emitter: 5, core: 6, rock: 7, gunship: 8, rocket: 9, hunter: 10, plate: 11, node: 12, spine: 13, pod: 14, debris: 15 } as const;
+export const K = { interceptor: 0, swarmer: 1, turret: 2, platform: 3, frigate: 4, emitter: 5, core: 6, rock: 7, gunship: 8, rocket: 9, hunter: 10, plate: 11, node: 12, spine: 13, pod: 14, debris: 15, cell: 16 } as const;
 /** Shot kinds: small arms, heavy gun, and the two charged ones (polarity 0 blue, 1 violet). */
 export const S = { small: 0, heavy: 1, blue: 2, violet: 3 } as const;
 /** Effects. The renderer draws them as functions of their age, the sound plays once per id. */
@@ -48,8 +48,12 @@ export interface Mission {
   mode: number; // 0 play, 1 dead, 2 the reactor, 3 escape, 4 over (you have won), 5 the way down
   /** How far you look to the left of where the rail heads (sim/mission/see.ts), and a tick ago. */
   look: number; plook: number; wy: number; // wy: how fast you turn, flying freely
+  arm: number; was: number[]; // which side arm of the reactor you are in (−1: none), and where in it a tick ago (room.ts)
   arena: number; // 1: you fly freely (the reactor's chamber): x and d are plain places in the room
   gv: [number, number]; // and this is how you move there: sideways, along
+  push: [number, number]; // what is left of a push: to the right, up
+  side: number; // banking: which side it lies on, −1 … 1 (to the left)
+  br: number; // how hard you brake, 0…1: the aim gets finer with it
   auto: number; // 1: the ship flies itself for a moment
   fired: number; // tick of the last round
   mt: number; // ticks in this mode
@@ -80,7 +84,8 @@ export interface Mission {
   e: Enemy[]; b: Shot[]; p: Bolt[]; r: Rocket[]; dr: Salvage[]; fx: Fx[];
   kills: number; deaths: number; kcp: number; // kcp: kills when the checkpoint was reached
   rk: number[]; // rocks shot: index, hits, index, hits … (3 hits: gone)
-  boss: { phase: number; t: number; a: number; pa: number; open: number; popen: number; beam: number; ray: number; pray: number; hp: number };
+  boss: { phase: number; t: number; a: number; pa: number; open: number; popen: number; beam: number; ray: number; pray: number; hp: number;
+    cells: number; doors: number[] }; // which shield reactors still run (bits); how far each arm's way out is open
   wall: number; // flying freely: how hard the wall, or the core, turns you along it (to the left)
   out: number; // the tick at which you left the carrier (0: not yet): it dies by this clock
   /** The way down: how far, 0…1; the wave; ticks in this part; how far the view is swung; 0 leaving, 1 waves, 2 the hunter, 3 over */
@@ -102,4 +107,4 @@ export interface Mission {
 }
 /** Ships for one level. Losing the last one ends it. */
 export const SHIPS = 3;
-export const USED = { fire: 1, power: 2, missile: 4, rail: 8, boost: 16, polarity: 32, flickS: 64, flickD: 128, flickW: 256 } as const;
+export const USED = { fire: 1, power: 2, missile: 4, rail: 8, boost: 16, polarity: 32, flickS: 64, flickD: 128, flickW: 256, bank: 512, brake: 1024 } as const;

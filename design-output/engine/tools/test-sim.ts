@@ -18,8 +18,8 @@ const seen = new Map<number, string>();
 for (let i = 0; i < 9000; i++) {
   let b = 0;
   if (i === 10) b |= BTN.start;
-  if (r() < 0.01) b |= BTN.rollL;
-  if (r() < 0.01) b |= BTN.rollR;
+  if (r() < 0.01) b |= BTN.dash;
+  if (r() < 0.01) b |= BTN.bank;
   if (i === 4000) b |= BTN.back;
   if (i === 4800) b |= BTN.start; // the warp in takes ~5 s (it folds up first)
   const p: Packed = [Math.round((r() * 2 - 1) * 127), Math.round((r() * 2 - 1) * 127), r() < 0.3 ? 255 : 0, r() < 0.1 ? 255 : 0, b];

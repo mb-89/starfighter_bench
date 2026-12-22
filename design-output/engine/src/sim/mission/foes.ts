@@ -1,6 +1,7 @@
 // foes.ts — what the enemies do. Flyers chase a point along a path given in your frame
 // (level1.ts PATHS) through a spring, so they swing wide and bank like things with mass;
 // turrets ride on what carries them; every shot is announced by a glow a moment before.
+import { inSight, solid } from "./room.ts";
 import { BATTERIES } from "./fleet.ts";
 import { rail3 } from "./rail.ts";
 import type { World } from "../world.ts";
@@ -14,7 +15,7 @@ import { chaser, volley } from "./descent.ts";
 import { launch, rocket } from "./hunter.ts";
 import { MOUNTS } from "./mounts.ts";
 
-const HP: Record<number, number> = { 0: 4, 1: 2, 2: 8, 3: 46, 4: 140, 5: 26, 6: 1500, 8: 60, 9: 0.4, 10: 1e6, 11: 50, 12: 80, 13: 240, 14: 44 };
+const HP: Record<number, number> = { 0: 4, 1: 2, 2: 8, 3: 46, 4: 140, 5: 26, 6: 1500, 8: 60, 9: 0.4, 10: 1e6, 11: 50, 12: 80, 13: 240, 14: 44, 16: 75 };
 export function foe(m: Mission, k: number, x: number, y: number, d: number, o: Partial<Enemy> = {}): Enemy {
   const e: Enemy = { id: ++m.ids, k, x, y, d, vx: 0, vy: 0, vd: 0, px: x, py: y, pd: d, hp: HP[k], max: HP[k], t: 0, s: 0, par: -1, mi: 0, yaw: 0, pol: -1, cd: 120 + Math.floor(rnd(m) * 160), n: 0, hit: -999, path: -1, ox: 0, oy: 0, tr: [], ...o };
   m.e.push(e);
@@ -85,12 +86,13 @@ function prowl(w: World, e: Enemy) {
   if (e.t % 420 === 0 || D < 45) e.mi = 150; // away from you for a while
   if (e.mi > 0) e.mi--;
   let tx = e.mi ? -dx : dx, td = e.mi ? -dd : dd; const L = Math.hypot(tx, td) || 1; tx /= L; td /= L;
-  if (R > 185) { const k = (R - 185) / 14; tx -= (e.x / R) * k; td -= (z / R) * k; }
-  if (R < 125) { const k = (125 - R) / 22, o = e.x * f[1] - z * f[0] > 0 ? 1 : -1; tx += (e.x / R) * k + (z / R) * 0.5 * k * o * 0; td += (z / R) * k; }
+  if (m.arm >= 0) { tx = -z / R; td = e.x / R; } // you are in an arm: it circles until you come out
+  if (R > 330) { const k = (R - 330) / 22; tx -= (e.x / R) * k; td -= (z / R) * k; }
+  if (R < 150) { const k = (150 - R) / 26, o = e.x * f[1] - z * f[0] > 0 ? 1 : -1; tx += (e.x / R) * k + (z / R) * 0.5 * k * o * 0; td += (z / R) * k; }
   const side = tx * left[0] + td * left[1], ahead = tx * f[0] + td * f[1], turn = clamp(Math.atan2(side, ahead) * 2.2, -1.25, 1.25);
   e.ox += (turn - e.ox) * (1 - Math.exp(-DT * 4)); e.yaw += e.ox * DT; // ox: how fast it turns (it banks with it)
-  const y = clamp(s.y + Math.sin(e.t / 90 + e.id) * 12, -70, 75); e.vy += ((y - e.y) * 1.6 - e.vy * 2.2) * DT;
-  e.vx = -Math.sin(e.yaw) * 66; e.vd = Math.cos(e.yaw) * 66;
+  const y = clamp((m.arm < 0 ? s.y : 0) + Math.sin(e.t / 90 + e.id) * 12, -125, 130); e.vy += ((y - e.y) * 1.6 - e.vy * 2.2) * DT;
+  e.vx = -Math.sin(e.yaw) * 72; e.vd = Math.cos(e.yaw) * 72;
   e.x += e.vx * DT; e.y += e.vy * DT; e.d += e.vd * DT;
   // it can only shoot where it points
   gun(w, e, dx * f[0] + dd * f[1] > D * 0.93 ? D : 0, 70, 260);
@@ -103,7 +105,7 @@ export function foes(w: World, live: boolean) {
     e.px = e.x; e.py = e.y; e.pd = e.d;
     e.t++;
     const r = e.d - m.d;
-    if (e.k >= K.hunter) continue; // hunter.ts
+    if (e.k >= K.hunter) continue; // hunter.ts, boss.ts
     if (e.k === K.rocket) { rocket(w, e); continue; }
     if ((m.mode === 5 || (m.mode === 1 && m.out)) && e.k !== K.turret) {
       chaser(w, e); trace(e);
@@ -169,7 +171,7 @@ export function foes(w: World, live: boolean) {
     trace(e);
   }
   if (m.mode === 5) for (const e of m.e) if (e.k === K.turret && e.par >= 0 && !m.e.some((q) => q.id === e.par && q.hp > 0)) gone.add(e.id); // the guns go with their ship
-  m.e = m.e.filter((e) => (e.hp > 0 || e.k === K.core || e.k >= K.hunter) && !gone.has(e.id));
+  m.e = m.e.filter((e) => (e.hp > 0 || e.k === K.core || (e.k >= K.hunter && e.k !== K.cell)) && !gone.has(e.id));
 }
 
 /** Where it was: the ping shows it. */
@@ -181,6 +183,7 @@ export const DODGE = 0.7;
 /** Aim, glow, fire a burst, wait. */
 function gun(w: World, e: Enemy, r: number, lo: number, hi: number) {
   const m = w.m!, tur = e.k === K.turret;
+  if (!inSight(w, e)) { e.n = e.s = 0; e.cd = Math.max(e.cd, 80); return; }
   // as a turret you can neither dodge nor shield: then only what stands before your guns shoots, and that you can shoot down
   if (m.arena && tipped(m) === 2) { const P = seen(w, e.x, e.y, e.d); if (P[2] < 40 || Math.abs(P[0]) > P[2] * 0.75) { e.n = e.s = 0; e.cd = Math.max(e.cd, 70); return; } }
   lo = Math.max(lo, DODGE * (e.pol >= 0 ? SPEED.charged : tur ? SPEED.heavy : SPEED.small));
@@ -216,7 +219,7 @@ export function shots(w: World) {
     b.t++;
     glide(b, even);
     const r = b.d - m.d;
-    if ((room ? Math.hypot(b.x, b.d - CORE) > 250 : down ? r > 20 : r < -14) || b.t > 720) return false;
+    if ((room ? solid(m, b.x, b.y, b.d - CORE) : down ? r > 20 : r < -14) || b.t > 720) return false;
     const big = b.k === S.small ? 1.7 : 2.3;
     if (m.mode === 1 || Math.abs(r) > 2.6 || Math.hypot(b.x - s.x, b.y - s.y) > big) return true;
     const res = hurt(m, down ? 0.045 : room && tipped(m) === 2 ? 0.06 : DMG[b.k], b.k === S.small ? "small" : b.k === S.heavy ? "heavy" : "charged", b.k - S.blue, b, s);

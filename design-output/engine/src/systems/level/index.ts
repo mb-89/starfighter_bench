@@ -14,14 +14,17 @@ import { BLOW } from "../../sim/mission/descent.ts";
 import { sheets } from "../../sim/mission/boss.ts";
 import { CUT, half, HALVES, leaver, LEAVING } from "./fall.ts";
 import { createField } from "./field.ts";
-import { SOLIDS, CLEAR, MOUTH, THROAT, BEND1, HALL0, CARGO, TUNNEL_END, ARENA, CORE, OUT, BEND2, BAY2, EXIT, insideAt } from "../../sim/mission/level1.ts";
+import { SOLIDS, CLEAR, MOUTH, THROAT, BEND1, HALL0, CARGO, TUNNEL_END, CORE, OUT, BEND2, BAY2, EXIT, insideAt } from "../../sim/mission/level1.ts";
 import { solidAt, rockHits } from "../../sim/mission/player.ts";
 import { upOf } from "../../sim/mission/foes.ts";
 import { K, F, type Enemy, type Mission } from "../../sim/mission/types.ts";
 import { createFx } from "../fx/index.ts";
 import { BATTERIES, BATTERY, CRUISERS } from "../../sim/mission/fleet.ts";
 import { batteryAim, sweep } from "../../render/guns.ts";
+import { createParked } from "./parked.ts";
 import { createHunter } from "./hunter.ts";
+import { ARM, ARMS, MID, global, local, part } from "../../sim/mission/room.ts";
+import { createArms } from "./arms.ts";
 import { rockGeometry, rockMaterial } from "./rocks.ts";
 
 type Hull = ReturnType<typeof hullMaterial>;
@@ -81,7 +84,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
   function assemble(f: Fleet) {
     const D = f.carrier, R = f.reactor, geo = (m: FleetModel, id: string) => (m.parts.find((p) => p.id === id))!.geo;
     const wear = D.wear, plain = { ...wear, windows: 0 }, area = D.notes.wear as Record<"hull" | "drives" | "bays" | "hall" | "corridor", FleetModel["wear"]>;
-    const mats = { hull: hullMaterial({ ...wear, ...area.hull }), drives: hullMaterial({ ...wear, ...area.drives, seed: 4 }), bay: hullMaterial({ ...wear, ...area.bays, seed: 7 }), hall: hullMaterial({ ...wear, ...area.hall, seed: 7 }), rib: hullMaterial({ ...wear, ...area.corridor, seed: 5 }), door: hullMaterial({ ...plain, panel: 11, grime: 0.8, seed: 9 }), cham: hullMaterial({ ...R.wear, windows: 0, seed: 3 }), petal: hullMaterial({ ...R.wear, windows: 0, panel: 6 }), wreck: hullMaterial({ ...f.wreck.wear, grime: 0.9, seed: 21 }) };
+    const mats = { hull: hullMaterial({ ...wear, ...area.hull }), drives: hullMaterial({ ...wear, ...area.drives, seed: 4 }), bay: hullMaterial({ ...wear, ...area.bays, seed: 7 }), hall: hullMaterial({ ...wear, ...area.hall, seed: 7 }), rib: hullMaterial({ ...wear, ...area.corridor, seed: 5 }), door: hullMaterial({ ...plain, panel: 11, grime: 0.8, seed: 9 }), cham: hullMaterial({ ...R.wear, windows: 0, seed: 3 }), arm: hullMaterial({ ...R.wear, windows: 0, panel: 5, seed: 12 }), petal: hullMaterial({ ...R.wear, windows: 0, panel: 6 }), wreck: hullMaterial({ ...f.wreck.wear, grime: 0.9, seed: 21 }) };
     const one = (id: string, mat: THREE.Material) => { const q = new THREE.Mesh(geo(D, id), mat); q.castShadow = q.receiveShadow = true; root.add(q); return q; };
     // the ship in the world: its outside, and the rooms at both ends of your way through it
     const hull = one("hull", mats.hull), drives = one("drives", mats.drives); hull.frustumCulled = drives.frustumCulled = false;
@@ -90,13 +93,8 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
     const hangar = one("hangar", mats.bay), gateWall = one("gate", mats.bay), plug = one("plug", mats.door), exitbay = one("exitbay", mats.bay), bend1 = one("bend", mats.rib), bend2 = one("bend", mats.rib); bend2.scale.x = -1;
     const mk = (id: string, mat: THREE.Material, n: number) => new Copies(geo(D, id), mat, n, root);
     const c = { ribA: mk("ribA", mats.rib, 30), ribB: mk("ribB", mats.rib, 30), door: mk("door", mats.door, 14), beam: mk("beam", mats.door, 14), cargoA: mk("cargoA", mats.hall, 8), cargoB: mk("cargoB", mats.hall, 8), cargoEnd: mk("cargoEnd", mats.hall, 2), engineA: mk("engineA", mats.rib, 30), engineB: mk("engineB", mats.rib, 30), container: mk("container", mats.door, 12) };
-    // the chamber turns as one; the core in it turns the other way
-    const cham = new THREE.Group(); root.add(cham);
-    const segs = 20, seg = new THREE.InstancedMesh(geo(R, "seg"), mats.cham, segs - 2), gate = new THREE.InstancedMesh(geo(R, "gate"), mats.cham, 2), M = new THREE.Matrix4(), T = new THREE.Matrix4();
-    let ns = 0, ng = 0;
-    for (let i = 0; i < segs; i++) { const a = (i / segs) * Math.PI * 2; M.makeRotationY(a).multiply(T.makeTranslation(0, 0, -250)); if (i % 10 === 0) gate.setMatrixAt(ng++, M); else seg.setMatrixAt(ns++, M); }
-    for (const q of [seg, gate]) { q.receiveShadow = false; q.frustumCulled = false; cham.add(q); }
-    const cap = new THREE.Mesh(geo(R, "cap"), mats.cham), floor = new THREE.Mesh(geo(R, "cap"), mats.cham); floor.rotation.x = Math.PI; cham.add(cap, floor);
+    // the chamber with its arms (arms.ts); the core in it
+    const arms = createArms(R, mats.cham, mats.arm, root), cham = arms.cham;
     const core = new THREE.Group(); root.add(core);
     const petals = Array.from({ length: 12 }, (_, i) => { const p = new THREE.Mesh(geo(R, "petal"), mats.petal), h = new THREE.Group(); h.add(p); core.add(h); void i; return { h, p }; });
     const ring1 = new THREE.Mesh(geo(R, "ring1"), mats.petal), ring2 = new THREE.Mesh(geo(R, "ring2"), mats.petal); root.add(ring1, ring2);
@@ -120,7 +118,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
     const rocks = Array.from({ length: 5 }, (_, i) => new Copies(rockGeometry(i, 8), rm, 40, root)), farRocks = rocks.map((_, i) => new Copies(rockGeometry(i, 5), rm, 40, root, false)); // the same shapes, plainer, beyond 450 m
     const pools = { [K.interceptor]: new Pool(f.interceptor, root), [K.swarmer]: new Pool(f.swarmer, root), [K.turret]: new Pool(f.turret, root), [K.platform]: new Pool(f.platform, root), [K.frigate]: new Pool(f.frigate, root), [K.gunship]: new Pool(f.gunship, root) } as Record<number, Pool>;
     // what the ship flies round on its way down
-    const junk = new Copies(rockGeometry(2, 9), rm, 1, root), hunter = createHunter(f.hunter, root);
+    const junk = new Copies(rockGeometry(2, 9), rm, 1, root), hunter = createHunter(f.hunter, root), parked = createParked(f, root);
     // the fleet that flies with the carrier, the batteries on its flank, and the patrols between them. They keep station with
     // it, so they stand still in its frame
     const fleet = new THREE.Group(); root.add(fleet);
@@ -131,10 +129,10 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
     const away = [new Copies(f.pod.parts[0].geo, hullMaterial(f.pod.wear), LEAVING, root, false), ...f.interceptor.parts.map((p) => new Copies(p.geo, hullMaterial(f.interceptor.wear), LEAVING, root, false))];
     // compile now, on the title, not when the first one flies in
     for (const p of Object.values(pools)) { p.next(); p.done(); }
-    return { mats, halves, hull, drives, hangar, gateWall, plug, exitbay, bend1, bend2, c, field, cham, core, petals, ring1, ring2, ball, sunU, wrecks, rocks, farRocks, pools, away, junk, hunter, fleet, cruisers, batteries, patrol };
+    return { mats, halves, hull, drives, hangar, gateWall, plug, exitbay, bend1, bend2, c, field, cham, arms, core, petals, ring1, ring2, ball, sunU, wrecks, rocks, farRocks, pools, away, junk, hunter, parked, fleet, cruisers, batteries, patrol };
   }
 
-  const O = [0, 0, 0], L1 = new THREE.Matrix4(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1), E3 = new THREE.Euler();
+  const O = [0, 0, 0], L1 = new THREE.Matrix4(), T1 = new THREE.Matrix4(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1), E3 = new THREE.Euler();
   const UP = new THREE.Vector3(0, 1, 0), wreckAxis = new THREE.Vector3(0.3, 1, 0.2).normalize();
   const turned = new THREE.Vector3(); let enclosed = false, compiled = false;
 
@@ -158,6 +156,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
     for (const q of b.halves) { q.g.visible = dead; if (!dead) continue; const h = half(q.side, gone0); inWorld(q.g, (q.side > 0 ? 0 : -3300) + h.x + wreck.x, h.y + wreck.y, -1000 + h.z + wreck.z, h.yaw); q.g.rotateZ(h.roll); q.g.rotateX(h.pitch); q.mat.u.uTime.value = sec; q.mat.u.uGlow.value = 0.2; }
     // the second boss: asleep where you come in; and after you on the way down
     if (m.mode >= 4) { b.hunter.docked(false, true, sec); b.hunter.fight(m, a, d, sec); } else b.hunter.docked(d > MOUTH - 700 && d < THROAT + 60, false, sec);
+    b.parked.update(d > MOUTH - 700 && d < THROAT + 60 && m.mode < 4);
     // the fleet
     b.fleet.visible = m.mode < 4 && d < THROAT && d > CLEAR - 1400; // (the rocks hide it until then)
     if (b.fleet.visible) {
@@ -177,7 +176,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
     b.mats.hull.u.uBurn.value = b.mats.drives.u.uBurn.value = burn; b.mats.drives.u.uGlow.value = 2.2;
     b.mats.rib.u.uBurn.value = b.mats.door.u.uBurn.value = alarm * 0.45;
     b.mats.rib.u.uGlow.value = b.mats.bay.u.uGlow.value = alarm ? 0.9 + 0.8 * (Math.sin(sec * 7) > 0 ? 1 : 0) : 1;
-    b.mats.cham.u.uBurn.value = m.boss.phase === 4 ? 0.7 : 0;
+    b.mats.cham.u.uBurn.value = m.boss.phase === 4 ? 0.7 : 0; b.mats.arm.u.uGlow.value = 1.1;
     const near = (D: number, back = 90, ahead = 1900) => D > d - back && D < d + ahead;
     b.hangar.visible = !dead && near(MOUTH, 760, 4200); inWorld(b.hangar);
     b.gateWall.visible = b.hangar.visible; inWorld(b.gateWall); b.plug.visible = b.hangar.visible && !m.broke && m.cp < 6; inWorld(b.plug);
@@ -190,7 +189,9 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
     for (let i = 0; i < CARGO.n; i++) if (near(CARGO.at + i * 120, 220, far)) (i % 3 === 1 ? b.c.cargoB : b.c.cargoA).add(railMatrix(M, CARGO.at + i * 120));
     for (const D of [CARGO.at, end - 10]) if (near(D, 100, far)) b.c.cargoEnd.add(railMatrix(M, D));
     // past the engines: stretched by a hundredth to fit
-    for (let i = 0, len = (BEND2 - OUT) / 28; i < 28; i++) { const D = OUT + i * len; if (near(D, 160, far)) (i % 2 ? b.c.engineA : b.c.engineB).add(railMatrix(M, D + len / 2).multiply(L1.makeScale(1, 1, len / 60 + 0.001))); }
+    for (let i = 0, len = (BEND2 - OUT) / 22; i < 22; i++) { const D = OUT + i * len; if (near(D, 160, far)) (i % 2 ? b.c.engineA : b.c.engineB).add(railMatrix(M, D + len / 2).multiply(L1.makeScale(1, 1, len / 60 + 0.001))); }
+    // the reactor's two gates: shut behind you once you are in, and the far one opens when the core goes
+    if (m.mode === 2) for (const D of [TUNNEL_END - 3, OUT + 3]) { const w = D < CORE ? (m.arena ? clamp((d - TUNNEL_END - 40) / 30 + (m.boss.phase ? 0 : -1) + (m.arm >= 0 || m.boss.t > 200 ? 9 : 0)) : 0) : m.boss.phase === 4 ? 1 - clamp((m.boss.t - 1 + a) / 90) : 1; if (w > 0) for (const r of [0, Math.PI]) b.c.door.add(railMatrix(M, D).multiply(L1.makeRotationZ(r)).multiply(T1.makeTranslation(0, -(1 - w) * 46, 0))); }
     // what stands in the way
     for (let i = 0; i < SOLIDS.length; i++) {
       const s = SOLIDS[i]; if (!near(s.d, 120, s.t === "rock" ? 3600 : 1700)) continue;
@@ -208,7 +209,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
     const inCham = d > CARGO.at + 200 && d < BEND2 - 200, open = lerp(m.boss.popen, m.boss.open, a), ph = m.boss.phase, gone = m.mode === 3 || (ph === 4 && m.boss.t > 150);
     b.cham.visible = inCham; b.core.visible = b.ring1.visible = b.ring2.visible = inCham && !gone && m.mode !== 3 && m.cp < 8;
     if (inCham) {
-      const at = mapped(0, 0, z(CORE)), cx = at[0], zc = at[2]; b.cham.position.set(cx, 0, zc); b.cham.rotation.y = rail.turn(CORE);
+      const at = mapped(0, 0, z(CORE)), cx = at[0], zc = at[2]; b.arms.update(m, a, sec, at, rail.turn(CORE), gone);
       b.core.position.set(cx, 0, zc); b.core.rotation.y = rail.turn(CORE) + sec * 0.12;
       b.ring1.position.set(cx, 0, zc); b.ring2.position.set(cx, 0, zc);
       // each ring lies in the plane of its sheet
@@ -246,7 +247,8 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
       const up = upOf(m, e); g.rotation.set(0, 0, up > 0 ? 0 : Math.PI);
       // the head turns to you, the guns lift
       let dx = (sx - x) * up, dz = -zz, dy = (sy - y) * up - 2.4;
-      if (e.par >= 0 && !e.s && !e.n && m.e.some((q) => q.id === e.par && q.k === K.frigate)) { const w = sweep(e.par, e.mi, up, sec); dx = w[0] * up; dy = w[1] * up; dz = w[2]; } // else it lays its flak u.parts.head.rotation.y = Math.atan2(-dx, -dz); 
+      if (e.par >= 0 && !e.s && !e.n && m.e.some((q) => q.id === e.par && q.k === K.frigate)) { const w = sweep(e.par, e.mi, up, sec); dx = w[0] * up; dy = w[1] * up; dz = w[2]; } // else it lays its flak
+      u.parts.head.rotation.y = Math.atan2(-dx, -dz);
       const el = clamp(Math.atan2(dy, Math.hypot(dx, dz)), -0.1, 1.2), kick = e.n > 0 || (e.cd > 170 && e.s === 0) ? Math.max(0, 1 - (380 - e.cd) / 60) * 0 : 0; void kick;
       u.parts.guns.position.set(0, 7.4 - 7.4 * Math.cos(el), 7.4 * Math.sin(el) * -1 * -1); u.parts.guns.rotation.x = el; u.parts.guns.position.z = -7.4 * Math.sin(el);
       u.mat.u.uGlow.value = 1 + (e.s > 0 ? 2.2 : 0);
@@ -258,16 +260,22 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
 
   function light(v: View, m: Mission, d: number) {
     const ins = insideAt(d), sec = m.t / 120, b = build;
-    for (const l of lamps) l.intensity = 0;
+    for (const l of lamps) { l.intensity = 0; l.distance = 420; }
     head.intensity = 0;
     const fog = scene.fog as THREE.Fog;
     fog.near = lerp(1e5, 260, ins > 0.5 ? 1 : 0); fog.far = lerp(1e6, m.mode === 2 ? 1500 : 1500, ins > 0.5 ? 1 : 0); fog.color.setHex(m.mode === 3 ? 0x1c0703 : 0x05070c);
     if (ins > 0.02) {
       head.position.set(v.ship.pos[0], v.ship.pos[1] + 0.8, -2); head.target.position.set(v.ship.pos[0] * 0.8, v.ship.pos[1] * 0.8, -110); // where you look
       head.intensity = 420 * ins;
-      if (d > ARENA - 130 && d < OUT - 30 && m.mode !== 3) {
-        // the core lights its own chamber
-        const c = lamps[0], o = m.boss.open; { const q = mapped(0, 0, d - CORE); c.position.set(q[0], q[1], q[2]); } c.color.setRGB(1, 0.62, 0.28); c.intensity = (5200 + o * 5200 + (m.boss.phase === 4 ? 9000 : 0)) * (0.94 + 0.06 * Math.sin(sec * 9));
+      if (d > TUNNEL_END - 30 && d < OUT - 30 && m.mode !== 3) {
+        // the core lights its own chamber; in an arm the passage's own lamps do, and its reactor
+        const c = lamps[0], o = m.boss.open; if (m.arm < 0) { const q = mapped(0, 0, d - CORE); c.position.set(q[0], q[1], q[2]); c.distance = 1000; c.color.setRGB(1, 0.62, 0.28); c.intensity = (15000 + o * 9000 + (m.boss.phase === 4 ? 16000 : 0)) * (0.94 + 0.06 * Math.sin(sec * 9)); }
+        else {
+          const i = m.arm, [p, u] = local(i, v.level!.x, d - CORE), where = part(p, u), put = (l: THREE.PointLight, P: number, U: number, y: number, hex: number, k: number, far = 120) => { const [x, z] = global(i, P, U), q = mapped(x, ARMS[i].y + y, d - CORE - z); l.position.set(q[0], q[1], q[2]); l.color.setHex(hex); l.intensity = k; l.distance = far; }, on = (m.boss.cells >> i) & 1;
+          head.intensity = 130;
+          if (where === 1) { put(lamps[0], MID, ARM.cell - 9, 3, on ? 0x4a90ff : 0xff5a20, on ? 1500 + 300 * Math.sin(sec * 9) : 500, 260); put(lamps[1], MID, Math.round(u / 56) * 56 + 14, 11, 0xffd9ae, 420); }
+          else { const n = Math.round(p / 28) * 28, w = 1 - Math.abs(p - n) / 14; put(lamps[0], n + 6, (where ? 1 : -1) * ARM.leg, 5, 0xffd0a0, 90 + 60 * w, 70); put(lamps[1], n + (p > n ? 34 : -22), (where ? 1 : -1) * ARM.leg, 5, 0xffb878, 90 + 60 * (1 - w), 70); }
+        }
       } else {
         // lamps along the way, each fading in ahead and out behind; higher and stronger where the room is large
         const alarm = m.mode === 3;
@@ -287,7 +295,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
   // computer's memory and go back up while the title is shown.
   let unloaded = false;
   function unload() {
-    const b = build!, keep = new Set<THREE.BufferGeometry>(), out: THREE.Object3D[] = [b.field.group, b.hangar, b.gateWall, b.plug, b.bend1, b.bend2, b.cham, b.core, b.ring1, b.ring2, b.fleet, ...b.wrecks.map((w) => w.g), ...Object.values(b.c).map((c) => c.mesh), ...b.rocks.map((c) => c.mesh), ...b.farRocks.map((c) => c.mesh)];
+    const b = build!, keep = new Set<THREE.BufferGeometry>(), out: THREE.Object3D[] = [b.field.group, b.hangar, b.gateWall, b.plug, b.bend1, b.bend2, b.cham, b.core, b.ring1, b.ring2, b.fleet, b.parked.g, ...b.wrecks.map((w) => w.g), ...Object.values(b.c).map((c) => c.mesh), ...b.rocks.map((c) => c.mesh), ...b.farRocks.map((c) => c.mesh)];
     const gone = new Set<THREE.Object3D>(); for (const o of out) o.traverse((q) => gone.add(q));
     scene.traverse((q) => { if (!gone.has(q) && (q as THREE.Mesh).isMesh) keep.add((q as THREE.Mesh).geometry); });
     const done = new Set<unknown>(); let bytes = 0;

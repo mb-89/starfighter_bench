@@ -10,7 +10,7 @@ params.group("pad", "Controls: stick, double press", [
   { id: "pad.dead", label: "Dead zone in the middle", min: 0, max: 0.35, step: 0.01, def: 0.12 },
   { id: "pad.full", label: "Counts as fully pushed from", min: 0.6, max: 1, step: 0.01, def: 0.88, note: "some sticks never report 1" },
   { id: "pad.curve", label: "Finer near the middle", min: 1, max: 2.5, step: 0.05, def: 1.2 },
-  { id: "pad.double", label: "Pressed twice within", min: 0.15, max: 0.6, step: 0.01, def: 0.3, unit: "s", note: "bank twice: barrel roll" },
+  { id: "pad.double", label: "Pressed twice within", min: 0.15, max: 0.6, step: 0.01, def: 0.3, unit: "s", note: "bank twice: a push the way you point" },
   { id: "pad.flick", label: "Power stick: a flick reaches the rim within", min: 50, max: 250, step: 5, def: 130, unit: "ms" },
   { id: "pad.back", label: "Power stick: let go, back in the middle within", min: 40, max: 300, step: 5, def: 130, unit: "ms", note: "slower: moved back by hand, nothing is taken" },
 ]);

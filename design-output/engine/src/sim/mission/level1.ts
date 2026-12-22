@@ -8,10 +8,10 @@
 //   6260   a field too dense for anything but shields   6900 along the carrier's flank, under its batteries, 9700 into its bay
 //   10400  through the ship: corridor, cargo hall   12171 the reactor (weapons' tip at the end)
 //   12571  out, fast (drives' tip): past the engines, out of the bay on the other side   15443 clear of it, on to the planet
-import { CLEAR, MOUTH, THROAT, BEND1, HALL0, TUNNEL_END, ARENA, CORE, OUT, BEND2, BAY2, EXIT, HOME } from "./rail.ts";
+import { CLEAR, MOUTH, THROAT, BEND1, HALL0, TUNNEL_END, CORE, OUT, BEND2, BAY2, EXIT, HOME } from "./rail.ts";
 import { rail3 } from "./rail.ts";
 import { DECK_GUNS, onCruiser } from "./fleet.ts";
-export { CLEAR, MOUTH, THROAT, BEND1, HALL0, TUNNEL_END, ARENA, CORE, OUT, BEND2, BAY2, EXIT, HOME };
+export { CLEAR, MOUTH, THROAT, BEND1, HALL0, TUNNEL_END, CORE, OUT, BEND2, BAY2, EXIT, HOME };
 
 /** The flak: where it is, how wide, from where on it burns (when the carrier has seen you), how early you are warned (8 s). */
 export const FLAK = { at: 6260, to: 6840, x: 170, y: 100, seen: CLEAR + 120, warn: 480 };
@@ -99,7 +99,7 @@ export const SCRIPT: Ev[] = [
 ].sort((a, b) => a.at - b.at) as Ev[];
 
 /** Where you start again. The boss (7) and the way out (8) are reached by state, not by the script. */
-export const CHECKPOINTS = [0, 1300, CLEAR, 4450, 6900, MOUTH - 330, THROAT + 40, TUNNEL_END - 40, CORE + 170, HOME + 900, HOME + 9000];
+export const CHECKPOINTS = [0, 1300, CLEAR, 4450, 6900, MOUTH - 330, THROAT + 40, TUNNEL_END - 40, OUT - 100, HOME + 900, HOME + 9000];
 
 /** Things you can hit. `mv`: slides along x or y by amp·sin(w·t + ph), t in seconds of the mission. */
 export interface Solid { t: "box" | "beam" | "door" | "rock" | "bow" | "stern"; d: number; hd: number; x: number; y: number; hw: number; hh: number; r?: number; rot?: number; mv?: { ax: "x" | "y"; amp: number; w: number; ph: number }; seed?: number }
@@ -134,7 +134,7 @@ function build(): Solid[] {
   o.push(...doors(TUNNEL_END - 110, 0, 17, "x", { ax: "x", amp: 18, w: 0.8, ph: 1 }));
   // the way out, fast: beams come down, doors stand half shut; in the far bay the last ones fall
   const way: [number, string, number][] = [
-    [OUT + 330, "b", -12], [OUT + 570, "y", 9], [OUT + 810, "b", 12], [OUT + 830, "b", -24], [OUT + 1070, "x", -18], [OUT + 1310, "b", 0], [OUT + 1540, "y", -11],
+    [OUT + 290, "b", -12], [OUT + 520, "y", 9], [OUT + 750, "b", 12], [OUT + 770, "b", -24], [OUT + 1000, "x", -18], [OUT + 1225, "y", -11],
     [BEND2 + 150, "b", 14], [BEND2 + 390, "b", -10], [BAY2 + 190, "b", 16], [BAY2 + 210, "b", -14], [BAY2 + 440, "b", 2],
   ];
   for (const [d, k, g] of way) if (k === "b") o.push({ t: "beam", d, hd: 5, x: 0, y: g, hw: 62, hh: 5 }); else o.push(...doors(d, g, k === "x" ? 19 : 15, k as "x" | "y"));
@@ -145,7 +145,7 @@ export const SOLIDS: Solid[] = build();
 /** How far you may fly, along the way: [d, half width, lowest, highest]. */
 const TUBE = [43, -27, 27] as const, OPEN = [66, -34, 44] as const;
 export const ROOM: [number, number, number, number][] = [
-  [0, ...OPEN], [THROAT - 420, ...OPEN], [THROAT - 170, 9, -9, 9], [THROAT + 30, 9, -9, 9], [THROAT + 170, ...TUBE], [CARGO.at - 20, ...TUBE], [CARGO.at + 60, 62, -32, 42], [CARGO.at + CARGO.n * 120 - 60, 62, -32, 42], [CARGO.at + CARGO.n * 120, ...TUBE], [TUNNEL_END - 60, ...TUBE], [TUNNEL_END - 15, 27, -26, 26], [TUNNEL_END + 15, 27, -26, 26], [ARENA, 58, -38, 42],
+  [0, ...OPEN], [THROAT - 420, ...OPEN], [THROAT - 170, 9, -9, 9], [THROAT + 30, 9, -9, 9], [THROAT + 170, ...TUBE], [CARGO.at - 20, ...TUBE], [CARGO.at + 60, 62, -32, 42], [CARGO.at + CARGO.n * 120 - 60, 62, -32, 42], [CARGO.at + CARGO.n * 120, ...TUBE], [TUNNEL_END - 60, ...TUBE], [TUNNEL_END - 15, 27, -26, 26], [TUNNEL_END + 15, 27, -26, 26], [CORE - 300, 58, -38, 42],
   [OUT - 120, 58, -38, 42], [OUT - 15, 27, -26, 26], [OUT + 15, 27, -26, 26], [OUT + 60, ...TUBE], [BAY2, ...TUBE], [BAY2 + 160, ...OPEN], [EXIT, ...OPEN],
 ];
 /** Rail speed at cruise. */

@@ -141,8 +141,7 @@ function flight(w: World, p: Packed) {
 
   if (s.rollCd > 0) s.rollCd -= dt;
   if (!s.rolling && s.rollCd <= 0) {
-    if (has(p, BTN.rollL)) { s.rolling = true; s.rollT = 0; s.rollDir = -1; }
-    else if (has(p, BTN.rollR)) { s.rolling = true; s.rollT = 0; s.rollDir = 1; }
+    if (has(p, BTN.dash)) { s.rolling = true; s.rollT = 0; s.rollDir = mx(p) < 0 ? -1 : mx(p) > 0 ? 1 : s.vx < 0 ? -1 : 1; }
   }
   if (s.rolling) {
     s.rollT += dt / T.rollDuration;
@@ -176,5 +175,5 @@ function chaseCam(w: World) {
   c.z += (r[2] - c.z) * k;
   const boostF = Math.max(0, Math.min(1, (w.speed - T.cruiseSpeed) / (T.boostSpeed - T.cruiseSpeed)));
   const fk = 1 - Math.exp(-T.fovResponse * DT);
-  c.fov += (T.fovBase + boostF * T.fovBoostKick - c.fov) * fk;
+  c.fov += (T.fovBase + boostF * T.fovBoostKick - (w.m ? w.m.br * 13 : 0) - c.fov) * fk; // braking looks closer
 }

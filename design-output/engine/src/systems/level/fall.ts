@@ -3,7 +3,7 @@
 import { rng } from "../../core/math.ts";
 import { BLOW } from "../../sim/mission/descent.ts";
 
-export const CUT = -1750, HALVES = [1, -1] as const; // broken through at the reactor; the front half, the rear half
+export const CUT = -1920, HALVES = [1, -1] as const; // broken through at the reactor; the front half, the rear half
 /** Where a half has gone (its own middle stays its middle), and how it has turned: yaw, roll, pitch. */
 export function half(side: number, sec: number): { x: number; y: number; z: number; yaw: number; roll: number; pitch: number } {
   const t = Math.max(0, sec - BLOW), go = 260 * (1 - Math.exp(-t * 0.4)) + t * 11, k = 1 - Math.exp(-t * 0.2);

@@ -1,24 +1,25 @@
-// boss.ts — the reactor. You fly freely in its chamber (player.ts): always forward, the stick turns you. The core hangs in
-// the middle in two rings, one inside the other as in a gyroscope, and each ring throws a sheet of plasma outwards from its
-// own rim, all the way to the wall, and takes it along as it tumbles. Only the big shield gets through a sheet. There is
-// always room between the two: fly with it, or shield up and through. Only the weapons with all the power harm the core,
-// and with all the power in the weapons you are a turret: the drives are off, and the sheets come to you.
-//   1  one sheet; guns on the wall
-//   2  the second sheet, and fighters
+// boss.ts — the reactor. You fly freely in its chamber (player.ts, room.ts): the stick turns you, and you go where you point.
+// The core hangs in the middle in two rings, one inside the other as in a gyroscope, and each ring throws a sheet of plasma
+// outwards from its own rim, all the way to the wall, and takes it along as it tumbles. Only the big shield gets through a
+// sheet; they do not reach into the arms.
+//   1  a shield lies round the core, fed by four small reactors, each in an arm of its own. One sheet; guns on the wall
+//   2  all four are gone, the shield falls. The second sheet, and fighters. Only the weapons with all the power harm the core,
+//      and with all the power in the weapons you are a turret: the drives are off, and the sheets come to you
 //   3  the armour round the core is gone: faster, and it spits rings
 //   4  it goes up; the ship runs round it to the far gate by itself
 import type { World } from "../world.ts";
 import { type Mission, K, S, F, USED } from "./types.ts";
 import { DT, clamp, emit, rnd } from "./util.ts";
 import { closeTip, over, tipped } from "./energy.ts";
-import { ARENA, CORE, TUNNEL_END } from "./level1.ts";
+import { CORE, TUNNEL_END } from "./level1.ts";
+import { ARM, ARMS, MID, armOf, confine, global } from "./room.ts";
 import { foe } from "./foes.ts";
 import { hurt } from "./player.ts";
 import { drift, seen } from "./see.ts";
 
-/** core: what it takes; at two and three the next part begins. rim: where each ring's sheet begins; near, wall: how close
- *  you get to the core, and to the wall. early: how long before a sheet is on you that you are told. */
-export const B = { core: 1500, two: 1050, three: 520, rim: [62, 48], near: 84, wall: 222, end: 247, early: 1.6, spin: [0.2, 0.23, 0.29] };
+/** core: what it takes; at three the last part begins. cell: what a shield reactor takes. rim: where each ring's sheet begins.
+ *  shield: how large the shield round the core is. early: how long before a sheet is on you that you are told. */
+export const B = { core: 1000, three: 480, cell: 75, rim: [62, 48], shield: 45, early: 1.6, spin: [0.12, 0.16, 0.21] };
 type V = [number, number, number];
 const unit = (az: number, el: number): V => [Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)];
 /** Which way the two sheets face (x, y, d): 0 the outer ring's, 1 the inner's. The inner ring hangs in the outer one, about
@@ -32,7 +33,7 @@ export function grown(m: Mission, a = 1): [number, number] {
 }
 /** The sheet that is on you next: which, in how many seconds, and where it is best seen from where you fly. */
 export function nextSheet(w: World): { i: number; t: number; at: V } | null {
-  const m = w.m!, s = w.ship, g = grown(m); if (!m.arena || m.mode !== 2) return null;
+  const m = w.m!, s = w.ship, g = grown(m); if (!m.arena || m.mode !== 2 || m.arm >= 0) return null;
   const v = drift(w), h = 0.05, p: V = [s.x, s.y, m.d - CORE], q: V = [p[0] + v[0] * h, p[1] + v[1] * h, p[2] + v[2] * h], now = sheets(m.boss.ray), then = sheets(m.boss.ray + rate(m) * h);
   let best: { i: number; t: number; at: V } | null = null;
   for (let i = 0; i < 2; i++) {
@@ -40,7 +41,7 @@ export function nextSheet(w: World): { i: number; t: number; at: V } | null {
     const n = now[i], a = n[0] * p[0] + n[1] * p[1] + n[2] * p[2], b = then[i][0] * q[0] + then[i][1] * q[1] + then[i][2] * q[2], t = Math.abs(a) < 3 ? 0 : a * b < 0 ? 0 : Math.abs(b) < Math.abs(a) ? (Math.abs(a) / (Math.abs(a) - Math.abs(b))) * h : 99;
     if (best && best.t <= t) continue;
     // ahead of you, if you fly into it; else its nearest place, a little ahead
-    const f: V = [-Math.sin(m.look), 0, Math.cos(m.look)], nf = n[0] * f[0] + n[2] * f[2], k = -a / (nf || 1e-9), far = k > 0 && k < 170 ? k : 0;
+    const f: V = [-Math.sin(m.look), 0, Math.cos(m.look)], nf = n[0] * f[0] + n[2] * f[2], k = -a / (nf || 1e-9), far = k > 0 && k < 200 ? k : 0;
     const at: V = far ? [p[0] + f[0] * far, p[1], p[2] + f[2] * far] : [p[0] - n[0] * a + f[0] * 45, p[1] - n[1] * a, p[2] - n[2] * a + f[2] * 45];
     best = { i, t, at: [at[0], at[1], CORE + at[2]] };
   }
@@ -49,15 +50,24 @@ export function nextSheet(w: World): { i: number; t: number; at: V } | null {
 export const rayIn = (w: World) => nextSheet(w)?.t ?? 99;
 export const rayNear = (w: World) => rayIn(w) < B.early;
 /** The core is before your guns, and nothing is about to sweep over you. */
-export const coreOpen = (w: World) => { const m = w.m!; if (m.mode !== 2 || !m.arena || m.boss.phase < 1 || m.boss.phase > 3) return false; const P = seen(w, 0, 0, CORE); return P[2] > 40 && Math.abs(P[0]) < P[2] * 0.7; };
+export const coreOpen = (w: World) => { const m = w.m!; if (m.mode !== 2 || !m.arena || m.arm >= 0 || m.boss.phase < 2 || m.boss.phase > 3) return false; const P = seen(w, 0, 0, CORE); return P[2] > 40 && Math.abs(P[0]) < P[2] * 0.7; };
 
 /** Into free flight, or back onto the rail. The picture stays where it is: only what is counted changes. */
 function loose(w: World, on: boolean) {
   const m = w.m!, s = w.ship, c = w.cam; if (!!m.arena === on) return;
   m.arena = on ? 1 : 0; const k = on ? -1 : 1; c.x += k * s.x; c.px += k * s.px;
-  m.gv = [0, w.speed]; m.wy = 0; m.wall = 0; if (!on) { m.look = m.plook = 0; m.auto = 0; }
+  m.gv = [0, w.speed]; m.wy = 0; m.wall = 0; m.arm = -1; m.push = [0, 0]; if (!on) { m.look = m.plook = 0; m.auto = 0; }
 }
-const GUNS = [0.5, 1.35, 2.35, 3.6, 4.5, 5.6]; // round the wall, clear of the gates
+const GUNS = [0, 90, 165, 195, 270, 345].map((a) => ((a + 7.5) * Math.PI) / 180); // round the wall, clear of the gates and the ways into the arms
+/** What stands in the arms: the shield reactors that still run, and the guns that watch them. */
+function furnish(m: Mission) {
+  ARMS.forEach((a, i) => {
+    if (!(m.boss.cells & (1 << i)) || m.e.some((e) => e.k === K.cell && armOf(e) === i)) return;
+    const at = (p: number, u: number): [number, number] => { const [x, z] = global(i, p, u); return [x, CORE + z]; }, c = at(MID, ARM.cell);
+    foe(m, K.cell, c[0], a.y, c[1], { path: 10 + i });
+    for (const [u, up] of a.guns) { const g = at(MID + 9, u); foe(m, K.turret, g[0], a.y - up * (ARM.tall - 0.6), g[1], { mi: up > 0 ? 0 : 1, cd: 150, pol: -1, path: 10 + i }); }
+  });
+}
 export function startBoss(w: World, phase: number) {
   const m = w.m!;
   m.mode = 2; m.mt = 0;
@@ -70,13 +80,14 @@ function begin(w: World, phase: number) {
   b.phase = phase; b.t = 0; b.beam = 0;
   if (!m.e.some((e) => e.k === K.core)) foe(m, K.core, 0, 0, CORE);
   const core = m.e.find((e) => e.k === K.core)!;
-  core.max = B.core; core.hp = Math.min(core.hp, [0, B.core, B.two, B.three][phase]);
-  if (phase === 1 || !m.e.some((e) => e.k === K.turret)) GUNS.forEach((a, i) => { const up = i % 3 === 1; foe(m, K.turret, Math.sin(a) * 239, up ? 53.4 : -54.4, CORE + Math.cos(a) * 239, { mi: 0, cd: 260 + i * 130, pol: i === 2 ? 0 : i === 5 ? 1 : -1 }); });
+  core.max = B.core; core.hp = Math.min(core.hp, phase > 2 ? B.three : B.core);
+  if (phase === 1) furnish(m); else b.cells = 0;
+  if (phase === 1 || !m.e.some((e) => e.k === K.turret)) GUNS.forEach((a, i) => { const up = i % 3 === 1; foe(m, K.turret, Math.sin(a) * 408, up ? 101.4 : 1.4, CORE + Math.cos(a) * 408, { mi: 0, cd: 260 + i * 130, pol: i === 2 ? 0 : i === 5 ? 1 : -1 }); });
 }
 /** Fighters: out of the wall on the far side from you. */
 function send(w: World, n: number) {
   const m = w.m!, a = Math.atan2(-w.ship.x, CORE - m.d);
-  for (let i = 0; i < n; i++) { const q = a + (i - (n - 1) / 2) * 0.35; foe(m, K.interceptor, Math.sin(q) * 205, -20 + i * 18, CORE + Math.cos(q) * 205, { yaw: Math.atan2(Math.sin(q), -Math.cos(q)), cd: 200 + i * 90 }); }
+  for (let i = 0; i < n; i++) { const q = a + (i - (n - 1) / 2) * 0.35; foe(m, K.interceptor, Math.sin(q) * 350, -20 + i * 18, CORE + Math.cos(q) * 350, { yaw: Math.atan2(Math.sin(q), -Math.cos(q)), cd: 200 + i * 90 }); }
 }
 
 export function bossStep(w: World) {
@@ -87,14 +98,7 @@ export function bossStep(w: World) {
   if (b.phase === 0 && T > 2.4 && m.arena) begin(w, b.beam || 1);
   const core = m.e.find((e) => e.k === K.core);
 
-  if (m.arena && !m.auto) {
-    // near the wall, and near the core, the ship is turned along it: you slide, you do not crash
-    const z = m.d - CORE, R = Math.hypot(s.x, z) || 1, ox = s.x / R, oz = z / R, f = [-Math.sin(m.look), Math.cos(m.look)], l = [-Math.cos(m.look), -Math.sin(m.look)];
-    const outward = f[0] * ox + f[1] * oz, side = l[0] * ox + l[1] * oz, turret = tipped(m) === 2, D = Math.hypot(R, s.y);
-    m.wall = turret ? 0 : outward > -0.1 && R > 165 ? (side < 0 ? 1 : -1) * clamp((R - 165) / 45, 0, 1) * clamp(outward + 0.35, 0, 1) : outward < 0 && D < 140 ? (side > 0 ? 1 : -1) * clamp((140 - D) / 45, 0, 1) * clamp(-outward, 0, 1) : 0;
-    if (R > B.wall) { s.x = ox * B.wall; m.d = CORE + oz * B.wall; const o = m.gv[0] * ox + m.gv[1] * oz; if (o > 0) { m.gv[0] -= ox * o; m.gv[1] -= oz * o; } }
-    if (D < B.near) { const k = B.near / (D || 1); s.x *= k; s.y *= k; m.d = CORE + z * k; }
-  }
+  if (m.arena && !m.auto) confine(w);
   if (!core) return;
   core.x = 0; core.y = 0; core.d = CORE; core.vx = core.vy = core.vd = 0;
   b.pray = b.ray;
@@ -102,15 +106,15 @@ export function bossStep(w: World) {
     const was = sheets(b.ray); b.ray += rate(m) * DT; const now = sheets(b.ray), g = grown(m), v = drift(w);
     if (b.beam > 0) b.beam--;
     const p: V = [s.x, s.y, m.d - CORE], q: V = [p[0] - v[0] * DT, p[1] - v[1] * DT, p[2] - v[2] * DT], at = (n: V, c: V) => n[0] * c[0] + n[1] * c[1] + n[2] * c[2];
-    for (let i = 0; i < 2; i++) if (m.arena && g[i] > 0.98 && b.beam === 0 && m.mode === 2 && at(was[i], q) * at(now[i], p) <= 0) { b.beam = 60; if (over(m, 1)) m.inv = 0; hurt(m, 0.4, "ray", -1, s, s); }
+    for (let i = 0; i < 2; i++) if (m.arena && m.arm < 0 && g[i] > 0.98 && b.beam === 0 && m.mode === 2 && at(was[i], q) * at(now[i], p) <= 0) { b.beam = 60; if (over(m, 1)) m.inv = 0; hurt(m, 0.4, "ray", -1, s, s); }
   }
   const few = m.e.filter((e) => e.k === K.interceptor).length;
   if (b.phase === 1) {
-    b.open = Math.min(0.5, b.open + DT * 0.3);
-    if (b.t % 1500 === 1100 && few < 2) send(w, 2);
-    if (core.hp <= B.two) { begin(w, 2); emit(m, F.breach, 0, 0, CORE, { s: 1.3 }); m.shake = 1; }
+    for (let i = 0; i < 4; i++) if (b.cells & (1 << i) && !m.e.some((e) => e.k === K.cell && armOf(e) === i)) { b.cells &= ~(1 << i); emit(m, F.breach, 0, 0, CORE, { s: 0.8 }); } // the shield flickers
+    if (b.t % 1700 === 1300 && few < 2 && m.arm < 0) send(w, 2);
+    if (!b.cells) { begin(w, 2); emit(m, F.breach, 0, 0, CORE, { s: 1.8 }); m.shake = 1; }
   } else if (b.phase === 2) {
-    b.open = Math.min(0.7, b.open + DT * 0.4);
+    b.open = Math.min(0.6, b.open + DT * 0.4);
     if (b.t % 1300 === 200 && few < 3) send(w, 3);
     if (core.hp <= B.three) { begin(w, 3); emit(m, F.breach, 0, 0, CORE, { s: 1.8 }); m.shake = 1; }
   } else if (b.phase === 3) {
@@ -135,16 +139,16 @@ export function bossStep(w: World) {
     m.shake = Math.max(m.shake, 0.25);
     runOut(w, T);
   }
-  b.hp = b.phase === 0 ? 1 : b.phase === 4 ? 0 : Math.max(0, core.hp / B.core);
+  b.hp = b.phase < 2 ? 1 : b.phase === 4 ? 0 : Math.max(0, core.hp / B.core);
 }
 
-const OUTRUN = 3.4;
+const OUTRUN = 4.2;
 /** The core is going: round it, faster and faster, to the far gate. */
 function runOut(w: World, T: number) {
   const m = w.m!, s = w.ship, z = m.d - CORE, R = Math.hypot(s.x, z) || 1, a = Math.atan2(s.x, z), left = Math.max(DT, OUTRUN - T);
   // angle to go, spread over the time that is left: slow, fast, slow
   const u = clamp(T / OUTRUN, 0, 1), k = Math.min(1, ((30 * u * u * (1 - u) * (1 - u)) / Math.max(1e-4, 1 - u * u * u * (u * (u * 6 - 15) + 10))) * (DT / OUTRUN));
-  const a2 = a * (1 - k), R2 = R + (185 - R) * (1 - Math.exp(-DT * 1.4)), x = Math.sin(a2) * R2, d = CORE + Math.cos(a2) * R2, vx = (x - s.x) / DT, vd = (d - m.d) / DT, V = Math.hypot(vx, vd);
+  const a2 = a * (1 - k), R2 = R + (320 - R) * (1 - Math.exp(-DT * 1.4)), x = Math.sin(a2) * R2, d = CORE + Math.cos(a2) * R2, vx = (x - s.x) / DT, vd = (d - m.d) / DT, V = Math.hypot(vx, vd);
   s.x = x; m.d = d; s.y += (0 - s.y) * (1 - Math.exp(-DT * 1.5)); s.vy *= 0.97; m.gv = [vx, vd];
   // it points where it goes, and at the end down the tunnel
   const to = V > 25 && u < 0.72 ? Math.atan2(-vx, vd) : 0, q = Math.atan2(Math.sin(to - m.look), Math.cos(to - m.look)); m.look += q * (1 - Math.exp(-DT * (u < 0.72 ? 5 : 7)));
@@ -160,4 +164,3 @@ export function startEscape(w: World) {
 }
 export const bossUsed = USED;
 export type { Mission };
-void ARENA;

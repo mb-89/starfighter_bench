@@ -2,12 +2,13 @@
 // the railgun and polarity, missiles, salvage drones, and taking hits.
 import { astern, boresight, heavy, JOINT, JOINT_BACK, muzzle, turned, wring } from "./attitude.ts";
 import type { World } from "../world.ts";
-import { BTN, has, mx, my, type Packed } from "../../core/input.ts";
+import { BTN, brake, has, mx, my, type Packed } from "../../core/input.ts";
 import { type Mission, type Enemy, type Bolt, K, F, USED } from "./types.ts";
 import { DT, along, clamp, emit, rs, rnd } from "./util.ts";
 import { E, cadence, over, pay, powerButton, recharge, tipped } from "./energy.ts";
 import { drift, evenHere, glide, open, picX, seen } from "./see.ts";
 import { lookAt } from "./rail.ts";
+import { inSight, MAIN, solid } from "./room.ts";
 import { dive } from "./descent.ts";
 import * as params from "../../core/params.ts";
 import { ROOM, SPEEDS, SOLIDS, CORE, THROAT, EXIT, type Solid } from "./level1.ts";
@@ -31,8 +32,10 @@ export const G = {
   missiles: 6, missileTime: 18, lockFade: 4,
   radius: 1.5,
 };
+/** Flying freely, m/s: at cruise, on the brake, boosting. */
+export const FREE = { fly: 52, slow: 13, boost: 112 };
 /** How big each kind is to a bolt. */
-export const SIZE: Record<number, number> = { 0: 4.4, 1: 3.2, 2: 4.6, 3: 9, 4: 11, 5: 8, 6: 34, 8: 10, 9: 2.6, 10: 9, 11: 7, 12: 5, 13: 6, 14: 5.6 };
+export const SIZE: Record<number, number> = { 0: 4.4, 1: 3.2, 2: 4.6, 3: 9, 4: 11, 5: 8, 6: 34, 8: 10, 16: 7, 9: 2.6, 10: 9, 11: 7, 12: 5, 13: 6, 14: 5.6 };
 /** Half the size of the long ones: they are hit wherever the hull is met. */
 export const HULL: Record<number, { hx: number; hy: number; hz: number }> = { 4: { hx: 10, hy: 11, hz: 80 }, 8: { hx: 12, hy: 8, hz: 33 } };
 /** Both carry guns of their own, which go first, and go down with them. */
@@ -90,7 +93,7 @@ export function lead(w: World, e: { x: number; y: number; d: number; vx: number;
 /** What cannot be hurt now, or not from here, is not aimed at. */
 function aimable(m: Mission, e: Enemy, r: number) {
   if (e.hp <= 0 || r < 12) return false;
-  if (e.k === K.core) return m.boss.phase >= 1 && m.boss.phase < 4;
+  if (e.k === K.core) return m.boss.phase >= 2 && m.boss.phase < 4;
   if (e.k === K.hunter || e.k === K.debris) return false; // (of the hunter, its parts are)
   return true;
 }
@@ -100,7 +103,7 @@ function pick(w: World, wide: number): Enemy | null {
   let best: Enemy | null = null, bd = 1;
   for (const e of m.e) {
     const L = lead(w, e), r = L.r;
-    if (!aimable(m, e, r) || r > 620) continue;
+    if (!aimable(m, e, r) || r > 620 || !inSight(w, e)) continue;
     if (carries(e.k) && m.e.some((q) => q.par === e.id)) continue; // its turrets first
     const a = Math.hypot(L.x - m.aim.x, L.y - m.aim.y), lim = wide + (SIZE[e.k] * 0.8) / r;
     const c = a / lim * (e.id === m.aim.on ? 0.75 : 1) * (e.k === K.core ? 1.3 : 1);
@@ -117,8 +120,9 @@ export function flyShip(w: World, p: Packed) {
   const pow = alive ? powerButton(m, p) : { chord: false, steer: false };
   const ix = pow.steer || !alive ? 0 : mx(p), iy = pow.steer || !alive ? 0 : -my(p);
 
-  // ── boost and rail speed ──
-  const tip = tipped(m), want = alive && p[2] > 0 && !pow.chord;
+  // ── brake, boost and rail speed ──
+  m.br += ((alive && !m.auto ? brake(p) : 0) - m.br) * (1 - Math.exp(-DT * 9)); if (m.br < 0.002) m.br = 0; if (m.br > 0.9) m.used |= USED.brake;
+  const tip = tipped(m), want = alive && p[2] > 0 && !pow.chord && m.br < 0.3;
   if (m.dry && m.boost > 0.16) m.dry = 0;
   let boosting = want && (tip === 0 || (m.boost > 0 && !m.dry)) && tip !== 1 && tip !== 2;
   if (boosting && tip !== 0) {
@@ -131,9 +135,10 @@ export function flyShip(w: World, p: Packed) {
   let v = along(SPEEDS, m.d)[0];
   if (m.mode === 4 || down) v = dive.speed(m);
   else if (gunner) v = 5;
-  else if (free && !m.auto) v = boosting ? 95 : 46;
+  else if (free && !m.auto) v = boosting ? FREE.boost : FREE.fly + (FREE.slow - FREE.fly) * m.br;
   else if (tip === 0) v = boosting ? 188 : 172;
   else if (boosting) v += over(m, 0) ? 88 : 50;
+  if (!free && !down && m.mode !== 4) v *= 1 - 0.4 * m.br;
   if (m.mode === 1) v = 26;
   const ds = v - w.speed;
   w.speed += Math.sign(ds) * Math.min(Math.abs(ds), (gunner && !down ? 55 : 150) * DT);
@@ -142,13 +147,15 @@ export function flyShip(w: World, p: Packed) {
   const nim = m.pw[0] < 1 / 3 ? 0.8 + 0.6 * m.pw[0] : 1 + 0.75 * (m.pw[0] - 1 / 3); // 0.8 … 1 … 1.35 (1.5 at the tip)
   const a = m.aim;
   a.px = a.x; a.py = a.y;
-  const ka = (i: number) => 1 - Math.exp(-DT / (i ? G.aimTau : G.aimBack));
+  // braking: the same push of the stick moves the aim less far, and slower
+  const fine = 1 - 0.55 * m.br, ka = (i: number) => 1 - Math.exp(-DT / ((i ? G.aimTau : G.aimBack) * (1 + m.br)));
   const wideY = down ? (iy > 0 ? 0.62 : 0.3) : gunner ? 0.6 : free ? 0.4 : G.aimY;
-  a.x += (ix * G.aimX - a.x) * ka(ix); a.y += (iy * wideY - a.y) * ka(iy);
-  const acc = 235 * nim, top = 52 * nim;
+  a.x += (ix * G.aimX * fine - a.x) * ka(ix); a.y += (iy * wideY * fine - a.y) * ka(iy);
+  const acc = 235 * nim * (1 - 0.45 * m.br), top = 52 * nim;
   // on its side: the wings carry it left and right, so it is faster there
   const v0x = s.vx, v0y = s.vy, n0 = { ...m.nose };
-  const bank = alive && !down ? +has(p, BTN.bankL) - +has(p, BTN.bankR) : 0, side = bank ? params.get("bank.side") : 1;
+  if (!alive || down || !has(p, BTN.bank)) m.side = 0; else if (Math.abs(ix) > (m.side ? 0.6 : 0.25)) m.side = -Math.sign(ix); // it stays on that side until you let go, or steer hard the other way
+  const bank = m.side, side = bank ? params.get("bank.side") : 1;
   if (!free && !down) s.vx += ix * acc * side * DT;
   if (!gunner && !m.auto) s.vy += iy * acc * 0.86 * DT;
   const damp = Math.exp(-5.2 * DT);
@@ -158,23 +165,27 @@ export function flyShip(w: World, p: Packed) {
   m.plook = m.look;
   if (down) dive.fly(w, edgeTurn(a.x / G.aimX));
   else {
-    s.x += s.vx * DT; s.y += s.vy * DT;
+    s.x += (s.vx + m.push[0] * (free ? 0 : 1)) * DT; s.y += (s.vy + m.push[1]) * DT;
     if (!free) { const [hw, lo, hi] = along(ROOM, m.d); edge(s, "x", "vx", -hw, hw); edge(s, "y", "vy", lo, hi); }
     else if (!m.auto) {
       // flying freely: the stick turns the ship, and it goes where it points; as a turret it only turns
-      edge(s, "y", "vy", -78, 78);
-      const quick = -(gunner ? edgeTurn(a.x / G.aimX) * 1.5 : (a.x / G.aimX) * 1.3 * nim * (boosting ? 0.8 : 1)) * (1 - Math.abs(m.wall)) + m.wall * 1.7;
+      if (m.arm < 0) edge(s, "y", "vy", -MAIN.y, MAIN.y);
+      const quick = -(gunner ? edgeTurn(a.x / G.aimX / fine) * 1.5 : (a.x / G.aimX / fine) * 1.3 * nim * (boosting ? 0.8 : 1) * (bank ? 1.45 : 1)) * (1 - 0.5 * m.br) * (1 - Math.abs(m.wall)) + m.wall * 1.7;
       m.wy += (quick - m.wy) * (1 - Math.exp(-DT * 9)); m.look += m.wy * DT;
       const go = 1 - Math.exp(-DT * (gunner ? 1.1 : 5)), V = gunner ? 0 : w.speed;
       m.gv[0] += (-Math.sin(m.look) * V - m.gv[0]) * go; m.gv[1] += (Math.cos(m.look) * V - m.gv[1]) * go;
-      s.x += m.gv[0] * DT; m.d += m.gv[1] * DT;
+      s.x += (m.gv[0] + Math.cos(m.look) * m.push[0]) * DT; m.d += (m.gv[1] + Math.sin(m.look) * m.push[0]) * DT;
     }
   }
-  if (!s.rolling) [s.roll, m.nose.wr] = heavy(s.roll, m.nose.wr, down ? dive.lean(w) : bank ? (bank * TAU) / 4 : -(s.vx / 52) * params.get("bank.lean"), params.get("bank.turn") * (bank ? 1.7 : 0.8), DT);
+  if (!s.rolling) [s.roll, m.nose.wr] = heavy(s.roll, m.nose.wr, down ? dive.lean(w) : bank ? s.roll + Math.max(-1.8, Math.min(1.8, (bank * TAU) / 4 - s.roll)) : -(s.vx / 52) * params.get("bank.lean"), params.get("bank.turn") * (bank ? 1.7 : 0.8), DT);
   if (s.rollCd > 0) s.rollCd -= DT;
-  if (alive && !gunner && !s.rolling && s.rollCd <= 0 && (has(p, BTN.rollL) || has(p, BTN.rollR))) {
-    s.rolling = true; s.rollT = 0; s.rollDir = has(p, BTN.rollL) ? 1 : -1; if (!free) s.vx -= s.rollDir * 46 * nim; emit(m, F.roll, s.x, s.y, m.d);
+  // ── the push: up, down, or to a side, and then it is a barrel roll; without the stick to the side it lies on ──
+  if (alive && !gunner && !m.auto && !s.rolling && s.rollCd <= 0 && has(p, BTN.dash)) {
+    const L = Math.hypot(ix, iy), x = L > 0.25 ? ix / L : bank ? -bank : s.vx < 0 ? -1 : 1, y = L > 0.25 ? iy / L : 0, V = (free ? 84 : 50) * nim;
+    m.push = [x * V, y * V]; emit(m, F.roll, s.x, s.y, m.d);
+    if (Math.abs(x) >= 0.5) { s.rolling = true; s.rollT = 0; s.rollDir = x < 0 ? 1 : -1; } else s.rollCd = 0.55;
   }
+  { const k = Math.exp(-DT / 0.26); m.push[0] = Math.abs(m.push[0]) < 0.3 ? 0 : m.push[0] * k; m.push[1] = Math.abs(m.push[1]) < 0.3 ? 0 : m.push[1] * k; }
   if (s.rolling) {
     // once round from however it lies now, so a roll out of a bank does not jump
     const more = Math.min(DT / 0.56, 1 - s.rollT);
@@ -195,7 +206,7 @@ export function flyShip(w: World, p: Packed) {
     [N.yaw, N.wy] = heavy(N.yaw, N.wy, ty, q, DT); [N.pitch, N.wp] = heavy(N.pitch, N.wp, tp, q, DT);
     s.pitch = -N.pitch; // (as the ship systems take it: down)
     // what push all this took: its acceleration, and what the drag eats while it moves; the valves take a moment
-    const drag = params.get("thr.drag"), now = [(s.vx - v0x) / DT + drag * s.vx, (s.vy - v0y) / DT + drag * s.vy, (N.wy - n0.wy) / DT, (N.wp - n0.wp) / DT, (N.wr - n0.wr) / DT], kv = 1 - Math.exp(-DT / 0.03);
+    const drag = params.get("thr.drag"), now = [(s.vx - v0x) / DT + drag * s.vx + m.push[0] * 5, (s.vy - v0y) / DT + drag * s.vy + m.push[1] * 5, (N.wy - n0.wy) / DT, (N.wp - n0.wp) / DT, (N.wr - n0.wr) / DT], kv = 1 - Math.exp(-DT / 0.03);
     m.pacc = m.acc; m.acc = m.acc.map((v, i) => v + (now[i] - v) * kv);
   }
   const fire = alive && m.mode !== 4 && has(p, BTN.fire) && !pow.chord && tip !== 0 && tip !== 1 && m.arms >= 1; // (only guns that are out can fire)
@@ -205,7 +216,7 @@ export function flyShip(w: World, p: Packed) {
     m.used |= USED.fire;
     const big = over(m, 2), full = tip === 2, per = (cadence(m) * 4) / 7200, eye = open(w);
     const lie = down ? astern(m.look, s.roll) : { yaw: m.nose.yaw, pitch: m.nose.pitch, roll: s.roll }, wr = wring(s.rolling, s.rollT, s.roll), gx = a.gx + wr[0], gy = a.gy + wr[1], [tx, ty] = boresight(gx, gy, lie, down ? JOINT_BACK : JOINT); // along the barrels
-    const len = Math.hypot(tx, ty, 1), V = drift(w), R = target ? Math.max(40, lead(w, target).r) : 260, P = [0, 0, 0], Q = [0, 0, 0], loose = full ? 0.003 : 0.0018;
+    const len = Math.hypot(tx, ty, 1), V = drift(w), R = target ? Math.max(40, lead(w, target).r) : 260, P = [0, 0, 0], Q = [0, 0, 0], loose = (full ? 0.003 : 0.0018) * (1 - m.br);
     for (m.gun += per; m.gun >= 1; m.gun--) {
       const shell = full && m.gi % E.shell === 0;
       const g = [0, 3, 1, 2][m.gi++ % 4], [ox, oy, oz] = muzzle(g, gx, gy, lie, down), late = ((m.gun - 1) / per) * DT * G.boltSpeed; // it left a part of a tick ago
@@ -265,6 +276,7 @@ function rail(w: World, spent: number, target: Enemy | null) {
   emit(m, F.rail, s.x, s.y, m.d + 3, { vx: tx, vy: ty, vd: 1, s: spent, a: m.pol, b: m.look });
   m.shake = Math.max(m.shake, 0.35 + spent * 0.6);
   for (const e of m.e) {
+    if (!inSight(w, e)) continue;
     let hit = on(e.x, e.y, e.d, SIZE[e.k] + 1.5);
     const H = HULL[e.k]; if (H) for (let q = -H.hz; q <= H.hz && !hit; q += 10) hit = on(e.x, e.y, e.d + q, H.hx + 3, H.hy + 3); // a long one: the line may meet it anywhere along its hull
     if (hit) damage(w, e, dmg, e.x, e.y, e.d, true);
@@ -297,7 +309,7 @@ function missiles(w: World, down: boolean) {
         if (e.par >= 0 && m.e.some((q) => q.id === e.par && carries(q.k))) continue; // not its guns: the ship, with all you have
         const near = (x: number, y: number, d: number) => { const P = seen(w, x, y, d), q = P[2]; return q < 15 ? 9 : Math.hypot(P[0] / q - m.aim.x, P[1] / q - m.aim.y) / (0.1 + (SIZE[e.k] * 0.6) / q); };
         const P = seen(w, e.x, e.y, e.d), r = Math.hypot(...P);
-        if (P[2] < 15 || r > 640 || (m.locks.includes(e.id) && e.max < 20) || !aimable(m, e, P[2]) || e.k === K.core || r > m.ping * 9) continue;
+        if (P[2] < 15 || r > 640 || (m.locks.includes(e.id) && e.max < 20) || !aimable(m, e, P[2]) || !inSight(w, e) || e.k === K.core || r > m.ping * 9) continue;
         let a = near(e.x, e.y, e.d);
         const H = HULL[e.k]; if (H) for (let q = -0.75; q <= 0.75; q += 0.25) a = Math.min(a, near(e.x, e.y, e.d + q * H.hz));
         for (let i = 0; i < e.tr.length; i += 3) a = Math.min(a, near(e.tr[i], e.tr[i + 1], e.tr[i + 2]) * 1.25);
@@ -315,7 +327,7 @@ function missiles(w: World, down: boolean) {
     r.t++;
     if (r.t <= 0) { r.x = s.x; r.y = s.y - 0.4; r.d = m.d; keep.push(r); continue; }
     let e = m.e.find((q) => q.id === r.to);
-    if (!e) { let bd = 260; for (const q of m.e) { if (q.k === K.core || q.hp <= 0) continue; const c = Math.hypot(q.x - r.x, q.y - r.y, q.d - r.d); if (c < bd) { bd = c; e = q; } } if (e) r.to = e.id; }
+    if (!e) { let bd = 260; for (const q of m.e) { if (q.k === K.core || q.hp <= 0 || !inSight(w, q)) continue; const c = Math.hypot(q.x - r.x, q.y - r.y, q.d - r.d); if (c < bd) { bd = c; e = q; } } if (e) r.to = e.id; }
     const sec = r.t / 120, spd = (m.arena || m.mode === 5 ? 0 : w.speed) + 60 + Math.min(1, sec * 1.6) * 330;
     if (sec > 0.12) {
       let gx = 0, gy = 0, gd = 1;
@@ -347,14 +359,14 @@ function wound(w: World, e: Enemy, amt: number, x: number, y: number, d: number,
   const m = w.m!;
   if (e.hp <= 0) return;
   if (e.k === K.core) {
-    if (m.boss.phase < 1 || m.boss.phase > 3 || rail || tipped(m) !== 2) { if (m.t - e.hit > 8) { emit(m, F.armour, x, y, d); e.hit = m.t - 5; } return; } // only the turret, with all power in the weapons
+    if (m.boss.phase < 2 || m.boss.phase > 3 || rail || tipped(m) !== 2) { if (m.t - e.hit > 8) { emit(m, F.armour, x, y, d); e.hit = m.t - 5; } return; } // only the turret, with all power in the weapons
   }
   e.hp -= amt; e.hit = m.t;
   if (e.hp > 0) return;
   e.hp = 0;
-  if (e.k === K.core || e.k >= K.hunter) return; // boss.ts and hunter.ts take it from here
+  if (e.k === K.core || (e.k >= K.hunter && e.k !== K.cell)) return; // boss.ts and hunter.ts take it from here
   if (e.k === K.rocket) { emit(m, F.boom, e.x, e.y, e.d, { vx: e.vx * 0.4, vy: e.vy * 0.4, vd: e.vd, s: 0.6, a: e.k }); return; }
-  const big = e.k === K.platform || carries(e.k) || e.k === K.emitter;
+  const big = e.k === K.platform || carries(e.k) || e.k === K.emitter || e.k === K.cell;
   m.kills++;
   emit(m, big ? F.bigBoom : F.boom, e.x, e.y, e.d, { vx: e.vx * 0.5, vy: e.vy * 0.5, vd: e.vd * (e.k <= 1 ? 0.75 : 1), s: e.k === K.frigate ? 2.6 : e.k === K.gunship ? 2 : e.k === K.platform ? 1.7 : e.k === K.swarmer ? 0.75 : 1, a: e.k });
   const pd = Math.hypot(e.x - w.ship.x, e.y - w.ship.y, e.d - m.d);
@@ -442,7 +454,7 @@ export function bolts(w: World) {
       if (Math.abs(b.x - c.x) < q.hw && Math.abs(b.y - c.y) < q.hh) { if (sparks) emit(m, F.spark, b.x, b.y, q.d - q.hd - 0.3, { a: 1 }); gone = true; break; }
     }
     // the walls: of the chamber, and of the ways through the ship, which turn while a round does not
-    if (!gone && m.arena && Math.hypot(b.x, b.d - CORE) > 246) { if (sparks) emit(m, F.spark, b.x * 0.985, b.y, CORE + (b.d - CORE) * 0.985, { a: 1 }); gone = true; }
+    if (!gone && m.arena && solid(m, b.x, b.y, b.d - CORE)) { if (sparks) emit(m, F.spark, x0, y0, d0, { a: 1 }); gone = true; }
     if (!gone && !m.arena && b.d > THROAT && b.d < EXIT) { const [hw, lo, hi] = along(ROOM, b.d); if (Math.abs(b.x) > hw + 14 || b.y < lo - 14 || b.y > hi + 14) { if (sparks) emit(m, F.spark, clamp(b.x, -hw - 13, hw + 13), clamp(b.y, lo - 13, hi + 13), b.d, { a: 1 }); gone = true; } }
     if (!gone) out.push(b);
   }

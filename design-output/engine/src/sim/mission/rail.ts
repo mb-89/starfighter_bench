@@ -12,10 +12,9 @@ export const THROAT = MOUTH + 660; // the armoured gate at the hangar's inner en
 export const R = 300; // the corners inside
 export const BEND1 = THROAT + 40, HALL0 = BEND1 + R * Q; // into the ship, then aft along its keel
 export const TUNNEL_END = HALL0 + 1200;
-export const ARENA = TUNNEL_END + 100; // where you stop and circle
-export const CORE = ARENA + 150; // the core's centre: chamber radius 250 round it
-export const OUT = CORE + 250; // the far gate
-export const BEND2 = OUT + 1700, BAY2 = BEND2 + R * Q; // past the engines, then out to the other side
+export const CORE = TUNNEL_END + 420; // the core's centre: chamber radius 420 round it (room.ts)
+export const OUT = CORE + 420; // the far gate
+export const BEND2 = OUT + 1360, BAY2 = BEND2 + R * Q; // past the engines, then out to the other side
 export const EXIT = BAY2 + 700; // the far flank
 export const HOME = EXIT + 1500; // you fly toward the planet again
 

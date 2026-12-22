@@ -28,7 +28,7 @@ import { createRenderer } from "./render/renderer.ts";
 import { viewOf, type View } from "./render/view.ts";
 
 const SPEEDS = [0.05, 0.1, 0.25, 0.5, 1, 2];
-const EDGE_BITS = BTN.rollL | BTN.rollR | BTN.start | BTN.back | BTN.game | BTN.quit | BTN.toggle | BTN.fire | BTN.shield | BTN.missile | BTN.power;
+const EDGE_BITS = BTN.dash | BTN.start | BTN.back | BTN.game | BTN.quit | BTN.toggle | BTN.fire | BTN.shield | BTN.missile | BTN.power;
 
 interface Saved {
   world?: World;
@@ -186,7 +186,7 @@ const start = (data: Saved) => {
   function pause(on: boolean) { if (!on) pads.muteHeld(); menu.show(on); document.body.classList.toggle("menu", on); }
   pauseNow = () => { if (world.scene === "level" && world.m!.mode !== 4) pause(!menu.open); };
   // hints name the button of what is in your hands
-  const HINTS: Record<string, KeyAction> = { Space: "fire", ShiftLeft: "boost", KeyJ: "shield", KeyK: "missile", KeyL: "power" };
+  const HINTS: Record<string, KeyAction> = { Space: "fire", ShiftLeft: "boost", KeyJ: "shield", KeyK: "missile", KeyL: "power", Bank: "bank", Brake: "brake" };
   const names = (f: (c: string) => string) => {
     hud.key((c) => {
       if (c === "Stick") return pads.triLabel();
@@ -196,7 +196,7 @@ const start = (data: Saved) => {
     });
     menu.names(f);
   };
-  names((c) => c.replace("Key", "")); keyNames().then(names);
+  names((c) => ({ Bank: "Q", Brake: "E" })[c] ?? c.replace("Key", "")); keyNames().then(names);
   const titleEl = document.getElementById("title")!;
   const size = () => { const a = document.getElementById("app")!; hud.resize(W || a.clientWidth, H || a.clientHeight); };
   size(); addEventListener("resize", size);

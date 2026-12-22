@@ -8,7 +8,7 @@ import { drift } from "../../sim/mission/see.ts";
 import { F, S, K, type Fx, type Mission } from "../../sim/mission/types.ts";
 import { lerp, clamp, rng } from "../../core/math.ts";
 import { atCarrier, rail, mapped, wreck } from "../../render/bend.ts";
-import { ARENA, CLEAR, CORE, EXIT, MOUTH } from "../../sim/mission/level1.ts";
+import { TUNNEL_END, CLEAR, CORE, EXIT, MOUTH } from "../../sim/mission/level1.ts";
 import { cadence } from "../../sim/mission/energy.ts";
 import { createSheets } from "./sheets.ts";
 import { fade } from "../air/haze.ts";
@@ -234,7 +234,7 @@ export function createFx(): FxSystem {
             flashes.push({ x: 0, y: 0, z: z0, g: 6 * (1 - k * 0.5), c: AMBER }); break; }
           case F.giant: {
             // the whole ship goes: far from you, and you see it
-            const back: typeof lines.bend = lines.bend; lines.bend = sprites.bend = (x, y, z) => atCarrier(x - 1750, y, z - z0 - 1000, u3); const k = t / 5; const g = t < 0.35 ? t / 0.35 : Math.exp(-(t - 0.35) * 1.5);
+            const back: typeof lines.bend = lines.bend; lines.bend = sprites.bend = (x, y, z) => atCarrier(x - 1920, y, z - z0 - 1000, u3); const k = t / 5; const g = t < 0.35 ? t / 0.35 : Math.exp(-(t - 0.35) * 1.5);
             sprites.add(SP.glow, 0, 0, z0, 2600, 0, 0, 0, [3.2, 2.5, 1.7], g * 2.4); sprites.add(SP.star, 0, 0, z0, 900 + 900 * k, 0, 0, 0, [3, 2, 1.1], g * 2);
             for (let i = 0; i < 2; i++) { const u = clamp((t - 0.25 - i * 0.35) / 3.8); if (u > 0 && u < 1) sprites.add(SP.ring, 0, 0, z0, 3600 * (1 - (1 - u) ** 2.4), u, i, i * 0.6, [1.9, 1.35, 1], 1.7); }
             const r = rng(5); for (let i = 0; i < 46; i++) { const q = r() * 6.28, b = Math.acos(r() * 2 - 1), t0 = r() * 0.7, u = (t - 0.2 - t0) / (2.6 + r() * 2), vv = 150 + r() * 620, S0 = 90 + r() * 150, sd = r(); if (u > 0 && u < 1) { const D = (1 - Math.exp(-(t - t0) * 1.1)); sprites.add(SP.fire, Math.sin(b) * Math.cos(q) * vv * D * 1.5, Math.sin(b) * Math.sin(q) * vv * D * 0.8, z0 + Math.cos(b) * vv * D * 1.6, S0 * (0.6 + u), u, sd, q, WHITE); } }
@@ -277,7 +277,7 @@ export function createFx(): FxSystem {
       // dust and embers in the chamber
       if (m.mode === 2) for (let i = 0; i < 90; i++) { const r = rng(i * 17 + 1), an = r() * 6.28 + sec * 0.02, R = 40 + r() * 190, y = (r() - 0.5) * 150 + Math.sin(sec * 0.4 + i) * 4, x = Math.sin(an) * R, z = Z(CORE) + Math.cos(an) * R; lines.add(x, y, z, x + 0.9, y + 0.1, z, 0.03, 0.05, AMBER, 0.1, 0.9, 0); }
       // ── the two sheets, out of the rings to the wall ──
-      sheets.update(m, a, sec, L.d, m.boss.phase >= 1 && m.boss.phase <= 4 && L.d > ARENA - 400 && L.d < EXIT && m.mode !== 3);
+      sheets.update(m, a, sec, L.d, m.boss.phase >= 1 && m.boss.phase <= 4 && L.d > TUNNEL_END - 300 && L.d < EXIT && m.mode !== 3);
 
       const on = m.mode === 1 ? 0 : clamp((m.pw[1] - 0.66) / 0.12) * (m.shield > 0.01 ? 1 : 0) * 0.8 + (m.pw[1] > 0.99 ? 0.9 : 0);
       shield.visible = on > 0 || hits > 0; shield.position.set(px, py, pz + 0.1); shU.uOn.value = on; shU.uT.value = sec; shU.uC.value.setRGB(...polHue(m.pol));

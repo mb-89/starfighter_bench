@@ -755,3 +755,12 @@ shoot at the rear", not: the ship looks at what chases it.
 
 **Guns, once more (2026-12-22, with two pictures from The Expanse: strings of short, separate, evenly spaced dashes)**
 > I'm not sure if you're going in the right direction with the guns. Look at how it looks in the expanse. Maybe we're doing it the wrong way around. Maybe the trails need to be short, but the cadence needs to be even higher. Like, I don't know. What did we say? 1,200 per barrel, maybe make it 6,000 per barrel. And then up to, or 4,000 and up to 6,000 per barrel. And then make the trails less. Maybe that's the right approach.
+
+**Walls (owner, 2026-12-22)**
+> So just to be clear, crashing into a wall can kill you. That's fine. … touching it would be acceptable, but if you crash into it, you're just dead, right?
+
+**Shield (owner, 2026-12-22, "small thing, you can do this in a later run")**
+> I don't like the shield bubble like it is right now, because now the wingtips go out of it. Can we not just make a shield that hugs the silhouette of the ship? I feel like that would make more sense.
+
+**Warp animation (owner, 2026-12-22)**
+> about the warp animation, I feel like it's a bit overdone with the spiral now. So I guess make the arms a bit smaller. And the idea is that the borders are well defined, but they wobble, right? That's the idea.

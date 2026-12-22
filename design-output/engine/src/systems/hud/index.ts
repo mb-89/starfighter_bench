@@ -11,9 +11,10 @@ import type { View } from "../../render/view.ts";
 import type { World } from "../../sim/world.ts";
 import { nextSheet } from "../../sim/mission/boss.ts";
 import { open as pose } from "../../sim/mission/see.ts";
+import { ARM, ARMS, global, hole, local, mouth, part } from "../../sim/mission/room.ts";
 import { mapped } from "../../render/bend.ts";
 import { CORE, THROAT, FLAK } from "../../sim/mission/level1.ts";
-import { K, S, F, SHIPS, type Mission } from "../../sim/mission/types.ts";
+import { USED, K, S, F, SHIPS, type Mission } from "../../sim/mission/types.ts";
 import { BTN } from "../../core/input.ts";
 import { settle, tipOpen, CENTRE, E } from "../../sim/mission/energy.ts";
 import { lead, G } from "../../sim/mission/player.ts";
@@ -314,10 +315,28 @@ export function createHud(parent: HTMLElement): Hud {
         if (m.locks.includes(e.id)) { const n = m.locks.filter((q) => q === e.id).length; brackets(p[0], p[1], Math.max(12 * u, size * 1.15), HUES.w[1], 2.2, 0.785); if (n > 1) { g.fillStyle = HUES.w[1]; g.font = `500 ${14 * u}px Saira`; g.textAlign = "left"; g.fillText("×" + n, p[0] + Math.max(14 * u, size), p[1] - 10 * u); } }
         if (e.k === K.core) {
           if (m.boss.phase >= 1 && m.boss.phase < 4) { // the one large lock-on, and what is left of it
-            const rr = 52 * p[2]; ring(p[0], p[1], rr, FAINT, 1.2); ring(p[0], p[1], rr, m.boss.phase === 1 ? DIM : HUES.w[1], 3, -Math.PI / 2, -Math.PI / 2 + 6.2832 * m.boss.hp);
+            const rr = 52 * p[2]; if (m.boss.phase > 1) { ring(p[0], p[1], rr, FAINT, 1.2); ring(p[0], p[1], rr, HUES.w[1], 3, -Math.PI / 2, -Math.PI / 2 + 6.2832 * m.boss.hp); }
+            else for (let k = 0; k < 4; k++) { const q = -Math.PI / 2 + (k / 4) * 6.2832, on = (m.boss.cells >> k) & 1; ring(p[0], p[1], rr, on ? HUES.sB[1] : FAINT, on ? 3 : 1.2, q + 0.09, q + 1.48); } // its shield: a quarter for each reactor
             for (let k = 0; k < 4; k++) { const q = -Math.PI / 2 + (k / 4) * 6.2832; line([p[0] + Math.cos(q) * rr * 1.03, p[1] + Math.sin(q) * rr * 1.03], [p[0] + Math.cos(q) * rr * 1.1, p[1] + Math.sin(q) * rr * 1.1], INK, 1.6); }
           }
         } else if ((big || e.max > 6) && e.hp < e.max && m.t - e.hit < 160) ring(p[0], p[1], Math.max(12 * u, size * 0.9), INK, 2, -Math.PI / 2, -Math.PI / 2 + 6.2832 * (e.hp / e.max));
+      }
+
+      // ── the ways to the shield reactors that still run; and at the first gates, the button that gets you through ──
+      if (m.mode === 2 && m.boss.phase === 1) {
+        if (m.arm < 0) for (let i = 0; i < 4; i++) if ((m.boss.cells >> i) & 1) {
+          const o = mouth(i), p = on(cam, o[0], o[1], (v.level?.d ?? m.d) - o[2]); if (!p) continue;
+          const r = Math.max(13 * u, 15 * p[2]) * (1 + 0.06 * Math.sin(t * 4)); g.globalAlpha = 0.85; g.strokeStyle = HUES.sB[1]; g.lineWidth = 2.2; g.beginPath(); for (let k = 0; k < 4; k++) { const q = k * 1.5708; g.moveTo(p[0] + Math.cos(q - 0.28) * r, p[1] + Math.sin(q - 0.28) * r); g.lineTo(p[0] + Math.cos(q) * r * 1.22, p[1] + Math.sin(q) * r * 1.22); g.lineTo(p[0] + Math.cos(q + 0.28) * r, p[1] + Math.sin(q + 0.28) * r); } g.stroke(); g.globalAlpha = 1;
+        }
+        if (m.arm >= 0 && !T) {
+          const i = m.arm, D = v.level?.d ?? m.d, [P, U] = local(i, v.level?.x ?? w.ship.x, D - CORE), next = part(P, U) === 0 ? ARMS[i].gates.find((q) => q.p > P + 2) : null, b = next && (next.kind === "slot" && !(m.used & USED.bank) ? "Bank" : next.kind === "shutter" && !(m.used & USED.brake) ? "Brake" : null);
+          if (next && b) {
+            const h = hole(next, m.t), [x, z] = global(i, next.p - 3, -ARM.leg + h.u), q = on(cam, x, ARMS[i].y + h.y, D - CORE - z);
+            if (q) { const s = clamp(2.2 * q[2], 15 * u, 60 * u), n = name(b), y = q[1] + s * 1.5, turn = b === "Bank" ? Math.min(1, (t * 0.9) % 1.6) * 1.5708 : 0; g.globalAlpha = 0.9;
+              if (b === "Bank") { g.save(); g.translate(q[0], q[1] - s * 0.5); g.rotate(turn); line([-s, 0], [s, 0], "#fff", 3 * u); line([0, 0], [0, -s * 0.36], "#fff", 3 * u); g.restore(); }
+              g.fillStyle = "rgba(5,8,11,.7)"; g.beginPath(); g.arc(q[0], y, s * 0.62, 0, 7); g.fill(); ring(q[0], y, s * 0.62, INK, 1.6 * u); g.fillStyle = INK; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `600 ${s * (n.length > 1 ? 0.52 : 0.8)}px Saira, system-ui, sans-serif`; g.fillText(n, q[0], y + u); g.globalAlpha = 1; }
+          }
+        }
       }
 
       // ── where you aim: a small mark that moves, and draws to what the guns will hit ──

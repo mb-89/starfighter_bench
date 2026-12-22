@@ -12,7 +12,7 @@ const qs = new URLSearchParams(typeof location === "undefined" ? "" : location.s
 /** A device whose main pointer is a finger. Also decides the lighter picture settings. */
 export const mobile = qs.has("touch") || (typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches && navigator.maxTouchPoints > 0);
 
-export interface TouchInput { x: number; y: number; boost: number; btn: number }
+export interface TouchInput { x: number; y: number; boost: number; brake: number; btn: number }
 export interface Tri { x: number; y: number; s: number }
 export interface Touch {
   readonly on: boolean;
@@ -31,6 +31,7 @@ const ICON: Record<string, string> = {
   shield: '<circle class="c" cx="12" cy="12" r="7.5"/><path class="d" d="M12 3.5 20.5 12 12 20.5 3.5 12Z"/>',
   missile: '<path d="M12 3c2.5 2.6 3 5 3 8v5H9v-5c0-3 .5-5.400 3-8ZM9 13l-3 4v2l3-1.500M15 13l3 4v2l-3-1.500M12 19v2.500"/>',
   boost: '<path d="m5 12 7-7 7 7M5 19l7-7 7 7"/>',
+  brake: '<path d="m5 5 7 7 7-7M5 12l7 7 7-7"/>',
   roll: '<path d="M19.500 12a7.500 7.500 0 1 1-2.400-5.500M17.500 2.500v4.500H13"/>',
 };
 // from the right / bottom edge, and radius, for k = 1
@@ -39,7 +40,8 @@ const PADS: Record<string, { x: number; y: number; r: number; bit: number }> = {
   boost: { x: 172, y: 50, r: 31, bit: 0 },
   shield: { x: 50, y: 172, r: 31, bit: BTN.shield },
   missile: { x: 143, y: 148, r: 31, bit: BTN.missile },
-  roll: { x: 222, y: 124, r: 25, bit: 0 },
+  roll: { x: 215, y: 122, r: 25, bit: BTN.bank },
+  brake: { x: 247, y: 56, r: 27, bit: 0 },
 };
 const HINT: Record<number, string> = { 1: "fire", 5: "shield", 6: "shield", 7: "missile" };
 const STICK = 54;
@@ -70,9 +72,9 @@ export function createTouch(o: { pause(): void }): Touch {
   const use = (v: boolean) => { if (on === v) return; on = v; held.clear(); dispatchEvent(new Event("resize")); };
 
   // ── fingers ──
-  type Finger = { kind: "stick" | "pad" | "tri" | "none"; x0: number; y0: number; x: number; y: number; t: number; drag: boolean };
+  type Finger = { kind: "stick" | "pad" | "bank" | "brake" | "tri" | "none"; x0: number; y0: number; x: number; y: number; t: number; drag: boolean };
   const held = new Map<number, Finger>();
-  let roll = 0, start = 0, queue: { btn: number; boost: number }[] = [];
+  let dash = 0, start = 0, queue: { btn: number; boost: number }[] = [];
   /** Where on the page, also when it lies on its side. */
   const at = (e: PointerEvent): [number, number] => (turned ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY]);
   const center = (id: string): [number, number] => [W - PADS[id].x * k - inset.r, H - PADS[id].y * k - inset.b * 0.6];
@@ -87,7 +89,7 @@ export function createTouch(o: { pause(): void }): Touch {
     if (!live) return;
     if (Math.hypot(x - tri.x, y - tri.y) < tri.s * 1.5) f.kind = "tri";
     else if (x < W * 0.46) { for (const q of held.values()) if (q !== f && q.kind === "stick") q.kind = "none"; f.kind = "stick"; }
-    else { f.kind = "pad"; if (near(f, "roll", 9)) { roll = 1; f.kind = "none"; pads.roll.classList.add("down"); setTimeout(() => pads.roll.classList.remove("down"), 140); } }
+    else { f.kind = "pad"; if (near(f, "roll", 9)) f.kind = "bank"; else if (near(f, "brake", 9)) f.kind = "brake"; }
   }, { passive: false });
   addEventListener("pointermove", (e) => {
     const f = held.get(e.pointerId); if (!f) return; [f.x, f.y] = at(e);
@@ -98,6 +100,7 @@ export function createTouch(o: { pause(): void }): Touch {
     const f = held.get(e.pointerId); if (!f) return; held.delete(e.pointerId);
     if (e.type === "pointercancel") return;
     if (!live) { start = 1; return; }
+    if (f.kind === "bank" && performance.now() - f.t < 220) dash = 1;
     if (f.kind === "tri" && !f.drag) {
       // a corner is the power button's own chord, so it behaves the same: again = back
       const dx = f.x - tri.x, dy = f.y - tri.y, mid = Math.hypot(dx, dy) < tri.s * 0.36, P = BTN.power;
@@ -119,7 +122,7 @@ export function createTouch(o: { pause(): void }): Touch {
     get on() { return on; }, inset, get k() { return k; }, release,
     read() {
       if (!on) return null;
-      const r: TouchInput = { x: 0, y: 0, boost: 0, btn: 0 };
+      const r: TouchInput = { x: 0, y: 0, boost: 0, brake: 0, btn: 0 };
       if (start) { start = 0; r.btn |= BTN.start; full(); }
       if (!live) return r;
       const down = new Set<string>(); let any = false;
@@ -131,15 +134,16 @@ export function createTouch(o: { pause(): void }): Touch {
         } else if (f.kind === "pad") {
           // a thumb between two buttons presses both; one that misses them all fires
           const hit = ["fire", "boost", "shield", "missile"].filter((id) => near(f, id)); for (const id of hit.length ? hit : ["fire"]) down.add(id);
-        } else if (f.kind === "tri" && f.drag) {
+        } else if (f.kind === "bank") down.add("roll");
+        else if (f.kind === "brake") down.add("brake");
+        else if (f.kind === "tri" && f.drag) {
           const d = (tri.y + 0.5 * tri.s - f.y) / (1.5 * tri.s), w = (f.x - tri.x) / (1.732 * tri.s) + (1 - d) / 2; r.btn |= splitBits([d, 1 - d - w, w]);
         }
       }
       if (!any) stick.hidden = true;
-      for (const id of down) { r.btn |= PADS[id].bit; if (id === "boost") r.boost = 1; }
-      for (const id of ["fire", "boost", "shield", "missile"]) pads[id].classList.toggle("down", down.has(id));
-      if (roll) { roll = 0; r.btn |= r.x < -0.05 ? BTN.rollL : r.x > 0.05 ? BTN.rollR : lastSide < 0 ? BTN.rollL : BTN.rollR; }
-      if (r.x) lastSide = r.x;
+      for (const id of down) { r.btn |= PADS[id].bit; if (id === "boost") r.boost = 1; if (id === "brake") r.brake = 1; }
+      for (const id of Object.keys(PADS)) pads[id].classList.toggle("down", down.has(id));
+      if (dash) { dash = 0; r.btn |= BTN.dash; }
       const q = queue.shift(); if (q) { r.btn = (r.btn & ~(BTN.fire | BTN.shield | BTN.missile | BTN.power)) | q.btn; r.boost = q.boost; }
       return r;
     },
@@ -154,7 +158,7 @@ export function createTouch(o: { pause(): void }): Touch {
     },
   };
 }
-let lastSide = 1, asked = false;
+let asked = false;
 /** Android: take the whole screen and lie it on its side, where the page may. (iPhones do not offer it.) */
 function full() {
   if (asked || !/Android/.test(navigator.userAgent)) return; asked = true;

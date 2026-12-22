@@ -37,9 +37,9 @@ add("bend", ROUTE.bend1.from, 0); add("bend", ROUTE.bend2.from, L, true);
 const HALL = [-430, -1150], K = KEEL; // the hall: six modules between its two end walls, corridor before and after
 add("cargoEnd", [HALL[0] + 10, 0, K], L); add("cargoEnd", [HALL[1], 0, K], L);
 for (let i = 0; i < 6; i++) add(i % 2 ? "cargoB" : "cargoA", [HALL[0] - i * 120, 0, K], L);
-for (let i = 0; i < 28; i++) add(i % 2 ? "engineB" : "engineA", [-2030 - i * 60, 0, K], L);
+for (let i = 0; i < 22; i++) add(i % 2 ? "engineB" : "engineA", [-2340 - (i + 0.5) * (1360 / 22), 0, K], L);
 add("bridge", [-700, 0, K], L);
-for (const i of [5, 15]) { const a = (i / 20) * 2 * Math.PI; add("gate", [-1750 - Math.sin(a) * 250, 0, K - Math.cos(a) * 250], a, false, "reactor"); all[all.length - 1].id = "reactor gate"; }
+for (const i of [6, 18]) { const a = (i / 24) * 2 * Math.PI, q = ROUTE.reactor; add("gate", [q.at[0] - Math.sin(a) * q.r, 0, K - Math.cos(a) * q.r], a, false, "reactor"); all[all.length - 1].id = "reactor gate"; }
 
 // ── the clear section along the route: where, which way, half width, up, down, cut corners ──
 const BAY = { w: 130, up: 62, down: 52, c: 0 }, COR = { w: 61, up: 37, down: 37, c: 17 }, HALLS = { w: 100, up: 75, down: 45, c: 0 }, GATE = { w: 30, up: 30, down: 30, c: 17.574 };
@@ -54,7 +54,7 @@ arc(ROUTE.bend1, COR, "first bend");
 line(ROUTE.hall.from, [HALL[0], 0, K], COR, "corridor to the hall");
 line([HALL[0], 0, K], [HALL[1], 0, K], HALLS, "cargo hall");
 line([HALL[1], 0, K], [-1500, 0, K], COR, "corridor to the reactor");
-line([-2000, 0, K], ROUTE.engines.to, COR, "machinery corridor");
+line(ROUTE.engines.from, ROUTE.engines.to, COR, "machinery corridor");
 arc(ROUTE.bend2, COR, "second bend");
 line([-4000, 0, -1310], [-4000, 0, -2020], BAY, "exit bay");
 /** The half planes of a slice, as [a, b, c, d]: inside where a·s + b·u + c·y ≤ d. s along, u to the right. */
@@ -88,7 +88,7 @@ for (const [k, e] of hits) console.log(`  IN THE WAY  ${k}  ${e.n}×  ${[...e.f]
 for (const id of ["ribA", "ribB"]) { let w = 1e9, h = 1e9; for (const { t } of tris("carrier", id)) { const a = [[0, 1, 0, 20], [0, -1, 0, 20]].reduce(clip, t), b = [[1, 0, 0, 30], [-1, 0, 0, 30]].reduce(clip, t); for (const p of a) w = Math.min(w, Math.abs(p[0])); for (const p of b) h = Math.min(h, Math.abs(p[1])); } console.log(`${id}: free ±${w.toFixed(1)} wide, ±${h.toFixed(1)} high`); }
 if (reactor < 1e9) console.log(`reactor's own gate (unchanged): free ±${reactor.toFixed(1)} wide where the corridor has ±${COR.w}`);
 // ── budgets ──
-const MAX = { hull: 14000, hangar: 7000, exitbay: 7000, bend: 1500, cargoA: 1500, cargoB: 1500, cargoEnd: 1500, engineA: 1500, engineB: 1500, bridge: 1500, container: 1500 };
+const MAX = { hull: 18500, hangar: 7000, exitbay: 7000, bend: 1500, cargoA: 1500, cargoB: 1500, cargoEnd: 1500, engineA: 1500, engineB: 1500, bridge: 1500, container: 1500 };
 let sum = 0; for (const p of M.parts) { const n = p.groups.reduce((a, g) => a + g.count / 3, 0); sum += n; const over = n > (MAX[p.id] ?? 1e9); if (over) bad++; if (over || process.argv.includes("--list")) console.log(`${over ? "  OVER " : "  "}${p.id.padEnd(10)} ${String(n).padStart(6)} tris${MAX[p.id] ? ` of ${MAX[p.id]}` : ""}  ${p.max.map((v, i) => (v - p.min[i]).toFixed(0)).join(" × ")} m`); }
 const mb = JSON.stringify(M).length / 1e6; if (mb > 1.2) bad++;
 console.log(`${sum} triangles, ${mb.toFixed(2)} MB in fleet.json${mb > 1.2 ? "  OVER 1.2" : ""}`);

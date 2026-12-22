@@ -37,7 +37,8 @@ press any button on it.
 | --- | --- | --- |
 | steer, aim | left stick | WASD / arrows |
 | fire · boost | B · A | Space · Shift |
-| bank: hold, the ship turns on its side and is faster to the sides; press twice: barrel roll | ZL / ZR | Q / E |
+| bank: hold and steer left or right, the ship lies on that side and turns harder until you let go; press twice: thrown the way you point, up and down too, to a side with a barrel roll | ZL | Q |
+| brake: slower, and a slower, finer aim | ZR | E |
 | shield: tap turns its colour, hold loads the railgun | Y | J (X) |
 | missiles: hold and sweep to lock, press again to fire | X | K (C) |
 | power: the triangle opens large in the middle while you push the stick; let go to take the point (bring it back slowly to leave things as they are); flick to a corner for that corner at once; a click: even | right stick (the one that does not steer) and its click | – |
@@ -93,6 +94,12 @@ With the workbench panel open (`` ` ``): P pause · , and . one frame (hold to s
   down the ship flies by itself, the course swings (`rail.ts`, turns behind `HOME`), the guns point backwards, and
   `m.dv.tr` remembers where you were (your trail). `hunter.ts` (sim) and `systems/level/hunter.ts` (picture) are the
   second boss: which parts it still has, and how they come off.
+- **The reactor's rooms** (`src/sim/mission/room.ts`): one chamber (radius 420) and four arms, all as numbers: walls, gates, halls, doors.
+  The ship is about 4 wide, a passage 16. `confine` keeps you in, helps you round corners and through a gate's middle; `TOUCH` and
+  `CRASH` say how fast you may meet a wall (a touch, a scrape, the end). Things in an arm have `path = 10 + arm` and are only
+  aimed at from the same hall. `systems/level/arms.ts` draws it from the same numbers, `cad-workbench/public/models/reactor.js`
+  has the parts (`ARM` there must stay equal to `ARM` here). `boss.cells` (bits) outlives a lost ship.
+- **The hangar** (`systems/level/parked.ts`): which bays are full. The hunter of the chase is `hunter.ts`, in one of them.
 - **Guns** (`energy.ts`, `cadence`): rounds per barrel and minute, by power and heat; sound (`guns`, `shells` in `kit.ts`)
   is one second of the real burst, looped at the pace they fire. 4,000 to 6,000 a minute, each a short dash, no trails; every
   fifth from a barrel is brighter, or the eye would see the strings stand still (more than one round per picture).

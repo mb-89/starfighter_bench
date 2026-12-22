@@ -5,8 +5,8 @@
 // keys go by place too (KeyboardEvent.code), so a layout fits every make and language.
 
 const STEER = ["up", "down", "left", "right"] as const;
-const ON_PAD = ["fire", "boost", "shield", "missile", "choose", "bankL", "bankR", "pause"] as const;
-const ON_KEYS = ["fire", "boost", "shield", "missile", "power", "bankL", "bankR", "pause"] as const;
+const ON_PAD = ["fire", "boost", "shield", "missile", "choose", "bank", "brake", "pause"] as const;
+const ON_KEYS = ["fire", "boost", "shield", "missile", "power", "bank", "brake", "pause"] as const;
 export type Steer = (typeof STEER)[number];
 /** choose: the click of the power stick, back to even; the stick itself is in flick.ts. Keys have a button and steer instead. */
 export type PadAction = (typeof ON_PAD)[number];
@@ -19,14 +19,15 @@ interface Binds { pad: Record<PadAction, number>; stick: Stick; keys: Record<Key
 const DEFAULT: Binds = {
   // The owner's layout (2026-12-22), by how the thumb lies: the bottom button is pressed almost always, so it fires;
   // the left one comes second (shield, rail), then the top one (missiles) and the right one (boost). Of the shoulder
-  // buttons only the big ones are used. Power is on the free stick and its click.
-  pad: { fire: 0, boost: 1, shield: 2, missile: 3, choose: 11, bankL: 6, bankR: 7, pause: 9 },
+  // buttons only the big ones are used: the left one lays the ship on its side and pushes it, the right one brakes and
+  // steadies the aim. Power is on the free stick and its click.
+  pad: { fire: 0, boost: 1, shield: 2, missile: 3, choose: 11, bank: 6, brake: 7, pause: 9 },
   stick: "left",
   keys: {
     up: ["KeyW", "ArrowUp"], down: ["KeyS", "ArrowDown"], left: ["KeyA", "ArrowLeft"], right: ["KeyD", "ArrowRight"],
     // right hand by the letters, or left hand by the bottom row for those who steer with the arrows
     fire: ["Space", null], boost: ["ShiftLeft", "ShiftRight"], shield: ["KeyJ", "KeyX"], missile: ["KeyK", "KeyC"], power: ["KeyL", "KeyZ"],
-    bankL: ["KeyQ", null], bankR: ["KeyE", null], pause: [null, null], // Esc always pauses as well
+    bank: ["KeyQ", null], brake: ["KeyE", null], pause: [null, null], // Esc always pauses as well
   },
 };
 const copy = (): Binds => JSON.parse(JSON.stringify(DEFAULT));
@@ -37,6 +38,8 @@ try {
   // take only what fits: a stored layout may be older than the list of actions
   const s = JSON.parse(localStorage.getItem(LS) || "null");
   if (s) {
+    // older layouts had a button for each side: what was on them is what the thumbs know
+    for (const q of [s.pad, s.keys]) if (q) { q.bank ??= q.bankL; q.brake ??= q.bankR; }
     const b = copy();
     const has = (a: PadAction) => Number.isInteger(s.pad?.[a]);
     for (const a of ON_PAD) if (has(a)) b.pad[a] = s.pad[a];

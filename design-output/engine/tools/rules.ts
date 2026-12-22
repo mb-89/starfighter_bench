@@ -73,7 +73,7 @@ for (const which of [0, 1]) for (const [name, split] of [["full", SHIELD], ["bal
     const w = at(400, seed), m = w.m!, s = w.ship; let had = new Set<unknown>(), was = [0, 0, 0];
     for (let i = 0; i < 120 * 22 && m.mode === 0; i++) {
       m.hull = 1; m.inv = 9; m.heat = 0; m.jam = 0;
-      const x = Math.round(127 * Math.sin(i / 47 + seed)), y = Math.round(127 * Math.sin(i / 71)), bank = i % 900 > 700 ? BTN.bankL : 0;
+      const x = Math.round(127 * Math.sin(i / 47 + seed)), y = Math.round(127 * Math.sin(i / 71)), bank = i % 900 > 700 ? BTN.bank : 0;
       go(w, x, y, BTN.fire | bank); if (!bank) lean = Math.max(lean, i % 900 > 120 ? Math.abs(s.roll) : 0);
       const rate = [m.nose.wy, m.nose.wp, m.nose.wr]; jump = Math.max(jump, ...rate.map((q, k) => Math.abs(q - was[k]))); was = rate;
       for (const b of m.p) if (!had.has(b)) {

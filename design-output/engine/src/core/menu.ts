@@ -28,7 +28,8 @@ export function createMenu(o: { resume(): void; quit(): void; restart(): void; t
   const pic = (id: string) => `<span class="pic">${document.querySelector(`#touch .${id} svg`)?.outerHTML ?? ""}</span>`, tri = '<span class="pic"><svg viewBox="0 0 24 24"><path d="M12 4 21 19H3Z"/></svg></span>';
   const byHand = () => `<table class="hand">
         <tr><th>Steer, aim</th><td>left thumb</td><th>Fire</th><td>${pic("fire")}</td></tr>
-        <tr><th>Boost</th><td>${pic("boost")}</td><th>Barrel roll</th><td>${pic("roll")}</td></tr>
+        <tr><th>Boost</th><td>${pic("boost")}</td><th>Bank: hold and steer; tap: a push that way</th><td>${pic("roll")}</td></tr>
+        <tr><th>Brake: slower, finer aim</th><td>${pic("brake")}</td><th></th><td></td></tr>
         <tr><th>Shield: tap turns its colour, hold loads the railgun</th><td>${pic("shield")}</td><th>Missiles: hold and sweep to lock, press again to fire</th><td>${pic("missile")}</td></tr>
         <tr><th>Power: tap a corner for drives, shields or weapons; the middle for even; or drag</th><td>${tri}</td><th></th><td></td></tr>
       </table>`;
@@ -44,7 +45,9 @@ export function createMenu(o: { resume(): void; quit(): void; restart(): void; t
         ${line("Steer, aim", change("stick:", pads.stickLabel()), key(0, "up", "left", "down", "right"), key(1, "up", "left", "down", "right"))}
         ${row("Fire", "fire")}
         ${row("Boost", "boost")}
-        ${row("Bank: hold, faster to the sides; press twice to roll", "bankL", "bankR")}
+        ${row("Bank: hold and steer, the ship goes on its side and turns faster", "bank")}
+        ${line("Push: press it twice, up, down or to a side (a barrel roll)", `${text(pads.label("bank"))} ×2`, `${text(keyOf("bank"))} ×2`, "")}
+        ${row("Brake: the aim gets slower and finer", "brake")}
         ${row("Shield: tap turns its colour, hold loads the railgun", "shield")}
         ${row("Missiles: hold and sweep to lock, press again to fire", "missile")}
         ${pads.pad.name ? line("Power: push to a point and let go; flick to a corner; click: even", `<kbd>${pads.triLabel()}</kbd>${btn("choose")}`, "", "") : ""}
