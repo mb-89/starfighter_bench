@@ -13,13 +13,14 @@ params.group("pad", "Controller stick", [
 
 // ── what is printed on it ──
 const PRINT = {
-  nintendo: ["B", "A", "Y", "X", "L", "R", "ZL", "ZR", "−", "+", "L stick", "R stick", "↑", "↓", "←", "→", "Home", "Capture"],
+  nintendo: ["B", "A", "Y", "X", "L", "R", "ZL", "ZR", "−", "+", "L click", "R click", "↑", "↓", "←", "→", "Home", "Capture"],
   sony: ["✕", "○", "□", "△", "L1", "R1", "L2", "R2", "Create", "Options", "L3", "R3", "↑", "↓", "←", "→", "PS", "Pad"],
-  xbox: ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "View", "Menu", "L stick", "R stick", "↑", "↓", "←", "→", "Xbox", "Share"],
+  xbox: ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "View", "Menu", "L click", "R click", "↑", "↓", "←", "→", "Xbox", "Share"],
 };
 let make: keyof typeof PRINT = "xbox";
 const print = (i: number) => PRINT[make][i] ?? `#${i + 1}`;
 export const label = (a: Action) => print(binds.pad[a]);
+export const triLabel = () => (binds.stick === "right" ? "left stick" : "right stick");
 export const stickLabel = () => ({ left: "left stick", right: "right stick", cross: "cross" })[binds.stick];
 /** Yes and no in menus, where that maker's players expect them: Nintendo's A is on the right. */
 export const yes = () => (make === "nintendo" ? 1 : 0), no = () => 1 - yes();
@@ -85,6 +86,21 @@ export function poll() {
   const c = (i: number) => (pressed.has(i) ? 1 : 0);
   [x, y] = binds.stick === "cross" ? [c(15) - c(14), c(13) - c(12)] : sticks[binds.stick === "right" ? 1 : 0];
   if (fresh.size || Math.hypot(x, y) > 0.3) using = true;
+}
+
+/**
+ * The split that the free stick asks for, as shares of drives, shields, weapons; null while it rests.
+ * Only its direction counts, and only well away from the middle: so letting go keeps the split instead
+ * of dragging it back. The directions are the triangle's own (up drives, lower left shields, lower right
+ * weapons). Near a corner is the corner; between two corners the power is shared by those two.
+ */
+export function split(): [number, number, number] | null {
+  const [x, y] = sticks[binds.stick === "right" ? 0 : 1];
+  if (Math.max(Math.abs(x), Math.abs(y)) < 0.6) return null;
+  const turn = ((Math.atan2(x, -y) * 180) / Math.PI + 360) % 360, from = Math.floor(turn / 120) % 3; // clockwise from up
+  const next = Math.min(1, Math.max(0, (turn - from * 120 - 28) / 64)), ring = [0, 2, 1], s: [number, number, number] = [0, 0, 0];
+  s[ring[from]] = 1 - next; s[ring[(from + 1) % 3]] = next;
+  return s;
 }
 
 // ── moving through a menu: the cross or the stick, again and again while held ──

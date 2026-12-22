@@ -542,3 +542,5 @@ series starts from it. What is not right yet:
   Pro). If none is detected, the keyboard is the fallback.
 - One overall control system, and "everything needs to be mappable".
 - The layout itself is discussed after the owner has played with it.
+- The Switch Pro works. The power triangle goes on the unused stick (agreed the same day): push toward a corner,
+  the split stays when you let go. The power button stays as well, to compare. Button mapping: to be discussed.

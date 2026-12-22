@@ -2,7 +2,7 @@
 // input: five integers. The sim only ever sees packed inputs, so what the
 // recorder stores is exactly what the sim used: replays are bit-identical.
 
-import { pad, held as padHeld, hit, hitButton, amount } from "./pad.ts";
+import { pad, held as padHeld, hit, hitButton, amount, split } from "./pad.ts";
 import { binds, boundKey, type Action, type Steer } from "./binds.ts";
 
 /** [moveX -127..127, moveY -127..127, boost 0..255, brake 0..255, buttons bitmask] */
@@ -66,6 +66,9 @@ const q = (v: number, n: number) => Math.round(Math.max(-1, Math.min(1, v)) * n)
 let mission = false;
 export const setMission = (on: boolean) => { mission = on; };
 
+/** A split asked for by a flick of the stick, kept up long enough for the point to get there. */
+let want: number[] | null = null, wantTill = 0;
+
 /** Fingers on the screen (core/touch.ts), read once per frame like everything else. */
 let fingers: (() => { x: number; y: number; boost: number; btn: number } | null) | null = null;
 export const setFingers = (f: typeof fingers) => { fingers = f; };
@@ -98,8 +101,13 @@ export function sampleInput(): Packed {
     if (hit("pause") || hitButton(0) || hitButton(1)) btn |= BTN.start; // on the title, and after the end
     if (!mission && hitButton(8)) btn |= BTN.back;
   }
+  const now = performance.now(), ask = pad.name ? split() : null;
+  if (!mission || down("power") || (pad.name && padHeld("power"))) want = null; // the power button has the word
+  else if (ask) { want = ask; wantTill = now + 250; }
+  else if (tapped("even") || (pad.name && hit("even"))) { want = [1, 1, 1]; wantTill = now + 250; }
+  if (want && now < wantTill) btn |= splitBits(want); else want = null;
   const f = fingers?.();
-  if (f) { if (f.x || f.y) { x = f.x; y = f.y; } b = Math.max(b, f.boost); btn |= f.btn; }
+  if (f) { if (f.x || f.y) { x = f.x; y = f.y; } b = Math.max(b, f.boost); if (f.btn & BTN.split) btn &= BTN.split - 1; /* one split at a time */ btn |= f.btn; }
   return [q(x, 127), q(y, 127), Math.round(Math.max(0, Math.min(1, b)) * 255), Math.round(Math.max(0, Math.min(1, r)) * 255), btn];
 }
 

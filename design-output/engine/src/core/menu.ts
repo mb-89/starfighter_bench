@@ -48,6 +48,8 @@ export function createMenu(o: { resume(): void; quit(): void; restart(): void; t
         ${row("Shield: tap turns its colour, hold loads the railgun", "shield")}
         ${row("Missiles: hold and sweep to lock, press again to fire", "missile")}
         ${row("Power: tap centre or last, hold and steer", "power")}
+        ${pads.pad.name ? line("Power: push toward a corner", `<kbd>${pads.triLabel()}</kbd>`, "", "") : ""}
+        ${row("Power even", "even")}
         ${chord("Power to drives", "boost")}
         ${chord("Power to shields", "shield")}
         ${chord("Power to weapons", "fire")}

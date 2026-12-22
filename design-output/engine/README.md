@@ -36,6 +36,7 @@ press any button on it.
 | shield: tap turns its colour, hold loads the railgun | Y | J (X) |
 | missiles: hold and sweep to lock, press again to fire | A | K (C) |
 | power: tap toggles centre and last split, hold and steer moves it, with boost / shield / fire it jumps to a corner | ZL | L (Z) |
+| power, directly: push toward the triangle's corner; the split stays when you let go · even | right stick (the one that does not steer) · click it | · |
 | pause: every control, the ship, where the triangle sits | + | Esc |
 
 Code: `src/core/binds.ts` (what does what, as data), `src/core/pad.ts` (which controller, its stick, its
