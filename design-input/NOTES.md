@@ -672,3 +672,11 @@ While it was being built (owner):
   - At about 80 % on the guns: 1800 per barrel per minute, "and we never overheat."
 - **All power on the guns = turret mode, flak ammo.** "We switch off everything else, we become a turret and actually shoot behind us. Something follows us, we flip in turret mode, and shoot stuff behind us. The CPU moves us on a path, and we just shoot."
 - **A new last section, the descent:** "When we fly out of the carrier, we fly next to it, towards the planet, the camera pans over to the carrier, and then everybody leaves: all the fighters and all the escape capsules. Then a section where we fly towards the planet through the clouds and shoot at the enemies that follow us, and we need to shoot them all down", with "the carrier exploding in the background, and keeping exploding", and fighting in the sky we fly through. At its end "we are very close to the surface, in a new level that's like Corneria in Star Fox. You don't have to design that."
+
+**The second boss, the hunter** (owner, while it was being built): in the chase on the way down "we can have a second boss that
+we fight, something that comes closer and closer, and we have to shoot away armour plates and then weak points. We have to
+disassemble it in flight. It shoots stuff at us like rockets that we can shoot down. We don't move in that phase that much, so
+we would have to shoot down everything it shoots at us. And it should really be a close call … if we do it right, at the last
+second we destroy … its drive or some structural part that makes it break apart." In the background the carrier falls apart.
+"The coolest thing would be if we enter the hangar, we actually see that boss in the hangar. And then the same thing is
+attacking us on the way down."
