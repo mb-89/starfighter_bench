@@ -115,11 +115,13 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
     const rm = rockMaterial(), field = createField(rm); root.add(field.group);
     const rocks = Array.from({ length: 5 }, (_, i) => new Copies(rockGeometry(i, 8), rm, 40, root)), farRocks = rocks.map((_, i) => new Copies(rockGeometry(i, 5), rm, 40, root, false)); // the same shapes, plainer, beyond 450 m
     const pools = { [K.interceptor]: new Pool(f.interceptor, root), [K.swarmer]: new Pool(f.swarmer, root), [K.turret]: new Pool(f.turret, root), [K.platform]: new Pool(f.platform, root), [K.frigate]: new Pool(f.frigate, root), [K.gunship]: new Pool(f.gunship, root) } as Record<number, Pool>;
+    // what the ship flies round on its way down
+    const junk = new THREE.Mesh(rockGeometry(2, 9), rm); junk.castShadow = true; junk.visible = false; root.add(junk);
     // who leaves the carrier when it goes
     const away = [new Copies(f.pod.parts[0].geo, hullMaterial(f.pod.wear), LEAVING, root, false), ...f.interceptor.parts.map((p) => new Copies(p.geo, hullMaterial(f.interceptor.wear), LEAVING, root, false))];
     // compile now, on the title, not when the first one flies in
     for (const p of Object.values(pools)) { p.next(); p.done(); }
-    return { mats, halves, hull, drives, hangar, gateWall, plug, exitbay, bend1, bend2, c, field, cham, core, petals, ring1, ring2, ball, sunU, wrecks, rocks, farRocks, pools, away };
+    return { mats, halves, hull, drives, hangar, gateWall, plug, exitbay, bend1, bend2, c, field, cham, core, petals, ring1, ring2, ball, sunU, wrecks, rocks, farRocks, pools, away, junk };
   }
 
   const O = [0, 0, 0], L1 = new THREE.Matrix4(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1), E3 = new THREE.Euler();
@@ -199,7 +201,9 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
 
     // ── the enemies ──
     const T = m.t - 1 + a, sx = v.level!.x, sy = v.level!.y;
+    b.junk.visible = false;
     for (const e of m.e) {
+      if (e.k === K.debris) { const D = lerp(e.pd, e.d, a), at = mapped(lerp(e.px, e.x, a), lerp(e.py, e.y, a), d - D); b.junk.visible = true; b.junk.position.set(at[0], at[1], at[2]); b.junk.rotation.set(sec * 1.3 + e.ox, sec * 0.9, sec * 0.4); b.junk.scale.setScalar(6.5); continue; }
       const pool = b.pools[e.k]; if (!pool) continue;
       const zz = d - lerp(e.pd, e.d, a); if (zz < -3200) continue;
       const u = pool.next(), g = u.g, x = lerp(e.px, e.x, a), y = lerp(e.py, e.y, a);

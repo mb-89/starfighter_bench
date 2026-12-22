@@ -1,6 +1,6 @@
 // player.ts — your ship in a mission: steering and the aim point, boost, guns and heat,
 // the railgun and polarity, missiles, salvage drones, and taking hits.
-import { BACK, barrel, boresight, heavy, JOINT, JOINT_BACK, MUZZLE, turned } from "./attitude.ts";
+import { astern, BACK, barrel, boresight, heavy, JOINT, JOINT_BACK, MUZZLE, turned } from "./attitude.ts";
 import type { World } from "../world.ts";
 import { BTN, has, mx, my, type Packed } from "../../core/input.ts";
 import { type Mission, type Enemy, type Bolt, K, F, USED } from "./types.ts";
@@ -91,7 +91,7 @@ export function lead(w: World, e: { x: number; y: number; d: number; vx: number;
 function aimable(m: Mission, e: Enemy, r: number) {
   if (e.hp <= 0 || r < 12) return false;
   if (e.k === K.core) return m.boss.phase >= 1 && m.boss.phase < 4;
-  if (e.k === K.hunter) return false; // its parts are
+  if (e.k === K.hunter || e.k === K.debris) return false; // (of the hunter, its parts are)
   return true;
 }
 /** The target nearest the aim line, within the help the guns give. */
@@ -148,7 +148,7 @@ export function flyShip(w: World, p: Packed) {
   const acc = 235 * nim, top = 52 * nim;
   // on its side: the wings carry it left and right, so it is faster there
   const v0x = s.vx, v0y = s.vy, n0 = { ...m.nose };
-  const bank = alive ? +has(p, BTN.bankL) - +has(p, BTN.bankR) : 0, side = bank ? params.get("bank.side") : 1;
+  const bank = alive && !down ? +has(p, BTN.bankL) - +has(p, BTN.bankR) : 0, side = bank ? params.get("bank.side") : 1;
   if (!free && !down) s.vx += ix * acc * side * DT;
   if (!gunner && !m.auto) s.vy += iy * acc * 0.86 * DT;
   const damp = Math.exp(-5.2 * DT);
@@ -170,7 +170,7 @@ export function flyShip(w: World, p: Packed) {
       s.x += m.gv[0] * DT; m.d += m.gv[1] * DT;
     }
   }
-  if (!s.rolling) [s.roll, m.nose.wr] = heavy(s.roll, m.nose.wr, bank ? (bank * TAU) / 4 : -(s.vx / 52) * params.get("bank.lean"), params.get("bank.turn") * (bank ? 1.7 : 0.8), DT);
+  if (!s.rolling) [s.roll, m.nose.wr] = heavy(s.roll, m.nose.wr, down ? dive.lean(w) : bank ? (bank * TAU) / 4 : -(s.vx / 52) * params.get("bank.lean"), params.get("bank.turn") * (bank ? 1.7 : 0.8), DT);
   if (s.rollCd > 0) s.rollCd -= DT;
   if (alive && !gunner && !s.rolling && s.rollCd <= 0 && (has(p, BTN.rollL) || has(p, BTN.rollR))) {
     s.rolling = true; s.rollT = 0; s.rollDir = has(p, BTN.rollL) ? 1 : -1; if (!free) s.vx -= s.rollDir * 46 * nim; emit(m, F.roll, s.x, s.y, m.d);
@@ -184,7 +184,7 @@ export function flyShip(w: World, p: Packed) {
   }
 
   // ── guns ──
-  const target = pick(w, tip === 2 ? 0.1 : 0.075);
+  const target = pick(w, tip === 2 ? 0.13 : 0.075);
   a.on = target?.id ?? -1;
   {
     const L = target ? lead(w, target) : a, k = 1 - Math.exp(-DT / 0.03), N = m.nose;
@@ -204,7 +204,7 @@ export function flyShip(w: World, p: Packed) {
   else {
     m.used |= USED.fire;
     const big = over(m, 2), shell = tip === 2, per = (cadence(m) * 4) / 7200, eye = open(w);
-    const lie = { yaw: m.nose.yaw, pitch: m.nose.pitch, roll: s.roll }, [tx, ty] = boresight(a.gx, a.gy, lie, down ? JOINT_BACK : JOINT); // along the barrels
+    const lie = down ? astern(m.look, s.roll) : { yaw: m.nose.yaw, pitch: m.nose.pitch, roll: s.roll }, [tx, ty] = boresight(a.gx, a.gy, lie, down ? JOINT_BACK : JOINT); // along the barrels
     const len = Math.hypot(tx, ty, 1), V = drift(w), R = target ? Math.max(40, lead(w, target).r) : 260, P = [0, 0, 0], Q = [0, 0, 0], loose = shell ? 0.004 : 0.0022;
     for (m.gun += per; m.gun >= 1; m.gun--) {
       const g = [0, 3, 1, 2][m.gi++ % 4], [ox, oy, oz] = barrel(g, lie, down ? BACK : MUZZLE), late = ((m.gun - 1) / per) * DT * G.boltSpeed; // it left a part of a tick ago

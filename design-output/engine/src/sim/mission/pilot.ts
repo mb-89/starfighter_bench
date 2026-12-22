@@ -117,9 +117,9 @@ export function createPilot(seed: number, delay = 30) {
       const to = bearing - Math.sign(bearing || 1) * off; X = Math.abs(to) < 0.12 ? 0 : Math.sign(to); Y = Math.abs(P[1]) < 14 ? 0 : Math.sign(P[1]);
       if (best && Math.hypot(ax - m.aim.x, ay - m.aim.y) < 0.15 && m.heat < 0.93 && !m.jam) btn |= BTN.fire;
     } else if (best) {
-      const wide = SIZE[best.k] * 0.6 / Math.max(30, seen(w, best.x, best.y, best.d)[2]), dz = Math.max(0.03, wide * 0.6);
-      X = Math.abs(ax - m.aim.x) > dz ? Math.sign(ax - m.aim.x) : 0; Y = Math.abs(ay - m.aim.y) > dz ? Math.sign(ay - m.aim.y) : 0;
-      if (Math.abs(ax) > 0.4) X = Math.sign(ax);
+      // (a thumb on a stick: it can hold any place, a little late and a little off)
+      const wide = SIZE[best.k] * 0.6 / Math.max(30, seen(w, best.x, best.y, best.d)[2]);
+      X = Math.max(-1, Math.min(1, ax / G.aimX)); Y = Math.max(-1, Math.min(1, ay / (free ? 0.6 : ay > 0 ? 0.62 : 0.3)));
       if (Math.hypot(ax - m.aim.x, ay - m.aim.y) < 0.1 + wide) btn |= BTN.fire;
     } else if (free) { const P = seen(w, 0, 0, CORE); X = Math.sign(P[0]); }
     else if (m.look !== undefined && Math.abs(m.dv.sw) > 0.1) X = Math.sign(m.dv.sw);
@@ -131,7 +131,7 @@ export function createPilot(seed: number, delay = 30) {
       else { if (t < 30) btn |= BTN.power; if (t >= 10 && t < 22) { if (chord.axis === 2) btn |= BTN.fire; else if (chord.axis === 1) btn |= BTN.shield; else boost = 255; } }
       if (t > 36) chord = null;
     }
-    void s; return [X * 127, -Y * 127, boost, 0, btn];
+    void s; return [Math.round(X * 127), Math.round(-Y * 127), boost, 0, btn];
   }
 
   /** The keys at this tick. */

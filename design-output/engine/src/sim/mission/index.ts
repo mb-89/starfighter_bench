@@ -22,7 +22,7 @@ export function newMission(seed = 1): Mission {
     mis: G.missiles, ping: 0, locks: [], lockT: 0, launchT: 0, dwell: 0, dwellId: -1,
     e: [], b: [], p: [], r: [], dr: [], fx: [], kills: 0, deaths: 0, kcp: 0, rk: [],
     boss: { phase: 0, t: 0, a: 0, pa: 0, open: 0, popen: 0, beam: 0, ray: 0, pray: 0, hp: 1 },
-    look: 0, plook: 0, wy: 0, arena: 0, gv: [0, 60], auto: 0, wall: 0, fired: -99, out: 0, dv: { k: 0, pk: 0, wave: 0, t: 0, sw: 0, phase: 0 }, hn: newHunter(),
+    look: 0, plook: 0, wy: 0, arena: 0, gv: [0, 60], auto: 0, wall: 0, fired: -99, out: 0, dv: { k: 0, pk: 0, wave: 0, t: 0, sw: 0, phase: 0, tr: [], ev: null, dg: 0 }, hn: newHunter(),
     fire: -1e6, zone: -1, broke: 0, used: 0, risk: 0, riskT: 0, safeT: 0, rid: -1, hint: 0, hintT: 0, flak: 0,
   };
 }

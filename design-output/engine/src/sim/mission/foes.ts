@@ -93,7 +93,7 @@ export function foes(w: World, live: boolean) {
     const r = e.d - m.d;
     if (e.k >= K.hunter) continue; // hunter.ts
     if (e.k === K.rocket) { rocket(w, e); continue; }
-    if (m.mode === 5 && e.k !== K.turret) {
+    if ((m.mode === 5 || (m.mode === 1 && m.out)) && e.k !== K.turret) {
       chaser(w, e); trace(e);
       if (e.t > 0 && e.k !== K.swarmer) {
         const D = m.d - e.d;
@@ -151,6 +151,7 @@ export function foes(w: World, live: boolean) {
     }
     trace(e);
   }
+  if (m.mode === 5) for (const e of m.e) if (e.k === K.turret && e.par >= 0 && !m.e.some((q) => q.id === e.par && q.hp > 0)) gone.add(e.id); // the guns go with their ship
   m.e = m.e.filter((e) => (e.hp > 0 || e.k === K.core || e.k >= K.hunter) && !gone.has(e.id));
 }
 
@@ -193,7 +194,7 @@ export const upOf = (m: Mission, e: Enemy) => { if (e.par < 0) return e.mi === 0
 const DMG: Record<number, number> = { 0: 0.045, 1: 0.1, 2: 0.075, 3: 0.075 };
 export function shots(w: World) {
   const m = w.m!, s = w.ship;
-  const even = evenHere(w), room = m.arena === 1, down = m.mode === 5;
+  const room = m.arena === 1, down = m.mode === 5, even = down || evenHere(w); // (on the way down what is after you goes with your turns)
   m.b = m.b.filter((b) => {
     b.t++;
     glide(b, even);

@@ -24,16 +24,19 @@ export const HOME = EXIT + 1500; // you fly toward the planet again
 const TURNS: [number, number, number, boolean][] = [
   [1900, CLEAR + 50, -0.56, false], [6950, 7850, -Q, false], [8700, 9450, 0, false], [BEND1, HALL0, Q, true], [BEND2, BAY2, 0, true], [EXIT + 200, HOME, -1.45, false],
 ];
+const FROM = TURNS.length, LAST = -1.45;
+// on the way down the course swings from side to side: seen from the back of the ship, its own trail bends away
+for (let i = 0; i < 16; i++) { const a = HOME + 2300 + i * 2300; TURNS.push([a, a + 950, LAST + [0.34, -0.3, 0.12, -0.36, 0.3, -0.1][i % 6], false]); }
 export const START = -Q;
 
 export function headingAt(d: number): number {
-  let h = START;
-  for (const [a, b, to, arc] of TURNS) { if (d >= b) h = to; else { if (d > a) { const t = (d - a) / (b - a); h += (to - h) * (arc ? t : t * t * (3 - 2 * t)); } break; } }
+  const far = d > HOME; let h = far ? LAST : START;
+  for (let i = far ? FROM : 0; i < TURNS.length; i++) { const [a, b, to, arc] = TURNS[i]; if (d >= b) h = to; else { if (d > a) { const t = (d - a) / (b - a); h += (to - h) * (arc ? t : t * t * (3 - 2 * t)); } break; } }
   return h;
 }
 
 // the curve, worked out once: x, z every STEP, with the mouth at the origin
-const STEP = 10, LO = -3000, N = Math.ceil((HOME + 6000 - LO) / STEP) + 1, X = new Float64Array(N), Z = new Float64Array(N);
+const STEP = 10, LO = -3000, N = Math.ceil((HOME + 42000 - LO) / STEP) + 1, X = new Float64Array(N), Z = new Float64Array(N);
 {
   // (Simpson over each step: the corners close to a millimetre)
   for (let i = 1; i < N; i++) {
@@ -60,6 +63,11 @@ const SIGHT = 320, a0: Frame = { x: 0, z: 0, h: 0 }, b0: Frame = { x: 0, z: 0, h
  *  its end. Shots fly straight, so what comes round the turn can be hit by cutting it. */
 export function lookAt(d: number): number {
   frameAt(d, a0); frameAt(d + SIGHT, b0); const q = Math.atan2(a0.x - b0.x, a0.z - b0.z) - a0.h; return Math.atan2(Math.sin(q), Math.cos(q));
+}
+
+/** The same looking back: at the way you came, as far as those who follow you. */
+export function lookBack(d: number): number {
+  frameAt(d, a0); frameAt(d - 250, b0); const q = Math.atan2(a0.x - b0.x, a0.z - b0.z) - a0.h; return -Math.PI + Math.atan2(-Math.sin(q), -Math.cos(q));
 }
 
 /** The picture: seen from the ship, −z where you look, whatever way it flies. Puts the rail's coordinates, and the

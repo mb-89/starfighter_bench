@@ -14,7 +14,10 @@ export const JOINT = 0.17;
 export const MUZZLE: V = [0.465, 0.09, 0.7];
 /** The same with the guns swung round, to shoot over the tail: how far their joints then go, and where the barrels end.
  *  Told as you see it when you look back: right, up, ahead (which is the ship's stern). */
-export const JOINT_BACK = 0.62, BACK: V = [0.465, 0.09, 1.11];
+export const JOINT_BACK = 1, BACK: V = [0.465, 0.09, 1.11];
+
+/** How the ship lies then, told the same way: how far its stern is to the left of where you look; and its roll, from behind. */
+export const astern = (look: number, roll: number): Attitude => ({ yaw: Math.atan2(Math.sin(Math.PI - look), Math.cos(Math.PI - look)), pitch: 0, roll: -roll });
 
 const clamp = (v: number, m: number) => Math.max(-m, Math.min(m, v));
 const turn = (a: number, b: number, q: number): [number, number] => { const c = Math.cos(q), s = Math.sin(q); return [a * c - b * s, a * s + b * c]; };

@@ -12,7 +12,7 @@ import { ARENA, CORE, EXIT } from "../../sim/mission/level1.ts";
 import { cadence } from "../../sim/mission/energy.ts";
 import { createSheets } from "./sheets.ts";
 import { fires, leaver, LEAVING, onHalf } from "../level/fall.ts";
-import { BACK, barrel } from "../../sim/mission/attitude.ts";
+import { astern, BACK, barrel } from "../../sim/mission/attitude.ts";
 import { flak, screen } from "./flak.ts";
 import { Lines, Sprites, SP, type RGB } from "./batch.ts";
 
@@ -136,7 +136,7 @@ export function createFx(): FxSystem {
           lines.add(x - vx * q, y - vy * q, z - vz * q, x, y, z, b.hv === 2 ? 0.1 : 0.05, b.hv === 2 ? 0.34 : b.hv ? 0.24 : 0.19, b.hv === 2 ? AMBER : HUE.weapon, 0.25, g, 0.85);
         }
         // the muzzles: where the barrels end, as the ship lies now, each as old as its last round
-        const lie = { yaw: v.ship.yaw, pitch: -v.ship.pitch, roll: v.ship.roll }, per = (cadence(m) * 4) / 7200, shell = m.p.length > 0 && m.p[m.p.length - 1].hv === 2;
+        const lie = m.mode === 5 ? astern(L.look, v.ship.roll) : { yaw: v.ship.yaw, pitch: -v.ship.pitch, roll: v.ship.roll }, per = (cadence(m) * 4) / 7200, shell = m.p.length > 0 && m.p[m.p.length - 1].hv === 2;
         if (T - m.fired < 6 && m.mode !== 1) for (let j = 0; j < 4; j++) {
           const age = T - m.fired + j / per, n = (((m.gi - 1 - j) % 4) + 4) % 4; if (age > (shell ? 5 : 3.2)) continue;
           const q = barrel([0, 3, 1, 2][n], lie, m.mode === 5 ? BACK : undefined), k = age / (shell ? 5 : 3.2); sprites.add(SP.flash, px + q[0], py + q[1], pz + q[2] - 0.1, shell ? 1.25 : 0.55 + 0.25 * m.pw[2], k, (m.gi - j) * 0.37, 0, [2.2, 1, 0.5]);
@@ -150,6 +150,19 @@ export function createFx(): FxSystem {
         sprites.add(b.k === S.violet ? SP.diamond : SP.orb, x, y, z, sz, 0, b.id, b.k === S.violet ? sec * 3 : 0, c, 1.7);
         const q = m.mode === 5 ? 0.12 : 0.05; lines.add(x - vx * q, y - vy * q, z - vz * q, x, y, z, 0.02, sz * 0.32, c, 0, 1.2, 0);
       } });
+      // on the way down: your own trail, along the way you flew, until it has thinned out to nothing
+      if (m.mode === 5) {
+        const q = m.dv.tr, n = q.length / 3, on = v.ship.swung ?? 0, c = Math.cos(v.ship.roll);
+        for (const [ox, oy, w0, col] of [[-0.36, 0, 0.1, HUE.shieldB], [0.36, 0, 0.1, HUE.shieldB], [-1.55, -0.15, 0.025, WHITE], [1.55, -0.15, 0.025, WHITE]] as const) {
+          let X = sx + ox * c, Y = sy + oy, D0 = L.d - 1.6; const s0 = Math.sin(v.ship.roll) * ox; Y += s0;
+          for (let i = n - 1; i >= 0; i--) {
+            const D1 = q[i * 3 + 2]; if (D1 > D0 - 2) continue; const x = q[i * 3] + ox * c, y = q[i * 3 + 1] + oy + s0, t = (L.d - D1) / Math.max(60, v.speed), t0 = (L.d - D0) / Math.max(60, v.speed); if (t0 > 2.6) break;
+            const f = (k: number) => (1 - Math.min(1, k / 2.6)) ** 2.2, g = (w0 > 0.05 ? 0.9 : 0.55) * on;
+            lines.add(X, Y, L.d - D0, x, y, L.d - D1, w0 * (1 + t0 * 5), w0 * (1 + t * 5), col, g * f(t0), g * f(t), 0); X = x; Y = y; D0 = D1;
+          }
+        }
+        for (const e of m.e) if (e.k === K.debris) { const z = Z(lerp(e.pd, e.d, a)), x = lerp(e.px, e.x, a), y = lerp(e.py, e.y, a), r = rng(e.id); for (let i = 0; i < 12; i++) { const k = (sec * 2.2 + i / 12) % 1; sprites.add(SP.fire, x + (r() - 0.5) * 8 * (1 + k), y + (r() - 0.5) * 8 * (1 + k), z + k * 55, 4 + k * 7, 0.1 + k * 0.9, r(), r() * 6, WHITE, 1.1, 0.8); } }
+      }
       // rockets: their fire, and the smoke they leave
       for (const e of m.e) if (e.k === K.rocket) plain(() => {
         const [x, y, z, vx, vy, vz] = fly(e), V = Math.hypot(vx, vy, vz) || 1; sprites.add(SP.flash, x - vx / V * 1.6, y - vy / V * 1.6, z - vz / V * 1.6, 2.6, 0.1, sec * 9 + e.id, 0, [2.2, 1, 0.45]); sprites.add(SP.glow, x, y, z, 4.5, 0, 0, 0, FIRE, 1.1);
