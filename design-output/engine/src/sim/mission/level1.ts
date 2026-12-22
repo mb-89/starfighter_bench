@@ -1,23 +1,20 @@
-// level1.ts — the first level as data: a run at a dreadnought you see from the first second.
-// Distances are along the rail (60 per second at cruise). The mission system reads this file;
-// nothing here is code that runs per tick.
+// level1.ts — the first level as data: out of an asteroid field, along a carrier, through it, and out the other side.
+// Distances are along the rail (60 per second at cruise); where the rail runs in the world: rail.ts. The mission system
+// reads this file; nothing here is code that runs per tick.
 //
-//   0     the drop: a dogfight, the dreadnought far ahead
-//   2000  first line: gun platforms, swarmers
-//   4100  calm: a broken frigate among rocks; you fly through it
-//   5800  second line: two frigates in their own flak, then a field too dense for anything but shields
-//   8700  the prongs: into the canyon, down to the throat; break it open (shields' tip)
-//   10140 the tunnel   11440 the reactor (weapons' tip at the end)   11840 out, fast (drives' tip)
+//   0      the drop: among asteroids and a wreck, a dogfight; the rocks hide what is behind them
+//   3000   the field ends: the carrier, side on, on its way to the planet. It sees you, and its flak opens up
+//   4500   its escort: two frigates in their own flak; then a field too dense for anything but shields
+//   7850   along its flank   9700 into its bay   10360 the armoured gate: break it open (shields' tip)
+//   10400  through the ship: corridor, cargo hall   12171 the reactor (weapons' tip at the end)
+//   12571  out, fast (drives' tip): past the engines, out of the bay on the other side   15443 clear of it, on to the planet
+import { CLEAR, MOUTH, THROAT, BEND1, HALL0, TUNNEL_END, ARENA, CORE, OUT, BEND2, BAY2, EXIT, HOME } from "./rail.ts";
+export { CLEAR, MOUTH, THROAT, BEND1, HALL0, TUNNEL_END, ARENA, CORE, OUT, BEND2, BAY2, EXIT, HOME };
 
-export const DREAD = 8700; // where the prongs' tips are
-export const THROAT = DREAD + 1440;
-export const TUNNEL_END = 11340;
-export const ARENA = 11440; // where you stop and circle
-export const CORE = ARENA + 150; // the core's centre: chamber radius 250 round it
-/** The flak: where it is, how wide, from where on you hear it, and how early you are warned (8 s). */
-export const FLAK = { at: 7500, to: 8080, x: 170, y: 100, seen: 6500, warn: 480 };
-export const OUT = CORE + 250; // the far gate
-export const EXIT = 15000; // the stern
+/** The flak: where it is, how wide, from where on it burns (when the carrier has seen you), how early you are warned (8 s). */
+export const FLAK = { at: 6260, to: 6840, x: 170, y: 100, seen: CLEAR + 120, warn: 480 };
+/** The cargo hall, between two stretches of corridor: where it begins, and how many pieces of 120 it has. */
+export const CARGO = { at: HALL0 + 120, n: 7 };
 
 /** Paths in your frame: [seconds, x, y, ahead]. Flyers chase the point along them. */
 export const PATHS: number[][][] = [
@@ -40,63 +37,62 @@ export type Ev =
   | { at: number; flakAt: number; to: number; k: number }
   | { at: number; cp: number };
 
-const canyonTurrets: Ev[] = [
-  [90, 34, 0], [150, -36, 0], [330, 30, 0, 0], [390, -30, 0, 1], [560, 40, 0], [600, 0, 0], [760, -38, 0, 0], [800, 38, 0, 1], [980, 20, 0], [1010, -24, 0], [1180, 34, 0, 1], [1200, -34, 0, 0],
-].map(([d, x, , pol]) => ({ at: DREAD + d - 420, turret: true, x, y: -38, d: DREAD + d, up: 1, pol }));
+/** Guns on a deck or under a ceiling: [d, x, up (1) or down (−1), charge]. */
+const guns = (y: number, l: [number, number, number, number?][]): Ev[] => l.map(([d, x, up, pol]) => ({ at: d - 420, turret: true, x, y: up > 0 ? -y : y, d, up, pol }));
 
 export const SCRIPT: Ev[] = [
   { at: 0, cp: 0 },
-  // the drop: already a fight
+  // among the rocks: already a fight
   { at: 0, wave: "interceptor", n: 3, path: 0, gap: 0.5, dy: 7 },
-  { at: 130, wave: "interceptor", n: 3, path: 3, gap: 0.6, dx: 12 },
-  { at: 520, wave: "interceptor", n: 4, path: 2, gap: 0.35, dx: 14, x: -20 },
-  { at: 860, wave: "swarmer", n: 8, path: 7, gap: 0.22, dx: 9, x: -30, y: 6 },
-  { at: 1080, wave: "interceptor", n: 3, path: 1, gap: 0.5, dy: -7, pol: 0 },
-  { at: 1330, wave: "interceptor", n: 4, path: 5, gap: 0.45 },
-  { at: 1600, wave: "interceptor", n: 3, path: 4, gap: 0.6, dx: -12 },
-  { at: 1700, wave: "swarmer", n: 8, path: 7, gap: 0.2, dx: -9, x: 34, y: -4 },
-  // first line
-  { at: 2000, cp: 1 },
-  { at: 2000, platform: true, x: -46, y: -6, d: 2760 },
-  { at: 2150, wave: "interceptor", n: 3, path: 5, gap: 0.5, x: 20 },
-  { at: 2450, platform: true, x: 52, y: 10, d: 3180 },
-  { at: 2560, wave: "swarmer", n: 10, path: 7, gap: 0.18, dx: 7, x: -32, y: 12 },
-  { at: 2800, wave: "interceptor", n: 4, path: 3, gap: 0.5, dx: 10, pol: 1 },
-  { at: 3000, platform: true, x: 0, y: -26, d: 3700 },
-  { at: 3150, wave: "interceptor", n: 4, path: 0, gap: 0.45, dy: 8 },
-  { at: 3420, wave: "swarmer", n: 10, path: 7, gap: 0.18, dx: -7, x: 32, y: -8 },
-  // calm: the wreck
-  { at: 4100, cp: 2 },
-  { at: 4900, wave: "swarmer", n: 6, path: 7, gap: 0.3, dx: 10, x: -25, y: 4 },
-  { at: 5350, wave: "interceptor", n: 3, path: 4, gap: 0.7, dx: -10 },
-  // second line
-  { at: 5800, cp: 3 },
-  { at: 5700, frigate: true, x: -56, y: 14, d: 6300, vd: 8, yaw: 0 },
-  { at: 6050, wave: "interceptor", n: 4, path: 1, gap: 0.45, dy: 8, pol: 0 },
-  { at: 6080, frigate: true, x: 54, y: -12, d: 6740, vd: 10, yaw: 0 },
-  { at: 6300, wave: "interceptor", n: 4, path: 3, gap: 0.5, dx: 9, pol: 1 },
-  { at: 6640, wave: "swarmer", n: 12, path: 7, gap: 0.15, dx: 6, x: -34, y: 0 },
-  { at: 7250, flakAt: FLAK.at, to: FLAK.to, k: 1 },
-  { at: 8060, wave: "interceptor", n: 3, path: 2, gap: 0.4, dx: 16, x: -16 },
-  // the canyon
-  { at: 8280, cp: 4 },
-  { at: 8300, wave: "interceptor", n: 3, path: 3, gap: 0.6, dx: 10 },
-  ...canyonTurrets,
-  { at: 8960, wave: "interceptor", n: 3, path: 6, gap: 0.5, dx: 8 },
-  { at: 9260, wave: "swarmer", n: 8, path: 7, gap: 0.2, dx: 8, x: -28, y: 0 },
-  { at: 9560, cp: 5 },
-  // the tunnel
-  { at: 10180, cp: 6 },
-  { at: 10250, wave: "swarmer", n: 8, path: 7, gap: 0.25, dx: 7, x: -24, y: 0 },
-  ...[[10560, -22, 1], [10600, 22, 1], [10840, 0, -1], [10880, 24, 1], [11060, -24, -1], [11090, 24, -1]].map(([d, x, up]): Ev => ({ at: d - 420, turret: true, x, y: up > 0 ? -36 : 36, d, up })),
-  { at: 10700, wave: "interceptor", n: 3, path: 2, gap: 0.5, dx: 14, x: -14 },
+  { at: 160, wave: "interceptor", n: 3, path: 3, gap: 0.6, dx: 12 },
+  { at: 560, wave: "interceptor", n: 4, path: 2, gap: 0.35, dx: 14, x: -20 },
+  { at: 900, wave: "swarmer", n: 8, path: 7, gap: 0.22, dx: 9, x: -30, y: 6 },
+  { at: 1150, wave: "interceptor", n: 3, path: 1, gap: 0.5, dy: -7, pol: 0 },
+  { at: 1300, cp: 1 },
+  { at: 1760, wave: "swarmer", n: 6, path: 7, gap: 0.3, dx: 10, x: -25, y: 4 },
+  { at: 2100, wave: "interceptor", n: 3, path: 4, gap: 0.6, dx: -12 },
+  { at: 2450, wave: "interceptor", n: 4, path: 5, gap: 0.45 },
+  // the field is behind you: it sees you, and sends what it has
+  { at: CLEAR, cp: 2 },
+  { at: CLEAR + 260, wave: "interceptor", n: 4, path: 2, gap: 0.35, dx: 16, x: -24 },
+  { at: 3050, platform: true, x: -46, y: -6, d: 3800 },
+  { at: 3420, platform: true, x: 52, y: 10, d: 4180 },
+  { at: 3560, wave: "swarmer", n: 10, path: 7, gap: 0.18, dx: 7, x: -32, y: 12 },
+  { at: 3860, wave: "interceptor", n: 4, path: 3, gap: 0.5, dx: 10, pol: 1 },
+  // its escort, and its flak
+  { at: 4600, cp: 3 },
+  { at: 4500, frigate: true, x: -56, y: 14, d: 5100, vd: 8, yaw: 0 },
+  { at: 4850, wave: "interceptor", n: 4, path: 1, gap: 0.45, dy: 8, pol: 0 },
+  { at: 4880, frigate: true, x: 54, y: -12, d: 5540, vd: 10, yaw: 0 },
+  { at: 5100, wave: "interceptor", n: 4, path: 3, gap: 0.5, dx: 9, pol: 1 },
+  { at: 5440, wave: "swarmer", n: 12, path: 7, gap: 0.15, dx: 6, x: -34, y: 0 },
+  { at: 6010, flakAt: FLAK.at, to: FLAK.to, k: 1 },
+  // along its flank
+  { at: 6900, cp: 4 },
+  { at: 6920, wave: "interceptor", n: 3, path: 2, gap: 0.4, dx: 16, x: -16 },
+  { at: 7300, platform: true, x: 50, y: -14, d: 7960 },
+  { at: 7560, wave: "interceptor", n: 4, path: 0, gap: 0.45, dy: 8 }, // out of its bays, from the left
+  { at: 7700, platform: true, x: -40, y: 16, d: 8380 },
+  { at: 7980, wave: "swarmer", n: 12, path: 7, gap: 0.15, dx: -7, x: 32, y: -8 },
+  { at: 8420, wave: "interceptor", n: 3, path: 3, gap: 0.6, dx: 10, pol: 0 },
+  // into the bay: what is still in there comes out at you
+  { at: MOUTH - 330, cp: 5 },
+  { at: MOUTH - 300, wave: "interceptor", n: 4, path: 2, gap: 0.35, dx: 10, x: -15 },
+  ...guns(38, [[MOUTH + 130, 42, 1], [MOUTH + 170, -42, 1, 0], [MOUTH + 330, 40, 1, 1], [MOUTH + 360, -40, 1]]),
+  { at: MOUTH - 60, wave: "swarmer", n: 8, path: 7, gap: 0.2, dx: 8, x: -28, y: 0 },
+  // through the ship
+  { at: THROAT + 40, cp: 6 },
+  { at: BEND1 + 150, wave: "swarmer", n: 8, path: 7, gap: 0.25, dx: 7, x: -24, y: 0 },
+  ...guns(38, [[CARGO.at + 210, -44, 1], [CARGO.at + 250, 44, 1], [CARGO.at + 480, -46, 1, 1], [CARGO.at + 520, 46, 1, 0], [CARGO.at + 770, 0, 1]]),
+  { at: CARGO.at + 90, wave: "interceptor", n: 3, path: 2, gap: 0.5, dx: 14, x: -14 },
+  { at: CARGO.at + 420, wave: "interceptor", n: 3, path: 8, gap: 0.5, dy: 8 },
 ].sort((a, b) => a.at - b.at) as Ev[];
 
 /** Where you start again. The boss (7) and the way out (8) are reached by state, not by the script. */
-export const CHECKPOINTS = [0, 2000, 4100, 5650, 8280, 9560, 10180, ARENA, CORE - 60];
+export const CHECKPOINTS = [0, 1300, CLEAR, 4450, 6900, MOUTH - 330, THROAT + 40, ARENA, CORE - 60];
 
 /** Things you can hit. `mv`: slides along x or y by amp·sin(w·t + ph), t in seconds of the mission. */
-export interface Solid { t: "girder" | "beam" | "door" | "wall" | "rock" | "bow" | "stern"; d: number; hd: number; x: number; y: number; hw: number; hh: number; r?: number; rot?: number; mv?: { ax: "x" | "y"; amp: number; w: number; ph: number }; seed?: number }
+export interface Solid { t: "box" | "beam" | "door" | "rock" | "bow" | "stern"; d: number; hd: number; x: number; y: number; hw: number; hh: number; r?: number; rot?: number; mv?: { ax: "x" | "y"; amp: number; w: number; ph: number }; seed?: number }
 
 function rngOf(seed: number) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -109,26 +105,26 @@ function doors(d: number, g: number, h: number, across: "x" | "y", mv?: Solid["m
 }
 
 function build(): Solid[] {
-  const o: Solid[] = [], r = rngOf(11);
-  // rocks: a loose belt round the wreck; none on the line you arrive on
-  for (let i = 0; i < 74; i++) {
-    const d = 4150 + r() * 1650, big = r() < 0.16, R = big ? 16 + r() * 20 : 3.5 + r() * 8, a = r() * Math.PI * 2;
-    const rad = big ? 85 + r() * 110 : 14 + r() * 110;
+  const o: Solid[] = [], r = rngOf(11), rock = (d: number, x: number, y: number, R: number) => o.push({ t: "rock", d, hd: R, x, y, hw: R, hh: R, r: R, seed: Math.floor(r() * 1e6) });
+  // the field: small ones on your way, big ones beside it; the way in from the warp is free. (What only fills the
+  // picture, far out of reach, is laid by systems/level/field.ts)
+  for (let i = 0; i < 118; i++) {
+    const d = 330 + r() * (CLEAR - 330), big = r() < 0.2, R = big ? 16 + r() * 20 : 3.5 + r() * 8, a = r() * Math.PI * 2, rad = big ? 88 + r() * 80 : 13 + r() * 90;
     const x = Math.cos(a) * rad, y = Math.sin(a) * rad * 0.7;
-    if (Math.abs(d - 5050) < 190 && Math.abs(x) < 70 && Math.abs(y) < 60) continue;
-    o.push({ t: "rock", d, hd: R, x, y, hw: R, hh: R, r: R, seed: Math.floor(r() * 1e6) });
+    if (Math.abs(d - 1545) < 200 && Math.abs(x) < 74 && Math.abs(y) < 62) continue;
+    rock(d, x, y, R);
   }
-  // a thin scatter of far, huge ones for depth, out of reach
-  for (let i = 0; i < 26; i++) { const d = 3600 + r() * 2900, R = 26 + r() * 60, a = r() * Math.PI * 2, rad = 230 + r() * 480; o.push({ t: "rock", d, hd: R, x: Math.cos(a) * rad, y: Math.sin(a) * rad * 0.6, hw: R, hh: R, r: R, seed: Math.floor(r() * 1e6) }); }
   // the wreck: bow to the left, stern to the right and further on, the way between them
-  o.push({ t: "bow", d: 4960, hd: 95, x: -50, y: 2, hw: 22, hh: 24 }, { t: "stern", d: 5130, hd: 90, x: 52, y: -6, hw: 22, hh: 28 });
-  // girders over the canyon
-  for (const [d, y] of [[250, 6], [480, -20], [690, 20], [880, -16], [900, 30], [1080, 4], [1290, -14]]) o.push({ t: "girder", d: DREAD + d, hd: 5, x: 0, y, hw: 70, hh: 7.5 });
-  // the tunnel in: slow doors, some moving
-  o.push(...doors(10480, -6, 17, "y"), ...doors(10740, 12, 16, "x"), ...doors(10960, 0, 16, "y", { ax: "y", amp: 12, w: 0.9, ph: 0 }), ...doors(11180, 0, 17, "x", { ax: "x", amp: 20, w: 0.8, ph: 1 }));
-  // the way out, fast: beams come down, doors stand half shut
+  o.push({ t: "bow", d: 1460, hd: 95, x: -50, y: 2, hw: 22, hh: 24 }, { t: "stern", d: 1630, hd: 90, x: 52, y: -6, hw: 22, hh: 28 });
+  // the ship: a door before the hall, containers under its cranes, some on their way across, a door behind it
+  o.push(...doors(HALL0 + 50, 0, 17, "y"));
+  const crates: [number, number, number, number, number][] = [[150, -30, -12, 0, 0], [170, 26, 14, 0, 0], [330, 0, 4, 34, 0.55], [430, -34, 16, 0, 0], [450, 30, -14, 0, 0], [600, 0, -8, 40, 0.7], [660, 14, 20, 0, 0], [770, -20, 8, 30, 0.6]];
+  for (const [d, x, y, amp, w] of crates) o.push({ t: "box", d: CARGO.at + d, hd: 17, x, y, hw: 13, hh: 7, mv: amp ? { ax: "x", amp, w, ph: d } : undefined });
+  o.push(...doors(TUNNEL_END - 110, 0, 17, "x", { ax: "x", amp: 18, w: 0.8, ph: 1 }));
+  // the way out, fast: beams come down, doors stand half shut; in the far bay the last ones fall
   const way: [number, string, number][] = [
-    [12180, "b", -12], [12440, "y", 9], [12700, "b", 12], [12720, "b", -24], [12980, "x", -18], [13230, "b", 0], [13460, "y", -11], [13700, "x", 20], [13920, "b", 14], [13940, "b", -8], [14160, "y", 10], [14390, "x", -8], [14610, "b", -14], [14630, "b", 18],
+    [OUT + 330, "b", -12], [OUT + 570, "y", 9], [OUT + 810, "b", 12], [OUT + 830, "b", -24], [OUT + 1070, "x", -18], [OUT + 1310, "b", 0], [OUT + 1540, "y", -11],
+    [BEND2 + 150, "b", 14], [BEND2 + 390, "b", -10], [BAY2 + 190, "b", 16], [BAY2 + 210, "b", -14], [BAY2 + 440, "b", 2],
   ];
   for (const [d, k, g] of way) if (k === "b") o.push({ t: "beam", d, hd: 5, x: 0, y: g, hw: 62, hh: 5 }); else o.push(...doors(d, g, k === "x" ? 19 : 15, k as "x" | "y"));
   return o.sort((a, b) => a.d - b.d);
@@ -136,9 +132,10 @@ function build(): Solid[] {
 export const SOLIDS: Solid[] = build();
 
 /** How far you may fly, along the way: [d, half width, lowest, highest]. */
+const TUBE = [43, -27, 27] as const, OPEN = [66, -34, 44] as const;
 export const ROOM: [number, number, number, number][] = [
-  [0, 66, -34, 44], [DREAD - 160, 66, -34, 44], [DREAD + 60, 50, -31, 46], [THROAT - 420, 50, -31, 46], [THROAT - 170, 9, -9, 9], [THROAT + 30, 9, -9, 9], [THROAT + 170, 43, -27, 27], [TUNNEL_END - 40, 43, -27, 27], [ARENA, 58, -38, 42],
-  [OUT - 120, 58, -38, 42], [OUT + 20, 43, -27, 27], [EXIT, 43, -27, 27], [EXIT + 200, 66, -34, 44],
+  [0, ...OPEN], [THROAT - 420, ...OPEN], [THROAT - 170, 9, -9, 9], [THROAT + 30, 9, -9, 9], [THROAT + 170, ...TUBE], [CARGO.at - 20, ...TUBE], [CARGO.at + 60, 62, -32, 42], [CARGO.at + CARGO.n * 120 - 60, 62, -32, 42], [CARGO.at + CARGO.n * 120, ...TUBE], [TUNNEL_END - 60, ...TUBE], [TUNNEL_END - 15, 27, -26, 26], [TUNNEL_END + 15, 27, -26, 26], [ARENA, 58, -38, 42],
+  [OUT - 120, 58, -38, 42], [OUT - 15, 27, -26, 26], [OUT + 15, 27, -26, 26], [OUT + 60, ...TUBE], [BAY2, ...TUBE], [BAY2 + 160, ...OPEN], [EXIT, ...OPEN],
 ];
 /** Rail speed at cruise. */
 export const SPEEDS: [number, number][] = [[0, 60], [THROAT - 700, 62], [THROAT - 200, 74], [THROAT + 300, 60], [TUNNEL_END, 60]];
@@ -148,5 +145,5 @@ export const BREACH_ZONE: [number, number] = [THROAT - 470, THROAT + 60];
 /** 0 in the open, 1 with a roof overhead. */
 export function insideAt(d: number): number {
   const s = (a: number, b: number) => { const t = Math.min(1, Math.max(0, (d - a) / (b - a))); return t * t * (3 - 2 * t); };
-  return s(THROAT - 60, THROAT + 30) * (1 - s(EXIT - 10, EXIT + 40));
+  return s(MOUTH - 30, MOUTH + 200) * (1 - s(EXIT - 160, EXIT + 30));
 }

@@ -270,8 +270,9 @@ the planet system that `main` had meanwhile, plus what the owner asked for after
    - A frame is 16.7 ms, so even the 27 ms is too much. Everything goes in steps of a few milliseconds over many
      frames, on the title or in the warp: unpack in slices or a worker, `compileAsync` with the real lights and
      targets, upload a few meshes per frame, and only then show. Far away, a light version of the big ship.
-3. **Warp border, simplified:** one solid border. The `EAT` shader in `src/systems/warp/void.ts` has the cracks,
-   streaks and round bites that have to go. "Ragged" and "circle" are still there as variants.
+3. **Warp border, simplified: done, to be judged by the owner.** `src/systems/warp/void.ts`: the eater is a tube round
+   your course whose end, with a few big fingers, comes over you; one solid line, thick where the edge comes at you;
+   real space is drawn out toward it. Sliders "Warp border" (`maw.*`). The old variants (eaten, ragged, circle) are gone.
 4. **Something behind the iris:** `drive()` in `cad-workbench/public/models/shipkit.js` is a cup 1.2 m deep with a
    flat disc at its end (both Bulwarks and the Heron). Draft C's own iris has a deeper bore, also
    with a flat end. It needs something believable to look into, no deeper than the eye gets.
@@ -455,8 +456,32 @@ $4.1 more up to 16:26 UTC, plus the closing turns, about $5 in all; not in the t
 - **The freeze at the reactor's door** came from switching the sun's shadow off, which rebuilt every shader in flight. It
   stays on and only stops updating (`level/index.ts`), and `warm()` draws everything once on the title.
 - Checks: `npm run test:rules` (guns, lean, wings, thrusters), `npm run test:flick`.
-- **Next, from the owner:** free flight in the reactor and a battle designed for it; the escape more like F-Zero; danger
+- **Next, from the owner (not started):** free flight in the reactor and a battle designed for it; the escape more like F-Zero; danger
   zones with a red border; feel and sound after the UI; a way to look into the owner's gameplay.
+
+## Level 1 redesigned, warp, boss (2026-12-22, later)
+
+- **Level** (`sim/mission/level1.ts`, `rail.ts`): out of an asteroid field, the carrier in side profile on its way to the
+  planet, flak only once it has seen you, along its flank, into its near bay, gate, corner, cargo hall, reactor, past the
+  engines, corner, out of the far bay, and on to the planet while it breaks in two. The rail is a curve in the world now;
+  the sim does not know (README, "The way"). `WORLD_V` 10.
+- **Carrier** (`cad-workbench/public/models/carrier.js`): hull, drives, hangar, gate, plug, bend, cargo hall, engine
+  corridor, far bay. Its rooms' lengths are the numbers in `rail.ts`: change both or none
+  (`cad-workbench/tools/check-carrier.mjs` proves that nothing stands in the way).
+- **Field** (`systems/level/field.ts`): the rocks out of reach, laid once in the world, with a wall that hides the carrier.
+- **What the field costs**: 0.8 million triangles at the start (the old level's worst place had 0.6), after plainer shapes
+  for what is far (`FAR` in `field.ts`, `farRocks` in `level/index.ts`). Never measured on a graphics card.
+- **Arrival**: the level is part of the real space that eats the void (`renderer.ts`, `part`), and stays while the void eats
+  it. Nothing pops in.
+- **Warp border** (`systems/warp/void.ts`): one solid line, big fingers; group "Warp border" (`maw.*`). To be judged by the
+  owner in motion.
+- **Boss** (`sim/mission/boss.ts`): from the start both tips are open (`zone` 3). Two projectors on the rings throw walls of
+  light, one each way round; only the shield in overload gets through; only the guns in weapons overload harm the core (no
+  rail). The sign says which: shield and MAX on the wall that comes, weapons and MAX on the core. Over the gate the sign hangs above the door, on a dark
+  board, clear of the reticle.
+- **Shield**: an oval round the ship, a little narrower than the wings. Solid things the shield can take are a push and a
+  ripple, no red, no blast (`bump`, `m.red`). The gate takes any shield in overload, not only 100 %.
+- **Sounds**: only turned down (telegraph, enemy shots, shield, flak, overload). The talk about them is still to come.
 
 ## Planet system (2026-12-20): proposal and workbench
 

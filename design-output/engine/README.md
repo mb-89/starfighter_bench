@@ -1,7 +1,8 @@
 # Starfighter engine
 
-The game and its workbench. The title drops you out of warp into the first level: a fight above a
-planet, a defence line, the canyon of a dreadnought, its reactor, and the race out. A free-flight
+The game and its workbench. The title drops you out of warp into the first level: a fight in an
+asteroid field, behind it a carrier on its way to a planet, its flak, its bay and halls, its reactor, and the race out
+on the other side. A free-flight
 training ground and the frame-by-frame workbench are still here for development.
 
 ## Run it
@@ -18,6 +19,7 @@ npm run test:sound          # measures every sound: peak, loudness, share under 
 node tools/play.mjs         # the built page in a headless browser, played by the pilot
 node tools/look.mjs 9000+200 11440+700:2   # pictures at distance+ticks[:boss phase]
 node tools/gallery.mjs ship/heron:q frigate:close   # models under the game's light
+node tools/carrier.mjs side mouth hangar      # the carrier from outside and along the way through it (no names: all)
 ```
 
 In the address: `?dev` panel open and the place is remembered · `?demo` it plays itself ·
@@ -77,6 +79,11 @@ With the workbench panel open (`` ` ``): P pause · , and . one frame (hold to s
 
 - **Mission** (`src/sim/mission/`): the level as data (`level1.ts`), energy, guns, enemies, the
   reactor, the escape, and `pilot.ts`, which plays with a 250 ms delay and digital keys.
+- **The way** (`src/sim/mission/rail.ts`): the sim flies in the rail's own coordinates (d along it, x right, y up) and
+  never knows that it turns. `rail.ts` says where the rail runs in the world (the carrier's frame) and
+  `src/render/bend.ts` puts everything that is drawn there: level, effects, dust, marks on the glass. The sky, the planet
+  and the sun turn by `View.turn`. What is built round the way goes through `railMatrix`/`onRail`, what stands in the
+  world through `inWorld`.
 - **Fleet** (`src/systems/fleet/`): enemy hulls from the CAD workbench (`node
   ../cad-workbench/tools/export-fleet.mjs`) and the material all hulls and ships share: plating in
   three sizes, seams one pixel wide, paint worn off exactly along the solid's real edges.

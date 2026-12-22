@@ -57,7 +57,6 @@ if (opt.sky) q.set("sky", opt.sky);
 if (opt.warp) q.set("warp", opt.warp);
 if (opt.p) q.set("p", opt.p);
 for (const k of ["ship", "planet", "display"]) if (opt[k]) q.set(k, opt[k]);
-if (opt.border) q.set("border", opt.border);
 await page.goto(`http://localhost:${port}/index.html?${q}`);
 await page.waitForFunction(() => window.__engine && window.__engine.draws > 2, null, { timeout: 60000 }).catch(async (e) => { console.log(errors.join("\n")); throw e; });
 if (opt.wait) await page.waitForTimeout(+opt.wait); // --wait=ms: let background work finish (the planet is generated after load)

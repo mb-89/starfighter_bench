@@ -59,6 +59,7 @@ export function step(w: World, p: Packed) {
       if (sceneT >= inTimes(w.tear.seed).go) w.speed = Math.min(WARP_VIS, w.speed * Math.exp(DT / WARP_ACCEL_TAU));
       w.dist += w.speed * DT;
       w.ap.L -= (w.speed - T.cruiseSpeed) / PLANET_R * DT;
+      if (w.m) { w.m.pd = w.m.d; w.m.d += w.speed * DT; w.m.t++; } // what you leave behind stays where it is
       tearStep(w.tear, sceneT, DT, inTimes(w.tear.seed).c0);
       if (w.sceneTick >= sceneLength("warpin", w.tear.seed)) enter(w, "title");
       break;
@@ -91,8 +92,9 @@ export function enter(w: World, scene: SceneId) {
 }
 
 /** A world standing at frame `frame` of `scene` (for jumps and the frame tool). */
-export function worldAt(scene: SceneId, frame: number): World {
+export function worldAt(scene: SceneId, frame: number, game = false): World {
   const w = newWorld("title");
+  if (game) w.m = newMission(w.tick); // on the way into the level, not into free flight
   if (scene !== "title") enter(w, scene);
   for (let i = 0; i < frame; i++) {
     step(w, NEUTRAL);

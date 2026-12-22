@@ -1,18 +1,20 @@
 // flak.ts — flak: a place in space that burns, whether you are near or not. Whoever lays it puts a stream of tracers
-// into it, and every tracer ends in a burst, so you see what fires, where to, and what waits there. The dreadnought
-// lays the large field in front of itself; every frigate lays one round its own hull and takes it along.
+// into it, and every tracer ends in a burst, so you see what fires, where to, and what waits there. The carrier
+// lays the large field in front of its flank as soon as it has seen you; every frigate lays one round its own hull and takes it along.
 // A pure function of the time and of where you are: nothing here is kept, so a paused frame stands still.
 import type { Lines, Sprites, RGB } from "./batch.ts";
 import { SP } from "./batch.ts";
 import type { Flash } from "./index.ts";
-import { DREAD, FLAK } from "../../sim/mission/level1.ts";
+import { rail, mapped } from "../../render/bend.ts";
+import { FLAK } from "../../sim/mission/level1.ts";
 import { FRIGATE } from "../../sim/mission/player.ts";
 import { clamp, lerp, rng } from "../../core/math.ts";
 
 const GOLD: RGB = [1, 0.7, 0.28], HOT: RGB = [2.2, 1.7, 1.05], WARM: RGB = [1, 0.94, 0.8];
-/** The guns that lay the large field: on both prongs, in their own places [x, y, behind the tips]. */
-const GUNS = [[-74, 34, 90], [74, 30, 60], [-96, 8, 160], [96, 12, 200], [-70, -26, 40], [72, -30, 120], [-110, 40, 330], [108, 44, 300]];
-const SHOTS = 400, SPEED = 720, PERIOD = 3.3, LIFE = 1.15;
+/** The guns that lay the large field: along the carrier's near flank, in its own frame. */
+const GUNS = Array.from({ length: 14 }, (_, i) => [1050 - i * 300 + (i % 3) * 60, i % 2 ? 150 : -120, 6]);
+const W = [0, 0, 0];
+const SHOTS = 400, SPEED = 1500, PERIOD = 3.3, LIFE = 1.15;
 
 interface Out { sx: number; sy: number; lines: Lines; sprites: Sprites; flashes: Flash[] }
 
@@ -26,26 +28,28 @@ function burst(o: Out, x: number, y: number, z: number, s: number, q: number, li
   if (!far && q < 0.5) for (let k = 0; k < 7; k++) { const an = r() * 6.283, el = r() * 2 - 1, v = (16 + r() * 34) * s, q0 = Math.max(0, q - 0.05), c = Math.sqrt(1 - el * el); o.lines.add(x + Math.cos(an) * c * v * q0, y + Math.sin(an) * c * v * q0, z + el * v * q0, x + Math.cos(an) * c * v * q, y + Math.sin(an) * c * v * q, z + el * v * q, 0.02, 0.09, GOLD, 0.2, 2.6 * (1 - q / 0.5) * near, 0.5); }
 }
 
-/** The dreadnought's field. From far away it is drawn nearer than it is, as the dreadnought behind it is (systems/level). */
+/** The carrier's field. */
 export function flak(d: number, sx: number, sy: number, sec: number, lines: Lines, sprites: Sprites, flashes: Flash[]) {
-  if (d > FLAK.to + 30) return;
-  const o = { sx, sy, lines, sprites, flashes }, end = clamp((FLAK.to + 30 - d) / 60), on = lerp(0.35, 1, clamp(1 - (FLAK.at - d - 600) / 900)) * end;
-  const away = DREAD - d, lift = away > 1500 ? (away - 1500) * 0.86 : 0, seen = (D: number) => { const q = D - d; return q < 900 ? -q : -(900 + (q - 900) * 0.14); };
+  if (d > FLAK.to + 30 || d < FLAK.seen) return;
+  // the first salvos, then more and more of it
+  const o = { sx, sy, lines, sprites, flashes }, end = clamp((FLAK.to + 30 - d) / 60), on = (0.12 + 0.88 * clamp((d - FLAK.seen) / 500)) * lerp(0.55, 1, clamp(1 - (FLAK.at - d - 600) / 1400)) * end;
+  const bend = lines.bend; lines.bend = sprites.bend = null; // a gun stands in the world, its burst beside your way: both are put in place here
   for (let i = 0; i < SHOTS; i++) {
     const at = sec / PERIOD + i / SHOTS + (i * 0.618) % 1, n = Math.floor(at), r = rng(i * 977 + n * 7919), t = (at - n) * PERIOD;
     if (r() > on) continue;
     // where it goes off: more at the front edge, which is a wall
-    const D = FLAK.at + (FLAK.to - FLAK.at) * r() ** 1.25, x = (r() * 2 - 1) * FLAK.x, y = (r() * 2 - 1) * FLAK.y, z = seen(D);
+    const D = FLAK.at + (FLAK.to - FLAK.at) * r() ** 1.25, B = mapped((r() * 2 - 1) * FLAK.x, (r() * 2 - 1) * FLAK.y, d - D), x = B[0], y = B[1], z = B[2];
     if (z > 6) continue;
-    const s = (0.75 + r() * r() * 1.5) * (1 + clamp(-z / 1500) * 0.9), g0 = GUNS[i % GUNS.length], gx = g0[0], gy = g0[1], gz = d - DREAD - g0[2] + lift;
-    const len = Math.hypot(x - gx, y - gy, z - gz), fly = Math.min(PERIOD - LIFE, len / SPEED);
+    const s = (0.75 + r() * r() * 1.5) * (1 + clamp(-z / 3000) * 2.6), G0 = GUNS[i % GUNS.length], g0 = rail.world(G0[0], G0[1], G0[2], W), gx = g0[0], gy = g0[1], gz = g0[2];
+    const len = Math.hypot(x - gx, y - gy, z - gz), fly = Math.min(PERIOD - LIFE, len / SPEED), wide = 1 + clamp(-gz / 4000) * 3;
     if (t < fly) {
       // the tracer: a short bright streak on its way from the gun
-      const k = t / fly, k0 = Math.max(0, k - 46 / len), p = (q: number) => [gx + (x - gx) * q, gy + (y - gy) * q, gz + (z - gz) * q], a = p(k0), b = p(k);
-      if (b[2] < 0) lines.add(a[0], a[1], a[2], b[0], b[1], b[2], 0.1, 0.42, GOLD, 0.15, 2.4, 0.5);
-      if (t < 0.09) sprites.add(SP.flash, gx, gy, gz, 26, t / 0.09, r(), 0, HOT);
+      const k = t / fly, k0 = Math.max(0, k - 90 / len), p = (q: number) => [gx + (x - gx) * q, gy + (y - gy) * q, gz + (z - gz) * q], a = p(k0), b = p(k);
+      if (b[2] < 0) lines.add(a[0], a[1], a[2], b[0], b[1], b[2], 0.1 * wide, 0.42 * wide, GOLD, 0.15, 2.4, 0.5);
+      if (t < 0.09) sprites.add(SP.flash, gx, gy, gz, 26 * wide, t / 0.09, r(), 0, HOT);
     } else if (t - fly < LIFE) burst(o, x, y, z, s, t - fly, LIFE, rng(i * 131 + n * 17));
   }
+  lines.bend = sprites.bend = bend;
   // splinters still glowing, all through it: they stand in space, shine evenly, and you fly through them
   const box = 130;
   for (let i = 0; i < 380; i++) {
@@ -55,7 +59,7 @@ export function flak(d: number, sx: number, sy: number, sec: number, lines: Line
   }
   // the haze over all of it: what makes it one place from far away
   for (let i = 0; i < 26; i++) {
-    const r = rng(i * 37 + 11), z = seen(FLAK.at + r() * (FLAK.to - FLAK.at)); if (z > -50) continue;
+    const r = rng(i * 37 + 11), z = d - FLAK.at - r() * (FLAK.to - FLAK.at); if (z > -50) continue;
     sprites.add(SP.glow, (r() * 2 - 1) * FLAK.x * 0.9, (r() * 2 - 1) * FLAK.y * 0.8, z, 80 + r() * 90, 0, 0, 0, [0.5, 0.27, 0.12], 0.17 * on * clamp((-z - 50) / 80));
   }
 }

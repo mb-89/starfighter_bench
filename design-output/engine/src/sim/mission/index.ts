@@ -3,29 +3,31 @@ import type { World } from "../world.ts";
 import { type Packed, BTN } from "../../core/input.ts";
 import { type Mission, K, F, USED, SHIPS } from "./types.ts";
 import { DT, clamp, emit, lifeOf, rnd, rs } from "./util.ts";
-import { SCRIPT, CHECKPOINTS, SOLIDS, THROAT, ARENA, BREACH_ZONE, EXIT, type Ev, FLAK } from "./level1.ts";
-import { flyShip, bolts, drones, hurt, solidAt, rockHits, G, FRIGATE, inFlak } from "./player.ts";
+import { SCRIPT, CHECKPOINTS, SOLIDS, THROAT, ARENA, CORE, BREACH_ZONE, EXIT, type Ev, FLAK } from "./level1.ts";
+import { flyShip, bolts, drones, hurt, solidAt, rockHits, G, FRIGATE, inFlak, bump } from "./player.ts";
 import { foes, shots, spawn } from "./foes.ts";
-import { bossStep, startBoss, startEscape } from "./boss.ts";
-import { CENTRE, E, closeTip, over, tipped } from "./energy.ts";
+import { bossStep, startBoss, startEscape, rayNear } from "./boss.ts";
+import { CENTRE, E, closeTip, over, tipped, tipOpen } from "./energy.ts";
 
 export function newMission(seed = 1): Mission {
   return {
     t: 0, d: -70, pd: -70, seed: (seed * 7919 + 17) >>> 0, ids: 0, next: 0, cp: 0, mode: 0, mt: 0, pb: 0,
     aim: { x: 0, y: 0, px: 0, py: 0, on: -1, gx: 0, gy: 0, pgx: 0, pgy: 0 },
     pw: [...CENTRE], last: [0.1, 0.1, 0.8], hold: 0, chord: 0, free: 0, shape: [0, 0, 0, 0], wings: 0, arms: 1,
-    nose: { yaw: 0, pitch: 0, pyaw: 0, ppitch: 0, wy: 0, wp: 0, wr: 0 }, acc: [0, 0, 0, 0, 0], pacc: [0, 0, 0, 0, 0], boost: 1, shield: 1, heat: 0, dry: 0, jam: 0, quiet: 999, hull: 1, inv: 0, shake: 0,
+    nose: { yaw: 0, pitch: 0, pyaw: 0, ppitch: 0, wy: 0, wp: 0, wr: 0 }, acc: [0, 0, 0, 0, 0], pacc: [0, 0, 0, 0, 0], boost: 1, shield: 1, heat: 0, dry: 0, jam: 0, quiet: 999, hull: 1, inv: 0, red: 0, shake: 0,
     gun: 0, gi: 0, shots: 0, rail: 0, pol: 0, polT: 999,
     mis: G.missiles, ping: 0, locks: [], lockT: 0, launchT: 0, dwell: 0, dwellId: -1,
     e: [], b: [], p: [], r: [], dr: [], fx: [], kills: 0, deaths: 0, kcp: 0, rk: [],
-    boss: { phase: 0, t: 0, a: 0, pa: 0, open: 0, popen: 0, beam: 0, beamPol: 0, hp: 1 },
+    boss: { phase: 0, t: 0, a: 0, pa: 0, open: 0, popen: 0, beam: 0, ray: 0, pray: 0, hp: 1 },
     fire: -1e6, zone: -1, broke: 0, used: 0, risk: 0, riskT: 0, safeT: 0, rid: -1, hint: 0, hintT: 0, flak: 0,
   };
 }
 /** How long you are gone before you start again, in seconds. */
 export const DEAD_FOR = 2.3;
 /** The end: seconds you fly on, and when the warp may be called early. */
-export const END = { all: 15, early: 4.5 };
+export const END = { all: 16, early: 5.5 };
+/** Seconds after you are clear of it until the carrier goes. */
+export const BLOW = 4.6;
 
 export function respawn(w: World) {
   const m = w.m!, cp = m.cp, fresh = newMission(1);
@@ -68,15 +70,13 @@ function crash(w: World) {
     }
     if (!hit || m.inv > 40) continue;
     const L = Math.hypot(nx, ny) || 1;
-    m.inv = 0;
-    hurt(m, q.t === "rock" ? 0.22 : 0.27, "crash", -1, s, s);
-    m.inv = 110; s.vx = (nx / L) * 62; s.vy = (ny / L) * 52; m.shake = 1; w.speed *= 0.72;
-    emit(m, F.crash, s.x, s.y, m.d + 1.5);
+    const took = bump(m, q.t === "rock" ? 0.22 : 0.27, s, s), k = took ? 0.6 : 1;
+    s.vx = (nx / L) * 62 * k; s.vy = (ny / L) * 52 * k; w.speed *= took ? 0.88 : 0.72;
     return;
   }
-  // the throat's plate: the shields' tip goes through it, nothing else does
+  // the armoured gate: the big shield goes through it, nothing else does
   if (!m.broke && m.d > THROAT - 2) {
-    if (tipped(m) === 1) { m.broke = m.t; m.shake = 1.5; m.shield *= 0.35; m.cp = 6; m.kcp = m.kills; emit(m, F.breach, 0, 0, THROAT + 4, { vd: w.speed * 0.9, s: 2 }); }
+    if (over(m, 1)) { m.broke = m.t; m.shake = 1.5; m.shield *= 0.35; m.cp = 6; m.kcp = m.kills; emit(m, F.breach, 0, 0, THROAT + 4, { vd: w.speed * 0.9, s: 2 }); }
     else { m.d = THROAT - 3; m.hull = 0; }
   }
 }
@@ -86,17 +86,17 @@ function zones(w: World) {
   let z = -1;
   if (m.mode === 0 && !m.broke && m.d > BREACH_ZONE[0] && m.d < BREACH_ZONE[1]) z = 1;
   else if (m.mode === 0 && m.broke && m.zone === 1 && m.d < BREACH_ZONE[1]) z = 1;
-  else if (m.mode === 2 && m.boss.phase === 3) z = 2;
+  else if (m.mode === 2 && m.boss.phase < 4) z = 3; // the reactor: both, and you change between them
   else if (m.mode === 3) z = 0;
   if (z !== m.zone) {
     m.zone = z;
-    if (z < 0) closeTip(m); else { emit(m, F.tipOpen, 0, 0, m.d, { a: z }); if (m.pw[z] >= E.cap - 0.01) { m.last = [...CENTRE]; m.pw = [0, 1, 2].map((i) => (i === z ? 1 : 0)) as Mission["pw"]; } }
+    if (z < 0) closeTip(m); else { emit(m, F.tipOpen, 0, 0, m.d, { a: z }); const c = m.pw.findIndex((v, i) => v >= E.cap - 0.01 && tipOpen(m, i)); if (c >= 0) { m.last = [...CENTRE]; m.pw = [0, 1, 2].map((i) => (i === c ? 1 : 0)) as Mission["pw"]; } }
   }
-  if (m.zone >= 0) for (let i = 0; i < 3; i++) if (i !== m.zone && m.pw[i] > E.cap + 0.01) closeTip(m);
+  if (m.zone >= 0) for (let i = 0; i < 3; i++) if (!tipOpen(m, i) && m.pw[i] > E.cap + 0.01) closeTip(m);
   m.flak = 0;
   for (const ev of SCRIPT) if ("flakAt" in ev && m.d > ev.flakAt && m.d < ev.to) m.flak = ev.k * clamp((m.d - ev.flakAt) / 60, 0, 1) * clamp((ev.to - m.d) / 60, 0, 1);
   // heard from afar, before you are in it (what is seen of it: systems/fx/flak.ts)
-  if (m.mode === 0 && m.d > FLAK.seen && m.d < FLAK.at && m.t % 24 === 0) emit(m, F.flak, rs(m) * 90, rs(m) * 50, FLAK.at + rnd(m) * 120, { s: 1.4 });
+  if (m.mode === 0 && m.d > FLAK.seen + 60 && m.d < FLAK.at && m.t % 24 === 0) emit(m, F.flak, rs(m) * 90, rs(m) * 50, FLAK.at + rnd(m) * 120, { s: 1.4 });
   const s = w.ship;
   if (m.flak > 0 && m.mode === 0 && m.t % 7 === 0) emit(m, F.flak, s.x + rs(m) * 46, s.y + rs(m) * 28, m.d + 18 + rnd(m) * 210, { s: 0.7 + rnd(m) * 0.8 });
   // every frigate lays its own round itself, and takes it along
@@ -112,10 +112,9 @@ function zones(w: World) {
 function danger(w: World): [number, boolean, number] {
   const m = w.m!, s = w.ship;
   if (m.mode === 1 || m.mode === 4) return [0, false, -1];
-  if (m.zone === 1 && !m.broke) return [2, m.pw[1] >= 0.99, -1];
-  if (m.zone === 2) return [3, m.pw[2] >= 0.99, -1];
+  if (m.zone === 1 && !m.broke) return [2, over(m, 1), -1];
   if (m.zone === 0) return [4, m.pw[0] >= 0.99, -1];
-  if (m.mode === 2) return m.boss.phase === 2 && m.boss.beam > 0 ? [5, m.boss.beamPol === m.pol, -1] : [0, false, -1];
+  if (m.mode === 2) return m.boss.phase < 2 || m.boss.phase > 3 ? [0, false, -1] : rayNear(m) ? [2, over(m, 1), -1] : [3, over(m, 2), -1]; // a ray comes: shield; else the core is open: weapons
   if (m.d > FLAK.at - FLAK.warn && m.d < FLAK.to - 60) return [2, over(m, 1), -1];
   // a frigate's flak, if you are about to fly into it: steering clear of it is an answer too
   let id = -1, near = 1e9;
@@ -136,7 +135,6 @@ function hints(w: World) {
   let h = 0;
   if (m.mode === 1 || m.mode === 4) h = 0;
   else if (risk && !safe) h = risk;
-  else if (m.mode === 2 && m.boss.phase === 2) h = !(m.used & USED.rail) ? 6 : 0;
   else if (!risk && !(m.used & USED.fire) && m.t > 260) h = 1;
   if (h !== m.hint) { m.hint = h; m.hintT = 0; } else m.hintT++;
 }
@@ -176,8 +174,8 @@ export function missionStep(w: World, p: Packed, live = true) {
     if (m.fire > m.d - 9) m.hull = 0;
     if (m.d > EXIT + 40) { m.mode = 4; m.mt = 0; m.zone = -1; closeTip(m); m.b = []; m.e = []; m.kills++; m.shield = 1; emit(m, F.win, 0, 0, m.d); m.inv = 1e6; }
   } else if (m.mode === 4) {
-    if (m.mt === 60 || m.mt === 150 || m.mt === 230) emit(m, F.bigBoom, rs(m) * 90, rs(m) * 60, EXIT - 200 - rnd(m) * 1500, { s: 9 });
-    if (m.mt === 330) { emit(m, F.giant, 0, 0, EXIT - 1300, { s: 1 }); m.shake = 1.2; }
+    if (m.mt === 6) { emit(m, F.bigBoom, 0, 0, EXIT - 40, { s: 11 }); m.shake = 1.3; } // the fire you rode comes out behind you
+    if (m.mt === BLOW * 120) { emit(m, F.giant, 0, 0, CORE, { s: 1 }); m.shake = 1.2; }
   }
   if (m.hull <= 0 && m.mode !== 1 && m.mode !== 4) die(w);
   if (m.mode === 1 && m.mt > DEAD_FOR * 120 && m.deaths < SHIPS) respawn(w);
@@ -196,6 +194,6 @@ export function jumpTo(w: World, d: number, phase = 1) {
   if (d < ARENA - 130) cp = Math.min(cp, 6);
   w.m = newMission(w.tick + 3); w.m.cp = cp; w.m.boss.phase = phase; w.m.t = 1200;
   respawn(w); w.m.fx = []; w.m.inv = 0;
-  if (cp < 7) { w.m.d = w.m.pd = d; w.m.next = SCRIPT.findIndex((ev) => ev.at >= d - 500); }
+  if (cp < 7) { w.m.d = w.m.pd = d; const n = SCRIPT.findIndex((ev) => ev.at >= d - 500); w.m.next = n < 0 ? SCRIPT.length : n; }
   if (cp === 8) { w.m.d = w.m.pd = d; w.m.fire = d - 300; w.m.zone = 0; w.m.pw = [1, 0, 0]; w.speed = 172; }
 }

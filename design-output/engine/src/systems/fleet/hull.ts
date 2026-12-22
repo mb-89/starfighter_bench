@@ -14,10 +14,14 @@ export interface HullOpts {
   panel?: number; windows?: number; edge?: number; grime?: number; seed?: number; relief?: number;
   /** Use the mesh's own normals, so curved plates look curved (else every triangle is flat). */
   smooth?: boolean;
+  /** Seen from inside too. */
+  open?: boolean;
 }
 export interface HullU {
   uPanel: { value: number }; uWin: { value: number }; uEdge: { value: number }; uGrime: { value: number }; uSeed: { value: number }; uRelief: { value: number };
   uFlash: { value: number }; uBurn: { value: number }; uGlow: { value: number }; uTime: { value: number }; uLight: { value: number }; uTint: { value: THREE.Color };
+  /** Torn in two: where along x, and which side is left (1 or −1; 0: whole). */
+  uCut: { value: THREE.Vector2 };
 }
 
 const VERT_HEAD = /* glsl */ `
@@ -35,7 +39,7 @@ vInst = fract(dot(instanceMatrix[3].xyz, vec3(.137, .071, .0933)));
 `;
 const FRAG_HEAD = /* glsl */ `
 uniform float uPanel, uWin, uEdge, uGrime, uSeed, uRelief, uFlash, uBurn, uGlow, uTime, uLight;
-uniform vec3 uTint;
+uniform vec3 uTint; uniform vec2 uCut;
 varying vec4 vSurf; varying vec3 vObj; varying vec3 vObjN; varying vec3 vEdge;
 #ifdef USE_INSTANCING
 varying float vInst;
@@ -64,6 +68,8 @@ vec4 plates(vec2 uv, float salt, out vec2 slope) {
 vec3 gFin; vec3 gHullEmit; float gChip, gScr, gSeam, gRough; vec2 gTilt; 
 `;
 const FRAG_COLOR = /* glsl */ `
+float torn = 1e4;
+if (uCut.y != 0.) { torn = (vObj.x - uCut.x) * uCut.y + (vnoise(vObj * .011) - .5) * 420. + (vnoise(vObj * .05) - .5) * 120.; if (torn < 0.) discard; }
 vec3 an = abs(normalize(cross(dFdx(vObj), dFdy(vObj)))); // the flat face, also where the light is smooth
 bool ax = an.x > an.y && an.x > an.z, ay = !ax && an.y > an.z;
 vec2 uvm = ax ? vObj.zy : ay ? vObj.zx : vObj.xy;            // metres on the face, long side along the hull
@@ -113,6 +119,8 @@ if (uWin > 0.) {
   vec3 wc = mix(vec3(1., .56, .20), vec3(.62, .84, 1.), step(.86, h21(wi + 9.)));
   gHullEmit += wc * lit * (1.1 + .9 * h21(wi + 2.)) * uLight;
 }
+// the torn edge glows
+if (uCut.y != 0.) { gHullEmit += vec3(2.6, .8, .16) * exp(-torn / 60.) * (.6 + .8 * vnoise(vObj * .06 + uTime * .6)); if (!gl_FrontFacing) { diffuseColor.rgb *= .25; gHullEmit += vec3(1.1, .3, .05) * exp(-torn / 260.); } }
 // damage: soot spreads, its cracks glow
 if (uBurn > 0.) {
   float bn = fbm(vObj * (2.6 / uPanel) + 3.) ;
@@ -129,9 +137,9 @@ let kit: THREE.IUniform | null = null; void kit;
 export function hullMaterial(o: HullOpts = {}): THREE.MeshStandardMaterial & { u: HullU } {
   const u: HullU = {
     uPanel: { value: o.panel ?? 3 }, uWin: { value: o.windows ?? 0 }, uEdge: { value: o.edge ?? 0.12 }, uGrime: { value: o.grime ?? 0.6 }, uSeed: { value: o.seed ?? 1 }, uRelief: { value: o.relief ?? 0.5 },
-    uFlash: { value: 0 }, uBurn: { value: 0 }, uGlow: { value: 1 }, uTime: { value: 0 }, uLight: { value: 1 }, uTint: { value: new THREE.Color(1, 1, 1) },
+    uFlash: { value: 0 }, uBurn: { value: 0 }, uGlow: { value: 1 }, uTime: { value: 0 }, uLight: { value: 1 }, uTint: { value: new THREE.Color(1, 1, 1) }, uCut: { value: new THREE.Vector2(0, 0) },
   };
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1, flatShading: !o.smooth }) as THREE.MeshStandardMaterial & { u: HullU };
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1, flatShading: !o.smooth, side: o.open ? THREE.DoubleSide : THREE.FrontSide }) as THREE.MeshStandardMaterial & { u: HullU };
   m.u = u;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
@@ -155,6 +163,6 @@ export function hullMaterial(o: HullOpts = {}): THREE.MeshStandardMaterial & { u
       gHullM[0] = normalize(gHullM[0]); gHullM[1] = normalize(gHullM[1]); gHullM[2] = normalize(gHullM[2]);`);
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying mat3 gHullM;");
   };
-  m.customProgramCacheKey = () => (o.smooth ? "hull-v8s" : "hull-v8");
+  m.customProgramCacheKey = () => (o.smooth ? "hull-v9s" : "hull-v9");
   return m;
 }

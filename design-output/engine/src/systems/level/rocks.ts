@@ -3,8 +3,8 @@
 import * as THREE from "three";
 import { rng } from "../../core/math.ts";
 
-export function rockGeometry(seed: number): THREE.BufferGeometry {
-  const g = new THREE.IcosahedronGeometry(1, 10), p = g.attributes.position as THREE.BufferAttribute, r = rng(seed * 31 + 5), v = new THREE.Vector3();
+export function rockGeometry(seed: number, detail = 10): THREE.BufferGeometry {
+  const g = new THREE.IcosahedronGeometry(1, detail), p = g.attributes.position as THREE.BufferAttribute, r = rng(seed * 31 + 5), v = new THREE.Vector3();
   const waves = Array.from({ length: 16 }, (_, i) => { const f = i < 5 ? 1.2 + r() * 1.4 : 3 + r() * 6; return { k: new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).normalize().multiplyScalar(f), a: (i < 5 ? 0.15 : 0.03) * (0.5 + r()), ph: r() * 6.28 }; });
   const pits = Array.from({ length: 11 }, () => ({ c: new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).normalize(), R: 0.12 + r() * r() * 0.5 }));
   const cuts = Array.from({ length: 6 }, () => ({ n: new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).normalize(), d: 0.72 + r() * 0.25 }));
@@ -15,7 +15,15 @@ export function rockGeometry(seed: number): THREE.BufferGeometry {
     for (const q of pits) { const d = n.distanceTo(q.c) / q.R; if (d < 1.25) R += q.R * (d < 1 ? -0.28 * (1 - d * d) + 0.05 : 0.05 * (1.25 - d) * 4); }
     p.setXYZ(i, n.x * R, n.y * R, n.z * R);
   }
-  g.deleteAttribute("uv"); g.computeVertexNormals();
+  // smooth over shallow angles, sharp where the rock broke: with few triangles it would look like clay or like a crystal
+  g.deleteAttribute("uv"); const at = new Map<string, THREE.Vector3[]>(), key: string[] = [], face: THREE.Vector3[] = [], q = [v, new THREE.Vector3(), new THREE.Vector3()], nor = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i += 3) {
+    q.forEach((c, j) => { c.fromBufferAttribute(p, i + j); key.push(`${c.x.toFixed(4)},${c.y.toFixed(4)},${c.z.toFixed(4)}`); });
+    const n = q[1].clone().sub(q[0]).cross(q[2].clone().sub(q[0])); face.push(n); for (let j = 0; j < 3; j++) { const k = at.get(key[i + j]); if (k) k.push(n); else at.set(key[i + j], [n]); }
+  }
+  const sum = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) { const n = face[(i / 3) | 0], l = n.length(); sum.set(0, 0, 0); for (const o of at.get(key[i])!) if (o.dot(n) > 0.86 * l * o.length()) sum.add(o); sum.normalize().toArray(nor, i * 3); }
+  g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
   return g;
 }
 

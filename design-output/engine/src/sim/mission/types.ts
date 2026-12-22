@@ -63,7 +63,7 @@ export interface Mission {
   // how the ship lies (yaw to the left, pitch up; the roll is ship.roll), how fast it turns, and the acceleration it
   // is given: right, up, and of yaw, pitch and roll. The thrusters show that
   nose: { yaw: number; pitch: number; pyaw: number; ppitch: number; wy: number; wp: number; wr: number }; acc: number[]; pacc: number[];
-  hull: number; inv: number;
+  hull: number; inv: number; red: number; // red: ticks of a hit on the hull still to be seen
   shake: number;
   gun: number; gi: number; shots: number; // ticks to the next round, which gun, rounds fired
   rail: number; // ticks the shield button has been held (0: up)
@@ -72,12 +72,12 @@ export interface Mission {
   e: Enemy[]; b: Shot[]; p: Bolt[]; r: Rocket[]; dr: Salvage[]; fx: Fx[];
   kills: number; deaths: number; kcp: number; // kcp: kills when the checkpoint was reached
   rk: number[]; // rocks shot: index, hits, index, hits … (3 hits: gone)
-  boss: { phase: number; t: number; a: number; pa: number; open: number; popen: number; beam: number; beamPol: number; hp: number };
+  boss: { phase: number; t: number; a: number; pa: number; open: number; popen: number; beam: number; ray: number; pray: number; hp: number };
   fire: number; // the escape: how far behind you the fire is
-  zone: number; // which tip may be used here: −1 none, 0 drives, 1 shields, 2 weapons
+  zone: number; // which tip may be used here: −1 none, 0 drives, 1 shields, 2 weapons, 3 shields and weapons (the reactor)
   broke: number; // the throat's plate is broken (tick)
   used: number; // bitmask of what the pilot has done once (hints go away)
-  /** the danger the level holds right now (0 none, 2 needs shields, 3 weapons, 4 drives, 5 the other shield), for how
+  /** the danger the level holds right now (0 none, 2 needs shields, 3 weapons, 4 drives), for how
    *  long, for how long your power has been right for it (0: it is not), and the ship it belongs to (−1: the level) */
   risk: number; riskT: number; safeT: number; rid: number;
   hint: number; hintT: number; // what you still have to do: the danger while it is not dealt with, else a key to learn

@@ -5,14 +5,17 @@ import * as THREE from "three";
 import type { View } from "../../render/view.ts";
 import { F, S, K, type Fx, type Mission } from "../../sim/mission/types.ts";
 import { lerp, clamp, rng } from "../../core/math.ts";
-import { ARENA, CORE, EXIT, DREAD } from "../../sim/mission/level1.ts";
-import { beamAt } from "../../sim/mission/boss.ts";
+import { rail, mapped } from "../../render/bend.ts";
+import { BLOW } from "../../sim/mission/index.ts";
+import { ARENA, CORE, EXIT } from "../../sim/mission/level1.ts";
+import { rays } from "../../sim/mission/boss.ts";
 import { barrel } from "../../sim/mission/attitude.ts";
 import { flak, screen } from "./flak.ts";
 import { Lines, Sprites, SP, type RGB } from "./batch.ts";
 
 export const HUE: Record<string, RGB> = { drive: [0.25, 1, 0.5], shieldB: [0.2, 0.55, 1], shieldV: [0.66, 0.3, 1], weapon: [1, 0.24, 0.16] };
 export const polHue = (p: number): RGB => (p === 1 ? HUE.shieldV : HUE.shieldB);
+const HOT: RGB = [1, 0.42, 0.14];
 const AMBER: RGB = [1, 0.62, 0.18], FIRE: RGB = [1, 0.5, 0.16], WHITE: RGB = [1, 0.95, 0.85];
 
 /** Ages as they are drawn: seconds since it happened. */
@@ -50,7 +53,7 @@ export function createFx(): FxSystem {
       }`,
     uniforms: shU, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   }));
-  shield.renderOrder = 21; shield.scale.set(3.2, 1.7, 3.3); group.add(shield);
+  shield.renderOrder = 21; shield.scale.set(1.62, 0.8, 2.1); group.add(shield);
 
   // the sheet of light that sweeps out of the core
   const shU2 = { uC: { value: new THREE.Color() }, uT: { value: 0 }, uG: { value: 0 } };
@@ -64,7 +67,7 @@ export function createFx(): FxSystem {
         gl_FragColor = vec4(uC*env*uG*(.30 + l*(.5 + p*1.8)), 0.); }`,
     uniforms: shU2, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   }));
-  sheet.renderOrder = 18; sheet.frustumCulled = false; group.add(sheet);
+  const sheets = [sheet, sheet.clone()]; for (const q of sheets) { q.renderOrder = 18; q.frustumCulled = false; group.add(q); }
 
   const flashes: Flash[] = [];
 
@@ -96,10 +99,22 @@ export function createFx(): FxSystem {
       if (k <= 0) continue;
       const D = (1 - Math.exp(-t * 0.7)) / 0.7 * v; ax.set(r() - 0.5, r() - 0.5, r() - 0.5).normalize();
       dv.set(x + Math.sin(b) * Math.cos(a) * D, y + Math.sin(b) * Math.sin(a) * D, z + Math.cos(b) * D);
+      const gz = dv.z, gy = dv.y, gx = dv.x; if (lines.bend) dv.fromArray(mapped(gx, gy, gz));
       dm.compose(dv, dq.setFromAxisAngle(ax, r() * 6 + w1 * t), ds.setScalar(sz * k)); debris.setMatrixAt(nd++, dm);
-      if (t < 0.9 && i % 3 === 0) sprites.add(SP.glow, dv.x, dv.y, dv.z, sz * 2.4, 0, 0, 0, FIRE, 1.1 * (1 - t / 0.9));
+      if (t < 0.9 && i % 3 === 0) sprites.add(SP.glow, gx, gy, gz, sz * 2.4, 0, 0, 0, FIRE, 1.1 * (1 - t / 0.9));
     }
   }
+
+  /** The carrier comes apart from inside before it goes: fires break out of its far side, nearer and nearer to each other. */
+  function dying(m: Mission, sec: number) {
+    void sec; const t = m.mt / 120; if (t > BLOW + 0.6) return;
+    lines.bend = sprites.bend = null;
+    for (let i = 0; i < 46; i++) {
+      const r = rng(i * 71 + 9), t0 = 0.2 + (BLOW - 0.3) * Math.sqrt(r()), x = -4500 + r() * 5600, y = (r() - 0.5) * 420, q = rail.world(x, y, -2010 + r() * 30, W), s = 5 + r() * 9;
+      if (t > t0 && t < t0 + 2.6) boom({ id: i * 41, k: 1, x: q[0], y: q[1], d: 0, t: 0, vx: 0, vy: 0, vd: 0, a: 0, s } as unknown as Fx, t - t0, q[2], 1);
+    }
+  }
+  const W = [0, 0, 0];
 
   return {
     group, flashes,
@@ -110,7 +125,7 @@ export function createFx(): FxSystem {
       if (!L) return;
       const m: Mission = L.m, a = L.a, T = m.t - 1 + a, sec = T / 120;
       const Z = (d: number) => L.d - d, Zi = (pd: number, d: number) => L.d - lerp(pd, d, a);
-      lines.begin(pix); sprites.begin(m.mode === 4);
+      lines.begin(pix); sprites.begin(m.mode === 4); lines.bend = sprites.bend = mapped;
       const sx = v.ship.pos[0], sy = v.ship.pos[1];
 
       // ── your bolts: red, straight, white-hot in overload ──
@@ -217,23 +232,26 @@ export function createFx(): FxSystem {
       }
       // dust and embers in the chamber
       if (m.mode === 2) for (let i = 0; i < 90; i++) { const r = rng(i * 17 + 1), an = r() * 6.28 + v.level!.m.boss.a + sec * 0.02, R = 40 + r() * 190, y = (r() - 0.5) * 150 + Math.sin(sec * 0.4 + i) * 4, x = Math.sin(an) * R, z = Z(CORE) + Math.cos(an) * R; if (z < 4) lines.add(x, y, z, x + 0.9, y + 0.1, z, 0.03, 0.05, AMBER, 0.1, 0.9, 0); }
-      // ── the core's sheet of light ──
-      sheet.visible = false;
-      if (m.mode === 2 && m.boss.phase === 2) {
-        const q = beamAt((m.boss.t - 1 + a) / 120), c = polHue(m.boss.beamPol), zc = Z(CORE), R = CORE - ARENA;
-        if (q.on) {
-          sheet.visible = true; const an = Math.atan2(q.x, R), len = Math.hypot(q.x, R) + 90;
-          sheet.position.set(0, 0, zc); sheet.scale.set(len, 170, 1); sheet.rotation.set(0, an - Math.PI / 2, 0); // its x axis runs from the core to where it meets you
-          shU2.uC.value.setRGB(...c); shU2.uT.value = sec; shU2.uG.value = 1.5; flashes.push({ x: q.x, y: 0, z: 4, g: 1.1, c });
-          for (let i = -3; i <= 3; i++) lines.add(0, i * 5, zc, Math.sin(an) * len, i * 24, zc + Math.cos(an) * len, 0.5, 0.35, c, 2.4, 1.4, 0.5);
-        } else if (q.warn > 0) { sprites.add(m.boss.beamPol ? SP.diamond : SP.orb, 0, 0, zc + 34, 14 + 16 * q.warn, 0, 0, sec * 2, c, 1 + 2 * q.warn); }
+      // ── the two walls of light, from their projectors out to the chamber's wall ──
+      const walls = m.mode === 2 && (m.boss.phase === 2 || m.boss.phase === 3); for (const q of sheets) q.visible = walls;
+      if (walls) {
+        const an = rays(lerp(m.boss.pray, m.boss.ray, a)), zc = Z(CORE), up = m.boss.phase === 2 ? clamp((m.boss.t + a) / 90) : 1;
+        shU2.uC.value.setRGB(...HOT); shU2.uT.value = sec; shU2.uG.value = 1.5 * up;
+        sheets.forEach((q, i) => {
+          const s = Math.sin(an[i]), c = Math.cos(an[i]), R0 = i ? 72 : 58, R1 = R0 + (246 - R0) * up;
+          q.position.set(s * R0, 0, zc + c * R0); q.scale.set(R1 - R0, 150, 1); q.rotation.set(0, an[i] - Math.PI / 2, 0);
+          for (let k = -3; k <= 3; k++) lines.add(s * R0, k * 3, zc + c * R0, s * R1, k * 24, zc + c * R1, 0.5, 0.35, HOT, 2.4 * up, 1.4 * up, 0.5);
+          sprites.add(SP.glow, s * R0, 0, zc + c * R0, 26, 0, 0, 0, HOT, 1.6 * up);
+          if (Math.abs(an[i]) < 0.35) flashes.push({ x: s * 150, y: 0, z: 4, g: 1.1, c: HOT });
+        });
       }
 
       const on = m.mode === 1 ? 0 : clamp((m.pw[1] - 0.66) / 0.12) * (m.shield > 0.01 ? 1 : 0) * 0.8 + (m.pw[1] > 0.99 ? 0.9 : 0);
       shield.visible = on > 0 || hits > 0; shield.position.set(sx, sy, 0.1); shU.uOn.value = on; shU.uT.value = sec; shU.uC.value.setRGB(...polHue(m.pol));
       debris.count = nd; debris.instanceMatrix.needsUpdate = true; debris.visible = nd > 0;
+      for (const f of flashes) { const q = mapped(f.x, f.y, f.z); f.x = q[0]; f.y = q[1]; f.z = q[2]; }
+      if (m.mode === 4) dying(m, sec);
       lines.end(); sprites.end();
-      void DREAD;
     },
   };
 }

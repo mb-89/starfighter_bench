@@ -45,7 +45,8 @@ export class Flick {
       this.out = true; this.home = 0; this.land = null; this.since = this.left;
     }
     // flicked: at the rim in no time
-    if (!this.land && at.r >= RIM && t - this.left <= set.out) {
+    // (in the middle at one look and at the rim at the next is a flick too, however long that one frame took)
+    if (!this.land && at.r >= RIM && (t - this.left <= set.out || (p.length > 1 && p[p.length - 2].t === this.left))) {
       const c = cornerOf(x, y);
       if (c !== null) { this.land = { t, turn: turnOf(x, y), corner: c }; this.left = -1e9; return corner(c); }
     }

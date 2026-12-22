@@ -10,6 +10,8 @@ import type { View } from "../../render/view.ts";
 import { F, S, K, type Fx } from "../../sim/mission/types.ts";
 import { KIT } from "./kit.ts";
 import { SCORE, LENGTH } from "./music.ts";
+import { MOUTH } from "../../sim/mission/level1.ts";
+import { rayNear } from "../../sim/mission/boss.ts";
 import { JOBS } from "./render.ts";
 import * as params from "../../core/params.ts";
 import { clamp } from "../../core/math.ts";
@@ -85,18 +87,18 @@ export function createAudio(o: { mute: boolean }): Audio {
       case F.breach: play("breach", 1.1, 0, Math.min(far, 60), 1, 0.6); dip(0.7, 2); break;
       case F.coreDeath: play("coreDeath", 1.2, 0, 0, 1, 0.6); dip(1, 5); break;
       case F.giant: play("giant", 1.3, 0, 0, 1, 0.4, -1); dip(1, 8); break;
-      case F.flak: P("flak", 0.8 + f.s * 0.3, 0.3); break;
-      case F.spark: P("spark", f.s, 0.2); break;
-      case F.armour: P("armour", 1, 0.35); break;
-      case F.deflect: P("deflect", 1); break;
-      case F.shieldHit: P("shieldHit", 0.7 + 0.3 * f.s, 0.2, -1, f.a ? 0.86 : 1); break;
+      case F.flak: P("flak", 0.5 + f.s * 0.25, 0.3); break;
+      case F.spark: P("spark", f.s * 0.6, 0.2); break;
+      case F.armour: P("armour", 0.45, 0.35); break;
+      case F.deflect: P("deflect", 0.55); break;
+      case F.shieldHit: P("shieldHit", 0.4 + 0.25 * f.s, 0.2, -1, f.a ? 0.86 : 1); break;
       case F.hullHit: play("hullHit", 1.1, pan * 0.4, 0, 1, 0.3); dip(0.4, 0.5); break;
       case F.crash: play("crash", 1.1, pan * 0.4, 0, 1, 0.5); dip(0.5, 0.8); break;
       case F.rail: play("rail", 0.8 + 0.4 * Math.min(1, f.s), 0, 0, 1, 0.6); dip(0.7, 1.4); break;
       case F.absorb: P("absorb", 1, 0.2, f.a); break;
       case F.launch: play("launch", 0.9, f.a % 2 ? 0.35 : -0.35, 0, 1, 0.25); break;
       case F.flick: play(m.hold > 0 || m.pw[0] === m.pw[1] ? "flickMid" : `flick${m.pw.indexOf(Math.max(...m.pw))}`, 1, 0, 0, 1, 0.1); break;
-      case F.overload: play("overload", 1, 0, 0, 1, 0.35, f.a); break;
+      case F.overload: play("overload", 0.55, 0, 0, 1, 0.35, f.a); break;
       case F.overheat: play("overheat", 1, 0, 0, 1, 0.2); break;
       case F.cooled: play("cooled", 1, 0, 0, 1, 0.1); break;
       case F.lock: play("lock", 1, pan * 0.5, 0, 0.9 + f.a * 0.07, 0.1); break;
@@ -108,8 +110,8 @@ export function createAudio(o: { mute: boolean }): Audio {
       case F.dead: play("dead", 1.2, 0, 0, 1, 0.5); dip(1, 3); break;
       case F.respawn: play("respawn", 1, 0, 0, 1, 0.3); break;
       case F.roll: play("roll", 1, 0, 0, 1, 0.2); break;
-      case F.telegraph: P("telegraph", f.s > 1 ? 1.1 : 0.5, 0.3, -1, f.a === 1 ? 0.8 : 1); break;
-      case F.enemyShot: P(f.a === S.small ? "eshot" : f.a === S.heavy ? "eheavy" : "echarge", 1, 0.25, f.a === S.violet ? 1 : 0); break;
+      case F.telegraph: P("telegraph", f.s > 1 ? 0.8 : 0.28, 0.3, -1, f.a === 1 ? 0.8 : 1); break;
+      case F.enemyShot: P(f.a === S.small ? "eshot" : f.a === S.heavy ? "eheavy" : "echarge", 0.55, 0.2, f.a === S.violet ? 1 : 0); break;
       case F.empty: play("empty", 1, 0, 0, 1, 0.05); break;
       case F.win: play("win", 0.9, 0, 0, 1, 0.5, -1, 1.2); break;
     }
@@ -136,7 +138,7 @@ export function createAudio(o: { mute: boolean }): Audio {
       const alive = m.mode !== 1, out = m.mode === 4 ? clamp(1 - m.mt / 500) : 1, b = v.burn, ins = v.inside;
       run("engine", alive ? (0.45 + 0.7 * m.pw[0]) * out : 0, 0.82 + 0.35 * m.pw[0] + 0.5 * b); run("boost", alive ? b * (0.6 + 0.4 * m.pw[0]) * out : 0, 0.8 + 0.4 * b);
       run("hum", alive && m.pw[1] > 0.99 ? 0.9 : 0, 1); run("railCharge", m.dwell > 0 ? 0.35 + 0.65 * Math.min(1, m.dwell) : 0, 0.8 + 1.1 * Math.min(1, m.dwell));
-      run("reactor", m.mode === 2 ? 0.75 : m.mode === 0 && ins > 0.5 ? 0.12 : 0, m.boss.phase >= 3 ? 1.25 : 1, 0.4); run("beam", m.mode === 2 && m.boss.beam > 0 ? 0.9 : 0, m.boss.beamPol ? 0.84 : 1, 0.03);
+      run("reactor", m.mode === 2 ? 0.75 : m.mode === 0 && ins > 0.5 ? 0.12 : 0, m.boss.phase >= 3 ? 1.25 : 1, 0.4); run("beam", m.mode === 2 && rayNear(m) ? 0.5 : 0, 1, 0.12);
       run("fire", m.mode === 3 ? clamp(1.15 - m.fire / 170, 0.15, 1.1) : 0, 0.8 + 0.3 * clamp(1 - m.fire / 200), 0.2);
       // warnings: two short beeps, once, when it happens, and then silence. The next time only after it was good again
       if (m.t < 3) { low.hull = low.shield = false; warned.clear(); }
@@ -151,7 +153,7 @@ export function createAudio(o: { mute: boolean }): Audio {
       // the score: which piece, and how much of it. `heat` is the fight: it rises fast and falls slowly
       const want = m.mode === 2 ? "boss" : m.mode === 3 ? "escape" : m.mode === 0 || (m.mode === 1 && piece) ? (m.mode === 1 ? piece : "level") : "";
       if (want !== piece) { for (const l of SCORE) if (l.piece === piece) cut("m." + l.id); piece = want; t0 = t + 0.08; heat = piece === "level" ? 0 : 1; }
-      const near = m.e.reduce((a, e) => a + (e.d - m.d < 420 ? (e.k >= K.platform ? 0.34 : 0.1) : 0), 0) + m.b.length * 0.02 + m.flak * 0.5, goal = clamp(near) * 0.85 + (m.d > 8700 ? 0.25 : 0);
+      const near = m.e.reduce((a, e) => a + (e.d - m.d < 420 ? (e.k >= K.platform ? 0.34 : 0.1) : 0), 0) + m.b.length * 0.02 + m.flak * 0.5, goal = clamp(near) * 0.85 + (m.d > MOUTH - 1500 ? 0.25 : 0);
       heat += (goal - heat) * (1 - Math.exp(-dt / (goal > heat ? 1.6 : 7)));
       const step = (lo: number, hi: number) => { const x = clamp((heat - lo) / (hi - lo)); return x * x * (3 - 2 * x); }, dead = m.mode === 1 ? 0.12 : 1, ph = m.boss.phase;
       const lv: Record<string, number> = {

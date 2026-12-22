@@ -7,6 +7,7 @@ import type * as THREE from "three";
 import type { View } from "../../render/view.ts";
 import { rng } from "../../core/math.ts";
 import { Lines } from "../fx/batch.ts";
+import { bent, mapped } from "../../render/bend.ts";
 
 const N = 520;
 const DEPTH = 1400; // the specks cycle through this depth
@@ -25,7 +26,7 @@ export function createDust(): Dust {
   return {
     object: lines.mesh,
     update(v, pix) {
-      lines.begin(pix);
+      lines.begin(pix); lines.bend = bent.on ? mapped : null;
       if (v.speed > 1) {
         const warp = v.speed > 2000, len = Math.min(420, Math.max(v.speed * 0.014, Math.min(6, v.speed * 0.045))), bright = warp ? 1.5 : 0.5, w = warp ? 0.09 : 0.035;
         for (const [x, y, z0] of at) {

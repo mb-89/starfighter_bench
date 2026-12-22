@@ -92,8 +92,8 @@ const start = (data: Saved) => {
     }
     changed();
   }
-  function goto(scene: SceneId, frame: number) {
-    const w = worldAt(scene, frame);
+  function goto(scene: SceneId, frame: number, game = false) {
+    const w = worldAt(scene, frame, game);
     rec.cut(w);
     world = w;
     clock.paused = true;

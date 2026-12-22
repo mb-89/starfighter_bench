@@ -23,6 +23,7 @@ import { createVoid } from "../systems/warp/void.ts";
 import { createShip } from "../systems/ship/index.ts";
 import { createPassTimer, type PassTimer } from "../core/passes.ts";
 import { mobile } from "../core/touch.ts";
+import { bent, rail } from "./bend.ts";
 import { createLevel } from "../systems/level/index.ts";
 
 export interface Renderer {
@@ -130,7 +131,8 @@ export function createRenderer(parent: HTMLElement): Renderer {
       cam.fov = v.cam.fov;
       cam.updateProjectionMatrix();
       cam.updateMatrixWorld();
-      skyCam.quaternion.copy(cam.quaternion);
+      bent.on = inLevel; if (v.level) rail.set(v.level.d);
+      skyCam.quaternion.setFromAxisAngle(up, v.turn).multiply(cam.quaternion);
       skyCam.fov = cam.fov;
       skyCam.updateProjectionMatrix();
       skyCam.updateMatrixWorld();
@@ -142,7 +144,7 @@ export function createRenderer(parent: HTMLElement): Renderer {
       ship.update(v);
       // one side of the warp is eating the other: real space goes into a picture of its own, to be bent
       const eaten = vd.needsReal(v);
-      if (eaten) { real ??= new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: false }); real.setSize(gl.domElement.width, gl.domElement.height); }
+      if (eaten) { real ??= new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, generateMipmaps: false, wrapS: THREE.MirroredRepeatWrapping, wrapT: THREE.MirroredRepeatWrapping }); real.setSize(gl.domElement.width, gl.domElement.height); }
       gl.setRenderTarget(eaten ? real : post.target);
       gl.clear();
       if (!level.enclosed) {
@@ -159,6 +161,8 @@ export function createRenderer(parent: HTMLElement): Renderer {
         gl.clearDepth();
         gl.render(dustScene, cam);
       }
+      const part = inLevel && v.cap.theta < Math.PI; // the place you are leaving or coming to is part of what is eaten
+      if (part) { ship.around(v, true); gl.clearDepth(); gl.render(ship.scene, cam); ship.around(v, false); level.show(false); }
       T.begin("void");
       if (eaten) { gl.setRenderTarget(post.target); gl.clear(); }
       vd.update(v, cam, gl.domElement.height, tick, eaten ? real!.texture : undefined);
@@ -166,6 +170,7 @@ export function createRenderer(parent: HTMLElement): Renderer {
       T.begin("ship");
       gl.clearDepth();
       gl.render(ship.scene, cam);
+      if (part) level.show(true);
       T.begin("post");
       post.finish({ fade: v.fade, hurt: v.hurt, ab: v.ab });
       T.frameDone();

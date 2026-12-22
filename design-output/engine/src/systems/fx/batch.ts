@@ -47,9 +47,12 @@ export class Lines {
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 20;
   }
   begin(pix: number) { this.n = 0; ((this.mesh.material as THREE.ShaderMaterial).uniforms.uPix as { value: number }).value = pix; }
+  /** Set: points are given beside the rail, and go where it really runs (render/bend.ts). */
+  bend: ((x: number, y: number, z: number) => number[]) | null = null;
   /** from a to b; w: half width at each end; k: how white the core is (0…1) */
   add(ax: number, ay: number, az: number, bx: number, by: number, bz: number, wa: number, wb: number, c: RGB, ga: number, gb: number, k = 0) {
     if (this.n >= this.max) return;
+    if (this.bend) { let q = this.bend(ax, ay, az); ax = q[0]; ay = q[1]; az = q[2]; q = this.bend(bx, by, bz); bx = q[0]; by = q[1]; bz = q[2]; }
     const i = this.n++ * 4;
     this.a[i] = ax; this.a[i + 1] = ay; this.a[i + 2] = az; this.a[i + 3] = wa;
     this.b[i] = bx; this.b[i + 1] = by; this.b[i + 2] = bz; this.b[i + 3] = wb;
@@ -129,8 +132,10 @@ export class Sprites {
   }
   /** The camera looks back (after the win): what is behind the ship shows, far is the other way. */
   back = false;
+  bend: ((x: number, y: number, z: number) => number[]) | null = null;
   begin(back = false) { this.order.length = 0; this.back = back; }
   add(kind: number, x: number, y: number, z: number, size: number, age: number, seed: number, turn: number, c: RGB, g = 1, al = 1) {
+    if (this.bend) { const q = this.bend(x, y, z); x = q[0]; y = q[1]; z = q[2]; }
     if (this.order.length >= this.max || (z > 14 && !this.back) || size <= 0) return;
     this.order.push({ z, d: [x, y, z, size, kind, age, seed, turn, c[0] * g, c[1] * g, c[2] * g, al] });
   }

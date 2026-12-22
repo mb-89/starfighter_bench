@@ -50,6 +50,8 @@ export interface Ship {
   /** the sun, for the level's shadows and dimming */
   sun: THREE.DirectionalLight;
   update(v: View): void;
+  /** For a picture of the place alone, lit as in real space (the warp bends that picture): on before, off after. */
+  around(v: View, on: boolean): void;
 }
 
 export function createShip(renderer?: THREE.WebGLRenderer): Ship {
@@ -142,10 +144,25 @@ export function createShip(renderer?: THREE.WebGLRenderer): Ship {
   rim.position.set(0, 0.2, 1).multiplyScalar(50);
   scene.add(sun, sun.target, bounce, bounce.target, amb, tube, tube.target, rim, rim.target);
 
+  const lit = (v: View, k: number) => { // k: 0 real space, 1 the void
+    const out = 1 - v.inside; // indoors the sun and the planet's light are gone
+    sun.intensity = 2.6 * (1 - k) * out;
+    bounce.intensity = 0.5 * (1 - k) * out;
+    amb.intensity = (0.35 - 0.13 * v.inside) * (1 - k) + 0.04 * k;
+    tube.intensity = 2.2 * k * flicker(v.t);
+    rim.intensity = 0.9 * k * (0.4 + v.points.behind * 0.6);
+    scene.environmentIntensity = (0.45 - 0.3 * v.inside) * (1 - k);
+    scene.environmentRotation.y = -v.turn;
+  };
+  let was: boolean[] = [];
   return {
     scene, sun,
+    around(v, on) {
+      const all = [g, a, w];
+      if (on) { was = all.map((q) => q.visible); for (const q of all) q.visible = false; lit(v, 0); }
+      else { all.forEach((q, i) => (q.visible = was[i])); lit(v, v.voidLight); }
+    },
     update(v) {
-      const out = 1 - v.inside; // indoors the sun and the planet's light are gone
       if (dirty) rebuildA();
       const useA = !!model, useW = fromCAD() && !!latest;
       g.visible = !useA && !useW;
@@ -193,13 +210,7 @@ export function createShip(renderer?: THREE.WebGLRenderer): Ship {
         wearU.uSeed.value = params.get("a.seed");
         wearU.uGlow.value = v.ship.glow / 1.6;
       }
-      const k = v.voidLight;
-      sun.intensity = 2.6 * (1 - k) * out;
-      bounce.intensity = 0.5 * (1 - k) * out;
-      amb.intensity = (0.35 - 0.13 * v.inside) * (1 - k) + 0.04 * k;
-      tube.intensity = 2.2 * k * flicker(v.t);
-      rim.intensity = 0.9 * k * (0.4 + v.points.behind * 0.6);
-      scene.environmentIntensity = (0.45 - 0.3 * v.inside) * (1 - k);
+      lit(v, v.voidLight);
     },
   };
 }

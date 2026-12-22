@@ -147,7 +147,7 @@ export function warpOutView(v: View, t: number, variant: string, w: World, a: nu
 
   // ── the void and the tear (simulated in sim/warp.ts) ──
   const open = t >= drop ? PI : lerp(w.tear.pr, w.tear.r, a);
-  v.cap = { dir: FWD, theta: open, rim: open > 0 && open < PI ? 1 - smooth(invLerp(2.3, PI, open)) : 0, seed: w.tear.seed };
+  v.cap = { dir: FWD, theta: open, rim: 0, seed: w.tear.seed };
   v.points = {
     behind: 0.3 * (1 - smooth(invLerp(0.2, 0.7, t))),
     front: (1 - smooth(open / 0.05)) * (0.9 + 0.1 * Math.sin(t * 23)),
@@ -210,7 +210,7 @@ export function warpInView(v: View, t: number, variant: string, w: World, a: num
   // behind you, theta = π − r (simulated in sim/warp.ts).
   const r = t >= I.full ? PI : lerp(w.tear.pr, w.tear.r, a);
   const theta = PI - r;
-  v.cap = { dir: BACK, theta, rim: r > 0 && r < PI ? 1 - smooth(invLerp(2.3, PI, r)) : 0, seed: w.tear.seed };
+  v.cap = { dir: BACK, theta, rim: 0, seed: w.tear.seed };
   // the target (the bright point ahead) is the centre of the rift: it shows as soon as the rift opens
   v.points = { front: smooth(invLerp(0, 0.12, r)), behind: 0.3 * smooth(invLerp(I.full - 0.2, I.full + 0.3, t)) };
   v.voidLight = smooth(invLerp(0.02, 1.6, r)); // the void's light rises as it opens

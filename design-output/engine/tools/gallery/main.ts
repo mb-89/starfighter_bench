@@ -42,3 +42,29 @@ import { loadShip, buildShip } from "../../src/systems/ship/imported.ts";
   sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = 0.03; sun.shadow.map?.dispose(); sun.shadow.map = null as any;
   gl.render(scene, cam);
 };
+
+// A place put together from parts, seen from any point of it (tools/carrier.mjs):
+//   place([{ m: model, p: part, at: [x,y,z], yaw, mirror, mat }], { eye, to, fov, sun, lamps: [[x,y,z,power,hex]] , head })
+const mats = new Map<string, THREE.Material>(), lampPool: THREE.PointLight[] = [], headlight = new THREE.SpotLight(0xdfeaff, 0, 340, 0.5, 0.7, 1.4); scene.add(headlight, headlight.target);
+for (let i = 0; i < 6; i++) { const l = new THREE.PointLight(0xffffff, 0, 900, 1.6); lampPool.push(l); scene.add(l); }
+(window as any).place = (items: { m: string; p: string; at?: number[]; yaw?: number; mirror?: boolean; mat?: object }[], v: { eye: number[]; to: number[]; fov?: number; sun?: number[] | null; r?: number; lamps?: number[][]; head?: number; far?: number }) => {
+  scene.remove(root); root = new THREE.Group(); scene.add(root);
+  for (const it of items) {
+    const m = fleet[it.m], part = m?.parts.find((q) => q.id === it.p); if (!part) { console.error("no part", it.m, it.p); continue; }
+    const key = it.m + JSON.stringify(it.mat ?? 0); if (!mats.has(key)) { mats.set(key, hullMaterial({ ...m.wear, ...(it.mat ?? {}) })); }
+    const q = new THREE.Mesh(part.geo, mats.get(key)!); q.position.set(...((it.at ?? [0, 0, 0]) as [number, number, number])); q.rotation.y = it.yaw ?? 0; q.castShadow = q.receiveShadow = !!v.sun; root.add(q);
+    if (it.mirror) { q.scale.x = -1; }
+    q.scale.multiplyScalar(m.scale);
+  }
+  const eye = new THREE.Vector3(...(v.eye as [number, number, number])), to = new THREE.Vector3(...(v.to as [number, number, number]));
+  cam.fov = v.fov ?? 60; cam.near = 1; cam.far = v.far ?? 30000; cam.position.copy(eye); cam.lookAt(to); cam.updateProjectionMatrix();
+  sun.visible = !!v.sun; b.visible = !!v.sun;
+  if (v.sun) {
+    const r = v.r ?? 3600, c = to.clone(); sun.position.set(...(v.sun as [number, number, number])).normalize().multiplyScalar(r * 2).add(c); sun.target.position.copy(c); sun.castShadow = true;
+    Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: r * 0.1, far: r * 5 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.mapSize.set(4096, 4096); sun.shadow.normalBias = r * 0.001; sun.shadow.map?.dispose(); sun.shadow.map = null as any;
+  }
+  lampPool.forEach((l, i) => { const q = v.lamps?.[i]; l.intensity = q?.[3] ?? 0; if (q) { l.position.set(q[0], q[1], q[2]); l.color.setHex(q[4] ?? 0xffd9ae); } });
+  headlight.intensity = v.head ?? 0; headlight.position.copy(eye); headlight.target.position.copy(to);
+  scene.fog = v.sun ? null : new THREE.Fog(0x05070c, 260, 1500);
+  gl.render(scene, cam);
+};

@@ -90,6 +90,11 @@
     "rev": 1
   },
   {
+    "file": "carrier",
+    "name": "Fleet: carrier (hull and rooms)",
+    "rev": 1
+  },
+  {
     "file": "reactor",
     "name": "Fleet: reactor",
     "rev": 1

@@ -67,6 +67,8 @@ npm run build                                 # dist/ (with the 23 MB WebAssembl
 node tools/export.mjs drafta --p=podX:10      # build in Node: times, parts, sizes; out/drafta.mesh.json
 node tools/render.mjs drafta 3d side top      # headless screenshots of the built page, out/*.png
 node tools/drag-check.mjs drafta              # headless: drag a pod and a sketch handle, print the numbers
+node tools/export-fleet.mjs carrier           # rebuild one fleet model into ../engine/public/fleet/fleet.json
+node tools/check-carrier.mjs --list           # is the way through the carrier clear? parts, triangles, budgets
 ```
 
 The page loads three.js and replicad from jsdelivr (pinned) and the WebAssembly from

@@ -7,7 +7,7 @@ import { K, S } from "./types.ts";
 import { lead, solidAt, rockHits, G } from "./player.ts";
 import { SOLIDS, ROOM, CORE } from "./level1.ts";
 import { over, tipped } from "./energy.ts";
-import { beamAt } from "./boss.ts";
+import { rayNear } from "./boss.ts";
 import { along } from "./util.ts";
 
 export function createPilot(seed: number, delay = 30) {
@@ -70,11 +70,7 @@ export function createPilot(seed: number, delay = 30) {
       if (b.k >= S.blue) { if (b.k - S.blue !== m.pol && t < 0.7 && Math.hypot(X, Y) < 5 && tap <= 0 && rnd() < 0.5) tap = 8; continue; }
       if (Math.hypot(X, Y) < 4.5) { if (!urgent) { tx = s.x - Math.sign(X || rnd() - 0.5) * 16; ty = s.y - Math.sign(Y || rnd() - 0.5) * 9; } if (b.k === S.small && rnd() < 0.02) btn |= rnd() < 0.5 ? BTN.rollL : BTN.rollR; }
     }
-    if (m.mode === 2 && m.boss.phase === 2) {
-      const bq = beamAt(m.boss.t / 120);
-      if ((bq.warn > 0.1 || bq.on) && m.boss.beam > 0 && m.boss.beamPol !== m.pol && tap <= 0) tap = 8;
-      tx = Math.sin(m.t / 200) * 18; ty = Math.cos(m.t / 260) * 8;
-    }
+    if (m.mode === 2 && m.boss.phase >= 2) { if (!urgent) { tx = Math.sin(m.t / 200) * 18; ty = Math.cos(m.t / 260) * 8; } }
     // ── keys: pushed or not ──
     const dx = tx - (s.x + s.vx * 0.16), dy = ty - (s.y + s.vy * 0.16), dead = urgent ? 1.6 : 3.2;
     kx = Math.abs(dx) < dead ? 0 : Math.sign(dx); ky = Math.abs(dy) < dead ? 0 : Math.sign(dy);
@@ -84,12 +80,13 @@ export function createPilot(seed: number, delay = 30) {
     if (best && Math.hypot(ax - m.aim.x, ay - m.aim.y) < 0.24 && m.heat < 0.93 && !m.jam && railT <= 0) btn |= BTN.fire;
     // ── power: what the moment asks for ──
     let want = -1;
-    if (m.zone >= 0) want = m.zone;
+    if (m.zone === 3) want = rayNear(m) ? 1 : 2; // the reactor: shield when a wall of light comes, else weapons
+    else if (m.zone >= 0) want = m.zone;
     else if (m.flak > 0 || m.hint === 2 || flakT > 0) { want = 1; flakT = m.flak > 0 || m.hint === 2 ? 150 : flakT - 1; }
     else if (m.hull < 0.45 && m.shield < 0.4) want = 1;
     else if (best && (best.k === K.platform || best.k === K.frigate || best.k === K.emitter) && m.shield * m.pw[1] > 0.05) want = 2;
-    const has = m.zone >= 0 ? tipped(m) === m.zone : want < 0 ? !over(m, 0) && !over(m, 1) && !over(m, 2) : over(m, want);
-    if (!has && !chord && n - flickAt > 90) { chord = { axis: want, t: 0 }; flickAt = n; }
+    const has = m.zone >= 0 ? tipped(m) === want : want < 0 ? !over(m, 0) && !over(m, 1) && !over(m, 2) : over(m, want);
+    if (!has && !chord && n - flickAt > (m.zone === 3 ? 40 : 90)) { chord = { axis: want, t: 0 }; flickAt = n; }
     if (chord) {
       btn &= ~(BTN.fire | BTN.shield | BTN.missile); boost = 0;
       const t = chord.t++;
@@ -98,9 +95,8 @@ export function createPilot(seed: number, delay = 30) {
       if (t > 36) chord = null;
     } else {
       if (tap > 0) { tap--; if (tap > 0 && railT <= 0) btn |= BTN.shield; }
-      else if (m.mode === 2 && m.boss.phase === 2 && !beamAt(m.boss.t / 120).on && m.shield * m.pw[1] > 0.16 && Math.hypot(lead(w, { x: 0, y: 0, d: CORE, vx: 0, vy: 0, vd: 0 }).x, 0) < 0.4 && railT <= 0) railT = 105;
       if (railT > 0) { railT--; if (railT > 8) btn |= BTN.shield; }
-      if (m.mode === 3 || (m.mode === 0 && m.boost > 0.9 && !best && !urgent && m.d > 4200 && m.d < 4700)) boost = 255;
+      if (m.mode === 3 || (m.mode === 0 && m.boost > 0.9 && !best && !urgent && m.d > 6900 && m.d < 7200)) boost = 255;
       // missiles at clusters and the big ones
       if (misHold > 0) { misHold--; btn |= BTN.missile; if (misHold === 0) misT = 24; }
       else if (misT > 0) { misT--; if (misT < 9 && m.locks.length) btn |= BTN.missile; if (misT === 0) flickAt = n; }

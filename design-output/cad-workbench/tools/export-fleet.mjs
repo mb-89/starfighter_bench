@@ -1,4 +1,4 @@
-// export-fleet.mjs — build the enemy fleet and the dreadnought's kit in Node and write
+// export-fleet.mjs — build the enemy fleet and the carrier's kit in Node and write
 // one compact file the game loads: ../engine/public/fleet/fleet.json.
 //
 //   node tools/export-fleet.mjs [name …]      only these (the others keep what the file has)
@@ -13,7 +13,7 @@ import { pathToFileURL } from "node:url";
 import { loadCAD } from "./occ-node.mjs";
 import { build, defaults, b64 } from "../src/pipeline.js";
 
-const ALL = ["interceptor", "swarmer", "turret", "platform", "frigate", "wreck", "dread", "reactor"];
+const ALL = ["interceptor", "swarmer", "turret", "platform", "frigate", "wreck", "carrier", "reactor"];
 const args = process.argv.slice(2);
 const only = args.filter((a) => !a.startsWith("--"));
 const names = only.length ? only : ALL;
@@ -47,8 +47,11 @@ function compact(mesh) {
   }
   const q = new Int16Array(P.length);
   for (let i = 0; i < P.length; i++) { const k = i % 3; q[i] = Math.round(((P[i] - mn[k]) / (mx[k] - mn[k] || 1)) * 65534 - 32767); }
-  const small = P.length / 3 < 65536;
-  return { min: mn.map((v) => +v.toFixed(4)), max: mx.map((v) => +v.toFixed(4)), pos: b64(q), idx: b64(small ? new Uint16Array(I) : I), wide: !small, flags: b64(flags), groups };
+  // one copy of each place: the game makes its own corners and normals from the triangles, so a box needs 8 points, not 24
+  const seen = new Map(), J = new Uint32Array(I.length), Q = [];
+  for (let i = 0; i < I.length; i++) { const a = I[i] * 3, k = `${q[a]},${q[a + 1]},${q[a + 2]}`; let j = seen.get(k); if (j === undefined) { j = Q.length / 3; seen.set(k, j); Q.push(q[a], q[a + 1], q[a + 2]); } J[i] = j; }
+  const small = Q.length / 3 < 65536;
+  return { min: mn.map((v) => +v.toFixed(4)), max: mx.map((v) => +v.toFixed(4)), pos: b64(new Int16Array(Q)), idx: b64(small ? new Uint16Array(J) : J), wide: !small, flags: b64(flags), groups };
 }
 
 const R = await loadCAD();

@@ -4,8 +4,8 @@
 import type { World } from "../world.ts";
 import { type Mission, type Enemy, K, S, F } from "./types.ts";
 import { DT, clamp, emit, rnd, rs } from "./util.ts";
-import { PATHS, DREAD, FLAK, type Ev } from "./level1.ts";
-import { hurt, SIZE, FRIGATE, G } from "./player.ts";
+import { PATHS, MOUTH, FLAK, type Ev } from "./level1.ts";
+import { bump, hurt, SIZE, FRIGATE, G } from "./player.ts";
 import { MOUNTS } from "./mounts.ts";
 
 const HP: Record<number, number> = { 0: 4, 1: 2, 2: 8, 3: 46, 4: 140, 5: 26, 6: 430 };
@@ -77,7 +77,7 @@ export function foes(w: World, live: boolean) {
         tx = (e.ox * (1 - go * 0.8) + s.x) + Math.cos(a) * 9 * (1 - go * 0.75); ty = (e.oy * (1 - go * 0.8) + s.y) + Math.sin(a * 1.3) * 7 * (1 - go * 0.75);
         if (r < 34) { tx = e.x + e.vx; ty = e.y + e.vy; } // too close to turn: a dodge works
       }
-      if (m.d > DREAD - 200) { tx = clamp(tx, -48, 48); ty = clamp(ty, -29, 40); }
+      if (m.d > MOUTH - 200) { tx = clamp(tx, -48, 48); ty = clamp(ty, -29, 40); }
       const Kp = e.k === K.swarmer ? 7 : 8, C = 4.6;
       e.vx += ((tx - e.x) * Kp - e.vx * C) * DT; e.vy += ((ty - e.y) * Kp - e.vy * C) * DT;
       const td = m.d + P[2];
@@ -99,7 +99,7 @@ export function foes(w: World, live: boolean) {
       if (r < -260) gone.add(e.id);
       if (live && m.mode !== 1) {
         const hit = e.k === K.platform ? Math.abs(r) < 15 && Math.abs(s.x - e.x) < 15 && Math.abs(s.y - e.y) < 5 : Math.abs(r) < FRIGATE.hz && Math.abs(s.x - e.x) < FRIGATE.hx && Math.abs(s.y - e.y) < FRIGATE.hy;
-        if (hit && m.inv <= 0) { hurt(m, 0.3, "crash", -1, s, s); m.inv = 90; s.vx = Math.sign(s.x - e.x || 1) * 60; s.vy = Math.sign(s.y - e.y || 1) * 30; emit(m, F.crash, s.x, s.y, m.d); }
+        if (hit && m.inv <= 0) { bump(m, 0.3, s, s); s.vx = Math.sign(s.x - e.x || 1) * 60; s.vy = Math.sign(s.y - e.y || 1) * 30; }
       }
     }
     if (e.t % 12 === 0 && e.k <= K.turret) { e.tr.push(Math.round(e.x * 10) / 10, Math.round(e.y * 10) / 10, Math.round(e.d * 10) / 10); if (e.tr.length > 60) e.tr.splice(0, 3); }

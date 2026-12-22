@@ -9,11 +9,12 @@
 import * as THREE from "three";
 import type { View } from "../../render/view.ts";
 import type { World } from "../../sim/world.ts";
-import { beamAt, B } from "../../sim/mission/boss.ts";
-import { ARENA, CORE, THROAT, FLAK } from "../../sim/mission/level1.ts";
+import { rays } from "../../sim/mission/boss.ts";
+import { mapped } from "../../render/bend.ts";
+import { CORE, THROAT, FLAK } from "../../sim/mission/level1.ts";
 import { K, S, F, SHIPS, type Mission } from "../../sim/mission/types.ts";
 import { BTN } from "../../core/input.ts";
-import { settle, CENTRE, E } from "../../sim/mission/energy.ts";
+import { settle, tipOpen, CENTRE, E } from "../../sim/mission/energy.ts";
 import { lead, G } from "../../sim/mission/player.ts";
 import { register, active } from "../../core/variants.ts";
 import { lerp, clamp } from "../../core/math.ts";
@@ -47,7 +48,7 @@ export function createHud(parent: HTMLElement): Hud {
   const v3 = new THREE.Vector3();
   function resize(w: number, h: number) { W = w; H = h; R = Math.min(devicePixelRatio, 2); el.width = Math.round(w * R); el.height = Math.round(h * R); el.style.width = w + "px"; el.style.height = h + "px"; }
   /** World → screen, or null behind you. */
-  const on = (cam: THREE.PerspectiveCamera, x: number, y: number, z: number): [number, number, number] | null => { v3.set(x, y, z).applyMatrix4(cam.matrixWorldInverse); const d = -v3.z; if (d < 1) return null; v3.applyMatrix4(cam.projectionMatrix); return [(v3.x * 0.5 + 0.5) * W, (0.5 - v3.y * 0.5) * H, (H * 0.5) / Math.tan((cam.fov * Math.PI) / 360) / d]; };
+  const on = (cam: THREE.PerspectiveCamera, x: number, y: number, z: number): [number, number, number] | null => { const w = mapped(x, y, z); v3.set(w[0], w[1], w[2]).applyMatrix4(cam.matrixWorldInverse); const d = -v3.z; if (d < 1) return null; v3.applyMatrix4(cam.projectionMatrix); return [(v3.x * 0.5 + 0.5) * W, (0.5 - v3.y * 0.5) * H, (H * 0.5) / Math.tan((cam.fov * Math.PI) / 360) / d]; };
   const line = (a: P2, b: P2, c: string, w: number) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); };
   const ring = (x: number, y: number, r: number, c: string, w: number, a0 = 0, a1 = 6.2832) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(x, y, r, a0, a1); g.stroke(); };
   const mix = (a: P2, b: P2, t: number): P2 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
@@ -65,7 +66,7 @@ export function createHud(parent: HTMLElement): Hud {
     g.strokeStyle = DIM; g.lineWidth = lw; g.beginPath();
     [[0, 1], [1, 2], [2, 0]].forEach(([i, j], n) => { const a = mix(corners[i], corners[j], 0.2), b = mix(corners[i], corners[j], 0.8); if (n) g.lineTo(a[0], a[1]); else g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); }); g.closePath(); g.stroke();
     // a tip that is open now: it draws itself, and calls
-    if (m.zone >= 0) { const i = m.zone, c = corners[i], a = mix(c, corners[(i + 1) % 3], 0.2), b = mix(c, corners[(i + 2) % 3], 0.2), q = m.pw[i] > 0.99 ? 1 : 0.45 + 0.55 * Math.abs(Math.sin(t * 6)), h = (i === 0 ? HUES.d : i === 1 ? (m.pol ? HUES.sV : HUES.sB) : HUES.w)[1]; g.globalAlpha = q; g.strokeStyle = h; g.lineWidth = lw * 2.4; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(c[0], c[1]); g.lineTo(b[0], b[1]); g.stroke(); g.globalAlpha = 1; }
+    for (const i of [0, 1, 2]) if (tipOpen(m, i)) { const c = corners[i], a = mix(c, corners[(i + 1) % 3], 0.2), b = mix(c, corners[(i + 2) % 3], 0.2), q = m.pw[i] > 0.99 ? 1 : 0.45 + 0.55 * Math.abs(Math.sin(t * 6)), h = (i === 0 ? HUES.d : i === 1 ? (m.pol ? HUES.sV : HUES.sB) : HUES.w)[1]; g.globalAlpha = q; g.strokeStyle = h; g.lineWidth = lw * 2.4; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(c[0], c[1]); g.lineTo(b[0], b[1]); g.stroke(); g.globalAlpha = 1; }
     // the point and its three lines of equal share. Side of a system: it grows toward its own corner
     const p = at(m.pw), side: [P2, P2][] = [[Sh, D], [We, Sh], [D, We]];
     const lvl = [m.boost, m.shield, m.heat];
@@ -108,7 +109,7 @@ export function createHud(parent: HTMLElement): Hud {
     g.lineCap = "butt"; g.globalAlpha = al; path(...C); g.fillStyle = "rgba(5,8,11,.5)"; g.fill();
     for (let i = 0; i < 3; i++) for (let k = 1; k < 10; k++) line(e(i, (i + 1) % 3, k / 10), e(i, (i + 2) % 3, k / 10), k % 2 ? "rgba(200,212,222,.07)" : "rgba(200,212,222,.17)", 1);
     for (let i = 0; i < 3; i++) {
-      const j = (i + 1) % 3, k = (i + 2) % 3, open = m.zone === i, there = p[i] >= E.over, [mild, full] = hue(i), tip = [e(i, j, E.cap), C[i], e(i, k, E.cap)];
+      const j = (i + 1) % 3, k = (i + 2) % 3, open = tipOpen(m, i), there = p[i] >= E.over, [mild, full] = hue(i), tip = [e(i, j, E.cap), C[i], e(i, k, E.cap)];
       path(e(i, j, E.over), tip[0], tip[2], e(i, k, E.over)); g.globalAlpha = al * (there ? 0.55 : 0.2); g.fillStyle = there ? full : mild; g.fill();
       if (open) { path(...tip); g.globalAlpha = al * (p[i] > 0.99 ? 0.8 : 0.25 + 0.4 * Math.abs(Math.sin(t * 6))); g.fillStyle = full; g.fill(); }
       g.globalAlpha = al; line(e(i, j, E.over), e(i, k, E.over), there ? full : mild, lw * 1.4);
@@ -137,7 +138,7 @@ export function createHud(parent: HTMLElement): Hud {
     // a bar's whole length is all the power there is. The upright mark is its share now: it fills only up to there.
     for (let i = 0; i < 3; i++) {
       const yy = y + (17 + 15 * i) * u, on = m.pw[i], c = (i === 0 ? HUES.d : i === 1 ? (m.pol ? HUES.sV : HUES.sB) : HUES.w)[on >= E.over ? 1 : 0], full = on * lvl[i];
-      cut(0, m.zone === i ? 1 : E.cap, yy + h * 0.36, h * 0.28, FAINT);
+      cut(0, tipOpen(m, i) ? 1 : E.cap, yy + h * 0.36, h * 0.28, FAINT);
       box(E.over - 0.004, E.over + 0.004, yy, h, DIM); // from here on it is in overload
       cut(0, full, yy, h, i === 2 && m.jam ? (Math.sin(t * 26) > 0 ? "#fff" : c) : c);
       if (i === 0 && m.dry) cut(0, Math.max(full, on * 0.04), yy, h, "rgba(255,255,255,.75)");
@@ -179,7 +180,7 @@ export function createHud(parent: HTMLElement): Hud {
       if (i === 4) for (let k = 0; k < G.missiles; k++) { const w = 1 / G.missiles, a = k * w + 0.012, L = w - 0.024, f = clamp(m.mis - k); arc(side, r, a, a + L, FAINT, lw * 0.4); arc(side, r, a, a + L * f, f < 1 ? "rgba(223,230,234,.55)" : k < m.locks.length ? HUES.w[1] : INK); }
       else {
         const on = m.pw[i], c = hue(i), full = on * lvl[i];
-        cut(side, r, 0, m.zone === i ? 1 : E.cap, FAINT, lw * 0.4);
+        cut(side, r, 0, tipOpen(m, i) ? 1 : E.cap, FAINT, lw * 0.4);
         arc(side, r, E.over - 0.005, E.over + 0.005, DIM); // from here on it is in overload
         cut(side, r, 0, full, i === 2 && m.jam ? (Math.sin(t * 26) > 0 ? "#fff" : c) : c);
         if (i === 0 && m.dry) cut(side, r, 0, Math.max(full, on * 0.04), "rgba(255,255,255,.75)");
@@ -200,16 +201,16 @@ export function createHud(parent: HTMLElement): Hud {
    *  large there, how strong. It grows as you come closer, thins out just before you reach it, and once you are past it
    *  is gone. Nothing is ever pushed to the edge of the screen. */
   function hang(cam: THREE.PerspectiveCamera, at: [number, number, number], r: number, d: number): { x: number; y: number; s: number; al: number } | null {
-    const p = on(cam, at[0], at[1], d - at[2]), al = clamp(((at[2] - d) / r - 2.6) / 2.1);
+    const p = on(cam, at[0], at[1], d - at[2]), al = clamp(((at[2] - d) / r - 2) / 1.4);
     return p && al > 0 ? { x: p[0], y: p[1], s: r * p[2], al } : null;
   }
   /** Where the hazard's sign hangs, and how large it is there. */
   function sign(m: Mission, a: number, d: number): { at: [number, number, number]; r: number } | null {
     const e = m.rid >= 0 && m.e.find((q) => q.id === m.rid); if (e) return { at: [e.x, e.y + 36, lerp(e.pd, e.d, a)], r: 32 }; // over the frigate, and with it
-    if (m.risk === 5) return { at: [beamAt((m.boss.t - 1 + a) / 120).x * 0.55, 0, lerp(CORE, ARENA, 0.55)], r: 9 }; // on the wall of light, and with it
+    if (m.mode === 2 && m.risk === 2) { const u = rays(lerp(m.boss.pray, m.boss.ray, a)), q = Math.abs(u[0]) < Math.abs(u[1]) ? u[0] : u[1]; return { at: [Math.sin(q) * 96, 0, CORE - Math.cos(q) * 96], r: 12 }; } // on the wall of light, and with it
     if (m.risk === 4) return { at: [0, 0, Math.ceil((d + 60) / 320) * 320], r: 15 }; // the fire is behind you: signs along the way out
     if (m.mode === 2) return { at: [0, 0, CORE], r: 18 };
-    if (m.zone === 1) return { at: [0, 0, THROAT], r: 26 };
+    if (m.zone === 1) return { at: [0, 52, THROAT], r: 31 }; // over the gate, clear of the reticle that points at it
     const D = [FLAK.at, (FLAK.at + FLAK.to) / 2].find((q) => q > d + 90); return D ? { at: [0, 0, D], r: 34 } : null; // where the field begins, and in the middle of it
   }
   /**
@@ -219,14 +220,14 @@ export function createHud(parent: HTMLElement): Hud {
    * when you fly straight at the danger, the reticle stands inside it. In the middle the !, under it what to use: the stick, or the key for the power.
    */
   function warning(m: Mission, x: number, y: number, s: number, t: number, al: number, by: "stick" | "key" | null) {
-    const ok = m.safeT > 0, k = m.risk, i = [1, 2, 0, 1][k - 2], C: P2[] = [[x, y - s], [x - s * 0.95, y + s * 0.66], [x + s * 0.95, y + s * 0.66]];
-    const turn = k === 5, pol = turn && !ok ? 1 - m.pol : m.pol, c = i === 0 ? HUES.d[1] : i === 2 ? HUES.w[1] : (pol ? HUES.sV : HUES.sB)[1], p = C[i], h = s * 0.3, w = turn && !ok ? h * 2.1 : h * 1.5;
+    const ok = m.safeT > 0, k = m.risk, board = k === 4 || (m.mode !== 2 && m.zone === 1), i = [1, 2, 0, 1][k - 2], C: P2[] = [[x, y - s], [x - s * 0.95, y + s * 0.66], [x + s * 0.95, y + s * 0.66]];
+    const pol = m.pol, c = i === 0 ? HUES.d[1] : i === 2 ? HUES.w[1] : (pol ? HUES.sV : HUES.sB)[1], p = C[i], h = s * 0.3, w = h * 2.75; // the system, and that it takes all of it: MAX
     // red and blinking while it can hurt you; yellow and still as soon as your power is right for it
     const red = ok ? "#ffc93c" : k === 4 ? "#ffc4b4" : "#ff4a34"; // on the way out everything is red already
     const shape = () => { g.beginPath(); C.forEach((q, n) => (n ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.closePath(); }, pill = () => { g.beginPath(); g.roundRect(p[0] - w / 2, p[1] - h / 2, w, h, h / 2); };
-    g.save(); g.lineJoin = "round"; al *= ok ? 0.82 + 0.18 * Math.exp(-m.safeT / 40) : 0.62 + 0.38 * Math.exp(-Math.max(0, m.riskT - 30) / 45); g.globalAlpha = al; // it lights up, then stays as quiet as an instrument
-    shape(); if (k === 4) { g.fillStyle = "rgba(0,0,0,.62)"; g.fill(); }
-    g.strokeStyle = k === 4 ? "rgba(0,0,0,.75)" : "rgba(0,0,0,.4)"; g.lineWidth = s * 0.05; g.stroke(); // so that it holds against bright fire
+    g.save(); g.lineJoin = "round"; al *= board && !ok ? 1 : ok ? 0.82 + 0.18 * Math.exp(-m.safeT / 40) : 0.62 + 0.38 * Math.exp(-Math.max(0, m.riskT - 30) / 45); g.globalAlpha = al; // it lights up, then stays as quiet as an instrument
+    shape(); if (board) { g.fillStyle = "rgba(0,0,0,.72)" /* in front of fire or a bright door it needs a dark board */; g.fill(); }
+    g.strokeStyle = board ? "rgba(0,0,0,.75)" : "rgba(0,0,0,.4)"; g.lineWidth = s * 0.05; g.stroke(); // so that it holds against bright fire
     g.shadowColor = red; g.shadowBlur = s * 0.12; g.strokeStyle = red; g.lineWidth = s * 0.02; g.stroke();
     g.lineCap = "round";
     if (ok || (m.riskT / 120) * 2.4 % 1 < 0.6) { line([x, y - s * 0.5], [x, y - s * 0.19], red, s * 0.055); g.fillStyle = red; g.beginPath(); g.arc(x, y - s * 0.06, s * 0.034, 0, 7); g.fill(); } // on and off, without a sound
@@ -234,9 +235,9 @@ export function createHud(parent: HTMLElement): Hud {
     // the remedy, in its overload colour; for the wrong shield: the other one, and the button that turns it
     g.globalCompositeOperation = "destination-out"; g.shadowBlur = 0; g.globalAlpha = 1; pill(); g.fillStyle = "#000"; g.fill(); g.globalCompositeOperation = "source-over"; g.globalAlpha = al * 0.5; g.fill(); g.globalAlpha = Math.min(1, al * 1.2);
     g.shadowColor = c; g.shadowBlur = s * 0.1; pill(); g.globalAlpha *= 0.16; g.fillStyle = c; g.fill(); g.globalAlpha = Math.min(1, al * 1.2); g.strokeStyle = c; g.lineWidth = s * 0.018; g.stroke();
-    icon(i, p[0] - (turn && !ok ? h * 0.42 : 0), p[1], h * 0.3, c, { pol } as Mission);
-    if (turn && !ok) { g.fillStyle = c; g.textAlign = "center"; g.textBaseline = "middle"; const n = SHORT[name("KeyJ")] ?? name("KeyJ"); g.font = `600 ${h * 0.6}px Saira, system-ui, sans-serif`; g.fillText(n, p[0] + h * 0.45, p[1] + h * 0.04); }
-    if (!turn && !ok && by) {
+    icon(i, p[0] - h * 0.86, p[1], h * 0.3, c, { pol } as Mission);
+    g.fillStyle = c; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `600 ${h * 0.58}px Saira, system-ui, sans-serif`; g.fillText("MAX", p[0] + h * 0.34, p[1] + h * 0.04);
+    if (!ok && by) {
       // what to do it with: the stick, pushed that way (or the key that opens the power, with the way)
       const X = x, Y = y + s * 0.34, R = s * 0.15, dx = [0, -0.866, 0.866][i], dy = [-1, 0.5, 0.5][i], k = R * (0.25 + 0.5 * (0.5 - 0.5 * Math.cos(t * 5)));
       g.globalCompositeOperation = "destination-out"; g.shadowBlur = 0; g.globalAlpha = 1; g.beginPath(); g.arc(X, Y, R * 1.25, 0, 7); g.fillStyle = "#000"; g.fill(); g.globalCompositeOperation = "source-over"; g.globalAlpha = al * 0.55; g.fill(); g.globalAlpha = Math.min(1, al * 1.2);
@@ -295,9 +296,8 @@ export function createHud(parent: HTMLElement): Hud {
 
       // ── the hazard's sign, where the hazard is; first, so that everything else lies over it ──
       if (m.risk >= 2) {
-        const ok = m.safeT > 0, D = v.level?.d ?? m.d, show = clamp(m.riskT / 12) * (ok && m.risk === 4 ? 1 - clamp((m.safeT - 60) / 60) : 1), w0 = sign(m, a, D), q = w0 && hang(cam, w0.at, w0.r, D);
-        const b = m.risk === 5 ? beamAt((m.boss.t - 1 + a) / 120) : null, past = b && b.on ? clamp((Math.sign(Math.floor((m.boss.t / 120) / (B.sweep + B.rest)) % 2 ? -1 : 1) * (sx - b.x) + 12) / 10) : 1; // a wall that has gone by is no danger
-        if (q) warning(m, q.x, q.y, q.s, t, q.al * show * past * (1 - 0.75 * up), T ? null : this.stick ? "stick" : "key");
+        const ok = m.safeT > 0, D = v.level?.d ?? m.d, show = clamp(m.riskT / 12) * (ok && (m.risk === 4 || m.risk === 3) ? 1 - clamp((m.safeT - 60) / 60) : 1), w0 = sign(m, a, D), q = w0 && hang(cam, w0.at, w0.r, D);
+        if (q) warning(m, q.x, q.y, q.s, t, q.al * show * (1 - 0.75 * up), T ? null : this.stick ? "stick" : "key");
       }
 
       // ── on the enemies ──

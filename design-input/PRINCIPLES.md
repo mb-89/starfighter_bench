@@ -245,3 +245,10 @@ owner. Collected 2026-12-20.
 - **Moving parts have two places.** Wings are closed or open (open only with the drives in overload), never between.
 - **Markers belong to the world.** A marker is a sprite at a place in the world, or on what it marks, and always faces
   you. It grows as you come closer, and once you are past it, it is gone. Nothing is pushed to the edge of the screen.
+- **The first mission teaches everything you need to know.** Each system gets a place where it alone helps; the boss makes
+  you change between full shield and full weapons (owner, 2026-12-22).
+- **What the game asks for, it shows and gives.** If you need the overloaded shield, the sign says so, and it is there.
+- **A shield that holds is no hit.** Nothing red, no jolt, only a ripple. It is a small oval round the ship, not wider than
+  the wings.
+- **Places make sense.** A ship has bays, halls and engines where they would be, and no open channel to fly along. The way
+  through a level follows from that. What you arrive at is there before you arrive: nothing pops in.

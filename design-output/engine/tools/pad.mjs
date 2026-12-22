@@ -34,7 +34,8 @@ const stick = async (x, y, w = 0) => { await page.evaluate(([x, y, w]) => { __pa
 const S = () => page.evaluate(() => { const w = window.__engine.world, m = w.m; return { scene: w.scene, tick: w.tick, x: w.ship.x, y: w.ship.y, roll: w.ship.rolling, lie: w.ship.roll, vx: w.ship.vx, tri: window.__engine.tri(), pw: m?.pw, pb: m?.pb ?? 0, ping: m?.ping, pol: m?.pol, ax: m?.aim.x, ay: m?.aim.y, menu: !document.getElementById("menu").hidden, word: document.querySelector("#title p").textContent, focus: document.activeElement?.dataset?.b ?? document.activeElement?.dataset?.a ?? document.activeElement?.dataset?.v }; });
 let s, bad = 0; const ok = (c, what) => { console.log(c ? "ok  " : "FAIL", what); if (!c) bad++; };
 const until = async (f, what, ms = 30000) => { const t = Date.now(); for (;;) { const s = await S(); if (f(s)) return ok(true, what), s; if (Date.now() - t > ms) { ok(false, what + " " + JSON.stringify(s)); return s; } await page.waitForTimeout(50); } };
-const level = () => page.evaluate(() => { window.__engine.jump(1200, 60); window.__engine.run(); });
+// Beyond the asteroid field: a computer without a graphics card draws that at five frames a second, too few for a stick. Nothing can hurt you.
+const level = () => page.evaluate(() => { window.__engine.jump(3100, 60); window.__engine.world.m.inv = 1e5; window.__engine.run(); });
 const shot = (n) => page.screenshot({ path: join(out, n + ".png") });
 const text = (q) => page.locator(q).first().textContent();
 const FIRE = 16, SHIELD = 32, MISSILE = 64, BOOST = 1024;

@@ -18,11 +18,13 @@ export const E = {
 };
 export const CENTRE: Split = [1 / 3, 1 / 3, 1 / 3];
 export const over = (m: Mission, axis: number) => m.pw[axis] >= E.over;
-export const tipped = (m: Mission) => (m.zone >= 0 && m.pw[m.zone] > 0.99 ? m.zone : -1);
+/** Whether the last 20 % of an axis can be had here. */
+export const tipOpen = (m: Mission, axis: number) => m.zone === axis || (m.zone === 3 && axis > 0);
+export const tipped = (m: Mission) => m.pw.findIndex((v, i) => v > 0.99 && tipOpen(m, i));
 
 /** The corner of an axis: 80 % of it, or all of it where its tip is open. */
 export const corner = (m: Mission, axis: number): Split => {
-  const top = m.zone === axis ? 1 : E.cap, rest = (1 - top) / 2;
+  const top = tipOpen(m, axis) ? 1 : E.cap, rest = (1 - top) / 2;
   return [0, 1, 2].map((i) => (i === axis ? top : rest)) as Split;
 };
 const same = (a: Split, b: Split) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 0.02;
@@ -43,7 +45,7 @@ function clampSplit(s: Split): Split {
 }
 
 /** Where a split that is asked for ends up: inside the cut corners, or in the tip that is open. */
-export const settle = (m: Mission, to: Split): Split => (m.zone >= 0 && to[m.zone] > 0.86 ? corner(m, m.zone) : clampSplit(to));
+export const settle = (m: Mission, to: Split): Split => { const z = to.findIndex((v, i) => v > 0.86 && tipOpen(m, i)); return z >= 0 ? corner(m, z) : clampSplit(to); };
 /** Centre ↔ the last point. */
 function toggle(m: Mission) {
   if (same(m.pw, CENTRE)) setSplit(m, m.last); else { m.last = [...m.pw]; setSplit(m, CENTRE); }
@@ -59,8 +61,8 @@ export function powerButton(m: Mission, p: Packed): { chord: boolean; steer: boo
   if (has(p, BTN.toggle)) { toggle(m); return { chord: false, steer: false }; }
   if (has(p, BTN.split)) { // a finger on the triangle, or the stick's choice: the point goes there, quickly; an open tip pulls it in
     if (!(m.pb & BTN.split)) m.last = [...m.pw];
-    const to = splitOf(p), z = m.zone, c = settle(m, to);
-    if (z >= 0 && to[z] > 0.86) { if (m.pw[z] < 0.99) setSplit(m, c); }
+    const to = splitOf(p), z = to.findIndex((v, i) => v > 0.86 && tipOpen(m, i)), c = settle(m, to);
+    if (z >= 0) { if (m.pw[z] < 0.99) setSplit(m, c); }
     else { const k = 1 - Math.exp(-DT / 0.045), was = m.pw.findIndex((v) => v >= E.over); m.pw = m.pw.map((v, i) => v + (c[i] - v) * k) as Split; if (m.pw.every((v, i) => Math.abs(v - c[i]) < 0.004)) m.pw = c; const now = m.pw.findIndex((v) => v >= E.over); if (now >= 0 && now !== was) emit(m, F.overload, 0, 0, m.d, { a: now }); }
     m.used |= USED.power;
     return { chord: false, steer: false };

@@ -35,7 +35,7 @@ export const FRIGATE = { hx: 10, hy: 11, hz: 80, flak: { x: 50, y: 40, z: 150 } 
 /** Where you are in a frigate's flak: under 1 is inside. */
 export const inFlak = (e: { x: number; y: number; d: number }, s: { x: number; y: number }, d: number) => Math.hypot((s.x - e.x) / FRIGATE.flak.x, (s.y - e.y) / FRIGATE.flak.y, (e.d - d) / FRIGATE.flak.z);
 
-export function hurt(m: Mission, amt: number, kind: "small" | "heavy" | "charged" | "flak" | "crash", pol: number, at: { x: number; y: number }, s: { rolling: boolean }): "hit" | "bounced" | "absorbed" | "none" {
+export function hurt(m: Mission, amt: number, kind: "small" | "heavy" | "charged" | "flak" | "crash" | "ray", pol: number, at: { x: number; y: number }, s: { rolling: boolean }): "hit" | "bounced" | "absorbed" | "none" {
   if (m.mode === 1 || m.mode === 4) return "none";
   if (kind !== "flak" && m.inv > 0) return "none";
   const p = { x: at.x, y: at.y };
@@ -44,8 +44,9 @@ export function hurt(m: Mission, amt: number, kind: "small" | "heavy" | "charged
     if (pol === m.pol && m.pw[1] > 0.03 && m.rail === 0) { m.shield = Math.min(1, m.shield + 0.07 / m.pw[1]); emit(m, F.absorb, p.x, p.y, m.d, { a: pol }); return "absorbed"; }
     amt *= 2;
   }
+  if (kind === "ray") { if (over(m, 1)) { emit(m, F.shieldHit, p.x, p.y, m.d, { a: m.pol, s: 1.6 }); m.shake = Math.max(m.shake, 0.15); return "bounced"; } } // the big shield goes through it, nothing less
   if (kind === "flak" && over(m, 1)) { emit(m, F.shieldHit, p.x, p.y, m.d, { a: m.pol, s: 0.5 }); m.shake = Math.max(m.shake, 0.12); return "bounced"; }
-  if (tipped(m) === 1) amt *= 0.1; else if (over(m, 1) && kind !== "crash") amt *= 0.45; // the big shield also takes the sting out of big shots
+  if (tipped(m) === 1) amt *= 0.1; else if (over(m, 1)) amt *= 0.45; // the big shield also takes the sting out of big shots
   m.quiet = 0;
   const have = m.shield * m.pw[1];
   if (have >= amt) { m.shield -= amt / m.pw[1]; emit(m, F.shieldHit, p.x, p.y, m.d, { a: m.pol, s: Math.min(2, amt * 12) }); m.shake = Math.max(m.shake, 0.15 + amt * 1.5); }
@@ -54,10 +55,19 @@ export function hurt(m: Mission, amt: number, kind: "small" | "heavy" | "charged
     m.shield = 0;
     const seg = Math.min(3, Math.max(1, Math.round((amt - have) / 0.06)));
     m.hull = Math.max(0, Math.round((m.hull - seg * 0.1) * 100) / 100);
-    m.inv = 42; m.shake = Math.max(m.shake, 0.7);
+    m.inv = m.red = 42; m.shake = Math.max(m.shake, 0.7);
     emit(m, F.hullHit, p.x, p.y, m.d, { s: seg });
   }
   return "hit";
+}
+
+/** Flown into something solid: the shield takes it, if there is enough of it, and then it is a push and a ripple, no more;
+ *  else it is the hull. */
+export function bump(m: Mission, amt: number, at: { x: number; y: number }, s: { rolling: boolean }) {
+  m.inv = 0; const h = m.hull; hurt(m, amt, "crash", -1, at, s);
+  const took = m.hull === h; m.inv = took ? 60 : 110; m.shake = Math.max(m.shake, took ? 0.25 : 1);
+  if (!took) emit(m, F.crash, at.x, at.y, m.d + 1.5);
+  return took;
 }
 
 /** Where a target will be when a bolt gets there, seen from the ship: tangents and range. */
@@ -198,6 +208,7 @@ export function flyShip(w: World, p: Packed) {
   missiles(w, alive && m.mode !== 4 && !pow.chord && has(p, BTN.missile));
   recharge(m, shooting, boosting);
   if (m.inv > 0) m.inv--;
+  if (m.red > 0) m.red--;
   m.shake *= Math.exp(-DT * 4.5);
   m.d += (m.mode === 2 ? 0 : w.speed) * DT;
 }
@@ -307,7 +318,7 @@ function wound(w: World, e: Enemy, amt: number, x: number, y: number, d: number,
   if (e.hp <= 0) return;
   if (e.k === K.core) {
     if (m.boss.phase < 2 || m.boss.phase > 3) { emit(m, F.armour, x, y, d); return; }
-    if (m.boss.phase === 2) amt *= rail ? 1 : 0.22;
+    if (rail || !over(m, 2)) { emit(m, F.armour, x, y, d); return; } // only with all power in the weapons
   }
   e.hp -= amt; e.hit = m.t;
   if (e.hp > 0) return;

@@ -643,3 +643,10 @@ While it was being built (owner):
 - At the end we travel **towards the planet**; the next level starts there, flying towards the planet.
 - **Warp animation:** "rework the animation of the warp. We talked about it: the whole bubbles and lightning on the side. Please rework that."
 - "Feel free to spawn agents for this."
+- **Flak only once detected:** "It wouldn't make sense if the flak field is on while we are in the asteroid field. Once we leave the asteroid field, the carrier detects us, and then it starts its flak field."
+- **Boss and shield (2026-12-22, while the redesign was being built):** "Something with the boss doesn't work as intended. It requires us to overload the shields, but it doesn't give us the overloaded shield. I think this was also a problem with the door we run through: if we need the overloaded shield, it needs to show us that we need the overloaded shield."
+  - The shield is too big: "It needs to be a small bubble around the ship, not wider than our own wings. Just an oval that wraps around us."
+  - The boss teaches switching: "Right now the winning move is probably to go into max shield and then only use the railgun. I want to teach the user that they have to switch. When we have the wall going left to right, that's when we switch to the big shields. Give it a technical implement that rotates, always on: for example the two rings shoot rays towards the outside that we can only get through with the big shield. If we are not in immediate danger, we need 100 % weapons, because that's the only thing that can actually harm the core. The user needs to switch between full weapons and full shield, and both are available. The first mission teaches you everything you need to know."
+  - "We are still getting a hit animation if we touch the walls, even with the shields activated. That shouldn't happen."
+  - Sounds: "They are too much", to be talked about at some point.
+  - "Work all of that in, and then we stop for now."

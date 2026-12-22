@@ -1,25 +1,27 @@
 // boss.ts — the reactor: you circle it, it turns under your guns. What stands in the chamber
 // is computed from the angle you have flown round it (boss.a), so nothing here is keyed.
 //   1  four emitters hold the core's field; each has a polarity and shoots with it
-//   2  the petals open a gap: only the rail gets deep enough. A sheet of light sweeps over you;
-//      with the shield on its colour you drink it, and that is the rail's ammunition
-//   3  the petals are gone: weapons' tip
+//   2  the petals open a gap. Two projectors run round the core on its rings, one each way, and each throws a wall of
+//      light out to the chamber's wall, all the time: only the big shield gets through one. Between two of them the core
+//      lies open, and only the weapons with all the power harm it. So you change: shield, weapons, shield …
+//   3  the petals are gone: the same, faster, and it spits rings
 //   4  it goes up; you have a moment
 import type { World } from "../world.ts";
 import { type Mission, K, S, F, USED } from "./types.ts";
 import { DT, emit, rnd } from "./util.ts";
+import { closeTip, over } from "./energy.ts";
 import { ARENA, CORE } from "./level1.ts";
 import { foe, shootAt, wave } from "./foes.ts";
 import { hurt } from "./player.ts";
-import { closeTip } from "./energy.ts";
 
-export const B = { emitterR: 88, turn: 0.2, core: 430, sweep: 3.1, rest: 2.5, two: 150 };
-/** The sheet of light: how far across it is (x where it meets you), or null while it rests. */
-export function beamAt(t: number): { x: number; on: number; warn: number } {
-  const P = B.sweep + B.rest, u = t % P, dir = Math.floor(t / P) % 2 ? -1 : 1;
-  if (u < B.rest) return { x: -78 * dir, on: 0, warn: Math.max(0, (u - (B.rest - 1.2)) / 1.2) };
-  return { x: dir * (-78 + 156 * ((u - B.rest) / B.sweep)), on: 1, warn: 0 };
-}
+export const B = { emitterR: 88, turn: 0.2, core: 820, two: 340, rayR: 52, spin: [0.7, 0.95], early: 1.35 };
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+/** The two walls of light: their angles round the core, seen from it: 0 is toward you, + to your right. */
+export const rays = (ray: number): [number, number] => [wrap(ray), wrap(Math.PI - ray)];
+export const rayRate = (m: Mission) => B.spin[m.boss.phase === 3 ? 1 : 0];
+/** Seconds until the next wall is on you (just after one: a little under 0). */
+export function rayIn(m: Mission) { const u = ((m.boss.ray % Math.PI) + Math.PI) % Math.PI, k = rayRate(m); return u / k < 0.14 ? -u / k : (Math.PI - u) / k; }
+export const rayNear = (m: Mission) => m.mode === 2 && (m.boss.phase === 2 || m.boss.phase === 3) && rayIn(m) < B.early;
 
 export function startBoss(w: World, phase: number) {
   const m = w.m!;
@@ -36,7 +38,8 @@ function begin(w: World, phase: number) {
   core.max = B.core;
   if (phase === 1) { core.hp = B.core; for (let i = 0; i < 4; i++) foe(m, K.emitter, 0, 0, CORE, { mi: i, pol: i % 2, cd: 120 + i * 50 }); }
   if (phase === 2) core.hp = B.core;
-  if (phase === 3) { core.hp = B.core - B.two; m.zone = 2; }
+  if (phase === 3) core.hp = B.core - B.two;
+  if (phase === 2 || (phase === 3 && b.ray === 0)) b.ray = b.pray = 0.6;
 }
 
 export function bossStep(w: World) {
@@ -64,18 +67,17 @@ export function bossStep(w: World) {
   }
   if (!core) return;
   core.x = 0; core.y = 0; core.d = CORE; core.vx = core.vy = core.vd = 0;
+  b.pray = b.ray;
+  if (b.phase === 2 || b.phase === 3) {
+    b.ray += rayRate(m) * DT; if (b.beam > 0) b.beam--;
+    // where the walls stand across your place
+    for (const a of rays(b.ray)) if (b.beam === 0 && Math.abs(a) < 1 && Math.abs(Math.tan(a) * (CORE - m.d) - s.x) < 5) { b.beam = 70; if (over(m, 1)) m.inv = 0; hurt(m, 0.4, "ray", -1, s, s); }
+  }
   if (b.phase === 1) {
     if (b.t % 1560 === 900) wave(w, K.interceptor, 3, 8, { gap: 1.1, dy: 10 });
     if (!m.e.some((e) => e.k === K.emitter)) { begin(w, 2); emit(m, F.breach, 0, 0, CORE, { s: 1.4 }); m.shake = 1; }
   } else if (b.phase === 2) {
     b.open = Math.min(0.55, b.open + DT * 0.5);
-    const q = beamAt(T);
-    if (q.warn > 0 && b.beam === 0) { b.beam = 1; b.beamPol = rnd(m) < 0.7 ? 1 - m.pol : m.pol; emit(m, F.telegraph, 0, 0, CORE, { a: b.beamPol, s: 3 }); }
-    if (q.on) b.beam = 2; else if (q.warn === 0) b.beam = 0;
-    if (q.on && Math.abs(q.x - s.x) < 7) {
-      if (b.beamPol === m.pol && m.rail === 0) { m.shield = Math.min(1, m.shield + (DT * 0.9) / m.pw[1]); if (b.t % 14 === 0) emit(m, F.absorb, s.x, s.y, m.d, { a: m.pol, s: 1.4 }); }
-      else if (b.t % 14 === 0) hurt(m, 0.045, "charged", 1 - m.pol, s, s);
-    }
     if (b.t % 1500 === 700) wave(w, K.swarmer, 6, 7, { gap: 0.25, dx: 8, x: -20 });
     if (core.hp <= B.core - B.two) { begin(w, 3); emit(m, F.breach, 0, 0, CORE, { s: 1.8 }); m.shake = 1; }
   } else if (b.phase === 3) {
