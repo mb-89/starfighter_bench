@@ -29,6 +29,15 @@ function shot(b: number, v: number): Buf[] {
   add(o, metal(0.1, 1250 * j, 4, 9 + v, 0.03), 0.16, 0.055); // the breech closing
   return [fade(norm(filt(drive(o, 1.7), "hp", 28)), 0.0004, 0.05)];
 }
+/** The same guns held down: at 80 rounds a second you do not hear shots, you hear one tearing sound. One second of it, every
+ *  round a little different, its end laid over its start. n: rounds in it; b: 0 slugs, 1 shells. */
+function burst(n: number, b: number): Buf[] {
+  const tail = 0.25, o = buf(1 + tail), one = [0, 1, 2, 3].map((v) => { const s = 0.2, q = buf(s); add(q, thump(s, (230 - 70 * b) * (1 + (v - 1.5) * 0.05), 52 - 12 * b, 0.012, 0.045 + 0.03 * b, 0.4), 1); add(q, drive(roar(s, 40 + v, 6800 - 1500 * b, 420, 0.008, 0.035 + 0.02 * b), 2.4), 0.6); add(q, tick(3100 - 700 * b, 0.003, v + 2), 0.7); return q; });
+  const dice = noise(1, 91); for (let i = 0; i < n; i++) add(o, one[i % 4], 0.78 + 0.3 * Math.abs(dice[i * 37] ?? 0), i / n + (dice[i * 53] ?? 0) * 0.0009);
+  add(o, metal(1, 330, 5, 17, 0.8, 0.5), 0.05); const l = o.slice(0, 44100); for (let i = 0; i < tail * 44100; i++) l[i] += o[44100 + i] ?? 0;
+  const twice = buf(2); twice.set(l); twice.set(l, 44100); // filtered as if it had run for a while: no seam
+  return [norm(filt(drive(twice, 1.5), "hp", 32).slice(44100, 88200), 0.8)];
+}
 const servo = (s: number, a: number, b: number, seed: number) => filt(amp(saw(s, (t) => a + (b - a) * (t / s) ** 0.6), (t) => Math.sin(Math.PI * Math.min(1, t / s)) ** 0.5), "bp", (t) => (a + (b - a) * (t / s)) * 3.1, 1.4 + seed * 0.1);
 const clunk = (hz: number, seed: number) => drive(mix(0.3, [thump(0.3, hz * 2.6, hz, 0.012, 0.13, 0.3), 1], [metal(0.3, hz * 5.3, 6, seed, 0.1), 0.45], [tick(2300, 0.005, seed), 0.7]), 1.6);
 
@@ -37,6 +46,8 @@ function loop(s: number, f: (len: number) => Buf): Buf { const x = 0.35, b = f(s
 
 export const KIT: Recipe[] = [
   { id: "shot", gain: 0.34, variants: 4, make: (v) => shot(0, v) },
+  { id: "guns", gain: 0.42, loop: true, make: () => burst(80, 0) },
+  { id: "shells", gain: 0.55, loop: true, make: () => burst(80, 1) },
   { id: "shotBig", gain: 0.5, variants: 4, make: (v) => shot(1, v) },
   { id: "eshot", gain: 0.26, variants: 3, make: (v) => { const o = mix(0.3, [amp(osc(0.3, (t) => 300 + 1500 * Math.exp(-t / 0.03) + v * 30, 0.6), env(0.001, 0.13)), 0.6], [thump(0.3, 130, 60, 0.02, 0.16, 0.3), 0.8], [roar(0.3, 40 + v, 4000, 400, 0.02, 0.09), 0.6]); return [fade(norm(drive(o, 2)))]; } },
   { id: "eheavy", gain: 0.55, variants: 2, make: (v) => { const o = mix(0.9, [thump(0.9, 120, 38, 0.05, 0.6, 0.5), 1], [amp(filt(saw(0.9, (t) => 90 + 420 * Math.exp(-t / 0.05)), "lp", (t) => 300 + 3000 * Math.exp(-t / 0.08), 1.5), env(0.001, 0.35)), 0.6], [roar(0.9, 50 + v, 3000, 150, 0.05, 0.4), 0.7]); return [fade(norm(drive(o, 2.2)))]; } },

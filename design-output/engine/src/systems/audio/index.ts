@@ -11,6 +11,7 @@ import { F, S, K, type Fx } from "../../sim/mission/types.ts";
 import { KIT } from "./kit.ts";
 import { SCORE, LENGTH } from "./music.ts";
 import { MOUTH } from "../../sim/mission/level1.ts";
+import { cadence, tipped } from "../../sim/mission/energy.ts";
 import { rayNear } from "../../sim/mission/boss.ts";
 import { JOBS } from "./render.ts";
 import * as params from "../../core/params.ts";
@@ -77,10 +78,10 @@ export function createAudio(o: { mute: boolean }): Audio {
   const cut = (id: string) => { const l = loops.get(id); if (l && ctx) { l.g.gain.setTargetAtTime(0, ctx.currentTime, 0.1); l.s.stop(ctx.currentTime + 0.8); loops.delete(id); } };
 
   // ── the simulation's effects → sounds ──
-  const heard = new Set<number>(); let shots = 0, was: World["m"] = null, heat = 0, t0 = 0, piece = "";
+  const heard = new Set<number>(); let shooting = false, was: World["m"] = null, heat = 0, t0 = 0, piece = "";
   const low = { hull: false, shield: false }, warned = new Set<string>(); let beeped = -9, lastRail = -999;
   function effect(f: Fx, m: NonNullable<World["m"]>, sx: number) {
-    const far = Math.max(0, f.d - m.d), pan = ((f.x - sx) / (26 + far * 0.5)) * 0.9, P = (id: string, g = 1, wet = 0.25, v = -1, rate = 1) => play(id, g, pan, far, rate, wet, v);
+    const far = Math.hypot(Math.max(0, m.mode === 5 ? m.d - f.d : f.d - m.d), Math.max(0, Math.abs(f.x - sx) - 60)), pan = ((f.x - sx) / (26 + far * 0.5)) * 0.9, P = (id: string, g = 1, wet = 0.25, v = -1, rate = 1) => play(id, g, pan, far, rate, wet, v);
     switch (f.k) {
       case F.boom: P("boom", f.a === K.rock ? 0.55 : 0.6 + 0.4 * f.s, 0.35, -1, f.a === K.rock ? 0.8 : 1); break;
       case F.bigBoom: P("bigBoom", 1.1, 0.5); dip(0.45, 1); break;
@@ -125,18 +126,20 @@ export function createAudio(o: { mute: boolean }): Audio {
       master.gain.setTargetAtTime(params.get("vol.all") ** 1.5 * 1.1, t, 0.05); fxBus.gain.setTargetAtTime(params.get("vol.fx"), t, 0.05); musBus.gain.setTargetAtTime(params.get("vol.music") * 0.62, t, 0.05);
       stop.gain.setTargetAtTime(paused || document.hidden ? 0 : 1, t, 0.04);
       const m = w.scene === "level" ? w.m : null;
-      if (m !== was) { if (m && (!was || m.t < was.t || m.ids < was.ids)) { heard.clear(); if (m.t > 2) for (const f of m.fx) heard.add(f.id); shots = m.shots; } was = m; }
-      if (!m) { for (const id of ["beam", "fire", "reactor", "hum", "railCharge"]) run(id, 0, 1, 0.1); run("engine", 0, 1, 0.2); run("boost", 0, 1, 0.2); if (piece) { for (const l of SCORE) cut("m." + l.id); piece = ""; } heat = 0; gMetal.gain.setTargetAtTime(0, t, 0.2); gOpen.gain.setTargetAtTime(0, t, 0.2); return; }
+      if (m !== was) { if (m && (!was || m.t < was.t || m.ids < was.ids)) { heard.clear(); if (m.t > 2) for (const f of m.fx) heard.add(f.id); } was = m; }
+      if (!m) { for (const id of ["guns", "shells", "beam", "fire", "reactor", "hum", "railCharge"]) run(id, 0, 1, 0.1); run("engine", 0, 1, 0.2); run("boost", 0, 1, 0.2); if (piece) { for (const l of SCORE) cut("m." + l.id); piece = ""; } heat = 0; gMetal.gain.setTargetAtTime(0, t, 0.2); gOpen.gain.setTargetAtTime(0, t, 0.2); return; }
       if (paused) return;
       const sx = v.ship.pos[0];
       for (const f of m.fx) if (f.t <= m.t && !heard.has(f.id)) { heard.add(f.id); if (m.t - f.t < 30) effect(f, m, sx); }
       if (heard.size > 400) { const now = new Set(m.fx.map((f) => f.id)); for (const id of heard) if (!now.has(id)) heard.delete(id); }
-      if (m.shots > shots) { play(m.pw[2] > 0.99 ? "shotBig" : "shot", 0.75 + 0.35 * m.pw[2], (m.gi % 2 ? 0.16 : -0.16), 0, 1.12 - 0.22 * m.pw[2], 0.22); }
-      shots = m.shots;
+      // the guns: one tearing sound at the pace they really fire; a crack as they open up, and the last round rings out
+      const firing = m.mode !== 1 && m.shots > 0 && m.t - m.fired < 5, full = tipped(m) === 2, pace = cadence(m) / 1200;
+      if (firing !== shooting) { play(full ? "shotBig" : "shot", firing ? 0.5 : 0.8, 0, 0, firing ? 1.15 : 0.95, firing ? 0.15 : 0.5); shooting = firing; }
+      run("guns", firing && !full ? 0.75 + 0.3 * m.pw[2] : 0, pace, firing ? 0.006 : 0.022); run("shells", firing && full ? 1 : 0, pace, firing ? 0.006 : 0.022);
 
       // what runs
       const alive = m.mode !== 1, out = m.mode === 4 ? clamp(1 - m.mt / 500) : 1, b = v.burn, ins = v.inside;
-      run("engine", alive ? (0.45 + 0.7 * m.pw[0]) * out : 0, 0.82 + 0.35 * m.pw[0] + 0.5 * b); run("boost", alive ? b * (0.6 + 0.4 * m.pw[0]) * out : 0, 0.8 + 0.4 * b);
+      run("engine", alive ? (0.45 + 0.7 * m.pw[0]) * out : 0, 0.82 + 0.35 * m.pw[0] + 0.5 * b); run("boost", alive ? Math.max(b * (0.6 + 0.4 * m.pw[0]) * out, m.mode === 5 ? 0.5 * (v.air?.k ?? 0) : 0) : 0, m.mode === 5 ? 0.7 : 0.8 + 0.4 * b);
       run("hum", alive && m.pw[1] > 0.99 ? 0.9 : 0, 1); run("railCharge", m.dwell > 0 ? 0.35 + 0.65 * Math.min(1, m.dwell) : 0, 0.8 + 1.1 * Math.min(1, m.dwell));
       run("reactor", m.mode === 2 ? 0.75 : m.mode === 0 && ins > 0.5 ? 0.12 : 0, m.boss.phase >= 3 ? 1.25 : 1, 0.4); run("beam", m.mode === 2 && rayNear(w) ? 0.5 : 0, 1, 0.12);
       run("fire", m.mode === 3 ? clamp(1.15 - m.fire / 170, 0.15, 1.1) : 0, 0.8 + 0.3 * clamp(1 - m.fire / 200), 0.2);
@@ -151,14 +154,14 @@ export function createAudio(o: { mute: boolean }): Audio {
       gMetal.gain.setTargetAtTime(0.75 * ins, t, 0.2); gOpen.gain.setTargetAtTime(0.4 * (1 - ins), t, 0.2);
 
       // the score: which piece, and how much of it. `heat` is the fight: it rises fast and falls slowly
-      const want = m.mode === 2 ? "boss" : m.mode === 3 ? "escape" : m.mode === 0 || (m.mode === 1 && piece) ? (m.mode === 1 ? piece : "level") : "";
+      const want = m.mode === 2 ? "boss" : m.mode === 3 || m.mode === 5 ? "escape" : m.mode === 0 || (m.mode === 1 && piece) ? (m.mode === 1 ? piece : "level") : "";
       if (want !== piece) { for (const l of SCORE) if (l.piece === piece) cut("m." + l.id); piece = want; t0 = t + 0.08; heat = piece === "level" ? 0 : 1; }
       const near = m.e.reduce((a, e) => a + (e.d - m.d < 420 ? (e.k >= K.platform ? 0.34 : 0.1) : 0), 0) + m.b.length * 0.02 + m.flak * 0.5, goal = clamp(near) * 0.85 + (m.d > MOUTH - 1500 ? 0.25 : 0);
       heat += (goal - heat) * (1 - Math.exp(-dt / (goal > heat ? 1.6 : 7)));
       const step = (lo: number, hi: number) => { const x = clamp((heat - lo) / (hi - lo)); return x * x * (3 - 2 * x); }, dead = m.mode === 1 ? 0.12 : 1, ph = m.boss.phase;
       const lv: Record<string, number> = {
         "level.ground": 0.8, "level.run": step(0.05, 0.3), "level.drive": step(0.32, 0.6), "level.war": step(0.62, 0.95),
-        "boss.ground": 1, "boss.call": ph === 1 || ph === 3 ? 0.95 : 0.35, "boss.run": ph === 0 ? 0 : ph === 1 ? 0.4 : 1, "escape.run": 1, "escape.war": clamp(m.mt / 900) * 0.6 + 0.4,
+        "boss.ground": 1, "boss.call": ph === 1 || ph === 3 ? 0.95 : 0.35, "boss.run": ph === 0 ? 0 : ph === 1 ? 0.4 : 1, "escape.run": 1, "escape.war": m.mode === 5 ? (m.dv.phase === 2 ? 1 : m.dv.phase === 1 ? 0.7 : 0.3) : clamp(m.mt / 900) * 0.6 + 0.4,
       };
       for (const l of SCORE) if (l.piece === piece) run("m." + l.id, l.gain * (lv[l.id] ?? 0) * dead, 1, 0.5, musBus, t0);
       void LENGTH;

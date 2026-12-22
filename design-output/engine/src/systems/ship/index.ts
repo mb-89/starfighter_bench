@@ -189,7 +189,7 @@ export function createShip(renderer?: THREE.WebGLRenderer): Ship {
           };
           const J = v.level!.push, push = J ? { move: J.move.map((q, i) => (i === 1 ? q : q * Math.cos(turned)) / METRE) as [number, number, number], turn: J.turn } : undefined;
           const e = m.fx.filter((f) => f.k === F.hullHit || f.k === F.crash).pop(), age = e ? (m.t - e.t) / 120 : 9;
-          latest.place({ warp: v.warp, iris: irisFor(m.pw[0]), t: v.t, throttle: v.throttle, burn: v.burn, energy: m.pw[0], wake: v.wake, push, extra, flash: age < 0.22 ? 1 - age / 0.22 : 0, hurt: Math.max(0, 0.72 - m.hull) });
+          latest.place({ warp: v.warp, iris: irisFor(m.pw[0]), t: v.t, throttle: m.mode === 5 ? 0.12 : v.throttle, burn: m.mode === 5 ? 0 : v.burn, energy: m.pw[0], wake: v.wake, push, extra, flash: age < 0.22 ? 1 - age / 0.22 : 0, hurt: Math.max(0, 0.72 - m.hull) });
         }
         wearU.uWear.value = params.get("a.wear");
         wearU.uDirt.value = params.get("a.dirt");
