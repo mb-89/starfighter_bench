@@ -129,8 +129,8 @@ function levelView(v: View, w: World, a: number): View {
   if (m.mode === 5) {
     // it flies on down, and you look back over it: from just above its nose, so that it lies low in the picture, always in the middle
     v.ship.back = -look; const k = v.ship.swung = swung(m, a), S = v.ship.pos, C = v.cam.pos, near = (i: 0 | 1, o: number) => S[i] + o + (C[i] - S[i] - (i ? P.get("cam.height") : 0)) * 0.2;
-    v.cam.pos = [lerp(C[0], near(0, 0), k), lerp(C[1], near(1, 1.75), k), lerp(C[2], 4.3, k)];
-    v.cam.target = [lerp(v.cam.target[0], S[0], k), lerp(v.cam.target[1], S[1] + 1.75 + lerp(m.aim.py, m.aim.y, a) * 16, k), -40];
+    v.cam.pos = [lerp(C[0], near(0, 0), k), lerp(C[1], near(1, 1.9), k), lerp(C[2], 2.5, k)];
+    v.cam.target = [lerp(v.cam.target[0], S[0], k), lerp(v.cam.target[1], S[1] + 1.9 + lerp(m.aim.py, m.aim.y, a) * 16, k), -40];
   }
   if (m.mode >= 4) v.air = { k: lerp(m.dv.pk, m.dv.k, a), dist: d - EXIT, back: -look };
   const hit = m.mode !== 4 ? m.red / 42 : 0; // only what went through to the hull
