@@ -21,10 +21,12 @@ import { setAspect } from "../sim/camera.ts";
 import { createDust } from "../systems/dust/index.ts";
 import { createVoid } from "../systems/warp/void.ts";
 import { createShip } from "../systems/ship/index.ts";
+import { makeSheet, type Sheet } from "./silhouette.ts";
 import { createPassTimer, type PassTimer } from "../core/passes.ts";
 import { mobile } from "../core/touch.ts";
 import { fallen, bent, rail } from "./bend.ts";
 import { createLevel } from "../systems/level/index.ts";
+import { createDesert } from "../systems/desert/index.ts";
 import { createAir } from "../systems/air/index.ts";
 
 export interface Renderer {
@@ -37,6 +39,8 @@ export interface Renderer {
   /** Tell it how long frames take (ms); it keeps the resolution where 60 a second holds. */
   pace(ms: number): void;
   readonly scale: number;
+  /** The chosen ship's silhouette. Ask once per frame on the title: it is made a slice at a time (until then the last one, or none). */
+  silhouette(): Sheet | null;
   /** The level's models are loaded. */
   readonly ready: boolean;
   readonly info: { calls: number; triangles: number };
@@ -79,6 +83,7 @@ export function createRenderer(parent: HTMLElement): Renderer {
   const ship = createShip(gl);
   const level = createLevel(gl, ship.scene, ship.sun);
   const air = createAir(gl, ship.scene, ship.sun);
+  const desert = createDesert(gl, ship.scene, ship.sun);
 
   let fixed: [number, number] | null = null, scale = 1;
   const ratio = () => Math.max(0.5, Math.min(devicePixelRatio, P.get("res.max"), mobile ? 1.6 : 9) * scale);
@@ -100,6 +105,7 @@ export function createRenderer(parent: HTMLElement): Renderer {
   let slow = 0, fast = 0, avg = 16.7, calm = 0, steps = 0, before = 0, cap = 16.7;
   const up = new THREE.Vector3(0, 1, 0);
   const tgt = new THREE.Vector3();
+  let sheet: Sheet | null = null, sheetOf = "", making: ReturnType<typeof makeSheet> | null = null;
   return {
     canvas: gl.domElement,
     camera: cam,
@@ -107,6 +113,12 @@ export function createRenderer(parent: HTMLElement): Renderer {
     passes,
     get scale() { return scale; },
     get ready() { return level.ready; },
+    silhouette() {
+      const s = ship.outline();
+      if (s && s.key !== sheetOf) { making?.return(undefined as never); making = makeSheet(gl, s.points()); sheetOf = s.key; }
+      if (making) try { const r = making.next(); if (r.done) { sheet = r.value; making = null; } } catch (e) { making = null; console.warn(e); }
+      return sheet;
+    },
     get info() { return { calls: gl.info.render.calls, triangles: gl.info.render.triangles }; },
     pace(ms) {
       if (P.get("res.auto") < 0.5 || ms > 250) return;
@@ -147,12 +159,14 @@ export function createRenderer(parent: HTMLElement): Renderer {
       ship.update(v);
       T.begin("clouds");
       air.update(v, cam, pix); // after the others: it sets their fog and light
+      desert.update(v, cam);
       // one side of the warp is eating the other: real space goes into a picture of its own, to be bent
       const eaten = vd.needsReal(v);
       if (eaten) { real ??= new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, generateMipmaps: false, wrapS: THREE.MirroredRepeatWrapping, wrapT: THREE.MirroredRepeatWrapping }); real.setSize(gl.domElement.width, gl.domElement.height); }
       gl.setRenderTarget(eaten ? real : post.target);
       gl.clear();
-      if (!level.enclosed) {
+      if (desert.covers(v)) { T.begin("sky"); desert.paint(cam); }
+      else if (!level.enclosed) {
         T.begin("sky");
         sky.update(v);
         planet.update(v, pix);
@@ -167,7 +181,7 @@ export function createRenderer(parent: HTMLElement): Renderer {
         if (!v.air) gl.render(dustScene, cam);
       }
       const part = inLevel && v.cap.theta < Math.PI; // the place you are leaving or coming to is part of what is eaten
-      if (part) { ship.around(v, true); gl.clearDepth(); gl.render(ship.scene, cam); ship.around(v, false); level.show(false); }
+      if (part) { ship.around(v, true); gl.clearDepth(); gl.render(ship.scene, cam); ship.around(v, false); level.show(false); desert.show(false); }
       T.begin("void");
       if (eaten) { gl.setRenderTarget(post.target); gl.clear(); }
       vd.update(v, cam, gl.domElement.height, tick, eaten ? real!.texture : undefined);
@@ -175,7 +189,7 @@ export function createRenderer(parent: HTMLElement): Renderer {
       T.begin("ship");
       gl.clearDepth();
       gl.render(ship.scene, cam);
-      if (part) level.show(true);
+      if (part) { level.show(true); desert.show(true); }
       T.begin("post");
       post.finish({ fade: v.fade, hurt: v.hurt, ab: v.ab });
       T.frameDone();

@@ -9,7 +9,7 @@ import { batteries, foes, shots, spawn } from "./foes.ts";
 import { bossStep, startBoss, startEscape, rayNear, coreOpen } from "./boss.ts";
 import { descentStep, startDescent, LEAVE, WAVES } from "./descent.ts";
 import { TRAIN } from "./ground.ts";
-import { startTraining, trainingStep } from "./training.ts";
+import { again, startTraining, touchGround, trainingStep } from "./training.ts";
 import { newHunter } from "./hunter.ts";
 import { lookAt } from "./rail.ts";
 import { CENTRE, E, closeTip, over, tipped, tipOpen } from "./energy.ts";
@@ -24,10 +24,12 @@ export function newMission(seed = 1): Mission {
     mis: G.missiles, ping: 0, locks: [], lockT: 0, launchT: 0, dwell: 0, dwellId: -1,
     e: [], b: [], p: [], r: [], dr: [], fx: [], kills: 0, deaths: 0, kcp: 0, rk: [],
     boss: { phase: 0, t: 0, a: 0, pa: 0, open: 0, popen: 0, beam: 0, ray: 0, pray: 0, hp: 1, cells: 15, doors: [0, 0, 0, 0] },
-    look: 0, plook: 0, wy: 0, arm: -1, was: [], arena: 0, gv: [0, 60], push: [0, 0], side: 0, sway: 0, psway: 0, ring: 0, ringT: 0, br: 0, auto: 0, wall: 0, fired: -99, out: 0, dv: { k: 0, pk: 0, wave: 0, t: 0, sw: 0, phase: 0, tr: [], ev: null, dg: 0 }, hn: newHunter(),
+    look: 0, plook: 0, wy: 0, arm: -1, was: [], arena: 0, gv: [0, 60], push: [0, 0], side: 0, sway: 0, psway: 0, train: 0, leave: 0, gold: 0, back: [], ring: 0, ringT: 0, br: 0, auto: 0, wall: 0, fired: -99, out: 0, dv: { k: 0, pk: 0, wave: 0, t: 0, sw: 0, phase: 0, tr: [], ev: null, dg: 0 }, hn: newHunter(),
     fire: -1e6, zone: -1, broke: 0, used: 0, risk: 0, riskT: 0, safeT: 0, rid: -1, hint: 0, hintT: 0, flak: 0,
   };
 }
+/** The training ground, instead of the level. */
+export function newTraining(w: World): void { w.m = newMission(w.tick + 3); w.m.next = SCRIPT.length; startTraining(w); }
 /** How long you are gone before you start again, in seconds. */
 export const DEAD_FOR = 2.3;
 /** The end: seconds you fly on over the ground, and when you may leave early. */
@@ -60,6 +62,7 @@ function die(w: World) {
 function crash(w: World) {
   const m = w.m!, s = w.ship;
   if (m.mode === 1 || m.mode === 4) return;
+  if (m.train) { touchGround(w, (v) => { if (m.t % 5 === 0) emit(m, F.crash, s.x, s.y, m.d + 1.5); m.shake = Math.max(m.shake, 0.2 + v * 0.02); w.speed *= 1 - 0.0012 * v; }); return; }
   for (let i = 0; i < SOLIDS.length; i++) {
     const q = SOLIDS[i], r = q.d - m.d;
     if (r > q.hd + 2.5) { if (r > 200) break; continue; }
@@ -75,12 +78,6 @@ function crash(w: World) {
     }
     if (!hit || m.inv > 40) continue;
     const L = Math.hypot(nx, ny) || 1;
-    if (m.arena) { // flying freely: off it, and round it
-      const D = Math.hypot(s.x - q.x, s.y - q.y, r) || 1, u = [(s.x - q.x) / D, (s.y - q.y) / D, -r / D], v = m.gv[0] * u[0] + s.vy * u[1] + m.gv[1] * u[2], far = q.r! * 0.9 + G.radius;
-      s.x = q.x + u[0] * far; s.y = q.y + u[1] * far; m.d = q.d + u[2] * far;
-      if (v < 0) { m.gv[0] -= u[0] * v * 1.3; s.vy -= u[1] * v * 1.3; m.gv[1] -= u[2] * v * 1.3; if (v < -20) { bump(m, 0.1, s, s); w.speed *= 0.7; } }
-      return;
-    }
     const took = bump(m, q.t === "rock" ? 0.22 : 0.27, s, s), k = took ? 0.6 : 1;
     s.vx = (nx / L) * 62 * k; s.vy = (ny / L) * 52 * k; w.speed *= took ? 0.88 : 0.72;
     return;
@@ -176,7 +173,7 @@ export function missionStep(w: World, p: Packed, live = true) {
   }
   if (live) zones(w);
   foes(w, live && m.mode !== 4);
-  if (m.mode === 2 || (m.mode === 1 && m.arena)) bossStep(w);
+  if (m.mode === 2 || (m.mode === 1 && m.arena && !m.train)) bossStep(w);
   if (m.mode === 5) descentStep(w);
   if (m.mode === 6) trainingStep(w);
   bolts(w);
@@ -193,19 +190,20 @@ export function missionStep(w: World, p: Packed, live = true) {
     if (m.d > EXIT + 40) { m.kills++; startDescent(w); emit(m, F.bigBoom, 0, 0, EXIT - 40, { s: 11 }); m.shake = 1.3; } // the fire you rode comes out behind you
   } else if (m.mode === 4 && m.mt === 1) { m.zone = -1; m.pw = [...CENTRE]; m.b = []; m.e = []; m.inv = 1e6; m.look = m.plook = 0; }
   if (m.hull <= 0 && m.mode !== 1 && m.mode !== 4) die(w);
-  if (m.mode === 1 && m.mt > DEAD_FOR * 120 && m.deaths < SHIPS) respawn(w);
+  if (m.mode === 1 && m.train) { if (m.mt > 1.5 * 120) again(w); }
+  else if (m.mode === 1 && m.mt > DEAD_FOR * 120 && m.deaths < SHIPS) respawn(w);
   hints(w);
   m.fx = m.fx.filter((f) => m.t - f.t < lifeOf(f.k) * 120);
   m.pb = (p[4] & (BTN.fire | BTN.shield | BTN.missile | BTN.power | BTN.split)) | (p[2] > 0 ? BTN.wasBoost : 0);
 }
 /** The last ship is gone, and the picture is dark. */
-export const lost = (m: Mission) => m.mode === 1 && m.deaths >= SHIPS && m.mt > DEAD_FOR * 120;
+export const lost = (m: Mission) => m.mode === 1 && !m.train && m.deaths >= SHIPS && m.mt > DEAD_FOR * 120;
 export const progress = (m: Mission) => clamp(m.mode === 4 ? 1 : m.d / EXIT, 0, 1);
 void K; void rs;
 
 /** Places worth warping to (the workbench's buttons). */
 export const PLACES = [
-  { label: "Flight training", note: "open space, rings, targets, no danger: free flight", d: TRAIN.d },
+  { label: "Training ground", note: "the desert: free flight, rings, targets", d: TRAIN.d },
   { label: "Asteroids", note: "the start: into the asteroid field", d: 0 },
   { label: "Carrier", note: "out of the asteroids: the fleet, and the carrier ahead", d: CHECKPOINTS[2] },
   { label: "Flank", note: "along the carrier's side to the hangar's mouth", d: CHECKPOINTS[4] },
@@ -216,12 +214,12 @@ export const PLACES = [
 ];
 /** Stand somewhere in the level (for looking at it): distance, and the boss's phase if it is there. */
 export function jumpTo(w: World, d: number, phase = 1) {
+  if (d === TRAIN.d) { newTraining(w); return; }
   let cp = 0; CHECKPOINTS.forEach((c, i) => { if (d >= c - 1) cp = i; });
   if (d < TUNNEL_END - 60) cp = Math.min(cp, 6);
   if (d < HOME) cp = Math.min(cp, 8);
   w.m = newMission(w.tick + 3); w.m.cp = cp; w.m.boss.phase = phase; w.m.boss.cells = phase > 1 ? 0 : 15; w.m.t = 1200;
   respawn(w); w.m.fx = []; w.m.inv = 0;
-  if (d === TRAIN.d) { startTraining(w); w.m.next = SCRIPT.length; return; }
   if (cp >= 9) w.m.out = w.m.t - 40 * 120;
   if (cp < 7) { w.m.d = w.m.pd = d; const n = SCRIPT.findIndex((ev) => ev.at >= d - 500); w.m.next = n < 0 ? SCRIPT.length : n; }
   if (cp === 8) { w.m.d = w.m.pd = d; w.m.fire = d - 300; w.m.zone = 0; w.m.pw = [1, 0, 0]; w.speed = 172; }

@@ -1,5 +1,7 @@
 // player.ts — your ship in a mission: steering and the aim point, boost, guns and heat,
 // the railgun and polarity, missiles, salvage drones, and taking hits.
+import { TRAIN } from "./ground.ts";
+import { room } from "./terrain.ts";
 import { fly, leaning, pace } from "./flight.ts";
 import { through } from "../camera.ts";
 import { astern, boresight, heavy, JOINT, JOINT_BACK, muzzle, turned, wring } from "./attitude.ts";
@@ -437,7 +439,7 @@ function burst(w: World, b: Bolt, hit: Enemy | null) {
 /** Bolts fly straight, hit enemies, chip rocks, and stop at walls. */
 export function bolts(w: World) {
   const m = w.m!, near: number[] = [], even = evenHere(w), sparks = m.t % 3 === 0;
-  if (!m.arena || m.mode === 6) for (let i = 0; i < SOLIDS.length; i++) { const q = SOLIDS[i]; if (q.d > m.d - (m.arena ? 760 : 40) && q.d < m.d + 760) near.push(i); }
+  if (!m.arena) for (let i = 0; i < SOLIDS.length; i++) { const q = SOLIDS[i]; if (q.d > m.d - 40 && q.d < m.d + 760) near.push(i); }
   const out: Bolt[] = [], all = m.p; m.p = [];
   for (const b of all) {
     b.t++;
@@ -470,7 +472,8 @@ export function bolts(w: World) {
       if (Math.abs(b.x - c.x) < q.hw && Math.abs(b.y - c.y) < q.hh) { if (sparks) emit(m, F.spark, b.x, b.y, q.d - q.hd - 0.3, { a: 1 }); gone = true; break; }
     }
     // the walls: of the chamber, and of the ways through the ship, which turn while a round does not
-    if (!gone && m.arena && m.mode !== 6 && solid(m, b.x, b.y, b.d - CORE)) { if (sparks) emit(m, F.spark, x0, y0, d0, { a: 1 }); gone = true; }
+    if (!gone && m.train && room(b.x, b.y, b.d - TRAIN.d) < 0) { if (sparks) emit(m, F.spark, x0, y0, d0, { a: 1, s: 1.6 }); gone = true; }
+    if (!gone && m.arena && !m.train && solid(m, b.x, b.y, b.d - CORE)) { if (sparks) emit(m, F.spark, x0, y0, d0, { a: 1 }); gone = true; }
     if (!gone && !m.arena && b.d > THROAT && b.d < EXIT) { const [hw, lo, hi] = along(ROOM, b.d); if (Math.abs(b.x) > hw + 14 || b.y < lo - 14 || b.y > hi + 14) { if (sparks) emit(m, F.spark, clamp(b.x, -hw - 13, hw + 13), clamp(b.y, lo - 13, hi + 13), b.d, { a: 1 }); gone = true; } }
     if (!gone) out.push(b);
   }

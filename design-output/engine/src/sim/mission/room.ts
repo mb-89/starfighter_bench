@@ -5,6 +5,8 @@
 //
 // An arm's own coordinates: p outwards from the core, u across (the way in at −LEG, the way out at +LEG), y up from its own
 // height. The chamber's: x to the right, z = d − CORE along your way in.
+import { TRAIN } from "./ground.ts";
+import { hidden } from "./terrain.ts";
 import type { Way } from "./flight.ts";
 import type { World } from "../world.ts";
 import { type Mission, type Enemy, F, USED } from "./types.ts";
@@ -62,7 +64,7 @@ export function solid(m: Mission, x: number, y: number, z: number): boolean {
 export const armOf = (e: Enemy) => (e.path >= 10 ? e.path - 10 : -1);
 /** Nothing stands between you and it: both in the chamber, or both in the same hall. */
 export function inSight(w: World, e: Enemy): boolean {
-  const m = w.m!; if (!m.arena) return true; const a = armOf(e); if (a !== m.arm) return false; if (a < 0) return true;
+  const m = w.m!; if (!m.arena) return true; if (m.train) return !hidden(w.ship.x, w.ship.y, m.d - TRAIN.d, e.x, e.y, e.d - TRAIN.d); const a = armOf(e); if (a !== m.arm) return false; if (a < 0) return true;
   return local(a, w.ship.x, m.d - CORE)[0] > ARM.out - 14;
 }
 /** Where the way into an arm is, in the chamber. */

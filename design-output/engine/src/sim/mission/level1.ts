@@ -11,7 +11,6 @@
 //   10400  through the ship: corridor, cargo hall   12171 the reactor (weapons' tip at the end)
 //   12571  out, fast (drives' tip): past the engines, out of the bay on the other side   15443 clear of it, on to the planet
 import { CLEAR, MOUTH, THROAT, BEND1, HALL0, TUNNEL_END, CORE, OUT, BEND2, BAY2, EXIT, HOME } from "./rail.ts";
-import { ROCKS, TRAIN } from "./ground.ts";
 import { rail3 } from "./rail.ts";
 import { DECK_GUNS, onCruiser } from "./fleet.ts";
 export { CLEAR, MOUTH, THROAT, BEND1, HALL0, TUNNEL_END, CORE, OUT, BEND2, BAY2, EXIT, HOME };
@@ -128,8 +127,6 @@ function build(): Solid[] {
     if (PLATFORMS.some((p) => Math.hypot(d - p[0], x - p[1], y - p[2]) < R + 30)) continue;
     rock(d, x, y, R);
   }
-  // the training ground's, before all that
-  for (const [x, y, z, R] of ROCKS) rock(TRAIN.d + z, x, y, R);
   // the wreck: bow to the left, stern to the right and further on, the way between them
   o.push({ t: "bow", d: 1460, hd: 95, x: -50, y: 2, hw: 22, hh: 24 }, { t: "stern", d: 1630, hd: 90, x: 52, y: -6, hw: 22, hh: 28 });
   // the ship: a door before the hall, containers under its cranes, some on their way across, a door behind it

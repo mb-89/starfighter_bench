@@ -3,6 +3,8 @@
 // A View is a pure function of (world, alpha, variants), so a paused frame
 // always looks the same, and the frame tool can render any frame headless.
 
+import { GATE, groundAt } from "../sim/mission/terrain.ts";
+import { TRAIN } from "../sim/mission/ground.ts";
 import { camUp } from "../sim/mission/player.ts";
 import type { V3 } from "../core/math.ts";
 import { lerp, lerpAngle, clamp, wobble } from "../core/math.ts";
@@ -88,8 +90,12 @@ export function viewOf(w: World, alpha: number, warpVariant: string): View {
     // The place you drop into is there from the first moment the void opens: what eats the void is that place, not an
     // empty sky. You are still coming in fast, and slow down into it.
     const come = 600 * Math.exp(-Math.max(0, t - outTimes(w.tear.seed).openAt) / 0.5);
-    if (v.cap.theta > 0) place(v, w.m, alpha, lerp(w.m.pd, w.m.d, alpha) - come);
+    const d = lerp(w.m.pd, w.m.d, alpha);
+    // On the training ground you come out of its gate: the hole's edge is the gate's ring, that far ahead of the camera.
+    if (w.m.train) { const q = TRAIN.d + GATE.z - clamp(GATE.R / Math.tan(clamp(v.cap.theta, 0.01, 2.6)), -60, 260) + v.cam.pos[2], h = clamp(0.5 + (d - q) / 24); if (v.cap.theta > 0) place(v, w.m, alpha, lerp(d, q, h) - 12 * h * (1 - h), w.m.look); } // (the smaller of the two, without a corner)
+    else if (v.cap.theta > 0) place(v, w.m, alpha, d - come);
   }
+  if (w.m?.leave && w.scene === "warpin" && Math.abs(lerp(w.m.pd, w.m.d, alpha) - TRAIN.d - GATE.z) > (v.cam.pos[2] - 1.5) * Math.abs(Math.cos(w.m.look))) v.cap.theta = 0; // through the gate: you are in the warp as soon as the camera is
   if (w.m && w.scene === "warpin" && v.cap.theta > 0) place(v, w.m, alpha, lerp(w.m.pd, w.m.d, alpha), w.m.look, w.ship.x); // and it stays until it is eaten
   v.scene = w.scene;
   v.frame = w.sceneTick;
@@ -130,6 +136,9 @@ function levelView(v: View, w: World, a: number): View {
   v.cam.target = [v.cam.target[0] + wobble(T * 1.3, 4) * k * 2.2 + lerp(m.aim.pcx, m.aim.cx, a) * 5, v.cam.target[1] + wobble(T * 1.3, 5) * k * 2.2 + lerp(m.aim.pcy, m.aim.cy, a) * camUp(m), v.cam.target[2]];
   v.cam.roll = -(s.roll - (s.rolling ? s.rollDir * turned(s.rollT) * Math.PI * 2 : 0)) * 0.05 + wobble(T, 3) * k * 0.05;
   if (m.arena) { const q = lerp(m.psway, m.sway, a); v.cam.pos[0] -= q; v.cam.target[0] -= q * 0.8; } // in a turn the ship goes ahead of the camera
+  if (m.train) { // the camera stays out of the ground, too
+    const c = Math.cos(look), n = Math.sin(look), C = v.cam.pos, up = groundAt(X + (C[0] - v.ship.pos[0]) * c + C[2] * n, d - TRAIN.d + (C[0] - v.ship.pos[0]) * n - C[2] * c) + 2.6; if (C[1] < up) { v.cam.target[1] += (up - C[1]) * 0.5; C[1] = up; }
+  }
   if (m.mode !== 5) v.cam.fov += clamp((w.speed - 115) / 70) * 14;
   if (m.mode === 5) {
     // it flies on down, and you look back over it: from just above its nose, so that it lies low in the picture, always in the middle
@@ -142,7 +151,7 @@ function levelView(v: View, w: World, a: number): View {
   v.hurt = Math.min(0.9, hit * 0.5) + (m.mode === 1 ? 0.6 : 0) + (m.hull < 0.31 && m.mode !== 4 ? 0.22 + 0.1 * Math.sin(T * 7) : 0);
   v.ab = Math.min(1, Math.max(0, m.shake - 0.25) * 0.5); // only when something really hits: the picture stays sharp
   if (m.mode === 4) v.fade = clamp((m.mt / 120 - END.all + 1.2) / 1);
-  else if (m.mode === 1) v.fade = clamp((m.mt / 120 - 1.75) / 0.45);
+  else if (m.mode === 1) v.fade = clamp((m.mt / 120 - (m.train ? 1.2 : 1.75)) / (m.train ? 0.3 : 0.45));
   else if (m.deaths > 0 && m.mt < 50 && m.mode !== 4 && m.inv > 0) v.fade = 1 - clamp((m.mt + a) / 45);
   return v;
 }

@@ -19,9 +19,10 @@ export const BTN = {
   wasBoost: 1024, // never sent: the mission remembers last tick's boost in this bit
   bank: 1 << 24, // held: the stick lays the ship on its side; above the shares
   toggle: 1 << 26, // edge: the split goes to the centre, or back to the last one
+  training: 1 << 27, // edge, with start and game: to the training ground, not the sortie
   split: 2048, // held: the split is set directly (a finger on the triangle); its shares are in the bits above
 } as const;
-const EDGES = BTN.dash | BTN.start | BTN.back | BTN.game | BTN.quit | BTN.toggle;
+const EDGES = BTN.dash | BTN.start | BTN.back | BTN.game | BTN.quit | BTN.toggle | BTN.training;
 
 /** The shares of drives and shields (weapons get the rest), six bits each, above the buttons. */
 export const splitBits = (s: number[]) => { const c = s.map((v) => Math.max(0, v)), n = c[0] + c[1] + c[2] || 1; return BTN.split | (Math.round((c[0] / n) * 63) << 12) | (Math.round((c[1] / n) * 63) << 18); };

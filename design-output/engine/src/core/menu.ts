@@ -58,7 +58,7 @@ export function createMenu(o: { resume(): void; quit(): void; restart(): void; t
         ${line("Pause", btn("pause"), "<kbd>Esc</kbd>", key(0, "pause"))}
       </table><p class="seen"><span>${seen()}</span>${B.changed() ? '<button data-a="reset">Reset controls</button>' : ""}</p>`}
       ${pick(ships, "Ship")}${o.touch() ? "" : pick(spots, "Display")}
-      <div class="go"><button data-a="resume" class="main">Resume</button><button data-a="restart">Start over</button><button data-a="train">Flight training</button><button data-a="quit">Leave the mission</button></div>
+      <div class="go"><button data-a="resume" class="main">Resume</button><button data-a="restart">Start over</button><button data-a="train">Training ground</button><button data-a="quit">Leave the mission</button></div>
     </div>`;
     if (was) (buttons().find((b) => id(b) === was) ?? (el.querySelector(".main") as HTMLElement)).focus();
   }

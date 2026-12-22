@@ -14,6 +14,8 @@ import { DT, clamp } from "./util.ts";
 import { MAIN, wayAt, intoMouth } from "./room.ts";
 import { CORE } from "./rail.ts";
 import { TRAIN } from "./ground.ts";
+import { EDGE, FLOOR } from "./terrain.ts";
+import { cushion } from "./training.ts";
 
 P.group("fly", "Free flight", [
   { id: "fly.cruise", label: "Speed", min: 30, max: 160, step: 2, def: 78, unit: "m/s" },
@@ -60,11 +62,13 @@ export function fly(w: World, bank: number) {
     r = ease(r, way.off, way.lim) - way.off * idle(a.sx); h = ease(h, way.offy, way.limy) - way.offy * idle(a.sy);
   }
   if (m.wall) r = 0;
+  if (m.train) h = cushion(w, h, V);
   const go = 1 - Math.exp(-DT * (P.get("fly.grip") + 6 * c)), n = Math.sin(m.look), k = Math.cos(m.look);
   m.gv[0] += (r * k - f * n - m.gv[0]) * go; m.gv[1] += (r * n + f * k - m.gv[1]) * go; s.vy += (h - s.vy) * go; s.vx = 0;
   s.x += (m.gv[0] + k * m.push[0]) * DT; m.d += (m.gv[1] + n * m.push[0]) * DT; s.y += (s.vy + m.push[1]) * DT;
   // ── floor and ceiling: it levels out ──
-  if (m.arm < 0) { const Y = m.mode === 6 ? TRAIN.y : MAIN.y, left = s.vy > 0 ? Y - s.y : s.y + Y; if (left < 40) s.vy *= clamp(left / 40, 0, 1); s.y = clamp(s.y, -Y, Y); }
+  if (m.train) { const up = FLOOR + TRAIN.top - s.y; if (s.vy > 0 && up < 60) s.vy *= clamp(up / 60, 0, 1); }
+  else if (m.arm < 0) { const Y = MAIN.y, left = s.vy > 0 ? Y - s.y : s.y + Y; if (left < 40) s.vy *= clamp(left / 40, 0, 1); s.y = clamp(s.y, -Y, Y); }
   m.psway = m.sway; m.sway += ((m.arm < 0 ? -m.wy / 1.2 : a.sx * 0.5) * P.get("fly.sway") - m.sway) * (1 - Math.exp(-DT * 3.5));
 }
 /** How far it leans, for a turn this fast. */
@@ -73,7 +77,7 @@ export const leaning = (w: World) => (w.m!.wy / P.get("fly.turn")) * ((P.get("fl
 /** At the edge of the world it turns back by itself, unless you are on your way into an arm. */
 function back(w: World) {
   const m = w.m!, s = w.ship; if (m.arm >= 0) { m.wall = 0; return; }
-  const T = m.mode === 6, z = m.d - (T ? TRAIN.d : CORE), lim = T ? TRAIN.r : MAIN.fly, R = Math.hypot(s.x, z) || 1, ox = s.x / R, oz = z / R, out = -Math.sin(m.look) * ox + Math.cos(m.look) * oz;
+  const T = m.train === 1, z = m.d - (T ? TRAIN.d : CORE), lim = T ? EDGE : MAIN.fly, R = Math.hypot(s.x, z) || 1, ox = s.x / R, oz = z / R, out = -Math.sin(m.look) * ox + Math.cos(m.look) * oz;
   if (m.wall) { if (out < -0.35 || R < lim - 170) m.wall = 0; return; }
   const v = m.gv[0] * ox + m.gv[1] * oz; if (v <= 0 || out < 0.05 || R + v * 0.75 + 8 < lim || (!T && intoMouth(w) >= 0)) return;
   m.wall = -Math.cos(m.look) * ox - Math.sin(m.look) * oz < 0 ? 1 : -1;

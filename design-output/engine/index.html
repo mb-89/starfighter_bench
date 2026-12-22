@@ -15,7 +15,17 @@
 
       #title { position: fixed; left: 6vw; bottom: 11vh; pointer-events: none; opacity: 0; }
       #title h1 { margin: 0; font: 300 clamp(28px, 4.4vw, 52px)/1.05 Saira, system-ui, sans-serif; letter-spacing: 0.32em; color: #cfd6c8; }
-      #title p { margin: 14px 0 0; font: 500 13px Saira, system-ui, sans-serif; letter-spacing: 0.2em; color: #6e776b; }
+      #title .rows { margin: 16px 0 0; }
+      #title .row { display: flex; align-items: center; width: max-content; height: 44px; padding-right: 20px; cursor: pointer; }
+      #title.up .row { pointer-events: auto; }
+      #title b { font: 500 17px Saira, system-ui, sans-serif; letter-spacing: 0.24em; text-transform: uppercase; color: #6e776b; transition: color 0.12s; }
+      #title .on b { color: #dfe5da; }
+      #title .key { display: grid; place-items: center; min-width: 28px; height: 28px; padding: 0 9px; margin-right: 14px; font: 500 14px/1 Saira, system-ui, sans-serif; color: #dfe5da; border: 1.5px solid rgba(223, 229, 218, 0.75); border-radius: 6px; }
+      #title .key.round { padding: 0; border-radius: 14px; }
+      #title .key:empty { display: none; }
+      #title .row:not(.on) .key { visibility: hidden; }
+      #title .ship { width: 58px; height: 46px; margin-right: 16px; }
+      #title .ship canvas { display: block; width: 58px; height: 46px; }
 
       #frame { position: fixed; left: 14px; bottom: 12px; pointer-events: none; font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px #000; }
       #frame b { font-weight: 600; color: var(--dim); }
@@ -142,7 +152,7 @@
   </head>
   <body>
     <div id="app"></div>
-    <div id="title"><h1>STARFIGHTER</h1><p>ENTER</p></div>
+    <div id="title"><h1>STARFIGHTER</h1><div class="rows" role="menu"></div></div>
     <div id="menu" hidden></div>
     <div id="frame"></div>
     <button id="dev-open" hidden title="Show the workbench (`)">Workbench</button>

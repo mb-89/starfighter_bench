@@ -2,6 +2,7 @@
 // (level1.ts PATHS) through a spring, so they swing wide and bank like things with mass;
 // turrets ride on what carries them; every shot is announced by a glow a moment before.
 import { TRAIN } from "./ground.ts";
+import { groundAt } from "./terrain.ts";
 import { hover } from "./training.ts";
 import { inSight, solid } from "./room.ts";
 import { BATTERIES } from "./fleet.ts";
@@ -86,7 +87,7 @@ const muzzles = BATTERIES.map((q) => rail3(q[0], q[2] + 50, 8200));
 
 /** A fighter in the reactor's chamber: it flies as you do, always forward. It comes at you, breaks off, and comes again. */
 function prowl(w: World, e: Enemy) {
-  const m = w.m!, s = w.ship, T = m.mode === 6, z = e.d - (T ? TRAIN.d : CORE), W = T ? 620 : 330, R = Math.hypot(e.x, z) || 1, dx = s.x - e.x, dd = m.d - e.d, D = Math.hypot(dx, dd), f = [-Math.sin(e.yaw), Math.cos(e.yaw)], left = [-f[1], f[0]];
+  const m = w.m!, s = w.ship, T = m.train === 1, z = e.d - (T ? TRAIN.d : CORE), W = T ? 1300 : 330, R = Math.hypot(e.x, z) || 1, dx = s.x - e.x, dd = m.d - e.d, D = Math.hypot(dx, dd), f = [-Math.sin(e.yaw), Math.cos(e.yaw)], left = [-f[1], f[0]];
   if (e.t % 420 === 0 || D < 45) e.mi = 150; // away from you for a while
   if (e.mi > 0) e.mi--;
   let tx = e.mi ? -dx : dx, td = e.mi ? -dd : dd; const L = Math.hypot(tx, td) || 1; tx /= L; td /= L;
@@ -95,7 +96,7 @@ function prowl(w: World, e: Enemy) {
   if (!T && R < 150) { const k = (150 - R) / 26, o = e.x * f[1] - z * f[0] > 0 ? 1 : -1; tx += (e.x / R) * k + (z / R) * 0.5 * k * o * 0; td += (z / R) * k; }
   const side = tx * left[0] + td * left[1], ahead = tx * f[0] + td * f[1], turn = clamp(Math.atan2(side, ahead) * 2.2, -1.25, 1.25);
   e.ox += (turn - e.ox) * (1 - Math.exp(-DT * 4)); e.yaw += e.ox * DT; // ox: how fast it turns (it banks with it)
-  const y = clamp((m.arm < 0 ? s.y : 0) + Math.sin(e.t / 90 + e.id) * 12, -125, 130); e.vy += ((y - e.y) * 1.6 - e.vy * 2.2) * DT;
+  const low = T ? groundAt(e.x + e.vx, z + e.vd) + 45 : -125, y = clamp((m.arm < 0 ? s.y : 0) + Math.sin(e.t / 90 + e.id) * 12, low, T ? low + 170 : 130); e.vy += ((y - e.y) * 1.6 - e.vy * 2.2) * DT;
   e.vx = -Math.sin(e.yaw) * 72; e.vd = Math.cos(e.yaw) * 72;
   e.x += e.vx * DT; e.y += e.vy * DT; e.d += e.vd * DT;
   if (T) return;
@@ -122,7 +123,7 @@ export function foes(w: World, live: boolean) {
       }
       continue;
     }
-    if (m.mode === 6 && e.k === K.swarmer) { hover(e); continue; }
+    if (m.train && e.k === K.swarmer) { hover(e); continue; }
     if (m.arena && e.k === K.interceptor) { prowl(w, e); trace(e); continue; }
     if (e.k === K.interceptor || e.k === K.swarmer) {
       if (e.t < 0) { if (!e.fr) e.d = m.d + pathAt(e.path, 0)[2] + -e.t * 0.2; e.vd = w.speed; continue; }

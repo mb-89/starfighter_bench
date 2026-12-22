@@ -1,5 +1,5 @@
-// phone.mjs — the built page on an emulated phone, played with fingers. node tools/phone.mjs [--size=844x390] [--out=dir]
-// Checks: a tap starts, the stick steers, buttons press (also two at once), the triangle takes taps and drags,
+// phone.mjs — the built page on an emulated phone, played with fingers. node tools/phone.mjs [--size=844x390] [--dist=dir] [--out=dir]
+// Checks: a tap on a row of the title starts it and one elsewhere does not, the stick steers, buttons press (also two at once), the triangle takes taps and drags,
 // roll, pause and resume, and the same upright (the page lies on its side). Pictures go to --out.
 import { createServer } from "node:http";
 import { readFile, mkdir } from "node:fs/promises";
@@ -7,7 +7,7 @@ import { join, extname, resolve } from "node:path";
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
 const opt = Object.fromEntries(process.argv.slice(2).map((a) => a.slice(2).split("=")));
-const root = resolve("dist"), out = resolve(opt.out ?? "out"), [W, H] = (opt.size ?? "844x390").split("x").map(Number); await mkdir(out, { recursive: true });
+const root = resolve(opt.dist ?? "dist"), out = resolve(opt.out ?? "out"), [W, H] = (opt.size ?? "844x390").split("x").map(Number); await mkdir(out, { recursive: true });
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".woff2": "font/woff2" };
 const server = createServer(async (q, r) => { const p = join(root, decodeURIComponent(new URL(q.url, "http://x").pathname)); try { const b = await readFile(p.endsWith("/") ? join(p, "index.html") : p); r.writeHead(200, { "content-type": TYPES[extname(p)] ?? "application/octet-stream" }); r.end(b); } catch { r.writeHead(404); r.end(); } }).listen(0);
 const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
@@ -25,8 +25,11 @@ const until = async (f, what, ms = 30000) => { const t = Date.now(); for (;;) { 
 let bad = 0; const ok = (c, what) => { console.log(c ? "ok  " : "FAIL", what); if (!c) bad++; };
 const shot = (n) => page.screenshot({ path: join(out, n + ".png") });
 
-await shot("title"); await page.touchscreen.tap(W / 2, H / 2);
-await until((s) => s.scene === "warpout", "a tap starts");
+const title = () => page.evaluate(() => ({ row: document.querySelector("#title .on b").textContent, key: document.querySelector("#title .on .key").textContent, up: document.getElementById("title").classList.contains("up"), size: [...document.querySelectorAll("#title .row")].map((r) => Math.min(r.offsetHeight, r.offsetWidth)) }));
+await page.waitForSelector("#title.up"); await shot("title"); let t = await title(); ok(t.row === "Sortie" && !t.key && t.size.every((v) => v >= 44), "the title: Sortie is chosen, no button beside it, rows high enough for a thumb");
+await page.touchscreen.tap(W * 0.6, H * 0.2); await page.waitForTimeout(1500); ok((await S()).scene === "title", "a tap elsewhere does nothing");
+await page.locator("#title b", { hasText: "Training" }).tap(); await until((s) => s.scene === "warpout", "one tap on Training starts it"); ok((await title()).row === "Training", "as Training");
+await page.evaluate(() => { window.__engine.goto("title", 200); window.__engine.run(); }); await page.waitForSelector("#title.up"); await page.locator("#title b", { hasText: "Sortie" }).tap(); await until((s) => s.scene === "warpout", "one tap on Sortie starts it"); ok((await title()).row === "Sortie", "as the sortie");
 await page.evaluate(() => { window.__engine.jump(1200, 60); window.__engine.run(); }); // straight into the level
 await page.waitForFunction(() => !document.getElementById("touch").hidden, null, { timeout: 20000 });
 let s = await S(); await down(1, gw * 0.2, gh * 0.7); await move(1, gw * 0.2 + 50, gh * 0.7 - 30);

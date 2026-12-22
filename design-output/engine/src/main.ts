@@ -4,6 +4,7 @@
 // View, interpolated between the last two ticks. Every live tick goes through
 // the recorder first, so the last minute can be stepped, scrubbed and replayed.
 
+import { groundAt } from "./sim/mission/terrain.ts";
 import "@fontsource/saira/latin-300.css";
 import "@fontsource/saira/latin-500.css";
 import { boot, keepState, put, onClaude } from "./core/host.ts";
@@ -12,6 +13,7 @@ import { binds, type KeyAction } from "./core/binds.ts";
 import * as pads from "./core/pad.ts";
 import { createTouch, mobile } from "./core/touch.ts";
 import { createMenu } from "./core/menu.ts";
+import { createTitle } from "./core/title.ts";
 import { createHud } from "./systems/hud/index.ts";
 import { createAudio } from "./systems/audio/index.ts";
 import { Recorder, type RecorderJSON } from "./core/recorder.ts";
@@ -23,13 +25,13 @@ import { DT } from "./sim/tuning.ts";
 import { type World, type SceneId, SCENES, WORLD_V, newWorld } from "./sim/world.ts";
 import { step, worldAt } from "./sim/step.ts";
 import { TRAIN } from "./sim/mission/ground.ts";
-import { jumpTo, PLACES, progress } from "./sim/mission/index.ts";
+import { jumpTo, newTraining, PLACES, progress } from "./sim/mission/index.ts";
 import { createPilot } from "./sim/mission/pilot.ts";
 import { createRenderer } from "./render/renderer.ts";
 import { viewOf, type View } from "./render/view.ts";
 
 const SPEEDS = [0.05, 0.1, 0.25, 0.5, 1, 2];
-const EDGE_BITS = BTN.dash | BTN.start | BTN.back | BTN.game | BTN.quit | BTN.toggle | BTN.fire | BTN.shield | BTN.missile | BTN.power;
+const EDGE_BITS = BTN.dash | BTN.start | BTN.back | BTN.game | BTN.quit | BTN.toggle | BTN.training | BTN.fire | BTN.shield | BTN.missile | BTN.power;
 
 interface Saved {
   world?: World;
@@ -183,7 +185,7 @@ const start = (data: Saved) => {
     resume: () => pause(false),
     quit: () => { pause(false); send |= BTN.quit; },
     train: () => { pause(false); warpTo(PLACES.findIndex((q) => q.d === TRAIN.d)); },
-    restart: () => { pause(false); const w = worldAt("level", 0); rec.cut(w); world = w; },
+    restart: () => { pause(false); const w = worldAt("level", 0); if (world.m?.train) newTraining(w); rec.cut(w); world = w; },
   });
   function pause(on: boolean) { if (!on) pads.muteHeld(); menu.show(on); document.body.classList.toggle("menu", on); }
   pauseNow = () => { if (world.scene === "level" && world.m!.mode !== 4) pause(!menu.open); };
@@ -199,7 +201,7 @@ const start = (data: Saved) => {
     menu.names(f);
   };
   names((c) => ({ Bank: "E", Brake: "Q" })[c] ?? c.replace("Key", "")); keyNames().then(names);
-  const titleEl = document.getElementById("title")!;
+  const title = createTitle({ touch: () => touch.on, start: () => { send |= BTN.start; if (touch.on) touch.full(); } });
   const size = () => { const a = document.getElementById("app")!; hud.resize(W || a.clientWidth, H || a.clientHeight); };
   size(); addEventListener("resize", size);
   addEventListener("keydown", (e) => {
@@ -216,8 +218,7 @@ const start = (data: Saved) => {
     const p = pads.pad;
     if (p.using && touch.on) touch.release();
     document.body.classList.toggle("pad", p.using);
-    const word = touch.on ? "TAP" : p.using ? pads.yesLabel() : "ENTER", el = titleEl.lastElementChild!;
-    if (el.textContent !== word) el.textContent = word;
+    title.hands(now, world.scene === "title" && !menu.open);
     if (p.lost && inLevel() && !demo) pause(true); // it fell asleep or its cable came out
     if (menu.open) menu.pad(now);
     else if (pads.hit("pause") && inLevel()) pause(true);
@@ -233,7 +234,7 @@ const start = (data: Saved) => {
     const input = sampleInput();
     input[4] |= carry | send;
     carry = send = 0;
-    if (world.scene === "title" && input[4] & BTN.start) { if (!freeFlight) input[4] |= BTN.game; freeFlight = false; }
+    if (world.scene === "title" && input[4] & BTN.start) { if (!freeFlight) input[4] |= title.btn; freeFlight = false; }
     if (menu.open) acc = 0;
     let alpha = 1;
     if (!clock.paused && !menu.open) {
@@ -262,7 +263,7 @@ const start = (data: Saved) => {
     audio.update(world, view, dt, menu.open || clock.paused);
     renderer.pace(now - lastDraw); lastDraw = now;
     document.body.classList.toggle("flying", world.scene !== "title" && !clock.paused);
-    titleEl.style.opacity = String(view.title);
+    title.draw(now, view.title, world.scene === "title" ? renderer.silhouette() : null);
     draws++;
     requestAnimationFrame(frame);
   }
@@ -280,6 +281,7 @@ const start = (data: Saved) => {
   // handle for the headless frame tool and for poking from the console
   Object.assign(window, {
     __engine: {
+      ground: groundAt,
       get draws() { return draws; },
       get view() { return view; },
       get world() { return world; },

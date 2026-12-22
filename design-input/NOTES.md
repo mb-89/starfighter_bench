@@ -795,3 +795,26 @@ shoot at the rear", not: the ship looks at what chases it.
 
 **Keep the ducts; a training hub in the desert (owner, 2026-12-22)**
 > No, I want to keep the ducts, but we need to get the flight physics in order. … in the main menu … we have a continue button, or I guess we're going to call it sortie button, and we have a training button. And the training button warps us to the training ground. And there, it's just free stuff. … it's basically like a hub. We start on a hub where we can just fly around, and then we can go into different parts of it, and there are corridors. It's a bit like Diddy Kong Racing, where you have a free space, you can just roam around. That would be the training mode. How would that look like? What do other games do with this? So the idea would be, let's think through it. … You have elements of the hub where you can train your movement, and then you fly to certain parts of it, and that are then training, like in Diddy Kong Racing, where that would be races. There you have like training exercises, like small enemies, big enemies, lot of enemies, little enemies, precision shooting, right? … we warp to it, and … it would be kind of a desert area, maybe, with a small base in the middle, and it can have some greenery, but … we would probably put it in the desert, right? So a desert with red and yellow stones, with canyons you can fly through … And then I guess we spend some time getting the flight physics right. And yeah, we keep the ducts. We just have to get the flight physics right.
+
+**Title menu (owner, 2026-12-22)**
+> Build step 1
+
+> what I want in the buttons in the menu, I want the cursor to be the silhouette of the ship that we've selected that's turning around its longitudinal axis, the same as in Lylat Wars. And then you have the button that you need to press to start that thing left to it in a circle, right? Or I guess with a border, let's put it like this. If it's a gamepad button, it has a circle.
+
+**The training ground may look virtual (owner, 2026-12-22)**
+> feel free to start subagents there. And it's okay if this looks like a virtual world, like if it has a virtual sky or something, or a sky dome, that's okay. Or maybe just don't, it's just a training ground. And we warp to there from the start menu, that's fine.
+
+**The training ground may be a homage to Diddy Kong Racing (owner, 2026-12-22)**
+> I mean, you can really make this a homage to Diddy-Kong Racing. That's okay. Like, we don't need to copy. I'm not going to say we're copying stuff from it, but it can look like it's okay if somebody understands that that's the inspiration.
+
+**No dome; a warp gate at the base (owner, 2026-12-22)**
+> So I guess drop the DOM [dome]. That was a stupid idea. If we warp there, then we just warp there. And the idea would be we warp through a warp gate. So the base has a warp gate, and we come out of that and we can fly back into it, and then we're back in the menu.
+
+**Nature like Diddy Kong Racing, the base like an air force's (owner, 2026-12-22)**
+> Okay. So the environment in terms of the canyons and water and waterfalls and vegetation, that can be inspired by Diddy Kong Racing. You can also leave the balloons in, but the base should obviously be a base that could reasonably be something done by an interstellar air force, right? So that needs to be proper.
+
+**What the base is made of (owner, 2026-12-22)**
+> So really think a bit about how a place like this would look like. If you have buildings, what building would reasonably be what kind of buildings would there be, like silos, like hangars, like towers, barracks. It can be futuristic, so it could also be there could also be a spaceship or rockets or something, but it should kind of make sense. It should make sense, and it should be a thing that you can fly through when it gives some flight, some opportunities to test out flying.
+
+**Verticality (owner, 2026-12-22; with a picture of a Minecraft gorge: grey walls hundreds of metres high, green on the ledges, a lake far below, haze)**
+> And I'd like you to build in really some verticality, right? You can look into how canyons look in reality. You can also think a bit about Minecraft. It sometimes creates really wild vertical structures. We can have big mountain gorges in there with, I guess later I want to come back to caves, but not now. Like it can be a mixture, like, yeah. You can have mountain ranges there that are in the shape of the Dolomites or something. Really, it should be cool environment. Impressive. Yeah, some verticality to it, right?

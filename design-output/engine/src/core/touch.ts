@@ -22,6 +22,8 @@ export interface Touch {
   read(): TouchInput | null;
   /** Keys or a controller took over: the controls on the screen go away until the next touch. */
   release(): void;
+  /** While a finger lifts: the whole screen, where a phone offers it. */
+  full(): void;
   /** After each frame: what to show, and which button the level hints at. */
   update(o: { scene: string; m: Mission | null; menu: boolean; tri: Tri; dt: number }): void;
 }
@@ -99,7 +101,7 @@ export function createTouch(o: { pause(): void }): Touch {
   const up = (e: PointerEvent) => {
     const f = held.get(e.pointerId); if (!f) return; held.delete(e.pointerId);
     if (e.type === "pointercancel") return;
-    if (!live) { start = 1; return; }
+    if (!live) { if (scene !== "title") start = 1; return; } // (the title is a menu: core/title.ts)
     if (f.kind === "bank" && performance.now() - f.t < 220) dash = 1;
     if (f.kind === "tri" && !f.drag) {
       // a corner is the power button's own chord, so it behaves the same: again = back
@@ -119,7 +121,7 @@ export function createTouch(o: { pause(): void }): Touch {
 
   let hull = 1;
   return {
-    get on() { return on; }, inset, get k() { return k; }, release,
+    get on() { return on; }, inset, get k() { return k; }, release, full,
     read() {
       if (!on) return null;
       const r: TouchInput = { x: 0, y: 0, boost: 0, brake: 0, btn: 0 };

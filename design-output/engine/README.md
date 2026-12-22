@@ -30,7 +30,7 @@ In the address: `?dev` panel open and the place is remembered · `?demo` it play
 
 The controller comes first; keys take over when there is none, and both work at any time. Everything
 below can be changed in the pause menu (choose a button, press the new one) and is remembered in the
-browser. On the title the start word turns from ENTER to the controller's own button once one is found:
+browser. On the title you choose Sortie or Training (`src/core/title.ts`: the cursor is the ship you have selected, rolling; left of it the button to press, a circle on a controller, a box on a keyboard), and that button turns from Enter to the controller's own once one is found:
 press any button on it.
 
 | Does | Switch Pro (by place on others) | Keys |
@@ -95,7 +95,7 @@ With the workbench panel open (`` ` ``): P pause · , and . one frame (hold to s
   `m.dv.tr` remembers where you were (your trail). `hunter.ts` (sim) and `systems/level/hunter.ts` (picture) are the
   second boss: which parts it still has, and how they come off.
 - **Free flight** (`src/sim/mission/flight.ts`): one physics. The stick moves the reticle, the nose goes there, the ship flies where the nose points, and the view comes round after it; the brake makes the circle small, banking makes the turn hard. Nothing steers for you, except at the edge of the world, where the ship turns back. A corridor is the same physics with a field on top (`Way`): it leads you along, draws you to its middle and takes the speed out of any move to its side. All numbers are in the workbench under "Free flight". The level before and after the reactor still flies the old way.
-- **Flight training** (`training.ts`, its numbers in `ground.ts`): open space with rocks, a course of rings and rows of targets; nothing can end the ship. Pause menu → Flight training, or the workbench's warp points.
+- **Training ground** (`training.ts`, `terrain.ts`, `ground.ts`; picture: `src/systems/desert/`; plan: `docs/TRAINING.md`): from the title. You come out of a warp gate over a small base in a desert. A course of rings, rows of targets, golden balloons, a canyon. Fly into something at more than a graze and you are back in the air a few seconds earlier; nothing is lost. Back through the gate: the title. Also in the pause menu and the workbench's warp points. `npm run test:training`.
 - **The reactor's rooms** (`src/sim/mission/room.ts`): one chamber (radius 420) and four arms, all as numbers: walls, gates, halls, doors.
   The ship is about 4 wide, a passage 16. `confine` keeps you in, helps you round corners and through a gate's middle; `TOUCH` and
   `CRASH` say how fast you may meet a wall (a touch, a scrape, the end). Things in an arm have `path = 10 + arm` and are only

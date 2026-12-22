@@ -53,6 +53,8 @@ export interface Ship {
   update(v: View): void;
   /** For a picture of the place alone, lit as in real space (the warp bends that picture): on before, off after. */
   around(v: View, on: boolean): void;
+  /** The chosen ship for its silhouette: a name that changes with it, and its triangles (null: not loaded yet). */
+  outline(): { key: string; points(): Float32Array } | null;
 }
 
 export function createShip(renderer?: THREE.WebGLRenderer): Ship {
@@ -85,7 +87,7 @@ export function createShip(renderer?: THREE.WebGLRenderer): Ship {
   a.rotation.order = "YXZ";
   scene.add(a);
   let model: Model | null = null;
-  let dirty = true;
+  let dirty = true, builds = 0;
   params.onChange((id) => {
     if (!id || (id.startsWith("a.") && !POSE_IDS.includes(id) && !PAINT_IDS.includes(id))) dirty = true;
   });
@@ -94,7 +96,7 @@ export function createShip(renderer?: THREE.WebGLRenderer): Ship {
     dirty = false;
     if (model) { a.remove(model.root); model.dispose(); model = null; }
     if (active("ship") !== "draftA") return;
-    model = buildModel(design());
+    model = buildModel(design()); builds++;
     model.root.scale.setScalar(FLIGHT_LEN / DESIGN_LEN);
     a.add(model.root);
   }
@@ -104,7 +106,7 @@ export function createShip(renderer?: THREE.WebGLRenderer): Ship {
   w.rotation.order = "YXZ";
   w.scale.setScalar(METRE);
   scene.add(w);
-  let latest: ShipModel | null = null, latestKey = "", checking = false;
+  let latest: ShipModel | null = null, latestKey = "", latestId = "", checking = false;
   const fromCAD = () => !["draftA", "seed"].includes(active("ship"));
   async function checkLatest() {
     if (checking || !fromCAD()) return;
@@ -120,7 +122,7 @@ export function createShip(renderer?: THREE.WebGLRenderer): Ship {
         const out = { doors: 1, guns: 1, barrel: 1, lance: 1, wings: 0 };
         SKIN.battle = ship.skin([{ ...out, doors: 0, guns: 0, barrel: 0 }, { ...out, run: 0 }, { ...out, run: 1 }]);
         SKIN.fast = ship.skin([{ wings: 1, iris: 1 }]);
-        latestKey = id + e.at;
+        latestKey = id + e.at; latestId = id;
         w.add(ship.root);
         console.info(`ship: ${ship.name} (${ship.triangles} triangles, ${ship.length.toFixed(1)} m)`);
       }
@@ -160,8 +162,22 @@ export function createShip(renderer?: THREE.WebGLRenderer): Ship {
     scene.environmentRotation.y = -v.turn;
   };
   let was: boolean[] = [];
+  /** The triangles of some meshes as they stand in `root`. */
+  const flat = (root: THREE.Object3D, meshes: THREE.Mesh[]) => {
+    root.updateWorldMatrix(true, true);
+    const back = root.matrixWorld.clone().invert(), all = meshes.map((m) => { const p = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry).getAttribute("position").clone(); return p.applyMatrix4(m.matrixWorld).applyMatrix4(back).array; });
+    const out = new Float32Array(all.reduce((n, p) => n + p.length, 0)); let at = 0;
+    for (const p of all) { out.set(p, at); at += p.length; }
+    return out;
+  };
   return {
     scene, sun,
+    outline() {
+      const id = active("ship");
+      if (id === "seed") return { key: id, points: () => flat(g, [body, wingL, wingR]) };
+      if (id === "draftA") return model && !dirty ? { key: id + builds, points: () => { model!.pose({ guns: 0, boost: 0, hunker: 0 }); return flat(a, model!.meshes); } } : null;
+      return latest && latestId === id ? { key: latestKey, points: () => latest!.flat({ wings: 0 }) } : null;
+    },
     around(v, on) {
       const all = [g, a, w];
       if (on) { was = all.map((q) => q.visible); for (const q of all) q.visible = false; lit(v, 0); }

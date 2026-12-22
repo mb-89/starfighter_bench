@@ -1,7 +1,7 @@
-// pad.mjs — the built page played with a simulated Switch Pro Controller. node tools/pad.mjs [--out=dir]
+// pad.mjs — the built page played with a simulated Switch Pro Controller. node tools/pad.mjs [--dist=dir] [--out=dir]
 // It stands in for navigator.getGamepads with what Chrome reports for that controller, so it checks our side:
 // detection, the title, steering, every button, the pause menu, changing buttons and keys, and losing the controller.
-// --part=play or --part=menu runs one half; the two can run at the same time.
+// --part=title, --part=play or --part=menu runs one of them; they can run at the same time.
 // It cannot check a real controller, its cable or its Bluetooth.
 import { createServer } from "node:http";
 import { readFile, mkdir } from "node:fs/promises";
@@ -9,7 +9,7 @@ import { join, extname, resolve } from "node:path";
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
 const opt = Object.fromEntries(process.argv.slice(2).map((a) => a.slice(2).split("=")));
-const root = resolve("dist"), out = resolve(opt.out ?? "out"); await mkdir(out, { recursive: true });
+const root = resolve(opt.dist ?? "dist"), out = resolve(opt.out ?? "out"); await mkdir(out, { recursive: true });
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".woff2": "font/woff2" };
 const server = createServer(async (q, r) => { const p = join(root, decodeURIComponent(new URL(q.url, "http://x").pathname)); try { const b = await readFile(p.endsWith("/") ? join(p, "index.html") : p); r.writeHead(200, { "content-type": TYPES[extname(p)] ?? "application/octet-stream" }); r.end(b); } catch { r.writeHead(404); r.end(); } }).listen(0);
 const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
@@ -21,7 +21,7 @@ await page.addInitScript(() => {
   const other = { id: "Some keyboard", index: 0, connected: true, mapping: "", axes: [], buttons: [{ pressed: false, value: 0 }] };
   navigator.getGamepads = () => (window.__refuse ? (() => { throw new DOMException("no", "SecurityError"); })() : [other, p.on ? { id: "Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)", index: 1, connected: true, mapping: "standard", axes: [...p.axes], buttons: Array.from({ length: 18 }, (_, i) => ({ pressed: p.down.has(i), value: +p.down.has(i) })) } : null, null, null]);
 });
-const url = `http://localhost:${server.address().port}/index.html?mute${opt.part === "menu" ? "&w=320&h=180" : ""}`; // the menu half: full page, small picture, so it is quick
+const url = `http://localhost:${server.address().port}/index.html?mute${opt.part === "menu" || opt.part === "title" ? "&w=320&h=180" : ""}`; // the menu half: full page, small picture, so it is quick
 const load = async () => { await page.goto(url); await page.waitForFunction(() => window.__engine?.ready, null, { timeout: 60000 }); };
 const B = 0, A = 1, Y = 2, X = 3, L = 4, R = 5, ZL = 6, ZR = 7, PLUS = 9, CLICK = 11;
 const frames = (n = 2) => page.evaluate((n) => new Promise((r) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); }), n);
@@ -31,7 +31,7 @@ const tap = async (...b) => { await down(...b); await up(...b); };
 /** Down for exactly one frame (frames are slow here, and a long press means something else); then what the next one shows. */
 const flick = (b) => page.evaluate((b) => new Promise((r) => { __pad.down.add(b); requestAnimationFrame(() => { __pad.down.delete(b); requestAnimationFrame(() => { const w = window.__engine.world; r({ pol: w.m.pol, roll: w.ship.rolling }); }); }); }), b);
 const stick = async (x, y, w = 0) => { await page.evaluate(([x, y, w]) => { __pad.axes[w] = x; __pad.axes[w + 1] = y; }, [x, y, w]); await frames(); };
-const S = () => page.evaluate(() => { const w = window.__engine.world, m = w.m; return { scene: w.scene, tick: w.tick, x: w.ship.x, y: w.ship.y, roll: w.ship.rolling, lie: w.ship.roll, vx: w.ship.vx, vy: w.ship.vy, br: m?.br ?? 0, tri: window.__engine.tri(), pw: m?.pw, pb: m?.pb ?? 0, ping: m?.ping, pol: m?.pol, ax: m?.aim.x, ay: m?.aim.y, menu: !document.getElementById("menu").hidden, word: document.querySelector("#title p").textContent, focus: document.activeElement?.dataset?.b ?? document.activeElement?.dataset?.a ?? document.activeElement?.dataset?.v }; });
+const S = () => page.evaluate(() => { const w = window.__engine.world, m = w.m; return { scene: w.scene, tick: w.tick, x: w.ship.x, y: w.ship.y, roll: w.ship.rolling, lie: w.ship.roll, vx: w.ship.vx, vy: w.ship.vy, br: m?.br ?? 0, tri: window.__engine.tri(), pw: m?.pw, pb: m?.pb ?? 0, ping: m?.ping, pol: m?.pol, ax: m?.aim.x, ay: m?.aim.y, menu: !document.getElementById("menu").hidden, word: document.querySelector("#title .on .key").textContent, round: getComputedStyle(document.querySelector("#title .on .key")).borderRadius === "14px", row: document.querySelector("#title .on b").textContent, cursor: !!document.querySelector("#title .on canvas"), focus: document.activeElement?.dataset?.b ?? document.activeElement?.dataset?.a ?? document.activeElement?.dataset?.v }; });
 let s, bad = 0; const ok = (c, what) => { console.log(c ? "ok  " : "FAIL", what); if (!c) bad++; };
 const until = async (f, what, ms = 30000) => { const t = Date.now(); for (;;) { const s = await S(); if (f(s)) return ok(true, what), s; if (Date.now() - t > ms) { ok(false, what + " " + JSON.stringify(s)); return s; } await page.waitForTimeout(50); } };
 // Beyond the asteroid field: a computer without a graphics card draws that at five frames a second, too few for a stick. Nothing can hurt you.
@@ -40,8 +40,21 @@ const shot = (n) => page.screenshot({ path: join(out, n + ".png") });
 const text = (q) => page.locator(q).first().textContent();
 const FIRE = 16, SHIELD = 32, MISSILE = 64, BOOST = 1024;
 
-if (opt.part !== "menu") {
-await load(); ok((await S()).word === "ENTER", "no controller: the title asks for Enter");
+if (!opt.part || opt.part === "title") {
+const chosen = (row, what) => until((s) => s.row === row && s.cursor && s.scene === "title", what, 8000), leaves = (what) => until((s) => s.scene === "warpout", what), press = async (k) => { await page.keyboard.press(k); await frames(); };
+const back = async () => { await page.evaluate(() => { window.__engine.goto("title", 200); window.__engine.run(); }); await until((s) => s.scene === "title", "back on the title"); await page.waitForSelector("#title.up"); };
+await load(); s = await S(); ok(s.word === "Enter" && !s.round && s.row === "Sortie", "no controller: Sortie is chosen, with Enter in a box"); await shot("title-keys");
+await press("ArrowDown"); await chosen("Training", "arrow down: Training"); await press("ArrowDown"); await chosen("Training", "again: it stays on the last one"); await press("KeyW"); await chosen("Sortie", "W: Sortie"); await press("KeyS"); await chosen("Training", "S: Training"); await press("ArrowUp"); await chosen("Sortie", "arrow up: Sortie");
+await press("KeyS"); await press("Enter"); await leaves("Enter starts Training"); await back(); await chosen("Training", "it is still chosen"); await press("KeyW"); await press("Space"); await leaves("Space starts the sortie"); await back();
+await page.mouse.move(640, 100); await page.mouse.move(640, 90); const at = async (row) => { const b = await page.locator("#title .row", { hasText: row }).boundingBox(); return [b.x + b.width - 40, b.y + b.height / 2]; };
+await page.mouse.move(...(await at("Training"))); await chosen("Training", "the mouse over Training chooses it"); await press("ArrowUp"); await chosen("Sortie", "a mouse at rest leaves it to the keys");
+await page.mouse.click(640, 100); await frames(4); ok((await S()).scene === "title", "a click elsewhere does nothing"); await page.mouse.click(...(await at("Training"))); await leaves("a click on Training starts it"); await frames(3); ok(await page.evaluate(() => { const r = document.querySelector("#title .row").getBoundingClientRect(); return !document.elementFromPoint(r.right - 40, r.top + 20).closest("#title"); }) || (await page.locator("#title.up").count()) === 0, "then its rows take no more clicks"); await back(); await press("KeyW");
+await tap(L); await until((s) => s.word === "A" && s.round, "the first press of a controller finds it: A in a circle");
+await stick(0, 0.9); await chosen("Training", "stick down: Training"); await stick(0, 0); await stick(0, -0.9); await chosen("Sortie", "stick up: Sortie"); await stick(0, 0); await tap(13); await chosen("Training", "cross down: Training"); await shot("title-pad");
+await tap(A); await leaves("A starts Training"); await stick(0, -0.9); await back(); await frames(4); await chosen("Training", "a stick still held from before does not choose"); await stick(0, 0); await tap(12); await chosen("Sortie", "cross up: Sortie"); await tap(PLUS); await leaves("+ starts the sortie");
+}
+if (!opt.part || opt.part === "play") {
+await load(); ok((await S()).word === "Enter", "no controller: the title asks for Enter");
 await tap(L); await until((s) => s.word === "A", "the first press finds it, the title asks for A"); await shot("pad-title");
 await tap(A); await until((s) => s.scene === "warpout", "A starts");
 await level(); await frames(4);
@@ -75,7 +88,7 @@ ok((await dead()) === 2, "two lost: the third flies on"); await die(); await unt
 s = await S(); await page.evaluate(() => { window.__refuse = true; }); await until((q) => q.menu, "reading is refused in the middle: paused, not frozen"); await frames(3); ok(/not allowed/.test(await text("#menu .seen")), "and says why");
 await page.keyboard.press("Escape"); await until((q) => q.tick > s.tick + 30, "the game runs on without it"); await page.evaluate(() => { window.__refuse = false; });
 }
-if (opt.part !== "play") {
+if (!opt.part || opt.part === "menu") {
 await load(); ok((await page.evaluate(() => { window.__engine.jump(1200, 60); window.__engine.run(); })) === undefined, "in the level"); await page.keyboard.press("Escape"); await until((q) => q.menu, "Esc pauses");
 ok((await page.locator('[data-b^="pad:"]').count()) === 0 && /press any button/.test(await text("#menu .seen")), "another device that is no controller is not taken for one"); await page.keyboard.press("Escape"); await tap(L);
 await tap(PLUS); await until((q) => q.menu && q.focus === "resume", "+ pauses, Resume is chosen"); await shot("pad-menu");

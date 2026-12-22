@@ -8,7 +8,7 @@ import { type World, type SceneId, newShip, newCam, newWorld } from "./world.ts"
 import { sceneLength } from "../core/params.ts";
 import { chaseRest, screenBox } from "./camera.ts";
 import { picX } from "./mission/see.ts";
-import { missionStep, newMission, END, lost } from "./mission/index.ts";
+import { missionStep, newMission, newTraining, END, lost } from "./mission/index.ts";
 import { approachStep, approachStart, approachSpeed, tearStep, noTear, outTimes, inTimes, foldStep, PLANET_R, WARP_VIS, WARP_ACCEL_TAU } from "./warp.ts";
 
 const TAU = Math.PI * 2;
@@ -27,7 +27,7 @@ export function step(w: World, p: Packed) {
 
   switch (w.scene) {
     case "title":
-      if (has(p, BTN.start)) { w.m = has(p, BTN.game) ? newMission(w.tick) : null; enter(w, "warpout"); }
+      if (has(p, BTN.start)) { if (has(p, BTN.training)) newTraining(w); else w.m = has(p, BTN.game) ? newMission(w.tick) : null; enter(w, "warpout"); }
       break;
     case "warpout":
       approachStep(w.ap, sceneT, DT, w.tear.seed);
@@ -53,7 +53,7 @@ export function step(w: World, p: Packed) {
       chaseCam(w);
       if (lost(m)) { w.ship = newShip(); w.cam = newCam(); w.speed = T.cruiseSpeed; enter(w, "title"); break; }
       if (m.mode === 4 && (m.mt > END.all * 120 || (m.mt > END.early * 120 && has(p, BTN.start)))) { w.ship = newShip(); w.cam = newCam(); w.speed = T.cruiseSpeed; enter(w, "title"); } // (here the next level will begin)
-      else if (has(p, BTN.quit)) enter(w, "warpin");
+      else if (has(p, BTN.quit) || m.leave) enter(w, "warpin");
       break;
     }
     case "warpin":
@@ -61,7 +61,8 @@ export function step(w: World, p: Packed) {
       if (sceneT >= inTimes(w.tear.seed).go) w.speed = Math.min(WARP_VIS, w.speed * Math.exp(DT / WARP_ACCEL_TAU));
       w.dist += w.speed * DT;
       w.ap.L -= (w.speed - T.cruiseSpeed) / PLANET_R * DT;
-      if (w.m) { w.m.pd = w.m.d; w.m.d += w.speed * DT; w.m.t++; } // what you leave behind stays where it is
+      if (w.m?.train) { const m = w.m, V = (m.leave ? w.speed : 60 * Math.exp(-sceneT / 1.2)) * DT; m.pd = m.d; m.d += Math.cos(m.look) * V; s.x -= Math.sin(m.look) * V; m.t++; }
+      else if (w.m) { w.m.pd = w.m.d; w.m.d += w.speed * DT; w.m.t++; } // what you leave behind stays where it is
       tearStep(w.tear, sceneT, DT, inTimes(w.tear.seed).c0);
       if (w.sceneTick >= sceneLength("warpin", w.tear.seed)) enter(w, "title");
       break;

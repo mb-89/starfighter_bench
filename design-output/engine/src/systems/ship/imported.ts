@@ -81,6 +81,8 @@ export interface ShipModel {
   place(s: Placing): void;
   /** The skin round it (render/skin.ts), wide enough for all of these poses. */
   skin(poses: Pose[]): THREE.BufferGeometry;
+  /** Every triangle, three corners each, in this pose (metres; no flames): for its silhouette. */
+  flat(q: Pose): Float32Array;
   dispose(): void;
 }
 
@@ -223,6 +225,14 @@ export function buildShip(file: MeshFile): ShipModel {
   const defs: Pose = Object.fromEntries(file.poses.map((p) => [p.id, p.def]));
   const mode = (id: string) => file.modes.find((m) => m.id === id);
   const M = new THREE.Matrix4();
+  /** Where each part is in this pose. */
+  const placed = (q: Pose, each: (m: THREE.Matrix4, i: number) => void) => {
+    const mv = new THREE.Matrix4(), to = new Map<string, THREE.Matrix4>();
+    for (const [i, p] of file.parts.entries()) { // (a parent comes before its parts)
+      const m = motionMatrix(p.motions, { ...defs, ...q }, mv).clone(), up = to.get(p.parent ?? ""); if (up) m.premultiply(up);
+      to.set(p.id, m); each(m, i);
+    }
+  };
   return {
     root, name: file.name, at: file.at, aimMax: aimMax(file), swings, triangles, length: zMax - zMin,
     place(s) {
@@ -243,12 +253,14 @@ export function buildShip(file: MeshFile): ShipModel {
       root.updateMatrixWorld(true);
     },
     skin(all) {
-      const points: number[] = [], mv = new THREE.Matrix4(), to = new Map<string, THREE.Matrix4>();
-      for (const q of all) for (const [i, p] of file.parts.entries()) { // (a parent comes before its parts)
-        const m = motionMatrix(p.motions, { ...defs, ...q }, mv).clone(), up = to.get(p.parent ?? ""); if (up) m.premultiply(up);
-        to.set(p.id, m); sample(geos[i].getAttribute("position").array, m, points);
-      }
+      const points: number[] = [];
+      for (const q of all) placed(q, (m, i) => sample(geos[i].getAttribute("position").array, m, points));
       return skin(points);
+    },
+    flat(q) {
+      const out = new Float32Array(triangles * 9); let at = 0;
+      placed(q, (m, i) => { const p = geos[i].getAttribute("position").clone().applyMatrix4(m); out.set(p.array, at); at += p.array.length; });
+      return out;
     },
     dispose() {
       for (const g of geos) g.dispose();

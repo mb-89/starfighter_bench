@@ -2,6 +2,7 @@
 // effect list and its age (seeded by the effect's id), so a paused or replayed frame shows
 // exactly what was there.
 import { RINGS, TRAIN } from "../../sim/mission/ground.ts";
+import { ringAt } from "../../sim/mission/training.ts";
 import { SKIN } from "../../render/skin.ts";
 import * as THREE from "three";
 import type { View } from "../../render/view.ts";
@@ -272,8 +273,8 @@ export function createFx(): FxSystem {
       for (const e of m.e) if (e.k === K.gunship && e.hp > 0) { const c = Math.cos(e.yaw), s = Math.sin(e.yaw), x = lerp(e.px, e.x, a), y = lerp(e.py, e.y, a), z = Zi(e.pd, e.d); for (const X of [-8.9, 8.9]) { const p = (l: number) => [x + X * c + l * s, y, z - X * s + l * c], q = p(32), w = p(50 + 3 * Math.sin(sec * 40)); lines.add(q[0], q[1], q[2], w[0], w[1], w[2], 2.6, 0.5, [1, 0.62, 0.3], 1.6, 0, 0.3); sprites.add(SP.glow, q[0], q[1], q[2], 9, 0, 0, 0, [1, 0.62, 0.3], 1); } }
 
       // the training ground's rings: the next one bright, the one after it faint
-      if (m.mode === 6) for (let k = 0; k < 3; k++) {
-        const i = (m.ring + k) % RINGS.length, q = RINGS[i], n = RINGS[(i + RINGS.length - 1) % RINGS.length], h = Math.atan2(q[0] - n[0], q[2] - n[2]), c = Math.cos(h), s = Math.sin(h), g = [2.6, 0.7, 0.3][k], col: RGB = k ? [0.45, 0.8, 1] : [0.4, 1, 0.75];
+      if (m.train && v.cap.theta >= Math.PI) for (let k = 0; k < 3; k++) {
+        const i = m.ring + k, q = ringAt(i), n = ringAt(i + RINGS.length - 1), n2 = ringAt(i + 1), h = Math.atan2(n2[0] - n[0], n2[2] - n[2]), c = Math.cos(h), s = Math.sin(h), g = [2.6, 0.7, 0.3][k], col: RGB = k ? [0.45, 0.8, 1] : [0.4, 1, 0.75];
         for (const R of k ? [TRAIN.ring] : [TRAIN.ring, TRAIN.ring * 0.9]) for (let j = 0; j < 40; j++) { const A = (j / 40) * 6.2832 + sec * 0.15, B = A + 0.157, P = (t: number): [number, number, number] => [q[0] + Math.cos(t) * R * c, q[1] + Math.sin(t) * R, L.d - TRAIN.d - q[2] + Math.cos(t) * R * s]; if (R < TRAIN.ring && j % 4 > 1) continue; lines.add(...P(A), ...P(B), 0.35, 0.35, col, g, g, 0.2); }
       }
       // guns about to fire glow, with the colour of what is coming

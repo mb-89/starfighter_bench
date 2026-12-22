@@ -1,9 +1,7 @@
-// ground.ts — the training ground as numbers (training.ts plays it): x to the right, y up, z = d − TRAIN.d.
-export const TRAIN = { d: -1700, r: 800, y: 260, ring: 26 };
-/** The course: x, y, z of each ring, and which way it faces is towards the next. */
-export const RINGS: [number, number, number][] = [[0, 0, -420], [60, 20, -180], [-50, 70, 40], [-260, 90, 160], [-430, 20, -40], [-330, -70, -300], [-60, -90, -330], [230, -40, -220], [430, 40, 30], [300, 110, 290], [40, 60, 420], [-60, -30, 180]];
-/** Rocks: x, y, z, radius. */
-export const ROCKS: [number, number, number, number][] = [
-  [150, -10, -60, 42], [-150, 20, -120, 34], [-360, 60, 330, 50], [330, -60, -430, 46], [560, 40, -190, 38], [-590, -30, 120, 52], [-520, 90, -380, 36], [170, 90, 560, 48], [520, -50, 330, 40], [-190, -80, 480, 38],
-  [0, 130, -40, 26], [90, -120, 230, 34], [-120, -140, -90, 30], [380, 150, 90, 30], [-330, -130, 60, 34], [250, 60, 60, 18], [210, 30, 110, 14], [-230, 10, 330, 20], [40, -40, 300, 16], [-90, 30, 330, 12], [440, -10, -60, 16], [-420, -20, 210, 22], [120, 30, -330, 16], [-130, -30, -420, 20],
-];
+// ground.ts — the training ground as numbers (training.ts plays it): x to the right, z ahead (= d − TRAIN.d), heights over
+// the plain (terrain.ts). It lies far off from the level's rail, where that runs straight.
+export const TRAIN = { d: -20000, top: 420, ring: 26 };
+/** The course round the base: x, z of each ring, and how high over the ground. */
+export const RINGS: [number, number, number][] = [[210, -330, 50], [430, -140, 78], [470, 120, 60], [330, 330, 34], [120, 480, 74], [-130, 500, 40], [-330, 380, 90], [-470, 180, 150], [-430, -60, 165], [-250, -210, 110]];
+/** Golden balloons, all over the place, some hard to get at: x, z, how high over the ground. */
+export const BALLOONS: [number, number, number][] = [[0, 520, 15], [-640, 640, 13], [420, 330, 13], [640, -520, 14], [-790, 900, 12], [-1180, 130, 30], [-700, -430, 26], [-420, -1090, 24], [-655, 830, 60], [900, 20, 26], [930, 610, 24], [780, -900, 40], [-900, 0, 20], [330, 1230, 30], [1180, 640, 60], [120, -1150, 14]];
