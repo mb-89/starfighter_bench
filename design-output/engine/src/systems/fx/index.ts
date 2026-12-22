@@ -1,6 +1,7 @@
 // fx — shots, blasts, sparks, trails, the shield. Everything is a function of the mission's
 // effect list and its age (seeded by the effect's id), so a paused or replayed frame shows
 // exactly what was there.
+import { SKIN } from "../../render/skin.ts";
 import * as THREE from "three";
 import type { View } from "../../render/view.ts";
 import type { World } from "../../sim/world.ts";
@@ -42,25 +43,40 @@ export function createFx(): FxSystem {
   const dm = new THREE.Matrix4(), dq = new THREE.Quaternion(), dv = new THREE.Vector3(), ds = new THREE.Vector3(), ax = new THREE.Vector3();
   let nd = 0;
 
-  // the shield: seen where it is hit, and as a fine lattice while it is in overload
+  // the shield: a skin round the ship (render/skin.ts), seen where it is hit, and all of it while it is in overload.
+  // vP: metres of the ship. The lattice lies on it from above; on its sides, seen edge on, the rim's light takes over
   const shU = { uHit: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 0, -1)) }, uC: { value: new THREE.Color() }, uOn: { value: 0 }, uT: { value: 0 } };
-  const shield = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.ShaderMaterial({
-    vertexShader: `varying vec3 vP, vN, vV; void main(){ vP = position; vec4 w = modelMatrix*vec4(position,1.); vN = normalize(mat3(modelMatrix)*normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix*viewMatrix*w; }`,
+  const bubble = new THREE.SphereGeometry(1, 48, 32).scale(1.62 / 0.113, 0.8 / 0.113, 2.1 / 0.113); // (a ship without a skin)
+  const shield = new THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>(bubble, new THREE.ShaderMaterial({
+    vertexShader: `varying vec3 vP, vM, vN, vV; void main(){ vP = position; vM = normal; vec4 w = modelMatrix*vec4(position,1.); vN = normalize(mat3(modelMatrix)*normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix*viewMatrix*w; }`,
     fragmentShader: /* glsl */ `
-      varying vec3 vP, vN, vV; uniform vec4 uHit[4]; uniform vec3 uC; uniform float uOn, uT;
+      varying vec3 vP, vM, vN, vV; uniform vec4 uHit[4]; uniform vec3 uC; uniform float uOn, uT;
       float hexd(vec2 p){ p = abs(p); return max(dot(p, normalize(vec2(1., 1.7320508))), p.x); }
       float cells(vec2 uv){ vec2 r = vec2(1., 1.7320508), h = r*.5, a = mod(uv, r) - h, b = mod(uv - h, r) - h; vec2 g = dot(a,a) < dot(b,b) ? a : b; return .5 - hexd(g); }
       void main(){
-        vec3 n = normalize(vP); vec2 uv = vec2(atan(n.x, n.z)*3.2, n.y*6.5); float c = cells(uv), w = fwidth(c);
-        float line = 1. - smoothstep(.02, .02 + w*1.4, c), rim = pow(1. - abs(dot(normalize(vN), vV)), 3.);
-        float g = uOn*(rim*.5 + line*.10*(.4 + rim*2.) );
-        for (int i = 0; i < 4; i++) if (uHit[i].w >= 0.) { float a = uHit[i].w, d = distance(n, normalize(uHit[i].xyz)); float q = a*2.6, wave = 1. - smoothstep(.0, .22, abs(d - q)); g += (wave*(.35 + line*1.6) + (1. - smoothstep(0., .5, d))*(1. - a*2.)*step(a,.5)*1.2) * (1. - a) * .9; }
+        vec2 uv = vP.xz*.42; float c = cells(uv), w = fwidth(c), up = smoothstep(.25, .7, abs(normalize(vM).y));
+        float line = (1. - smoothstep(.03, .03 + w*1.4, c)) * up * (1. - smoothstep(.25, .6, w)), rim = pow(1. - abs(dot(normalize(vN), normalize(vV))), 2.5);
+        float g = uOn*(rim*.55 + line*.12*(.5 + rim) + .012);
+        for (int i = 0; i < 4; i++) if (uHit[i].w >= 0.) { float a = uHit[i].w, d = distance(vP, uHit[i].xyz)/9.; float q = a*2.6, wave = 1. - smoothstep(.0, .22, abs(d - q)); g += (wave*(.3 + line*1.6 + rim*.5) + (1. - smoothstep(0., .5, d))*(1. - a*2.)*step(a,.5)*1.2) * (1. - a) * .9; }
         if (g < .004) discard;
         gl_FragColor = vec4(uC*g*1.6, 0.);
       }`,
-    uniforms: shU, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    uniforms: shU, transparent: true, depthWrite: false, side: THREE.FrontSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   }));
-  shield.renderOrder = 21; shield.scale.set(1.62, 0.8, 2.1); group.add(shield);
+  shield.renderOrder = 21; shield.rotation.order = "YXZ"; group.add(shield);
+  // a hit stays where it struck: the point of the skin nearest to where it came from
+  const struck = new Map<number, THREE.Vector3>(), hv = new THREE.Vector3(), sq = new THREE.Quaternion();
+  const hit = (id: number, x: number, y: number, z: number, age: number, to: THREE.Vector4) => {
+    let p = struck.get(id);
+    if (!p) {
+      const g = shield.geometry.getAttribute("position").array; let best = Infinity, at = 0;
+      hv.set(x, y, z).applyQuaternion(sq.copy(shield.quaternion).invert()).divideScalar(shield.scale.x);
+      for (let i = 0; i < g.length; i += 3) { const d = (g[i] - hv.x) ** 2 + (g[i + 1] - hv.y) ** 2 + (g[i + 2] - hv.z) ** 2; if (d < best) { best = d; at = i; } }
+      if (struck.size > 40) struck.clear();
+      struck.set(id, (p = new THREE.Vector3(g[at], g[at + 1], g[at + 2])));
+    }
+    to.set(p.x, p.y, p.z, age);
+  };
 
   // the reactor's sheets of plasma
   const sheets = createSheets(); group.add(sheets.group);
@@ -127,6 +143,8 @@ export function createFx(): FxSystem {
       const Z = (d: number) => L.d - d, Zi = (pd: number, d: number) => L.d - lerp(pd, d, a);
       lines.begin(pix); sprites.begin(); lines.bend = sprites.bend = mapped;
       const sx = L.x, sy = L.y, [px, py, pz] = v.ship.pos; // beside the rail, and in the picture
+      shield.geometry = (v.level!.m.wings > 0.5 ? SKIN.fast : SKIN.battle) ?? bubble;
+      shield.position.set(px, py, pz); shield.rotation.set(-v.ship.pitch, v.ship.yaw, v.ship.roll); shield.scale.setScalar(SKIN.battle ? SKIN.scale : 0.113);
       const plain = (f: () => void) => { lines.bend = sprites.bend = null; f(); lines.bend = sprites.bend = mapped; }; // for what is placed in the picture itself
       const u3 = [0, 0, 0], own = [0, 0, 0]; { const q = drift(w0(m, v)); rail.toPic(q[0], 0, q[2], L.d, own); }
       /** Something that flies straight: where it is in the picture, and how it moves there as you see it. */
@@ -210,9 +228,9 @@ export function createFx(): FxSystem {
             for (let i = 0; i < 4; i++) { const u = t / (0.8 + r() * 0.45), q = r() * 6.28, d = (0.6 + 1.3 * Math.sqrt(t)) * f.s; if (u < 1) sprites.add(SP.fire, f.x + Math.cos(q) * d, f.y + Math.sin(q) * d, z0 + r(), (1.1 + r() + t * 1.4) * f.s * k, Math.min(1, 0.32 + u * 0.68), r(), q, WHITE, 1, al); else r(); }
             for (let i = 0; i < 6; i++) { const q = r() * 6.28, vv = (30 + r() * 30) * f.s; if (t < 0.2) lines.add(f.x + Math.cos(q) * vv * t * 0.6, f.y + Math.sin(q) * vv * t * 0.6, z0, f.x + Math.cos(q) * vv * t, f.y + Math.sin(q) * vv * t, z0, 0.02, 0.06, AMBER, 0, 2 * (1 - t / 0.2), 0.4); }
             break; }
-          case F.shieldHit: case F.absorb: if (hits < 4 && t < 0.5) { const h = shU.uHit.value[hits++]; h.set(f.x - sx, f.y - sy + (f.k === F.absorb ? 0 : 0.2), -1.6, t / 0.5); if (Math.abs(h.x) + Math.abs(h.y) > 6) h.set(h.x * 0.2, h.y * 0.2, -1.6, t / 0.5);
+          case F.shieldHit: case F.absorb: if (hits < 4 && t < 0.5) { let hx = f.x - sx, hy = f.y - sy + (f.k === F.absorb ? 0 : 0.2); if (Math.abs(hx) + Math.abs(hy) > 6) { hx *= 0.2; hy *= 0.2; } hit(f.id, hx, hy, -1.6, t / 0.5, shU.uHit.value[hits++]);
               if (f.k === F.absorb && t < 0.35) sprites.add(SP.ring, sx, sy, -0.5, 5.5 * (1 - t / 0.35) + 0.5, 0.2, 0, 0, polHue(f.a), 1.8); } break;
-          case F.deflect: if (hits < 4 && t < 0.4) shU.uHit.value[hits++].set(f.x - sx, f.y - sy, -1.4, 0.2 + t); break;
+          case F.deflect: if (hits < 4 && t < 0.4) hit(f.id, f.x - sx, f.y - sy, -1.4, 0.2 + t, shU.uHit.value[hits++]); break;
           case F.hullHit: { if (t > 0.5) break; const r = rng(f.id); if (t < 0.1) sprites.add(SP.flash, sx, sy, 0, 5, t / 0.1, 0, 0, [2.4, 1.3, 0.7]); for (let i = 0; i < 14; i++) { const q = r() * 6.28, vv = 9 + r() * 24, g = 2.4 * (1 - t / 0.5), t0 = Math.max(0, t - 0.05); lines.add(sx + Math.cos(q) * vv * t0, sy + Math.sin(q) * vv * t0, t0 * 46, sx + Math.cos(q) * vv * t, sy + Math.sin(q) * vv * t, t * 46, 0.02, 0.07, AMBER, 0, g, 0.5); } break; }
           case F.crash: { if (t > 0.7) break; const r = rng(f.id); if (t < 0.1) sprites.add(SP.flash, f.x, f.y, z0, 8, t / 0.1, 0, 0, [2.2, 1.4, 0.8]); for (let i = 0; i < 26; i++) { const q = r() * 6.28, vv = 12 + r() * 44, u = 10 + r() * 60, g = 2.6 * (1 - t / 0.7), t0 = Math.max(0, t - 0.05); lines.add(sx + Math.cos(q) * vv * t0, sy + Math.sin(q) * vv * t0, u * t0, sx + Math.cos(q) * vv * t, sy + Math.sin(q) * vv * t, u * t, 0.02, 0.09, AMBER, 0, g, 0.5); } break; }
           case F.armour: if (t < 0.25) { sprites.add(SP.ring, f.x, f.y, z0 + 2, 1 + t * 14, t / 0.25, f.id, 0, [1, 0.9, 0.7], 1.2); } break;
@@ -265,7 +283,6 @@ export function createFx(): FxSystem {
       // loading the rail: light gathers at the lance
       if (m.dwell > 0) plain(() => { const sx = px, sy = py, c = polHue(m.pol), k = clamp(m.dwell / 0.4), r = rng(9); sprites.add(SP.orb, sx, sy - 0.35, -3.2, 0.5 + 1.5 * k + 0.1 * Math.sin(sec * 60), 0, 0, 0, c, 1.4 + k); for (let i = 0; i < 12; i++) { const q = r() * 6.28, u = 1 - ((sec * (1.3 + r()) + r()) % 1), R = u * 4.2; lines.add(sx + Math.cos(q) * R, sy - 0.35 + Math.sin(q) * R, -3.2 + u, sx + Math.cos(q) * R * 0.8, sy - 0.35 + Math.sin(q) * R * 0.8, -3.2 + u * 0.8, 0.02, 0.05, c, 0, 1.6 * (1 - u), 0.3); } });
       // low hull: it smokes and spits
-      if (m.hull < 0.55 && m.mode !== 1 && m.mode !== 4) plain(() => { const sx = px, sy = py, k = v.wake, r = rng(Math.floor(sec * 24)), n = m.hull < 0.31 ? 9 : 5; for (let i = 0; i < n; i++) { const u = ((sec * 1.6 + i / n) % 1), q = rng(i + Math.floor(sec * 1.6 + i / n) * 17); sprites.add(SP.fire, sx + (q() - 0.5) * 1.6 + u * (q() - 0.5) * 2 + k[0] * u * 17, sy + 0.2 + u * 0.8, pz + k[2] * (1 + u * 17), 0.35 + u * 1.25, 0.3 + u * 0.7, q(), q() * 6, WHITE, 1, 0.8); } if (r() < 0.3) lines.add(sx, sy, 0.5, sx + (r() - 0.5) * 3, sy + (r() - 0.5) * 2, 2 + r() * 3, 0.02, 0.05, AMBER, 0, 2, 0.5); });
 
       // ── the way out: it burns ahead of you too, and the fire's sparks overtake you ──
       if (m.mode === 3) {
@@ -280,7 +297,7 @@ export function createFx(): FxSystem {
       sheets.update(m, a, sec, L.d, m.boss.phase >= 1 && m.boss.phase <= 4 && L.d > TUNNEL_END - 300 && L.d < EXIT && m.mode !== 3);
 
       const on = m.mode === 1 ? 0 : clamp((m.pw[1] - 0.66) / 0.12) * (m.shield > 0.01 ? 1 : 0) * 0.8 + (m.pw[1] > 0.99 ? 0.9 : 0);
-      shield.visible = on > 0 || hits > 0; shield.position.set(px, py, pz + 0.1); shU.uOn.value = on; shU.uT.value = sec; shU.uC.value.setRGB(...polHue(m.pol));
+      shield.visible = on > 0 || hits > 0;  shU.uOn.value = on; shU.uT.value = sec; shU.uC.value.setRGB(...polHue(m.pol));
       debris.count = nd; debris.instanceMatrix.needsUpdate = true; debris.visible = nd > 0;
       for (const f of flashes) { const q = mapped(f.x, f.y, f.z); f.x = q[0]; f.y = q[1]; f.z = q[2]; }
       if (m.out) dying(v.air?.k ?? 0);

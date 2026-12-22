@@ -196,7 +196,7 @@ const start = (data: Saved) => {
     });
     menu.names(f);
   };
-  names((c) => ({ Bank: "Q", Brake: "E" })[c] ?? c.replace("Key", "")); keyNames().then(names);
+  names((c) => ({ Bank: "E", Brake: "Q" })[c] ?? c.replace("Key", "")); keyNames().then(names);
   const titleEl = document.getElementById("title")!;
   const size = () => { const a = document.getElementById("app")!; hud.resize(W || a.clientWidth, H || a.clientHeight); };
   size(); addEventListener("resize", size);

@@ -51,13 +51,13 @@ await down(B); await until((q) => q.pb === FIRE, "B fires, a resting stick does 
 { const s = await S(), q = await flick(Y); await until((n) => q.pol !== s.pol || n.pol !== s.pol, "Y turns the shield's colour"); }
 await down(X); await until((q) => q.pb === MISSILE, "X: missiles"); await up(X);
 const Q = Math.PI / 2, near1 = (a, b) => Math.abs(a - b) < 0.06;
-await down(ZL); await frames(10); ok(Math.abs((await S()).lie) < 0.1, "ZL alone: nothing yet"); await stick(0.9, 0); await until((q) => near1(q.lie, -Q) && !q.roll, "ZL held, stick to the right: on its right side"); await shot("pad-bank");
-await stick(-0.9, 0); await until((q) => near1(q.lie, Q), "stick to the left: on its left side"); await stick(0.05, 0); await frames(12); ok(near1((await S()).lie, Q), "the stick at rest: it stays there"); await up(ZL); await until((q) => Math.abs(q.lie) < 0.1, "let go: level again");
-await down(ZR); await until((q) => q.br > 0.9, "ZR held: the brake"); await shot("pad-brake"); await up(ZR); await until((q) => q.br < 0.1, "let go: on again");
+await down(ZR); await frames(10); ok(Math.abs((await S()).lie) < 0.1, "ZR alone: nothing yet"); await stick(0.9, 0); await until((q) => near1(q.lie, -Q) && !q.roll, "ZR held, stick to the right: on its right side"); await shot("pad-bank");
+await stick(-0.9, 0); await until((q) => near1(q.lie, Q), "stick to the left: on its left side"); await stick(0.05, 0); await frames(12); ok(near1((await S()).lie, Q), "the stick at rest: it stays there"); await up(ZR); await until((q) => Math.abs(q.lie) < 0.1, "let go: level again");
+await down(ZL); await until((q) => q.br > 0.9, "ZL held: the brake"); await shot("pad-brake"); await up(ZL); await until((q) => q.br < 0.1, "let go: on again");
 await page.evaluate(() => { window.__engine.param("pad.double", 0.6); }); // frames are slow here
-await page.waitForTimeout(700); await stick(0.9, 0); await flick(ZL); ok(!(await S()).roll, "ZL once: no push"); await page.waitForTimeout(700); await flick(ZL); ok((await flick(ZL)).roll, "twice in quick succession, stick to the side: thrown that way, with a barrel roll");
-await page.waitForTimeout(700); await until((q) => !q.roll, "it ends"); await stick(0, 0.9); await page.waitForTimeout(900); await stick(0, -0.9); await flick(ZL); await flick(ZL); await until((q) => q.vy > 20, "stick up: thrown up"); ok(!(await S()).roll, "without a roll"); await stick(0.05, 0.04);
-await page.waitForTimeout(700); await page.keyboard.down("KeyD"); await page.keyboard.press("KeyQ"); await page.keyboard.press("KeyQ"); await until((q) => q.roll, "Q twice on the keyboard as well"); await page.keyboard.up("KeyD");
+await page.waitForTimeout(700); await stick(0.9, 0); await flick(ZR); ok(!(await S()).roll, "ZR once: no push"); await page.waitForTimeout(700); await flick(ZR); ok((await flick(ZR)).roll, "twice in quick succession, stick to the side: thrown that way, with a barrel roll");
+await page.waitForTimeout(700); await until((q) => !q.roll, "it ends"); await stick(0, 0.9); await page.waitForTimeout(900); await stick(0, -0.9); await flick(ZR); await flick(ZR); await until((q) => q.vy > 20, "stick up: thrown up"); ok(!(await S()).roll, "without a roll"); await stick(0.05, 0.04);
+await page.waitForTimeout(700); await page.keyboard.down("KeyD"); await page.keyboard.press("KeyE"); await page.keyboard.press("KeyE"); await until((q) => q.roll, "E twice on the keyboard as well"); await page.keyboard.up("KeyD");
 /** Moved by a thumb, not by the spring. */
 const glide = (x, y, w, from, to) => page.evaluate(([x, y, w, from, to]) => new Promise((r) => { const t0 = performance.now(), f = () => { const k = Math.min(1, (performance.now() - t0) / 700), q = from + (to - from) * k; __pad.axes[w] = x * q; __pad.axes[w + 1] = y * q; k < 1 ? requestAnimationFrame(f) : setTimeout(r, 350); }; f(); }), [x, y, w, from, to]);
 const slow = (x, y, w) => glide(x, y, w, 1, 0), out = (x, y, w) => glide(x, y, w, 0, 1);

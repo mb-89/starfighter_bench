@@ -4,7 +4,7 @@
 import type { World } from "../world.ts";
 import { type Packed, BTN } from "../../core/input.ts";
 import { K, S, type Enemy } from "./types.ts";
-import { lead, solidAt, rockHits, G, SIZE } from "./player.ts";
+import { lead, solidAt, rockHits, G, SIZE, stickFor } from "./player.ts";
 import { SOLIDS, ROOM, CORE } from "./level1.ts";
 import { over, tipped } from "./energy.ts";
 import { rayNear, coreOpen } from "./boss.ts";
@@ -120,7 +120,7 @@ export function createPilot(seed: number, delay = 30) {
         const g = ARMS[i].gates.find((q) => q.p + THICK > p); to = [p + 40, -ARM.leg];
         if (g) { const h = hole(g, m.t), then = hole(g, m.t + ((g.p - p) / Math.max(12, w.speed)) * 120); to = [Math.max(g.p, p + 12), -ARM.leg + h.u]; y = h.y; bank = g.kind === "slot" && g.p - p < 75; const off = Math.abs(u - to[1]) + Math.abs(s.y - ARMS[i].y - y); br = g.p - p < (g.kind === "slot" ? 40 : 52) && (off > (g.kind === "slot" ? 0.7 : 1.4) || (g.kind === "shutter" && (then.w < 3 || h.w < 2.4))) ? 1 : 0; }
         else if (p > ARM.out - 30) br = 0.6;
-      } else if (where === 1) { const alive = (m.boss.cells >> i) & 1; to = u < ARM.leg - 28 ? [MID, ARM.cell] : [p - 30, ARM.leg]; br = alive && u < ARM.leg - 28 && u > -70 ? 1 : 0.6; if (alive && best && armOf(best) === i && u < ARM.leg - 28) { X = clamp((ax / G.aimX) * 1.6, -1, 1); Y = clamp((ay / 0.4) * 1.6, -1, 1); if (Math.hypot(ax - m.aim.x, ay - m.aim.y) < 0.14 && m.heat < 0.93 && !m.jam) btn |= BTN.fire; aimed = true; } }
+      } else if (where === 1) { const alive = (m.boss.cells >> i) & 1; to = u < ARM.leg - 28 ? [MID, ARM.cell] : [p - 30, ARM.leg]; br = alive && u < ARM.leg - 28 && u > -70 ? 1 : 0.6; if (alive && best && armOf(best) === i && u < ARM.leg - 28) { [X, Y] = stickFor(w, ax * 1.0, ay * 1.0); if (Math.hypot(ax - m.aim.x, ay - m.aim.y) < 0.14 && m.heat < 0.93 && !m.jam) btn |= BTN.fire; aimed = true; } }
       else to = [p - 40, ARM.leg];
       if (!aimed) {
         const [gx, gz] = global(i, to[0], to[1]), q = turnTo(w, gx, gz); X = clamp(q * 2.2, -1, 1); if (Math.abs(q) < 0.03) X = 0; const dy = ARMS[i].y + y - s.y - s.vy * 0.4; Y = Math.abs(dy) < 0.5 ? 0 : clamp(dy * 0.4, -1, 1);
@@ -141,7 +141,7 @@ export function createPilot(seed: number, delay = 30) {
     } else if (best) {
       // (a thumb on a stick: it can hold any place, a little late and a little off)
       const wide = SIZE[best.k] * 0.6 / Math.max(30, seen(w, best.x, best.y, best.d)[2]);
-      X = Math.max(-1, Math.min(1, ax / G.aimX)); Y = Math.max(-1, Math.min(1, ay / (free ? 0.6 : ay > 0 ? 0.62 : 0.3)));
+      [X, Y] = stickFor(w, ax, ay);
       if (Math.hypot(ax - m.aim.x, ay - m.aim.y) < 0.1 + wide) btn |= BTN.fire;
     } else if (free) { const P = seen(w, 0, 0, CORE); X = Math.sign(P[0]); }
     else if (m.look !== undefined && Math.abs(m.dv.sw) > 0.1) X = Math.sign(m.dv.sw);

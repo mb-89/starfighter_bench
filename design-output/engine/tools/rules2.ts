@@ -2,6 +2,7 @@
 //   1. shots fly straight, in the bend too   2. the guns keep the pace and the heat they are given
 //   3. the full shield passes the reactor's sheets untouched   4. no flak without a turret that lays it
 //   5. the arms of the reactor: no way through a wall, the gaps ask for what they show, and all four can be won
+//   7. all you see can be shot, into the corners of the screen   8. a line of small ones is gone when the stream has passed over it
 //   6. on the way down the ship stays in the middle of the picture, and what comes at you can be shot down
 import { step, worldAt } from "../src/sim/step.ts";
 import { jumpTo } from "../src/sim/mission/index.ts";
@@ -12,6 +13,10 @@ import { CORE, FLAK, TUNNEL_END } from "../src/sim/mission/level1.ts";
 import { ARM, ARMS, MAIN, global, local, part } from "../src/sim/mission/room.ts";
 import { createPilot } from "../src/sim/mission/pilot.ts";
 import { cadence } from "../src/sim/mission/energy.ts";
+import { foe } from "../src/sim/mission/foes.ts";
+import { stickFor } from "../src/sim/mission/player.ts";
+import { open } from "../src/sim/mission/see.ts";
+import { through } from "../src/sim/camera.ts";
 import type { World } from "../src/sim/world.ts";
 import type { Packed } from "../src/core/input.ts";
 
@@ -72,5 +77,33 @@ const f = { x: 0, z: 0, h: 0 }, world = (x: number, y: number, d: number) => { f
   // the test pilot in the reactor, on its own
   const won: number[] = []; for (const seed of [1, 2, 3]) { const w = at(TUNNEL_END - 40, seed), p = createPilot(seed); let i = 0; for (; i < 120 * 400 && w.m!.mode !== 3 && w.m!.deaths < 1; i++) go2(w, p(w)); if (w.m!.mode === 3) won.push(Math.round(i / 120)); }
   say(won.length >= 2, `the reactor can be won: ${won.length} of 3 by the test pilot with one ship, in ${won.join(", ")} s`);
+}
+{
+  // 7. the stick pushed into a corner, as a round gate lets you: what stands there, on the screen, falls
+  const hits: string[] = [];
+  for (const [nx, ny] of [[1, 1], [-1, 1], [1, -1], [-1, -1], [1, 0], [0, -1], [0, 1]]) {
+    const w = at(5300, 2), m = w.m!, L = Math.hypot(nx, ny); let fell = -1; m.e = []; m.b = [];
+    const e = foe(m, K.turret, 0, 0, m.d + 200), x0 = w.ship.x, y0 = w.ship.y;
+    for (let i = 0; i < 240 && fell < 0; i++) {
+      m.hull = 1; m.inv = 9; m.e = m.e.filter((q) => q === e); m.b = []; w.ship.x = x0; w.ship.y = y0; w.ship.vx = w.ship.vy = 0;
+      const [X, Y] = through(nx * 0.93, ny * 0.93, Math.atan2(m.aim.cx * 5, 46), Math.atan2(-1.1 + m.aim.cy * 4, 46), w.cam.fov), P = open(w).toRail(X * 160, Y * 160, -160, m.d, [0, 0, 0]);
+      e.x = w.ship.x + P[0]; e.y = w.ship.y + P[1]; e.d = m.d + P[2]; e.vx = w.ship.vx; e.vy = w.ship.vy; e.vd = w.speed;
+      go(w, Math.round((nx / L) * 127), Math.round((-ny / L) * 127), BTN.fire); if (e.hp <= 0) fell = i;
+    }
+    if (fell < 0) hits.push(`${nx},${ny}`);
+  }
+  say(!hits.length, `everything on the screen can be shot, corners too${hits.length ? ": not at " + hits.join(" ") : ""}`);
+  // 8. once across a line of them, in a second
+  const left: number[] = [];
+  for (const k of [K.interceptor, K.swarmer, K.turret]) {
+    const w = at(7150, 3), m = w.m!; m.e = []; const row = [...Array(9)].map((_, i) => foe(m, k, 0, 0, m.d + 200, { mi: i, path: 0 }));
+    for (let i = 0; i < 300; i++) {
+      m.hull = 1; m.inv = 9; m.heat = 0; m.b = []; m.e = m.e.filter((q) => row.includes(q));
+      row.forEach((e, j) => { e.x = w.ship.x - 60 + j * 15; e.y = w.ship.y + 6; e.d = m.d + 200; e.vx = w.ship.vx; e.vy = w.ship.vy; e.vd = w.speed; });
+      const [x, y] = stickFor(w, -0.36 + 0.72 * Math.min(1, Math.max(0, (i - 90) / 120)), 0.03); go(w, Math.round(x * 127), Math.round(-y * 127), i > 60 ? BTN.fire : 0);
+    }
+    left.push(row.filter((e) => e.hp > 0).length);
+  }
+  say(left.every((n) => n === 0), `once over a line of nine, in one second: ${left.join(", ")} left (fighters, drones, turrets)`);
 }
 process.exit(bad ? 1 : 0);

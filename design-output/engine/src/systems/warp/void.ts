@@ -10,10 +10,10 @@
 // shift, so the whole thing is one outline over an angle, slid along s and turned. An outline has
 // no holes and no islands: nothing can come loose from the edge.
 //
-// The edge is frayed: wisps and threads stand on it like fur, lying back along the arms. Each
-// one is rooted in one point of the edge, which sets its length, so they are attached as well.
-// Real space hangs on the edge like a cloth, is dragged toward it and round with the arms, and its
-// last threads trail on inside the void. For this the renderer hands over a picture of real space
+// The edge is one sharp line that wobbles (owner: well defined, but it wobbles; short arms): slow
+// waves run along the arms and out over their tips, smaller where an arm or a gap is thin. "How
+// frayed" stands wisps and threads on it, like fur; it is off. Real space is dragged toward the
+// edge and a little round with the arms. For this the renderer hands over a picture of real space
 // (`needsReal`).
 //
 // Everything is a pure function of the opening's angle (sim/warp.ts), the warp's seed and the scene's
@@ -29,12 +29,14 @@ import { clamp, lerp, smooth } from "../../core/math.ts";
 P.group("maw", "Warp border", [
   { id: "maw.size", label: "How wide it passes round you", min: 10, max: 60, step: 1, def: 24, unit: "m" },
   { id: "maw.arms", label: "Spiral: arms", min: 1, max: 6, step: 1, def: 3 },
-  { id: "maw.long", label: "Spiral: how far the arms reach past you", min: 0.5, max: 5, step: 0.05, def: 2.6 },
-  { id: "maw.wind", label: "Spiral: how far round you an arm winds", min: 0, max: 1.5, step: 0.05, def: 0.85, unit: "turns" },
-  { id: "maw.turn", label: "Spiral: how far it turns while it eats you", min: 0, max: 4, step: 0.05, def: 2, unit: "turns" },
-  { id: "maw.fray", label: "Edge: how frayed", min: 0, max: 1, step: 0.02, def: 0.6 },
+  { id: "maw.long", label: "Spiral: how far the arms reach past you", min: 0.5, max: 5, step: 0.05, def: 0.9 },
+  { id: "maw.wind", label: "Spiral: how far round you an arm winds", min: 0, max: 1.5, step: 0.05, def: 0.25, unit: "turns" },
+  { id: "maw.turn", label: "Spiral: how far it turns while it eats you", min: 0, max: 4, step: 0.05, def: 0.6, unit: "turns" },
+  { id: "maw.wob", label: "Edge: how much it wobbles", min: 0, max: 1, step: 0.02, def: 0.5 },
+  { id: "maw.pace", label: "Edge: how fast it wobbles", min: 0, max: 3, step: 0.05, def: 1 },
+  { id: "maw.fray", label: "Edge: how frayed", min: 0, max: 1, step: 0.02, def: 0 },
   { id: "maw.edge", label: "Edge: light", min: 0, max: 3, step: 0.05, def: 1 },
-  { id: "maw.drag", label: "What is eaten: how far it is dragged along", min: 0, max: 2, step: 0.05, def: 1 },
+  { id: "maw.drag", label: "What is eaten: how far it is dragged along", min: 0, max: 2, step: 0.05, def: 0.6 },
 ], { under: "warp" });
 
 /** How full the arms are: 0 = straight-sided points, towards 1 = broad arms with narrow gaps. */
@@ -77,7 +79,7 @@ uniform float uEater;         // +1: the void eats real space; -1: real space ea
 uniform vec2 uOff;            // the camera, off the tube's axis
 uniform float uR, uRoot, uLong, uArms, uWind, uTurn; // the tube's radius; the spiral: its root and length along s, its arms, how they wind, how far it has turned
 uniform vec4 uUneven, uLean;  // no two arms alike: how they are spread round you, how far each one is
-uniform float uFray, uEdge, uPull, uSwirl;
+uniform float uFray, uWob, uBeat, uEdge, uPull, uSwirl;
 uniform vec3 uRim, uSeed;
 
 void main() {
@@ -109,13 +111,15 @@ void main() {
   // reaches depends on u only: so all of them are attached. side: which edge of which arm, so no two are alike
   float side = mod(floor(uArms*b/6.2831853 + .5), uArms)*2. + step(0., nb.y), u = s - uRoot*.8 - 1.3*arm; // .8: they creep along the arm
   float px = max(length(vec2(dFdx(sd), dFdy(sd))), 1e-6), pu = length(vec2(dFdx(u), dFdy(u))); px = min(px, .03);
-  float far = smoothstep(2.2*uFray + .03, 2.7*uFray + .06, abs(sd)), n2 = 1., n3 = 1.; // far from the edge there is nothing of it
+  float far = smoothstep(2.2*uFray + 1.1*uWob + .03, 2.7*uFray + 1.6*uWob + .06, abs(sd)), n2 = 1., n3 = 1.; // far from the edge there is nothing of it
   float n1 = .5 + .25*(sin(5.1*u + side*2.4 + uSeed.x) + sin(8.3*u - side*1.7 + uSeed.y));
-  if (far < 1.) { vec3 e = vec3(u, side, uRoot*.3) + uSeed; n2 = vnoise(e*vec3(19., 1.37, 1.)); n3 = vnoise(e*vec3(61., 2.71, 3.)); }
+  if (far < 1. && uFray > 0.) { vec3 e = vec3(u, side, uRoot*.3) + uSeed; n2 = vnoise(e*vec3(19., 1.37, 1.)); n3 = vnoise(e*vec3(61., 2.71, 3.)); }
   float r2 = (1. - abs(2.*n2 - 1.)) * (1. - smoothstep(.015, .045, pu)), r3 = (1. - abs(2.*n3 - 1.)) * (1. - smoothstep(.003, .009, pu)); // finer than a pixel: gone
   float torn = smoothstep(.25, .75, n1); // torn in some places, nearly whole in others
   float room = max(min(w, P - w), 0.), fray = min(2.*uFray, .45*room); // shorter where an arm or a gap is thin: it must not cut one, nor bridge the other
-  float d = sd - n * fray * (.9*(n1 - .5) + (.12 + .88*torn)*(.9*r2*r2*r2 + (.35 + .6*r2)*r3*r3*r3) - .25);
+  // the wobble: three waves of different length that run along the edge at different speeds
+  float wob = .58*sin(2.9*u - 2.3*uBeat + side*2.1 + uSeed.x) + .32*sin(5.3*u + 3.4*uBeat - side*1.3 + uSeed.y) + .1*sin(9.7*u - 5.2*uBeat + side*.7 + uSeed.z);
+  float d = sd - n * min(uWob, .6*room) * wob - n * fray * (.9*(n1 - .5) + (.12 + .88*torn)*(.9*r2*r2*r2 + (.35 + .6*r2)*r3*r3*r3) - .25);
   px = clamp(.75*length(vec2(dFdx(d), dFdy(d))), px, 9.*px); // the wisps' sides are steep
   float eaten = mix(1. - smoothstep(-px, px, d), step(sd, 0.), far), in_ = max(-d, 0.);
 
@@ -158,7 +162,7 @@ export function createVoid(): Void {
     ...u,
     uViewProj: { value: new THREE.Matrix4() }, tReal: { value: null as THREE.Texture | null }, uEater: { value: 1 },
     uOff: { value: new THREE.Vector2() }, uR: { value: 1 }, uRoot: { value: 0 }, uLong: { value: 1 }, uArms: { value: 3 }, uWind: { value: 0 }, uTurn: { value: 0 },
-    uUneven: { value: new THREE.Vector4() }, uLean: { value: new THREE.Vector4() }, uFray: { value: 0 }, uEdge: { value: 0 }, uPull: { value: 1 }, uSwirl: { value: 0 },
+    uUneven: { value: new THREE.Vector4() }, uLean: { value: new THREE.Vector4() }, uFray: { value: 0 }, uWob: { value: 0 }, uBeat: { value: 0 }, uEdge: { value: 0 }, uPull: { value: 1 }, uSwirl: { value: 0 },
     uSeed: { value: new THREE.Vector3() }, uRim: { value: new THREE.Vector3(0.86, 0.9, 0.96) },
   };
   const flat = { vertexShader: VERT, depthTest: false, depthWrite: false, blending: THREE.NoBlending };
@@ -188,6 +192,8 @@ export function createVoid(): Void {
     wave(ue.uUneven.value, 0.3, 0.1, 22);
     wave(ue.uLean.value, 0.16, 0.065, 24);
     ue.uFray.value = P.get("maw.fray") * lerp(0.25, 0.4, grown);
+    ue.uWob.value = P.get("maw.wob") * lerp(0.35, 0.6, grown);
+    ue.uBeat.value = t * 2 * P.get("maw.pace");
     ue.uEdge.value = P.get("maw.edge");
     const drag = P.get("maw.drag") * lerp(0.4, 1, grown) * (entering ? 1 : 0.55); // coming out it is the eater that is bent: less, you want to see where you arrive
     ue.uPull.value = Math.max(0.01, 0.9 * drag);

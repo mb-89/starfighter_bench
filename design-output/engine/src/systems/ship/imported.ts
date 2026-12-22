@@ -11,6 +11,7 @@
 // steps run in their order: the guns go in before the wings fold, and come out
 // after the wings are out. Boosting changes nothing but the afterburners.
 
+import { sample, skin } from "../../render/skin.ts";
 import * as THREE from "three";
 import { wearU } from "../../forge/material.ts";
 import { hullMaterial, type HullU } from "../fleet/hull.ts";
@@ -78,6 +79,8 @@ export interface ShipModel {
   triangles: number;
   /** Pose the ship and light its drives. */
   place(s: Placing): void;
+  /** The skin round it (render/skin.ts), wide enough for all of these poses. */
+  skin(poses: Pose[]): THREE.BufferGeometry;
   dispose(): void;
 }
 
@@ -238,6 +241,14 @@ export function buildShip(file: MeshFile): ShipModel {
         u.uFlash.value = s.flash ?? 0; u.uBurn.value = s.hurt ?? 0; u.uTime.value = s.t;
       }
       root.updateMatrixWorld(true);
+    },
+    skin(all) {
+      const points: number[] = [], mv = new THREE.Matrix4(), to = new Map<string, THREE.Matrix4>();
+      for (const q of all) for (const [i, p] of file.parts.entries()) { // (a parent comes before its parts)
+        const m = motionMatrix(p.motions, { ...defs, ...q }, mv).clone(), up = to.get(p.parent ?? ""); if (up) m.premultiply(up);
+        to.set(p.id, m); sample(geos[i].getAttribute("position").array, m, points);
+      }
+      return skin(points);
     },
     dispose() {
       for (const g of geos) g.dispose();

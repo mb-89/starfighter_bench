@@ -15,7 +15,9 @@ import { chaser, volley } from "./descent.ts";
 import { launch, rocket } from "./hunter.ts";
 import { MOUNTS } from "./mounts.ts";
 
-const HP: Record<number, number> = { 0: 4, 1: 2, 2: 8, 3: 46, 4: 140, 5: 26, 6: 1500, 8: 60, 9: 0.4, 10: 1e6, 11: 50, 12: 80, 13: 240, 14: 44, 16: 75 };
+// the small ones fall to one or two rounds of the guns (0.04 each): the stream passes over a line of them and it is gone
+// (owner). There are many of them; the big ones are for missiles, the rail and staying on them
+const HP: Record<number, number> = { 0: 0.06, 1: 0.04, 2: 0.06, 3: 46, 4: 140, 5: 26, 6: 1500, 8: 60, 9: 0.04, 10: 1e6, 11: 50, 12: 80, 13: 240, 14: 44, 16: 75 };
 export function foe(m: Mission, k: number, x: number, y: number, d: number, o: Partial<Enemy> = {}): Enemy {
   const e: Enemy = { id: ++m.ids, k, x, y, d, vx: 0, vy: 0, vd: 0, px: x, py: y, pd: d, hp: HP[k], max: HP[k], t: 0, s: 0, par: -1, mi: 0, yaw: 0, pol: -1, cd: 120 + Math.floor(rnd(m) * 160), n: 0, hit: -999, path: -1, ox: 0, oy: 0, tr: [], ...o };
   m.e.push(e);

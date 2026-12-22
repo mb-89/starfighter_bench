@@ -22,11 +22,11 @@ export const outFor = (m: Mission, a = 1) => (m.out ? (m.t - 1 + a - m.out) / 12
 
 type Wave = { k: number; n: [number, number][] }; // how far down it is met (0…1), and what comes: kind, how many
 export const WAVES: Wave[] = [
-  { k: 0.07, n: [[K.interceptor, 4]] },
-  { k: 0.15, n: [[K.swarmer, 9], [K.interceptor, 2]] },
-  { k: 0.25, n: [[K.gunship, 1], [K.interceptor, 3]] },
-  { k: 0.36, n: [[K.swarmer, 12], [K.interceptor, 3]] },
-  { k: 0.46, n: [[K.gunship, 2], [K.swarmer, 6]] },
+  { k: 0.07, n: [[K.interceptor, 7]] },
+  { k: 0.15, n: [[K.swarmer, 14], [K.interceptor, 4]] },
+  { k: 0.25, n: [[K.gunship, 1], [K.interceptor, 6]] },
+  { k: 0.36, n: [[K.swarmer, 18], [K.interceptor, 5]] },
+  { k: 0.46, n: [[K.gunship, 2], [K.swarmer, 10]] },
 ];
 export const HUNT = 0.5; // from here on the hunter has you
 
@@ -71,7 +71,7 @@ export function startDescent(w: World, wave = 0) {
 function come(w: World, v: Wave) {
   const m = w.m!; let i = 0;
   for (const [k, n] of v.n) for (let j = 0; j < n; j++, i++) {
-    const side = j % 2 ? 1 : -1, r = k === K.gunship ? 520 : 430 + j * 16, x = side * (20 + rnd(m) * 90), y = 20 + rnd(m) * 60, late = k === K.swarmer ? 60 + j * 55 : j * 30;
+    const side = j % 2 ? 1 : -1, r = k === K.gunship ? 520 : 430 + j * 16, x = side * (20 + rnd(m) * 90), y = 20 + rnd(m) * 60, late = k === K.swarmer ? 60 + j * 38 : j * 22;
     const e = foe(m, k, x, y, m.d - r, { vd: w.speed + 40, t: -late, cd: 200 + i * 80 + Math.floor(rnd(m) * 80), ox: rnd(m) * 6.28, oy: j });
     if (k === K.gunship) { e.hp = e.max = 70; MOUNTS.gunship.forEach((_, q) => foe(m, K.turret, x, y, m.d - r, { par: e.id, mi: q, cd: 240 + q * 90 })); }
   }

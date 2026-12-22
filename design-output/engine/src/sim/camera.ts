@@ -49,3 +49,11 @@ export function screenBox(): { x: number; yLo: number; yHi: number } {
   const x = (d * Math.tan(half) * aspect) / free;
   return { x, yLo: (h + d * Math.tan(pitch - half)) / free, yHi: (h + d * Math.tan(pitch + half)) / free };
 }
+
+/** Where a place on the screen (−1…1, right and up) lies, as you aim: tangents to the right and up, from straight ahead.
+ *  `yaw`, `pitch`: how far the camera looks to the right and up; `fov` in degrees. */
+export function through(nx: number, ny: number, yaw: number, pitch: number, fov: number): [number, number] {
+  const t = Math.tan((fov * Math.PI) / 360), X = nx * t * aspect, Y = ny * t, cp = Math.cos(pitch), sp = Math.sin(pitch), cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const y = Y * cp + sp, z = cp - Y * sp, x = X * cy + z * sy, f = Math.max(0.15, z * cy - X * sy);
+  return [x / f, y / f];
+}

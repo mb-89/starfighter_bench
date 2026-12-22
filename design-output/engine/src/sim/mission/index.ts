@@ -15,7 +15,7 @@ import { CENTRE, E, closeTip, over, tipped, tipOpen } from "./energy.ts";
 export function newMission(seed = 1): Mission {
   return {
     t: 0, d: -70, pd: -70, seed: (seed * 7919 + 17) >>> 0, ids: 0, next: 0, cp: 0, mode: 0, mt: 0, pb: 0,
-    aim: { x: 0, y: 0, px: 0, py: 0, on: -1, gx: 0, gy: 0, pgx: 0, pgy: 0 },
+    aim: { x: 0, y: 0, px: 0, py: 0, sx: 0, sy: 0, cx: 0, cy: 0, pcx: 0, pcy: 0, on: -1, gx: 0, gy: 0, pgx: 0, pgy: 0 },
     pw: [...CENTRE], last: [0.1, 0.1, 0.8], hold: 0, chord: 0, free: 0, shape: [0, 0, 0, 0], wings: 0, arms: 1,
     nose: { yaw: 0, pitch: 0, pyaw: 0, ppitch: 0, wy: 0, wp: 0, wr: 0 }, acc: [0, 0, 0, 0, 0], pacc: [0, 0, 0, 0, 0], boost: 1, shield: 1, heat: 0, dry: 0, jam: 0, quiet: 999, hull: 1, inv: 0, red: 0, shake: 0,
     gun: 0, gi: 0, shots: 0, rail: 0, pol: 0, polT: 999,

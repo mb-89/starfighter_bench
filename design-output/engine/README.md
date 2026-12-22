@@ -37,8 +37,8 @@ press any button on it.
 | --- | --- | --- |
 | steer, aim | left stick | WASD / arrows |
 | fire · boost | B · A | Space · Shift |
-| bank: hold and steer left or right, the ship lies on that side and turns harder until you let go; press twice: thrown the way you point, up and down too, to a side with a barrel roll | ZL | Q |
-| brake: slower, and a slower, finer aim | ZR | E |
+| bank: hold and steer left or right, the ship lies on that side and turns harder until you let go; press twice: thrown the way you point, up and down too, to a side with a barrel roll | ZR | E |
+| brake: slower, and a slower, finer aim | ZL | Q |
 | shield: tap turns its colour, hold loads the railgun | Y | J (X) |
 | missiles: hold and sweep to lock, press again to fire | X | K (C) |
 | power: the triangle opens large in the middle while you push the stick; let go to take the point (bring it back slowly to leave things as they are); flick to a corner for that corner at once; a click: even | right stick (the one that does not steer) and its click | – |
@@ -100,6 +100,9 @@ With the workbench panel open (`` ` ``): P pause · , and . one frame (hold to s
   aimed at from the same hall. `systems/level/arms.ts` draws it from the same numbers, `cad-workbench/public/models/reactor.js`
   has the parts (`ARM` there must stay equal to `ARM` here). `boss.cells` (bits) outlives a lost ship.
 - **The hangar** (`systems/level/parked.ts`): which bays are full. The hunter of the chase is `hunter.ts`, in one of them.
+- **Aim** (`player.ts`, `aimFor`): small and fine in the middle; the stick fully over runs along the edge of the screen, corners too.
+- **Shield** (`src/render/skin.ts`): a skin computed once from the ship's own parts, 1.1 m off its surface.
+- **Small enemies** fall to one or two rounds (`HP` in `foes.ts`), so they come in lines, many at a time.
 - **Guns** (`energy.ts`, `cadence`): rounds per barrel and minute, by power and heat; sound (`guns`, `shells` in `kit.ts`)
   is one second of the real burst, looped at the pace they fire. 4,000 to 6,000 a minute, each a short dash, no trails; every
   fifth from a barrel is brighter, or the eye would see the strings stand still (more than one round per picture).
@@ -145,3 +148,8 @@ The design itself is `src/systems/ship/draftA.ts`: its numbers and the parts bui
 The ships you fly are shaped in the CAD workbench (`../cad-workbench/`: draftc, heron, bulwark;
 `node tools/export.mjs heron --game`). In flight, the ship variant "Draft A" uses the same model,
 scaled to the seed ship's size on screen; boosting opens the main thruster.
+
+## Backlog (owner)
+
+- **Explosions as a simulation**: burns and blasts still look like textures; the idea of the game is that there are none. Later.
+- F-Zero feeling for the escape; Bulwark's turret mode; sound redesign; red borders round danger zones.

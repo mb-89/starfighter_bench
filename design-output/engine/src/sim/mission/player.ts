@@ -1,5 +1,6 @@
 // player.ts — your ship in a mission: steering and the aim point, boost, guns and heat,
 // the railgun and polarity, missiles, salvage drones, and taking hits.
+import { through } from "../camera.ts";
 import { astern, boresight, heavy, JOINT, JOINT_BACK, muzzle, turned, wring } from "./attitude.ts";
 import type { World } from "../world.ts";
 import { BTN, brake, has, mx, my, type Packed } from "../../core/input.ts";
@@ -16,7 +17,7 @@ import { ROOM, SPEEDS, SOLIDS, CORE, THROAT, EXIT, type Solid } from "./level1.t
 const TAU = Math.PI * 2;
 params.group("nose", "Nose (turns after the guns)", [
   { id: "nose.slow", label: "How quick, for small movements", min: 2, max: 20, step: 0.5, def: 6, unit: "1/s" },
-  { id: "nose.fast", label: "How quick when the guns run out of joint", min: 6, max: 40, step: 1, def: 18, unit: "1/s" },
+  { id: "nose.fast", label: "How quick when the guns run out of joint", min: 6, max: 40, step: 1, def: 23, unit: "1/s" },
 ]);
 params.group("thr", "Thrusters", [{ id: "thr.drag", label: "Drag they work against (0: they only start and stop it)", min: 0, max: 5, step: 0.1, def: 1.5, unit: "1/s" }]);
 params.group("bank", "Bank (ship on its side)", [
@@ -115,6 +116,27 @@ function pick(w: World, wide: number): Enemy | null {
 /** A turret: the aim moves in the picture first, and only towards its edge does the view turn with it. (−1…1) */
 export const edgeTurn = (q: number) => Math.sign(q) * Math.max(0, (Math.abs(q) - 0.4) / 0.6);
 
+/** How far the ship's camera turns with the aim: up and down it follows a turret further. (view.ts draws it so.) */
+export const camUp = (m: Mission) => 4 + 26 * (m.mode === 5 || m.arena ? clamp((m.shape[2] - 0.75) / 0.25, 0, 1) : 0);
+/** The aim for a stick held at (x, y): in the middle small and fine, fully over it runs along the edge of the screen,
+ *  corners too, so that everything you see can be hit. The second pair: the fine part alone, which the camera follows. */
+export function aimFor(w: World, x: number, y: number): [number, number, number, number] {
+  const m = w.m!, down = m.mode === 5, free = m.arena === 1, gun = down || (free && tipped(m) === 2);
+  const L = Math.hypot(x, y), r = Math.max(Math.abs(x), Math.abs(y)), k = L > 1e-6 ? Math.min(1, L) / r : 0, qx = x * k, qy = y * k; // a stick's round way, stretched to a square
+  const fine = 1 - 0.55 * m.br, cx = qx * G.aimX * fine, cy = qy * fine * (down ? (y > 0 ? 0.62 : 0.3) : gun ? 0.6 : free ? 0.4 : G.aimY);
+  const D = 40 + params.get("cam.dist"), up = params.get("cam.look") - params.get("cam.height");
+  const [ex, ey] = through(qx * EDGE, qy * EDGE, down ? 0 : Math.atan2(cx * 5, D), down ? Math.atan2(cy * 16, 42.5) : Math.atan2(up + cy * camUp(m), D), w.cam.fov + (down ? 0 : clamp((w.speed - 115) / 70, 0, 1) * 14));
+  const far = Math.min(1, Math.max(Math.abs(qx), Math.abs(qy))) ** 4;
+  return [cx + (ex - cx) * far, cy + (ey - cy) * far, cx, cy];
+}
+const EDGE = 0.94;
+/** The stick that aims there (for the pilot). */
+export function stickFor(w: World, ax: number, ay: number): [number, number] {
+  let x = 0, y = 0;
+  for (let i = 0; i < 24; i++) { const q = aimFor(w, x, y), s = 0.5 / (0.3 + 4 * Math.max(Math.abs(x), Math.abs(y)) ** 3); x = clamp(x + (ax - q[0]) * s, -1, 1); y = clamp(y + (ay - q[1]) * s, -1, 1); }
+  return [x, y];
+}
+
 export function flyShip(w: World, p: Packed) {
   const m = w.m!, s = w.ship, alive = m.mode !== 1;
   const pow = alive ? powerButton(m, p) : { chord: false, steer: false };
@@ -148,9 +170,8 @@ export function flyShip(w: World, p: Packed) {
   const a = m.aim;
   a.px = a.x; a.py = a.y;
   // braking: the same push of the stick moves the aim less far, and slower
-  const fine = 1 - 0.55 * m.br, ka = (i: number) => 1 - Math.exp(-DT / ((i ? G.aimTau : G.aimBack) * (1 + m.br)));
-  const wideY = down ? (iy > 0 ? 0.62 : 0.3) : gunner ? 0.6 : free ? 0.4 : G.aimY;
-  a.x += (ix * G.aimX * fine - a.x) * ka(ix); a.y += (iy * wideY * fine - a.y) * ka(iy);
+  const ka = (i: number) => 1 - Math.exp(-DT / ((i ? G.aimTau : G.aimBack) * (1 + m.br)));
+  a.sx += (ix - a.sx) * ka(ix); a.sy += (iy - a.sy) * ka(iy); a.pcx = a.cx; a.pcy = a.cy; [a.x, a.y, a.cx, a.cy] = aimFor(w, a.sx, a.sy);
   const acc = 235 * nim * (1 - 0.45 * m.br), top = 52 * nim;
   // on its side: the wings carry it left and right, so it is faster there
   const v0x = s.vx, v0y = s.vy, n0 = { ...m.nose };
@@ -163,14 +184,14 @@ export function flyShip(w: World, p: Packed) {
   const sp = Math.hypot(s.vx / side, s.vy);
   if (sp > top && !s.rolling) { s.vx *= top / sp; s.vy *= top / sp; }
   m.plook = m.look;
-  if (down) dive.fly(w, edgeTurn(a.x / G.aimX));
+  if (down) dive.fly(w, edgeTurn(a.sx));
   else {
     s.x += (s.vx + m.push[0] * (free ? 0 : 1)) * DT; s.y += (s.vy + m.push[1]) * DT;
     if (!free) { const [hw, lo, hi] = along(ROOM, m.d); edge(s, "x", "vx", -hw, hw); edge(s, "y", "vy", lo, hi); }
     else if (!m.auto) {
       // flying freely: the stick turns the ship, and it goes where it points; as a turret it only turns
       if (m.arm < 0) edge(s, "y", "vy", -MAIN.y, MAIN.y);
-      const quick = -(gunner ? edgeTurn(a.x / G.aimX / fine) * 1.5 : (a.x / G.aimX / fine) * 1.3 * nim * (boosting ? 0.8 : 1) * (bank ? 1.45 : 1)) * (1 - 0.5 * m.br) * (1 - Math.abs(m.wall)) + m.wall * 1.7;
+      const quick = -(gunner ? edgeTurn(a.sx) * 1.5 : a.sx * 1.3 * nim * (boosting ? 0.8 : 1) * (bank ? 1.45 : 1)) * (1 - 0.5 * m.br) * (1 - Math.abs(m.wall)) + m.wall * 1.7;
       m.wy += (quick - m.wy) * (1 - Math.exp(-DT * 9)); m.look += m.wy * DT;
       const go = 1 - Math.exp(-DT * (gunner ? 1.1 : 5)), V = gunner ? 0 : w.speed;
       m.gv[0] += (-Math.sin(m.look) * V - m.gv[0]) * go; m.gv[1] += (Math.cos(m.look) * V - m.gv[1]) * go;
@@ -201,7 +222,7 @@ export function flyShip(w: World, p: Packed) {
     const L = target ? lead(w, target) : a, k = 1 - Math.exp(-DT / 0.03), N = m.nose;
     a.pgx = a.gx; a.pgy = a.gy; a.gx += (L.x - a.gx) * k; a.gy += (L.y - a.gy) * k;
     // the nose after the guns: slowly, and the sooner the less joint they have left
-    const ty = down ? 0 : -Math.atan(a.gx), tp = down ? 0 : Math.atan2(a.gy, Math.hypot(1, a.gx)), far = Math.min(1, Math.max(Math.abs(ty - N.yaw), Math.abs(tp - N.pitch)) / JOINT), q = params.get("nose.slow") + (params.get("nose.fast") - params.get("nose.slow")) * far * far;
+    const ty = down ? 0 : -Math.atan(a.gx), tp = down ? 0 : Math.atan2(a.gy, Math.hypot(1, a.gx)), far = Math.min(1.9, Math.max(Math.abs(ty - N.yaw), Math.abs(tp - N.pitch)) / JOINT), q = params.get("nose.slow") + (params.get("nose.fast") - params.get("nose.slow")) * far * far;
     N.pyaw = N.yaw; N.ppitch = N.pitch;
     [N.yaw, N.wy] = heavy(N.yaw, N.wy, ty, q, DT); [N.pitch, N.wp] = heavy(N.pitch, N.wp, tp, q, DT);
     s.pitch = -N.pitch; // (as the ship systems take it: down)

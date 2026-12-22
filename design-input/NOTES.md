@@ -764,3 +764,23 @@ shoot at the rear", not: the ship looks at what chases it.
 
 **Warp animation (owner, 2026-12-22)**
 > about the warp animation, I feel like it's a bit overdone with the spiral now. So I guess make the arms a bit smaller. And the idea is that the borders are well defined, but they wobble, right? That's the idea.
+
+**Small enemies fall at the first touch (owner, 2026-12-22)**
+> if you hit one of the small enemies with the Gatling, they are dead. … they should be one shot. The small turrets and the small drones. … We can spawn a lot of them, but they go down as soon as they touch the stream of bullets. So 1 or 2 of these bullets need to bring them down. Like if I strafe over one of those lines, then the line needs to be gone.
+
+**Triggers (owner, 2026-12-22)**
+> I feel like the braking is also not in, right? … braking with the left trigger and the right trigger is rolling plus a direction, right? Or banking, I suppose.
+(Read as: left brakes, right banks; boost stays on A.)
+
+**Aim (owner, 2026-12-22)**
+> it seems to me that I can't aim into the corners of the screen … Everything in the screen needs to be shootable.
+
+**Damage, explosions, free flight (owner, 2026-12-22, play-testing)**
+> the ship … can't throw burning textures at me when it's burning. … It just irritates … even if my energy is low, it shouldn't do that. It should just have damage overlays on it.
+> the whole idea of this thing is we don't have textures … The burns and explosions look like textures to me. … at some point we need an explosion simulation system. But we can do that later. I guess you need to backlog this.
+> the free flight thing, it doesn't work at all. I'm just stuck in position. … I can't even enter these tunnels. And also the speed is all wrong, and it plays really weirdly. Try to see if you can learn from Lylat Wars. … you have to change the logic. We're not on a path anymore. … The flight logic needs to be different now.
+> right trigger [banking] and braking should be left trigger. But again, this doesn't seem to work. I also can't shoot. I guess that's because 100% shield is active. … this whole thing doesn't work.
+> we need two different flight physics. … if we are in this free flight mode, there are different flight physics. It seems like in free flight mode we are still flying on rails, and that doesn't work anymore then.
+
+**One flight physics, corridor as a field (owner, 2026-12-22)**
+> don't change the wings or anything about free flight mode. Just change the way the thing behaves. … we need to get free flight mode going first, and then we can do a proper flying through the corridor, because actually some parts of the corridor also feel weird, like going in corners. … the physics should actually be the same in both, but in the corridor, it is so narrow that you can't turn around. And if you get to the side of it, you get damped. So you can't leave the corridor, and you have a certain drift towards the center of the corridor. And only when we use the brakes … the brakes allow very tight turning, but in the corridor they don't. The corridor really pulls you towards its center line. … think about how other systems do it. … And then in free flight mode, we just don't have that corridor and nothing pulls you anywhere. … So maybe we need to get the free flight physics right first. That would mean have a training level or something.

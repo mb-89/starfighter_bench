@@ -2,6 +2,8 @@
 // Distances are along the rail (60 per second at cruise); where the rail runs in the world: rail.ts. The mission system
 // reads this file; nothing here is code that runs per tick.
 //
+// Small ones come in lines, many at a time, and fall to the first rounds that touch them (foes.ts, HP).
+//
 //   0      the drop: among asteroids and a wreck, a dogfight; the rocks hide what is behind them
 //   3000   the field ends: the carrier and its fleet, side on, on their way to the planet. They see you, and their flak opens up
 //   4400   between the cruisers of the first row; two frigates in their own flak; under a cruiser of the second row
@@ -51,51 +53,51 @@ const guns = (y: number, l: [number, number, number, number?][]): Ev[] => l.map(
 export const SCRIPT: Ev[] = [
   { at: 0, cp: 0 },
   // among the rocks: already a fight
-  { at: 0, wave: "interceptor", n: 3, path: 0, gap: 0.5, dy: 7 },
-  { at: 160, wave: "interceptor", n: 3, path: 3, gap: 0.6, dx: 12 },
-  { at: 560, wave: "interceptor", n: 4, path: 2, gap: 0.35, dx: 14, x: -20 },
-  { at: 900, wave: "swarmer", n: 8, path: 7, gap: 0.22, dx: 9, x: -30, y: 6 },
-  { at: 1150, wave: "interceptor", n: 3, path: 1, gap: 0.5, dy: -7, pol: 0 },
+  { at: 0, wave: "interceptor", n: 6, path: 0, gap: 0.33, dy: 4.3 },
+  { at: 160, wave: "interceptor", n: 6, path: 3, gap: 0.39, dx: 7.4 },
+  { at: 560, wave: "interceptor", n: 7, path: 2, gap: 0.23, dx: 8.7, x: -20 },
+  { at: 900, wave: "swarmer", n: 14, path: 7, gap: 0.14, dx: 5.6, x: -30, y: 6 },
+  { at: 1150, wave: "interceptor", n: 6, path: 1, gap: 0.33, dy: -4.3, pol: 0 },
   { at: 1300, cp: 1 },
-  { at: 1760, wave: "swarmer", n: 6, path: 7, gap: 0.3, dx: 10, x: -25, y: 4 },
-  { at: 2100, wave: "interceptor", n: 3, path: 4, gap: 0.6, dx: -12 },
-  { at: 2450, wave: "interceptor", n: 4, path: 5, gap: 0.45 },
+  { at: 1760, wave: "swarmer", n: 10, path: 7, gap: 0.2, dx: 6.2, x: -25, y: 4 },
+  { at: 2100, wave: "interceptor", n: 6, path: 4, gap: 0.39, dx: -7.4 },
+  { at: 2450, wave: "interceptor", n: 7, path: 5, gap: 0.29 },
   // gun platforms, hidden between the rocks
   ...PLATFORMS.map(([d, x, y]) => ({ at: Math.max(0, d - 760), platform: true as const, x, y, d })),
   // the field is behind you: they see you. Between the cruisers of the first row, whose fighters drop from their racks
   { at: CLEAR, cp: 2 },
-  { at: CLEAR + 260, wave: "interceptor", n: 4, path: 2, gap: 0.35, dx: 16, x: -24 },
+  { at: CLEAR + 260, wave: "interceptor", n: 7, path: 2, gap: 0.23, dx: 9.9, x: -24 },
   { at: 3480, gunship: true, path: 3, x: -8, y: 4 },
-  { at: 3560, wave: "swarmer", n: 10, path: 7, gap: 0.18, dx: 7, x: -32, y: 12, from: out(0, [0, -62, -40]) },
-  { at: 3860, wave: "interceptor", n: 4, path: 1, gap: 0.45, dy: 7, from: out(1, [0, -60, 60]) },
+  { at: 3560, wave: "swarmer", n: 16, path: 7, gap: 0.12, dx: 4.3, x: -32, y: 12, from: out(0, [0, -62, -40]) },
+  { at: 3860, wave: "interceptor", n: 7, path: 1, gap: 0.29, dy: 4.3, from: out(1, [0, -60, 60]) },
   ...DECK_GUNS.map((q) => ({ at: q.d - 520, turret: true as const, x: q.x, y: q.y + q.up, d: q.d, up: q.up })),
   // the frigates that turned round for you, and the second row
   { at: 4600, cp: 3 },
   { at: 4500, frigate: true, x: -56, y: 14, d: 5100, vd: 8, yaw: 0 },
-  { at: 4850, wave: "interceptor", n: 4, path: 1, gap: 0.45, dy: 8, pol: 0 },
+  { at: 4850, wave: "interceptor", n: 7, path: 1, gap: 0.29, dy: 5, pol: 0 },
   { at: 4880, frigate: true, x: 54, y: -12, d: 5540, vd: 10, yaw: 0 },
-  { at: 5100, wave: "interceptor", n: 4, path: 3, gap: 0.5, dx: 9, pol: 1 },
-  { at: 5440, wave: "swarmer", n: 12, path: 7, gap: 0.15, dx: 6, x: -34, y: 0, from: out(2, [0, -70, 0]) },
+  { at: 5100, wave: "interceptor", n: 7, path: 3, gap: 0.33, dx: 5.6, pol: 1 },
+  { at: 5440, wave: "swarmer", n: 20, path: 7, gap: 0.1, dx: 3.7, x: -34, y: 0, from: out(2, [0, -70, 0]) },
   { at: 6010, flakAt: FLAK.at, to: FLAK.to, k: 1 },
   // along its flank: whatever can still fly comes out of the bay, round the bend, towards you
   { at: 6900, cp: 4 },
   { at: 6920, gunship: true, path: 4, x: 6, y: 6 },
-  { at: 7060, wave: "interceptor", n: 3, path: 2, gap: 0.4, dx: 16, x: -16, from: out(5, [0, -60, 0]) },
-  { at: 7560, wave: "interceptor", n: 4, path: 0, gap: 0.45, dy: 8, from: out(6, [0, -60, -40]) },
-  { at: 7930, wave: "swarmer", n: 12, path: 7, gap: 0.15, dx: -7, x: 32, y: -8, from: [20, -10, MOUTH + 30] },
-  { at: 8230, wave: "interceptor", n: 4, path: 2, gap: 0.4, dx: 12, x: -18, from: [-30, 12, MOUTH + 30] },
-  { at: 8520, wave: "interceptor", n: 3, path: 1, gap: 0.5, dy: 9, pol: 0, from: [40, 20, MOUTH + 30] },
+  { at: 7060, wave: "interceptor", n: 6, path: 2, gap: 0.26, dx: 9.9, x: -16, from: out(5, [0, -60, 0]) },
+  { at: 7560, wave: "interceptor", n: 7, path: 0, gap: 0.29, dy: 5, from: out(6, [0, -60, -40]) },
+  { at: 7930, wave: "swarmer", n: 20, path: 7, gap: 0.1, dx: -4.3, x: 32, y: -8, from: [20, -10, MOUTH + 30] },
+  { at: 8230, wave: "interceptor", n: 7, path: 2, gap: 0.26, dx: 7.4, x: -18, from: [-30, 12, MOUTH + 30] },
+  { at: 8520, wave: "interceptor", n: 6, path: 1, gap: 0.33, dy: 5.6, pol: 0, from: [40, 20, MOUTH + 30] },
   // into the bay: what is still in there comes out at you
   { at: MOUTH - 330, cp: 5 },
-  { at: MOUTH - 300, wave: "interceptor", n: 4, path: 2, gap: 0.35, dx: 10, x: -15 },
+  { at: MOUTH - 300, wave: "interceptor", n: 7, path: 2, gap: 0.23, dx: 6.2, x: -15 },
   ...guns(38, [[MOUTH + 130, 42, 1], [MOUTH + 170, -42, 1, 0], [MOUTH + 330, 40, 1, 1], [MOUTH + 360, -40, 1]]),
-  { at: MOUTH - 60, wave: "swarmer", n: 8, path: 7, gap: 0.2, dx: 8, x: -28, y: 0 },
+  { at: MOUTH - 60, wave: "swarmer", n: 14, path: 7, gap: 0.13, dx: 5, x: -28, y: 0 },
   // through the ship
   { at: THROAT + 40, cp: 6 },
-  { at: BEND1 + 150, wave: "swarmer", n: 8, path: 7, gap: 0.25, dx: 7, x: -24, y: 0 },
+  { at: BEND1 + 150, wave: "swarmer", n: 14, path: 7, gap: 0.16, dx: 4.3, x: -24, y: 0 },
   ...guns(38, [[CARGO.at + 210, -44, 1], [CARGO.at + 250, 44, 1], [CARGO.at + 480, -46, 1, 1], [CARGO.at + 520, 46, 1, 0], [CARGO.at + 770, 0, 1]]),
-  { at: CARGO.at + 90, wave: "interceptor", n: 3, path: 2, gap: 0.5, dx: 14, x: -14 },
-  { at: CARGO.at + 420, wave: "interceptor", n: 3, path: 8, gap: 0.5, dy: 8 },
+  { at: CARGO.at + 90, wave: "interceptor", n: 6, path: 2, gap: 0.33, dx: 8.7, x: -14 },
+  { at: CARGO.at + 420, wave: "interceptor", n: 6, path: 8, gap: 0.33, dy: 5 },
 ].sort((a, b) => a.at - b.at) as Ev[];
 
 /** Where you start again. The boss (7) and the way out (8) are reached by state, not by the script. */

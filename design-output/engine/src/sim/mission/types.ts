@@ -60,7 +60,7 @@ export interface Mission {
   pb: number; // last tick's buttons
   // aim: tangents from the ship's nose, right and up; `on` = id of the target the guns lead (−1 none)
   // gx, gy: where the guns are to point, the same way: at the target they lead, else at the aim point
-  aim: { x: number; y: number; px: number; py: number; on: number; gx: number; gy: number; pgx: number; pgy: number };
+  aim: { x: number; y: number; px: number; py: number; /** the stick, a little late */ sx: number; sy: number; /** how far the camera goes with it */ cx: number; cy: number; pcx: number; pcy: number; on: number; gx: number; gy: number; pgx: number; pgy: number };
   // power
   pw: Split; last: Split; hold: number; chord: number; free: number; // free: the point is being moved by steering
   /** the ship's shape follows the split, with some lag: drives, shields, weapons, rail (0…1) */

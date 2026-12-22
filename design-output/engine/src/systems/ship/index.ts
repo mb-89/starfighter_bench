@@ -5,6 +5,7 @@
 // in while you fly), Draft A (built here by the forge), and
 // the seed's cone-and-wings.
 
+import { SKIN } from "../../render/skin.ts";
 import * as THREE from "three";
 import type { View } from "../../render/view.ts";
 import { astern, gunTurn, JOINT_BACK } from "../../sim/mission/attitude.ts";
@@ -115,6 +116,10 @@ export function createShip(renderer?: THREE.WebGLRenderer): Ship {
         const ship = buildShip(await loadShip(SHIPS + e.file));
         if (latest) { w.remove(latest.root); latest.dispose(); }
         latest = ship;
+        SKIN.battle?.dispose(); SKIN.fast?.dispose(); SKIN.scale = METRE;
+        const out = { doors: 1, guns: 1, barrel: 1, lance: 1, wings: 0 };
+        SKIN.battle = ship.skin([{ ...out, doors: 0, guns: 0, barrel: 0 }, { ...out, run: 0 }, { ...out, run: 1 }]);
+        SKIN.fast = ship.skin([{ wings: 1, iris: 1 }]);
         latestKey = id + e.at;
         w.add(ship.root);
         console.info(`ship: ${ship.name} (${ship.triangles} triangles, ${ship.length.toFixed(1)} m)`);
@@ -189,7 +194,7 @@ export function createShip(renderer?: THREE.WebGLRenderer): Ship {
           };
           const J = v.level!.push, push = J ? { move: J.move.map((q, i) => (i === 1 ? q : q * Math.cos(turned)) / METRE) as [number, number, number], turn: J.turn } : undefined;
           const e = m.fx.filter((f) => f.k === F.hullHit || f.k === F.crash).pop(), age = e ? (m.t - e.t) / 120 : 9;
-          latest.place({ warp: v.warp, iris: irisFor(m.pw[0]), t: v.t, throttle: m.mode === 5 ? 0.12 : v.throttle, burn: m.mode === 5 ? 0 : v.burn, energy: m.pw[0], wake: v.wake, push, extra, flash: age < 0.22 ? 1 - age / 0.22 : 0, hurt: Math.max(0, 0.72 - m.hull) });
+          latest.place({ warp: v.warp, iris: irisFor(m.pw[0]), t: v.t, throttle: m.mode === 5 ? 0.12 : v.throttle, burn: m.mode === 5 ? 0 : v.burn, energy: m.pw[0], wake: v.wake, push, extra, flash: age < 0.22 ? 1 - age / 0.22 : 0, hurt: Math.max(0, 0.96 - m.hull) * 0.95 });
         }
         wearU.uWear.value = params.get("a.wear");
         wearU.uDirt.value = params.get("a.dirt");

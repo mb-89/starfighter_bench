@@ -126,14 +126,14 @@ function levelView(v: View, w: World, a: number): View {
   // shake: from hits, blasts, the ship coming apart round you
   const k = m.shake * 0.62;
   v.cam.pos = [v.cam.pos[0] + wobble(T * 1.3, 1) * k * 0.6, v.cam.pos[1] + wobble(T * 1.3, 2) * k * 0.6, v.cam.pos[2]];
-  v.cam.target = [v.cam.target[0] + wobble(T * 1.3, 4) * k * 2.2 + lerp(m.aim.px, m.aim.x, a) * 5, v.cam.target[1] + wobble(T * 1.3, 5) * k * 2.2 + lerp(m.aim.py, m.aim.y, a) * (4 + 26 * gun), v.cam.target[2]];
+  v.cam.target = [v.cam.target[0] + wobble(T * 1.3, 4) * k * 2.2 + lerp(m.aim.pcx, m.aim.cx, a) * 5, v.cam.target[1] + wobble(T * 1.3, 5) * k * 2.2 + lerp(m.aim.pcy, m.aim.cy, a) * (4 + 26 * gun), v.cam.target[2]];
   v.cam.roll = -(s.roll - (s.rolling ? s.rollDir * turned(s.rollT) * Math.PI * 2 : 0)) * 0.05 + wobble(T, 3) * k * 0.05;
   if (m.mode !== 5) v.cam.fov += clamp((w.speed - 115) / 70) * 14;
   if (m.mode === 5) {
     // it flies on down, and you look back over it: from just above its nose, so that it lies low in the picture, always in the middle
     v.ship.back = -look; const k = v.ship.swung = swung(m, a), S = v.ship.pos, C = v.cam.pos, near = (i: 0 | 1, o: number) => S[i] + o + (C[i] - S[i] - (i ? P.get("cam.height") : 0)) * 0.2;
     v.cam.pos = [lerp(C[0], near(0, 0), k), lerp(C[1], near(1, 1.9), k), lerp(C[2], 2.5, k)];
-    v.cam.target = [lerp(v.cam.target[0], S[0], k), lerp(v.cam.target[1], S[1] + 1.9 + lerp(m.aim.py, m.aim.y, a) * 16, k), -40];
+    v.cam.target = [lerp(v.cam.target[0], S[0], k), lerp(v.cam.target[1], S[1] + 1.9 + lerp(m.aim.pcy, m.aim.cy, a) * 16, k), -40];
   }
   if (m.mode >= 4) v.air = { k: lerp(m.dv.pk, m.dv.k, a), dist: d - EXIT, back: -look };
   const hit = m.mode !== 4 ? m.red / 42 : 0; // only what went through to the hull

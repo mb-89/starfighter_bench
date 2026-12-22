@@ -19,15 +19,15 @@ interface Binds { pad: Record<PadAction, number>; stick: Stick; keys: Record<Key
 const DEFAULT: Binds = {
   // The owner's layout (2026-12-22), by how the thumb lies: the bottom button is pressed almost always, so it fires;
   // the left one comes second (shield, rail), then the top one (missiles) and the right one (boost). Of the shoulder
-  // buttons only the big ones are used: the left one lays the ship on its side and pushes it, the right one brakes and
-  // steadies the aim. Power is on the free stick and its click.
-  pad: { fire: 0, boost: 1, shield: 2, missile: 3, choose: 11, bank: 6, brake: 7, pause: 9 },
+  // buttons only the big ones are used: the left one brakes and steadies the aim, the right one lays the ship on its
+  // side and pushes it. Power is on the free stick and its click.
+  pad: { fire: 0, boost: 1, shield: 2, missile: 3, choose: 11, brake: 6, bank: 7, pause: 9 },
   stick: "left",
   keys: {
     up: ["KeyW", "ArrowUp"], down: ["KeyS", "ArrowDown"], left: ["KeyA", "ArrowLeft"], right: ["KeyD", "ArrowRight"],
     // right hand by the letters, or left hand by the bottom row for those who steer with the arrows
     fire: ["Space", null], boost: ["ShiftLeft", "ShiftRight"], shield: ["KeyJ", "KeyX"], missile: ["KeyK", "KeyC"], power: ["KeyL", "KeyZ"],
-    bank: ["KeyQ", null], brake: ["KeyE", null], pause: [null, null], // Esc always pauses as well
+    brake: ["KeyQ", null], bank: ["KeyE", null], pause: [null, null], // Esc always pauses as well
   },
 };
 const copy = (): Binds => JSON.parse(JSON.stringify(DEFAULT));
@@ -39,7 +39,10 @@ try {
   const s = JSON.parse(localStorage.getItem(LS) || "null");
   if (s) {
     // older layouts had a button for each side: what was on them is what the thumbs know
-    for (const q of [s.pad, s.keys]) if (q) { q.bank ??= q.bankL; q.brake ??= q.bankR; }
+    for (const q of [s.pad, s.keys]) if (q) { q.brake ??= q.bankL; q.bank ??= q.bankR; }
+    // for a few hours the two were the other way round
+    if (!s.v && s.pad?.bank === 6 && s.pad.brake === 7) { s.pad.bank = 7; s.pad.brake = 6; }
+    if (!s.v && s.keys?.bank?.[0] === "KeyQ" && s.keys.brake?.[0] === "KeyE") { const q = s.keys.bank; s.keys.bank = s.keys.brake; s.keys.brake = q; }
     const b = copy();
     const has = (a: PadAction) => Number.isInteger(s.pad?.[a]);
     for (const a of ON_PAD) if (has(a)) b.pad[a] = s.pad[a];
@@ -50,7 +53,7 @@ try {
     if (new Set(Object.values(b.pad)).size === ON_PAD.length) binds = b;
   }
 } catch { /* no storage */ }
-const store = () => { try { localStorage.setItem(LS, JSON.stringify(binds)); } catch { /* no storage */ } };
+const store = () => { try { localStorage.setItem(LS, JSON.stringify({ ...binds, v: 3 })); } catch { /* no storage */ } };
 
 /** Put an action on a button. What was there moves to the old one, so nothing is ever without a button. */
 export function bindPad(a: PadAction, i: number) {

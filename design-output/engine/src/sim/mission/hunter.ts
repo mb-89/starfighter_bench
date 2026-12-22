@@ -29,7 +29,7 @@ export function startHunter(w: World) {
 
 /** One of its rockets: out to the side first, then at you. */
 export function launch(w: World, x: number, y: number, d: number, side: number) {
-  const m = w.m!; foe(m, K.rocket, x, y, d, { vx: side * (46 + rnd(m) * 34), vy: 10 + rnd(m) * 46, vd: w.speed - 12, hp: 0.4, max: 0.4, ox: rnd(m) * 6.28 });
+  const m = w.m!; foe(m, K.rocket, x, y, d, { vx: side * (46 + rnd(m) * 34), vy: 10 + rnd(m) * 46, vd: w.speed - 12, hp: 0.04, max: 0.04, ox: rnd(m) * 6.28 });
   emit(m, F.launch, x, y, d, { a: 9 });
 }
 export function rocket(w: World, e: Enemy) {
