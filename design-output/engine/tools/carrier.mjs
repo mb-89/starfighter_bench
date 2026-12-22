@@ -47,6 +47,16 @@ const VIEWS = {
   exitside: ins([-3940, 10, -1480], [-4220, 0, -1640], HL(-4000, (i) => -1450 - i * 120)),
   exitout: { items: inside, v: { eye: [-4500, 160, -2900], to: [-4000, 0, -1980], fov: 55, sun: [0.3, 0.6, -0.9], r: 1200, lamps: [[-4000, 95, -1880, 4500, WARM], [-4000, 95, -1700, 4500, WARM]] } },
 };
+// the escort: gunships close to the player, a cruiser and frigates in formation beside the carrier, pods leaving
+{
+  const { models: FL } = JSON.parse(readFileSync("public/fleet/fleet.json", "utf8")), E = -PI / 2; // noses to +x, as the carrier's bow
+  const ship = (m, at, yaw = E, guns = false) => [...FL[m].parts.map((q) => ({ m, p: q.id, at, yaw })), ...(guns ? FL[m].mounts.filter((g) => g.up[1] > 0).flatMap((g) => FL.turret.parts.map((q) => { const [x, y, z] = g.at.map((v) => v * FL[m].scale), k = Math.cos(yaw), s = Math.sin(yaw); return { m: "turret", p: q.id, at: [at[0] + x * k + z * s, at[1] + y, at[2] - x * s + z * k], yaw }; })) : [])];
+  const guns = [ship("gunship", [74, -34, 80], E, true), ship("gunship", [-96, -30, 40], E, true), ship("gunship", [190, 40, -120], E, true)].flat();
+  VIEWS.formation = { items: [...outside, ...ship("cruiser", [300, 60, 900]), ...ship("cruiser", [-1500, -120, 1300]), ...ship("frigate", [900, -60, 700]), ...ship("frigate", [-500, 160, 1500])], v: { eye: [700, 260, 2500], to: [-300, 0, 500], fov: 62, sun: SUN } };
+  VIEWS.beside = { items: [...ship("cruiser", [0, 0, -400]), ...ship("frigate", [360, -20, -420]), ...guns], v: { eye: [40, 8, 200], to: [60, 4, 0], fov: 68, sun: SUN, r: 600 } };
+  VIEWS.chase = { items: [...ship("gunship", [0, 0, 0], PI, true), ...ship("gunship", [-46, 14, -70], PI, true), ...ship("gunship", [60, -10, -110], PI, true), ...ship("interceptor", [24, 16, 20], PI)], v: { eye: [-14, 10, 95], to: [4, 2, 0], fov: 50, sun: [-0.4, 0.6, 0.9], r: 200 } };
+  VIEWS.pods = { items: Array.from({ length: 16 }, (_, i) => ship("pod", [((i * 37) % 60) - 30, ((i * 23) % 34) - 17, -((i * 53) % 90)], E + ((i * 7) % 5) * 0.12)).flat(), v: { eye: [-6, 3, 24], to: [0, 0, -30], fov: 68, sun: SUN, r: 100 } };
+}
 const names = args.filter((a) => !a.startsWith("--")); mkdirSync(out, { recursive: true });
 const vite = await createServer({ configFile: false, root: process.cwd(), server: { port: 0 }, logLevel: "error", optimizeDeps: { include: ["three"] }, cacheDir: opt("cache", ".cache/vite") });
 await vite.listen();

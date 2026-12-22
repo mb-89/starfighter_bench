@@ -19,7 +19,8 @@ npm run test:sound          # measures every sound: peak, loudness, share under 
 node tools/play.mjs         # the built page in a headless browser, played by the pilot
 node tools/look.mjs 9000+200 11440+700:2   # pictures at distance+ticks[:boss phase]
 node tools/gallery.mjs ship/heron:q frigate:close   # models under the game's light
-node tools/carrier.mjs side mouth hangar      # the carrier from outside and along the way through it (no names: all)
+node tools/gallery.mjs gunship:front:0:+guns              # with the turrets on its mounts
+node tools/carrier.mjs side mouth hangar      # the carrier from outside and along the way through it (no names: all; the escort: formation beside chase pods)
 ```
 
 In the address: `?dev` panel open and the place is remembered · `?demo` it plays itself ·
