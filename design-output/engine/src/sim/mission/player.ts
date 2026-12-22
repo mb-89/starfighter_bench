@@ -109,6 +109,9 @@ function pick(w: World, wide: number): Enemy | null {
   return best;
 }
 
+/** A turret: the aim moves in the picture first, and only towards its edge does the view turn with it. (−1…1) */
+export const edgeTurn = (q: number) => Math.sign(q) * Math.max(0, (Math.abs(q) - 0.4) / 0.6);
+
 export function flyShip(w: World, p: Packed) {
   const m = w.m!, s = w.ship, alive = m.mode !== 1;
   const pow = alive ? powerButton(m, p) : { chord: false, steer: false };
@@ -128,6 +131,7 @@ export function flyShip(w: World, p: Packed) {
   let v = along(SPEEDS, m.d)[0];
   if (m.mode === 4 || down) v = dive.speed(m);
   else if (gunner) v = 5;
+  else if (free && !m.auto) v = boosting ? 95 : 46;
   else if (tip === 0) v = boosting ? 188 : 172;
   else if (boosting) v += over(m, 0) ? 88 : 50;
   if (m.mode === 1) v = 26;
@@ -152,14 +156,14 @@ export function flyShip(w: World, p: Packed) {
   const sp = Math.hypot(s.vx / side, s.vy);
   if (sp > top && !s.rolling) { s.vx *= top / sp; s.vy *= top / sp; }
   m.plook = m.look;
-  if (down) dive.fly(w, a.x / G.aimX);
+  if (down) dive.fly(w, edgeTurn(a.x / G.aimX));
   else {
     s.x += s.vx * DT; s.y += s.vy * DT;
     if (!free) { const [hw, lo, hi] = along(ROOM, m.d); edge(s, "x", "vx", -hw, hw); edge(s, "y", "vy", lo, hi); }
     else if (!m.auto) {
       // flying freely: the stick turns the ship, and it goes where it points; as a turret it only turns
       edge(s, "y", "vy", -78, 78);
-      const quick = -(a.x / G.aimX) * (gunner ? 1.7 : 1.3 * nim * (boosting ? 0.8 : 1)) * (1 - Math.abs(m.wall)) + m.wall * 1.7;
+      const quick = -(gunner ? edgeTurn(a.x / G.aimX) * 1.5 : (a.x / G.aimX) * 1.3 * nim * (boosting ? 0.8 : 1)) * (1 - Math.abs(m.wall)) + m.wall * 1.7;
       m.wy += (quick - m.wy) * (1 - Math.exp(-DT * 9)); m.look += m.wy * DT;
       const go = 1 - Math.exp(-DT * (gunner ? 1.1 : 5)), V = gunner ? 0 : w.speed;
       m.gv[0] += (-Math.sin(m.look) * V - m.gv[0]) * go; m.gv[1] += (Math.cos(m.look) * V - m.gv[1]) * go;

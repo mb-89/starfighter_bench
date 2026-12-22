@@ -18,7 +18,7 @@ import { drift, seen } from "./see.ts";
 
 /** core: what it takes; at two and three the next part begins. rim: where each ring's sheet begins; near, wall: how close
  *  you get to the core, and to the wall. early: how long before a sheet is on you that you are told. */
-export const B = { core: 820, two: 570, three: 270, rim: [62, 48], near: 84, wall: 222, end: 247, early: 1.6, spin: [0.2, 0.23, 0.29] };
+export const B = { core: 1500, two: 1050, three: 520, rim: [62, 48], near: 84, wall: 222, end: 247, early: 1.6, spin: [0.2, 0.23, 0.29] };
 type V = [number, number, number];
 const unit = (az: number, el: number): V => [Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)];
 /** Which way the two sheets face (x, y, d): 0 the outer ring's, 1 the inner's. The inner ring hangs in the outer one, about

@@ -5,13 +5,14 @@ import type { World } from "../world.ts";
 import { type Mission, type Enemy, K, S, F } from "./types.ts";
 import { DT, clamp, emit, rnd, rs } from "./util.ts";
 import { PATHS, MOUTH, FLAK, CORE, type Ev } from "./level1.ts";
+import { tipped } from "./energy.ts";
 import { bump, carries, hurt, HULL, SIZE, G } from "./player.ts";
 import { drift, evenHere, glide, open, seen } from "./see.ts";
 import { chaser, volley } from "./descent.ts";
 import { launch, rocket } from "./hunter.ts";
 import { MOUNTS } from "./mounts.ts";
 
-const HP: Record<number, number> = { 0: 4, 1: 2, 2: 8, 3: 46, 4: 140, 5: 26, 6: 430, 8: 60, 9: 0.4, 10: 1e6, 11: 50, 12: 80, 13: 240, 14: 44 };
+const HP: Record<number, number> = { 0: 4, 1: 2, 2: 8, 3: 46, 4: 140, 5: 26, 6: 1500, 8: 60, 9: 0.4, 10: 1e6, 11: 50, 12: 80, 13: 240, 14: 44 };
 export function foe(m: Mission, k: number, x: number, y: number, d: number, o: Partial<Enemy> = {}): Enemy {
   const e: Enemy = { id: ++m.ids, k, x, y, d, vx: 0, vy: 0, vd: 0, px: x, py: y, pd: d, hp: HP[k], max: HP[k], t: 0, s: 0, par: -1, mi: 0, yaw: 0, pol: -1, cd: 120 + Math.floor(rnd(m) * 160), n: 0, hit: -999, path: -1, ox: 0, oy: 0, tr: [], ...o };
   m.e.push(e);
@@ -162,6 +163,8 @@ export const DODGE = 0.7;
 /** Aim, glow, fire a burst, wait. */
 function gun(w: World, e: Enemy, r: number, lo: number, hi: number) {
   const m = w.m!, tur = e.k === K.turret;
+  // as a turret you can neither dodge nor shield: then only what stands before your guns shoots, and that you can shoot down
+  if (m.arena && tipped(m) === 2) { const P = seen(w, e.x, e.y, e.d); if (P[2] < 40 || Math.abs(P[0]) > P[2] * 0.75) { e.n = e.s = 0; e.cd = Math.max(e.cd, 70); return; } }
   lo = Math.max(lo, DODGE * (e.pol >= 0 ? SPEED.charged : tur ? SPEED.heavy : SPEED.small));
   if (e.n > 0) {
     if (--e.cd > 0) return;
@@ -198,7 +201,7 @@ export function shots(w: World) {
     if ((room ? Math.hypot(b.x, b.d - CORE) > 250 : down ? r > 20 : r < -14) || b.t > 720) return false;
     const big = b.k === S.small ? 1.7 : 2.3;
     if (m.mode === 1 || Math.abs(r) > 2.6 || Math.hypot(b.x - s.x, b.y - s.y) > big) return true;
-    const res = hurt(m, down ? 0.06 : DMG[b.k], b.k === S.small ? "small" : b.k === S.heavy ? "heavy" : "charged", b.k - S.blue, b, s);
+    const res = hurt(m, down || (room && tipped(m) === 2) ? 0.06 : DMG[b.k], b.k === S.small ? "small" : b.k === S.heavy ? "heavy" : "charged", b.k - S.blue, b, s);
     if (res === "bounced") { b.vx = (b.x - s.x) * 60 + rs(m) * 60; b.vy = (b.y - s.y) * 60 + rs(m) * 60; b.vd = drift(w)[2] + 160; b.t = 660; return true; }
     return res === "none";
   });

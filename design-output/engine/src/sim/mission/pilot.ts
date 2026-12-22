@@ -3,8 +3,8 @@
 // keyboard: every control is on or off. It does not know the level; it does what the game shows.
 import type { World } from "../world.ts";
 import { type Packed, BTN } from "../../core/input.ts";
-import { K, S } from "./types.ts";
-import { lead, solidAt, rockHits, G } from "./player.ts";
+import { K, S, type Enemy } from "./types.ts";
+import { lead, solidAt, rockHits, G, SIZE } from "./player.ts";
 import { SOLIDS, ROOM, CORE } from "./level1.ts";
 import { over, tipped } from "./energy.ts";
 import { rayNear, coreOpen } from "./boss.ts";
@@ -15,7 +15,7 @@ export function createPilot(seed: number, delay = 30) {
   let a = seed >>> 0;
   const rnd = () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const q: Packed[] = []; // decisions wait here for the reaction time
-  let n = 0, ex = 0, ey = 0, kx = 0, ky = 0, chord: { axis: number; t: number } | null = null, tap = 0, railT = 0, misT = 0, misHold = 0, flickAt = -999, flakT = 0;
+  let n = 0, ex = 0, ey = 0, kx = 0, ky = 0, chord: { axis: number; t: number } | null = null, tap = 0, railT = 0, misT = 0, misHold = 0, flickAt = -999, flakT = 0, away = false;
   let cur: Packed = [0, 0, 0, 0, 0];
 
   function decide(w: World): Packed {
@@ -32,7 +32,7 @@ export function createPilot(seed: number, delay = 30) {
       const P = seen(w, e.x, e.y, e.d), r = P[2];
       if (r < 20 || r > 520 || (e.k === K.core && tipped(m) !== 2)) continue;
       // on the way down: what will reach you first, then what is nearest to where you aim
-      const L = lead(w, e), c = Math.hypot(L.x - (down ? m.aim.x : 0), L.y - (down ? m.aim.y : 0)) * 260 + r * (e.k === K.rocket || e.k === K.swarmer ? 0.6 : 0.35) - (e.k === K.rocket ? 260 - r * 0.4 : e.k === K.swarmer ? 60 : e.k === K.core ? 200 : 0) + (e.k === K.platform || e.k === K.frigate ? 90 : 0);
+      const L = lead(w, e), c = Math.hypot(L.x - (down ? m.aim.x : 0), L.y - (down ? m.aim.y : 0)) * 260 + r * (e.k === K.rocket || e.k === K.swarmer ? 0.6 : 0.35) - (e.k === K.rocket ? 260 - r * 0.4 : e.k === K.swarmer ? 60 : e.k === K.core ? 900 : 0) + (e.k === K.platform || e.k === K.frigate ? 90 : 0);
       if (c < bs) { bs = c; best = e; }
     }
     let ax = 0, ay = 0;
@@ -108,19 +108,19 @@ export function createPilot(seed: number, delay = 30) {
     return [kx * 127, -ky * 127, boost, 0, btn];
   }
   /** Flying freely in the reactor, and as a gun: the stick turns the view (and aims within it). */
-  function turret(w: World, best: { id: number } | null, ax: number, ay: number): Packed {
+  function turret(w: World, best: Enemy | null, ax: number, ay: number): Packed {
     const m = w.m!, s = w.ship, free = m.arena === 1, gun = tipped(m) === 2; let btn = 0, boost = 0;
     let want = free ? (rayNear(w) ? 1 : coreOpen(w) || (gun && m.risk === 3) ? 2 : -1) : 2, X = 0, Y = 0;
     if (free && !gun) {
       // round the core at a good distance, and turn to it when nothing comes
-      const P = seen(w, 0, 0, CORE), bearing = Math.atan2(P[0], P[2]), R = Math.hypot(P[0], P[2]), off = rayNear(w) ? 1.5 : R > 170 ? 0.35 : R > 120 ? 0.9 : 1.6;
+      const P = seen(w, 0, 0, CORE), bearing = Math.atan2(P[0], P[2]), R = Math.hypot(P[0], P[2]), off = rayNear(w) ? 1.5 : away ? 2.4 : 0; if (R < 104) away = true; else if (R > 150) away = false;
       const to = bearing - Math.sign(bearing || 1) * off; X = Math.abs(to) < 0.12 ? 0 : Math.sign(to); Y = Math.abs(P[1]) < 14 ? 0 : Math.sign(P[1]);
-      if (best && Math.hypot(ax, ay) < 0.3 && !rayNear(w)) { X = Math.abs(ax - m.aim.x) > 0.05 ? Math.sign(ax - m.aim.x) : 0; Y = Math.abs(ay - m.aim.y) > 0.05 ? Math.sign(ay - m.aim.y) : 0; }
       if (best && Math.hypot(ax - m.aim.x, ay - m.aim.y) < 0.15 && m.heat < 0.93 && !m.jam) btn |= BTN.fire;
     } else if (best) {
-      X = Math.abs(ax - m.aim.x) > 0.03 ? Math.sign(ax - m.aim.x) : 0; Y = Math.abs(ay - m.aim.y) > 0.03 ? Math.sign(ay - m.aim.y) : 0;
-      if (Math.abs(ax) > 0.5) X = Math.sign(ax);
-      if (Math.hypot(ax - m.aim.x, ay - m.aim.y) < 0.14) btn |= BTN.fire;
+      const wide = SIZE[best.k] * 0.6 / Math.max(30, seen(w, best.x, best.y, best.d)[2]), dz = Math.max(0.03, wide * 0.6);
+      X = Math.abs(ax - m.aim.x) > dz ? Math.sign(ax - m.aim.x) : 0; Y = Math.abs(ay - m.aim.y) > dz ? Math.sign(ay - m.aim.y) : 0;
+      if (Math.abs(ax) > 0.4) X = Math.sign(ax);
+      if (Math.hypot(ax - m.aim.x, ay - m.aim.y) < 0.1 + wide) btn |= BTN.fire;
     } else if (free) { const P = seen(w, 0, 0, CORE); X = Math.sign(P[0]); }
     else if (m.look !== undefined && Math.abs(m.dv.sw) > 0.1) X = Math.sign(m.dv.sw);
     const has = want < 0 ? !over(m, 0) && !over(m, 1) && !over(m, 2) : tipped(m) === want;
