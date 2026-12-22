@@ -229,7 +229,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
       unit(e, u, m, sec, sx, sy, zz, x, y);
       const D = d - zz, at = mapped(x, y, zz); g.position.set(at[0], at[1], at[2]); if (!rail.straight(D)) g.quaternion.premultiply(Q.setFromAxisAngle(UP, rail.turn(D))); // where the way has turned, so has what flies on it
     }
-    for (const p of Object.values(b.pools)) p.done();
+    b.junk.done(); for (const p of Object.values(b.pools)) p.done();
   }
 
   function unit(e: Enemy, u: Unit, m: Mission, sec: number, sx: number, sy: number, zz: number, x: number, y: number) {
