@@ -31,13 +31,13 @@ export const ROOMS: Room[] = [
   // the nave: what you see first, from high up in its northern wall, 1500 m long
   room(1905, -655, 1900, -960, 218, -420, -195, -119), room(1930, -900, 1950, -1860, 176, -420, -205, -119),
   // the round hall about the great pillar (air brake), and the cave of the fungi behind it
-  room(735, -672, 745, -690, 262, -420, -235, -132), room(1010, -815, 1330, -745, 104, -420, -262, -196), room(1330, -745, 1820, -590, 116, -420, -262, -178),
+  room(760, -660, 830, -640, 235, -420, -245, -178), room(1060, -640, 1330, -700, 104, -420, -262, -196), room(1330, -680, 1820, -570, 116, -420, -262, -178),
   // the west: the way up and out, and the way down to the canyon
   room(150, -590, 112, -880, 146, -420, -220, -134), room(112, -880, 330, -1000, 150, -420, -225, -134), room(228, -1100, 226, -1470, 116, -420, -255, -184), room(238, -522, 150, -590, 100, -420, -190, -132),
   // over the canyon: a gallery on a shelf (stick)
   room(828, -1170, 832, -1480, 92, -322, -245, -178), room(832, -1480, 1000, -1650, 92, -322, -245, -170), room(1000, -1660, 1240, -1680, 96, -330, -245, -165),
   // the canyon itself: narrow and high
-  room(262, -1546, 560, -1502, 47, -420, -190, -142), room(560, -1502, 1170, -1404, 42, -420, -185, -142),
+  room(255, -1290, 318, -1500, 54, -420, -215, -160), room(345, -1525, 690, -1488, 47, -420, -190, -142), room(700, -1482, 975, -1372, 44, -420, -185, -142), room(990, -1380, 1165, -1590, 44, -420, -185, -142), room(1190, -1590, 1425, -1445, 50, -420, -190, -142),
   // the south: a wide hall with a lake
   room(1250, -1600, 1640, -1760, 236, -420, -225, -128), room(1700, -1900, 1830, -1880, 165, -420, -230, -138),
   // gaps in the walls, to see through from one into the other
@@ -45,16 +45,16 @@ export const ROOMS: Room[] = [
 ];
 /** Water: along a line, R wide, how high it stands. */
 export const LAKES = [
-  { a: [1120, -1000], b: [1560, -1030], R: 120, y: -366 }, { a: [360, -1010], b: [520, -1030], R: 88, y: -366 }, { a: [735, -672], b: [745, -690], R: 205, y: -347 },
-  { a: [250, -1546], b: [560, -1502], R: 60, y: -346 }, { a: [560, -1502], b: [1170, -1404], R: 58, y: -346 }, { a: [1240, -1480], b: [1300, -1640], R: 125, y: -346 }, { a: [1330, -1620], b: [1660, -1850], R: 120, y: -346 },
-  { a: [1960, -1640], b: [1880, -1930], R: 130, y: -350 }, { a: [1935, -640], b: [1930, -900], R: 92, y: -356 }, { a: [1380, -735], b: [1640, -640], R: 42, y: -340 },
+  { a: [1120, -1000], b: [1560, -1030], R: 120, y: -366 }, { a: [360, -1010], b: [520, -1030], R: 88, y: -366 }, { a: [760, -665], b: [830, -645], R: 180, y: -347 },
+  { a: [255, -1290], b: [318, -1500], R: 56, y: -346 }, { a: [345, -1525], b: [690, -1488], R: 60, y: -346 }, { a: [700, -1482], b: [975, -1372], R: 58, y: -346 }, { a: [990, -1380], b: [1165, -1590], R: 58, y: -346 }, { a: [1240, -1480], b: [1300, -1640], R: 125, y: -346 }, { a: [1330, -1620], b: [1660, -1850], R: 120, y: -346 },
+  { a: [1960, -1640], b: [1880, -1930], R: 130, y: -350 }, { a: [1935, -640], b: [1930, -900], R: 92, y: -356 }, { a: [1570, -740], b: [1740, -690], R: 42, y: -340 },
 ] as { a: [number, number]; b: [number, number]; R: number; y: number }[];
 const line = (x: number, z: number, a: [number, number], b: [number, number]) => { const X = b[0] - a[0], Z = b[1] - a[1], t = clamp(((x - a[0]) * X + (z - a[1]) * Z) / (X * X + Z * Z)); return Math.hypot(x - a[0] - X * t, z - a[1] - Z * t); };
 /** The lake a place belongs to: how far inside its shore (below 0: outside), and its level. */
 export function lakeBy(x: number, z: number): [number, number] { let d = -1e9, y = 0; const q = 16 * n2(x / 60, z / 60 + 5); for (const l of LAKES) { const e = l.R - line(x, z, l.a, l.b) + q; if (e > d) { d = e; y = l.y; } } return [d, y]; }
 /** Pillars from the floor into the vault: x, z, how thick at the waist. They move aside if a road is too near. */
 const POSTS: [number, number, number][] = [
-  [738, -684, 62], // the great one: a road goes round it
+  [795, -655, 62], // the great one: a road goes round it
   [1610, -905, 20], [1545, -1130, 26], [1330, -1100, 21], [1215, -900, 28], [1000, -935, 19], [905, -900, 22], [770, -1090, 20], [560, -1110, 26], [385, -905, 26], [640, -1085, 19], [1745, -1120, 28],
   [2060, -960, 22], [1845, -1250, 30], [1890, -1460, 24], [2060, -1560, 22], [1850, -1905, 26],
   [1330, -1530, 26], [1480, -1650, 24], [1330, -1790, 20], [1700, -1660, 30], [1680, -1890, 32], [1420, -1480, 20], [1150, -1590, 26], [1590, -1830, 20],
@@ -64,11 +64,11 @@ const POSTS: [number, number, number][] = [
 const ARCHES: [number, number, number, number, number][] = [
   [1470, 84, 112, 18, 40], [1905, 70, 86, 20, 44], [2440, 52, 58, 14, 34], [2850, 46, 46, 12, 30], [3180, 44, 48, 14, 34], [3430, 44, 44, 13, 36],
   [10340, 40, 44, 11, 28], [10560, 38, 40, 12, 40], [10930, 38, 42, 13, 40], [11230, 42, 46, 12, 36], [11620, 40, 44, 12, 30], [11870, 40, 48, 14, 36], [12290, 44, 60, 16, 34], [12620, 42, 50, 13, 30], [12860, 44, 54, 14, 34],
-  [20330, 38, 42, 12, 30], [20700, 40, 46, 13, 32], [21060, 40, 44, 12, 30], [21330, 38, 42, 11, 30], [21700, 46, 50, 13, 34], [22080, 40, 46, 12, 34],
-  [30290, 38, 42, 11, 30], [30560, 38, 42, 12, 34], [30930, 36, 44, 12, 36], [31190, 36, 52, 11, 30], [31560, 35, 46, 12, 30], [32330, 40, 44, 12, 28], [32660, 40, 48, 13, 32],
+  [20340, 38, 42, 12, 30], [20730, 40, 46, 13, 32], [21020, 40, 44, 12, 30], [21305, 38, 42, 11, 30], [21560, 46, 50, 13, 34], [21960, 40, 46, 12, 34], [22265, 40, 46, 12, 32], [22600, 42, 48, 12, 32],
+  [30300, 38, 42, 11, 30], [30670, 38, 42, 12, 34], [30970, 36, 44, 12, 36], [31360, 36, 52, 11, 30], [31690, 35, 46, 12, 30], [32010, 36, 48, 11, 30], [32310, 38, 46, 12, 30], [32560, 40, 48, 13, 32],
 ];
 /** The slit over the canyon, through which day falls: from where to where along the third road. */
-export const SLIT = { from: 31000, to: 31745, half: 8.5 };
+export const SLIT = { from: 30830, to: 31480, half: 8.5 };
 export const slitHalf = (s: number) => SLIT.half * smooth(SLIT.from - 5, SLIT.from + 60, s) * smooth(SLIT.to + 5, SLIT.to - 60, s) * (1 + 0.5 * n2(s / 38, 3));
 /** Where the tunnels open: s, and which way (along s) the cave lies. */
 export const MOUTHS: { s: number; way: number; b: Bit }[] = [{ s: CAVES[0].to, way: 1, b: bit(CAVES[0].to) }, { s: CAVES[1].from, way: -1, b: bit(CAVES[1].from) }];
@@ -122,7 +122,7 @@ export function* carve(C: number): Generator<void, Space> {
       let wall = 99; for (const { way, b } of MOUTHS) { const X = x - b.x, Z = z - b.z, f = (X * b.fx + Z * b.fz) * way; if (f < 60 && f > -200 && Math.abs(X * b.fz - Z * b.fx) < 230) wall = Math.min(wall, f - 2); } // (behind a mouth it is solid)
       const g = bed(x, z), po: number[] = []; for (const [X, Z, r] of posts) { const d = Math.hypot(x - X, z - Z); if (d < r * 3 + 40) po.push(d, r, X); }
       const ar: number[] = []; for (const a of arches) { const X = x - a.q.x, Z = z - a.q.z, f = Math.abs(X * a.q.fx + Z * a.q.fz + 7 * n2(X / 40, Z / 40)), u = X * a.q.fz - Z * a.q.fx; if (f < a.t + 24 && Math.abs(u) < a.w + a.leg + 24) ar.push(f, Math.abs(u), a.q.y, a.w, a.h, a.t, a.leg); }
-      let sl = -99; if (near[K * nx + I] < 30 && z < -1390) for (let i = 0; i < slits.length; i++) { const q = slits[i], X = x - q.x, Z = z - q.z; if (Math.abs(X * q.fx + Z * q.fz) < 4) sl = Math.max(sl, sw[i] - Math.abs(X * q.fz - Z * q.fx - 6 * n2(i / 9, 8))); }
+      let sl = -99; if (near[K * nx + I] < 30 && z < -1270) for (let i = 0; i < slits.length; i++) { const q = slits[i], X = x - q.x, Z = z - q.z; if (Math.abs(X * q.fx + Z * q.fz) < 4) sl = Math.max(sl, sw[i] - Math.abs(X * q.fz - Z * q.fx - 6 * n2(i / 9, 8))); }
       for (let J = 1; J < ny - 1; J++) {
         const y = BOX.y0 + J * C; let a = -40;
         for (let i = 0; i < R.length; i += 3) { const q = Math.min(R[i], y - R[i + 1], R[i + 2] - y), h = 26 - Math.abs(a - q); a = Math.max(a, q) + (h > 0 ? (h * h) / 104 : 0); }

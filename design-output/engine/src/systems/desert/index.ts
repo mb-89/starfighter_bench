@@ -17,7 +17,7 @@ import { bay, ROOF } from "../../sim/mission/shape.ts";
 import { createGate } from "./gate.ts";
 import { buildTrack, type Track } from "./track.ts";
 import { Lamps } from "./trackkit.ts";
-import { buildCavern, cavernAir, cavernLamps, type Cavern } from "./cavern.ts";
+import { buildCavern, cavernAir, cavernLamps, footing, hollow as dug, type Cavern } from "./cavern.ts";
 import { byMouth, deep, hollow, MOUTH_GLSL, mouthUniforms, onTrack } from "./mouths.ts";
 
 const PART = 80, PARTS = N / PART, UP = new THREE.Vector3(0, 1, 0);
@@ -206,8 +206,8 @@ export function createDesert(gl: THREE.WebGLRenderer, ships: THREE.Scene, sun: T
     base = yield* buildBase(); base.group.position.y = FLOOR; root.add(base.group); yield;
     gate = createGate(); gate.group.position.set(0, 0, -GATE.z); root.add(gate.group); yield;
     open = [...root.children]; // (all of the desert so far: gone from sight under the rock)
-    const lights = new Lamps(); cavernLamps(lights); track = yield* buildTrack(lights); root.add(track.group); yield;
-    cavern = yield* buildCavern(lights); root.add(cavern.group);
+    const lights = new Lamps(); cavernLamps(lights); const cave = yield* dug(); yield; track = yield* buildTrack(lights, (x, y, z) => footing(cave, x, y, z)); root.add(track.group); yield;
+    cavern = yield* buildCavern(lights, cave); root.add(cavern.group);
   }
   let work: Generator<void, void> | null = make();
   const push = (ms: number) => { const t = performance.now(); while (work && performance.now() - t < ms) { const waiting = !hurry && !sent.off && (!sent.g || !sent.l); if (work.next().done) { work = null; built = true; } else if (waiting) break; } };
@@ -245,7 +245,7 @@ export function createDesert(gl: THREE.WebGLRenderer, ships: THREE.Scene, sun: T
       // the warp gate opens as you come near it, and shuts again when you have gone
       { const D = Math.hypot(L.x, z - GATE.z), dt = clamp(L.m.t / 120 - then, 0, 0.5); then = L.m.t / 120; if (v.scene === "warpin") wide = L.m.leave ? 1 : wide; else if (v.scene !== "level") wide = 0; else { if (D < 480) near = true; else if (D > 600) near = false; wide = clamp(wide + (near ? dt / 1.3 : -dt / 1.6)); } }
       for (const l of loose) l.m.visible = !down && l.at.distanceTo(eye) < l.far * (mobile ? 0.6 : 1); base!.update((L.m.t - 1 + L.a) / 120); gate!.update((L.m.t - 1 + L.a) / 120, wide);
-      { const m = L.m; track!.update((m.t - 1 + L.a) / 120, { door: m.door, doorB: m.doorB, mode: m.gl, s: m.hs, lapGlow: m.lapF, light: 1 }); }
+      { const m = L.m; track!.update((m.t - 1 + L.a) / 120, { door: m.door, doorB: m.doorB, mode: m.gl, s: m.hs, lapGlow: m.lapF, light: 1, ship: { m, x: L.x, z: L.d - TRAIN.d } }); }
       BALLOONS.forEach((_, i) => { const p = balloonAt(i), t = v.t * 1.1 + i * 1.7, k = (L.m.gold >> i) & 1 ? 0 : 5.4; M4.compose(V3.set(p[0], p[1] + Math.sin(t) * 1.6, -p[2]), q.setFromAxisAngle(ZED, Math.sin(t * 0.7) * 0.09), S3.setScalar(k)); for (const m of gold) m.setMatrixAt(i, M4); }); for (const m of gold) m.instanceMatrix.needsUpdate = true;
       // its own light
       const k = 1 - v.voidLight; dir.set(...SUN).applyAxisAngle(UP, -look); sun.intensity = 3.5 * k; sun.color.setRGB(1, 0.9, 0.74); sun.position.copy(sun.target.position.set(Math.round(v.ship.pos[0]), v.ship.pos[1] - 20, -60)).addScaledVector(dir, 420);

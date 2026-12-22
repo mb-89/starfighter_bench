@@ -26,7 +26,7 @@ export function newMission(seed = 1): Mission {
     mis: G.missiles, ping: 0, locks: [], lockT: 0, launchT: 0, dwell: 0, dwellId: -1,
     e: [], b: [], p: [], r: [], dr: [], fx: [], kills: 0, deaths: 0, kcp: 0, rk: [],
     boss: { phase: 0, t: 0, a: 0, pa: 0, open: 0, popen: 0, beam: 0, ray: 0, pray: 0, hp: 1, cells: 15, doors: [0, 0, 0, 0] },
-    look: 0, plook: 0, wy: 0, arm: -1, was: [], arena: 0, gv: [0, 60], push: [0, 0], side: 0, tilt: 0, ptilt: 0, thr: 30, surge: 0, psurge: 0, stun: 0, gl: 0, slip: 0, knock: 0, hs: 0, head: 0, om: 0, air: 0, cant: 0, pcant: 0, lean: 0, door: 0, doorB: 0, run: 0, lapT: 0, last1: 0, best: 0, bestB: 0, way: 1, beside: 0, hug: 0, phug: 0, dirn: 1, lapF: 0, auth: 1, sway: 0, psway: 0, train: 0, leave: 0, gold: 0, back: [], ring: 0, ringT: 0, br: 0, auto: 0, wall: 0, fired: -99, out: 0, dv: { k: 0, pk: 0, wave: 0, t: 0, sw: 0, phase: 0, tr: [], ev: null, dg: 0 }, hn: newHunter(),
+    look: 0, plook: 0, wy: 0, arm: -1, was: [], arena: 0, gv: [0, 60], push: [0, 0], side: 0, tilt: 0, ptilt: 0, thr: 30, surge: 0, psurge: 0, stun: 0, gl: 0, slip: 0, hand: [0, 0, 0, 0], toss: 0, knock: 0, hs: 0, head: 0, om: 0, air: 0, cant: 0, pcant: 0, lean: 0, door: 0, doorB: 0, run: 0, lapT: 0, last1: 0, best: 0, bestB: 0, way: 1, beside: 0, hug: 0, phug: 0, dirn: 1, lapF: 0, auth: 1, sway: 0, psway: 0, train: 0, leave: 0, gold: 0, back: [], ring: 0, ringT: 0, br: 0, auto: 0, wall: 0, fired: -99, out: 0, dv: { k: 0, pk: 0, wave: 0, t: 0, sw: 0, phase: 0, tr: [], ev: null, dg: 0 }, hn: newHunter(),
     fire: -1e6, zone: -1, broke: 0, used: 0, risk: 0, riskT: 0, safeT: 0, rid: -1, hint: 0, hintT: 0, flak: 0,
   };
 }

@@ -1,7 +1,7 @@
 // trackroad.ts — the racing track's roads under the ground: the banked ribbons with their marks, the rails, what carries them,
 // arrows at the bends (in the colour of what each asks), the soft noses where two roads part, and where a road ends in the air.
 import { along, bit, branch, cave, MAIN, railed, RIBBON, type Ribbon, ribbonOf, type Split, SPLITS, surface } from "../../sim/mission/track.ts";
-import { ASK, beside, clear, CONCRETE, DARK, GRAPHITE, HAZARD, HUE, K, Kit, type Lamps, lamp, LIGHT, look, type Look, material, mix, off, on, type P3, place, type St, STEEL, WARM, YELLOW } from "./trackkit.ts";
+import { ASK, beside, clear, CONCRETE, CYAN, DARK, GRAPHITE, HAZARD, HUE, K, Kit, type Lamps, lamp, LIGHT, look, type Look, material, mix, off, on, type P3, place, type St, STEEL, WARM, YELLOW } from "./trackkit.ts";
 
 const ROADS: Ribbon[] = [MAIN, ...SPLITS.map((q) => q.ribbon)];
 /** What is asked at s: 0 nothing, else as ASK says. */
@@ -62,7 +62,7 @@ export function* ribbon(P: St[], top: Kit, k: Kit): Generator<void, void> {
 }
 /** The rail on one side: a kerb of concrete, the strip of light, a cap of steel. */
 export function rail(k: Kit, Q: St[], s: number): void {
-  const R = ribbonOf(Q[0].s).id * RIBBON; k.ph = R; k.rings(Q.map((p) => RAIL.map(([a, h]) => on(p, s * (p.b.w + a), h))), (j) => RL[j], { mid: Q.map((p) => on(p, s * (p.b.w + 0.7), 0.5)), set: (i) => k.by(Q[i]), v: Q.map((p) => p.s - R), e: (i) => { const a = asks(Q[i].s); return a > 1 ? a : 0; } });
+  const R = ribbonOf(Q[0].s).id * RIBBON; k.ph = R; k.rings(Q.map((p) => RAIL.map(([a, h]) => on(p, s * (p.b.w + a), h))), (j) => RL[j], { mid: Q.map((p) => on(p, s * (p.b.w + 0.7), 0.5)), set: (i) => k.by(Q[i]), v: Q.map((p) => p.s - R), e: (i) => asks(Q[i].s) });
   for (const p of Q) if ((p.s - R) % 16 === 0 && clear(p, s * (p.b.w + 1.4), surface(p.b, s * p.b.w) - p.b.y)) { k.by(p); k.beam(on(p, s * (p.b.w + 1.4), -1.3), on(p, s * (p.b.w + 1.2), 1.5), 0.28, (p.s - R) % 48 === 0 ? YELLOW : STEEL, 3); } k.ph = 0;
 }
 
@@ -71,14 +71,16 @@ export function rail(k: Kit, Q: St[], s: number): void {
 function busy(x: number, z: number, y: number, deep: number, own: number, s: number): boolean {
   for (const r of ROADS) for (let i = 0; i < r.bits.length; i += 3) { const b = r.bits[i], d = (b.x - x) ** 2 + (b.z - z) ** 2; if (d < (b.w + 13) ** 2 && b.y < y + 4 && b.y > y - deep - 25 && !(r.id === own && Math.abs(i * 4 - s) < 60)) return true; } return false;
 }
-/** Slim masts under it, 40 to 55 metres long, forked at the top; none where another road lies below. And lamps on arms over its edge, by turns left and right. */
-export function* carry(P: St[], k: Kit, L: Lamps): Generator<void, void> {
+/** Where the cave's floor is under a place (x, y, z of the world), or null: none found. */
+export type Foot = (x: number, y: number, z: number) => number | null;
+/** Masts under it, forked at the top, that stand on the cave's floor wherever that is; none where another road lies below. And lamps on arms over its edge, by turns left and right. */
+export function* carry(P: St[], k: Kit, L: Lamps, foot: Foot): Generator<void, void> {
   if (!P.length) return; const id = ribbonOf(P[0].s).id, R = id * RIBBON; let last = -1e3, lit = -1e3, n = 0, e = 1;
   for (const p of P) {
     const s = p.s - R, w = p.b.w; if (cave(p.s) || s % 8) continue; 
-    if (s - last >= 72 && !(id && p.fork && beside(p, 0).d < 30)) { const D = 48 + 9 * Math.sin(s * 0.7 + id); if (!busy(p.b.x, p.b.z, p.b.y, D, id, s)) {
+    if (s - last >= 72 && !(id && p.fork && beside(p, 0).d < 30)) { const F = foot(p.b.x, p.b.y, p.b.z), D = F === null ? 48 : p.b.y - F; if (!busy(p.b.x, p.b.z, p.b.y, D, id, s)) {
       last = s; k.by(p); const x = w * 0.62, hy = (q: number) => surface(p.b, q * x) - p.b.y - 2.2, y0 = Math.min(hy(-1), hy(1)) - 11;
-      k.beam(off(p, -x - 2, hy(-1) - 0.5), off(p, x + 2, hy(1) - 0.5), 0.9, STEEL); for (const q of [-1, 1]) k.beam(off(p, q * x, hy(q) - 0.6), off(p, q * 0.9, y0), 0.75, GRAPHITE, 4, 1.1); k.beam(off(p, 0, y0 + 1.5), off(p, 0, -D), 1.5, GRAPHITE, 6, 2.3); k.ph = p.s; k.box(p, -1.7, 1.7, y0 - 3.4, y0 - 2.8, -1.7, 1.7, look(id ? HUE[id] : HUE[1], K.run, 2)); k.ph = 0;
+      k.beam(off(p, -x - 2, hy(-1) - 0.5), off(p, x + 2, hy(1) - 0.5), 0.9, STEEL); for (const q of [-1, 1]) k.beam(off(p, q * x, hy(q) - 0.6), off(p, q * 0.9, y0), 0.75, GRAPHITE, 4, 1.1); if (D > 5 - y0) { const r = 1.5 + D * 0.014; k.beam(off(p, 0, y0 + 1.5), off(p, 0, -D - 5), 1.5, GRAPHITE, 6, r); if (F !== null) { k.beam(off(p, 0, -D + 3.5), off(p, 0, -D + 1.2), r + 0.7, DARK, 8, r + 2.4); k.beam(off(p, 0, -D + 1.2), off(p, 0, -D - 6), r + 2.4, CONCRETE, 8, r + 3); } k.ph = p.s; k.box(p, -1.7, 1.7, y0 - 3.4, y0 - 2.8, -1.7, 1.7, look(id ? HUE[id] : CYAN, K.run, 2)); k.ph = 0; }
     } }
     if (s - lit >= (id ? 56 : 48) && (!id || s < ribbonOf(p.s).length - 60)) { lit = s; e = -e; k.by(p); const fk = id ? p.fork : branch(p.s), a = fk ? (id ? fk.side : -fk.side) : (asks(p.s) > 1 ? -outer(p.b, 1 / 200) : outer(p.b, 1 / 200)) || e; const y = surface(p.b, a * (w + 2)) - p.b.y; if ([0, 5, 9].some((h) => !clear(p, a * (w + 2), y + h)) || !clear(p, a * (w - 4), y + 10, 3)) continue; const c = off(p, a * (w - 3.4), y + 10.4); k.beam(off(p, a * (w + 2), y - 1.2), off(p, a * (w + 2), y + 9), 0.26, STEEL, 3, 0.18); k.beam(off(p, a * (w + 2), y + 9), off(p, a * (w - 2), y + 10.6), 0.18, STEEL, 3); k.box(p, a * (w - 5), a * (w - 1.6), y + 10.4, y + 10.8, -0.7, 0.7, DARK, DARK, false); k.quad(off(p, a * (w - 4.8), y + 10.36, -0.55), off(p, a * (w - 1.8), y + 10.36, -0.55), off(p, a * (w - 1.8), y + 10.36, 0.55), off(p, a * (w - 4.8), y + 10.36, 0.55), lamp(WARM, 2.4), [0, -1, 0]); L.add([c[0], c[1] - 0.8, c[2]], 0xffe6c4, 1.7, 62); }
     if (++n % 40 === 0) yield;
@@ -93,7 +95,7 @@ export function figures(k: Kit, m: P3, x: P3, y: P3, out: P3, text: string, h: n
   [...text].forEach((c, i) => { const q = SEG[+c], X = (i - (text.length - 1) / 2) * step, a = w / 2 - t / 2, b = h / 4, L = w - t * 1.5, H = h / 2 - t * 0.95; if (q & 1) r(X, h / 2 - t / 2, L, t); if (q & 2) r(X - a, b, t, H); if (q & 4) r(X + a, b, t, H); if (q & 8) r(X, 0, L, t); if (q & 16) r(X - a, -b, t, H); if (q & 32) r(X + a, -b, t, H); if (q & 64) r(X, -h / 2 + t / 2, L, t); });
 }
 const neg = (v: P3): P3 => [-v[0], -v[1], -v[2]];
-/** Boards on the outside of the bends, the same from both sides, in the colour of what is asked. */
+/** Boards on the outside of the blue bends, the same from both sides, in the colour of what is asked. */
 export function* signs(P: St[], k: Kit): Generator<void, void> {
   if (!P.length) return; const R = ribbonOf(P[0].s).id * RIBBON; let n = 0;
   for (const p of P) {

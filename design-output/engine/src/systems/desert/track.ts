@@ -5,13 +5,15 @@
 import * as THREE from "three";
 import { CAVES, GATE_B, LAP, MAIN, RIBBON, ribbonOf, SPLITS } from "../../sim/mission/track.ts";
 import { AMBER, CYAN, GLSL, Kit, Lamps, places, U, works } from "./trackkit.ts";
-import { carry, ends, rail, ribbon, road, signs, walls } from "./trackroad.ts";
+import { carry, type Foot, ends, rail, ribbon, road, signs, walls } from "./trackroad.ts";
 import { gate, lining, mouth, shell } from "./trackgate.ts";
 import { besides, yard, yardMaterial } from "./trackyard.ts";
+import { createAim } from "./trackaim.ts";
+import type { Mission } from "../../sim/mission/types.ts";
 import { type Labels, screens } from "./trackscreen.ts";
 
 export type { Labels };
-export interface TrackState { /** how far gates A and B are open, 0 … 1 */ door: number; doorB: number; /** 0 nobody on the ground, 1 on the ground, 2 on the track */ mode: number; /** where the ship is: s, with its ribbon */ s: number; /** 1: over the line just now, fades */ lapGlow: number; light: number }
+export interface TrackState { /** how far gates A and B are open, 0 … 1 */ door: number; doorB: number; /** 0 nobody on the ground, 1 on the ground, 2 on the track */ mode: number; /** where the ship is: s, with its ribbon */ s: number; /** 1: over the line just now, fades */ lapGlow: number; light: number; /** the ship, for the bend it draws ahead of it on the practice roads: x, z (north) */ ship?: { m: Mission; x: number; z: number } }
 export interface Track { group: THREE.Group; update(sec: number, st: TrackState): void; /** what stands on the buttons, when other hands take over */ labels(l: Labels): void }
 
 /** Sheets of light: sails, beams, seen from both sides. */
@@ -21,13 +23,13 @@ const airMaterial = () => new THREE.ShaderMaterial({ uniforms: U, transparent: t
     else { float x = abs(vU.x*2. - 1.); a = vK.y*(1. - x*x)*pow(max(0., 1. - vU.y), 1.6)*smoothstep(0., .02, vU.y); }
     gl_FragColor = vec4(c*1.15, clamp(a, 0., .85)*smoothstep(4., 30., vD)); }` });
 
-/** Builds it, a little at a time. The ground (sim/mission/terrain.ts) must be there. L: the lamps of the cave; the road's own come to them. */
-export function* buildTrack(L: Lamps = new Lamps()): Generator<void, Track, void> {
+/** Builds it, a little at a time. The ground (sim/mission/terrain.ts) must be there. L: the lamps of the cave; the road's own come to them. foot: where the rock is under a place. */
+export function* buildTrack(L: Lamps = new Lamps(), foot: Foot = () => null): Generator<void, Track, void> {
   const group = new THREE.Group(), [A, B] = CAVES, doors = new Kit(4000), air = new Kit(300), out = new Kit(6000);
   // the parts: from, to on each ribbon
   const cut = (id: number, at: number[]) => at.slice(1).map((b, i) => ({ id, a: at[i], b, k: new Kit(9000), top: new Kit(700) })), even = (a: number, b: number, n: number) => Array.from({ length: n }, (_, i) => Math.round((a + ((b - a) * i) / n) / 8) * 8);
   const parts = [...cut(0, [...even(0, A.to, 2), ...even(A.to, B.from, 6), ...even(B.from, GATE_B, 3), GATE_B]), ...SPLITS.flatMap((q) => cut(q.ribbon.id, [...even(0, q.ribbon.length, 4), q.ribbon.length]))], of = (s: number) => { const r = ribbonOf(s), t = s - r.id * RIBBON; let k = parts[0].k; for (const p of parts) if (p.id === r.id && (t >= p.a || p.a === 0)) k = p.k; return k; }; yield;
-  for (const q of parts) { const P = places(q.id ? SPLITS[q.id - 1].ribbon : MAIN, q.a, q.b); yield; yield* ribbon(P, q.top, q.k); yield; yield* carry(P, q.k, L); yield* signs(P, q.k); yield; }
+  for (const q of parts) { const P = places(q.id ? SPLITS[q.id - 1].ribbon : MAIN, q.a, q.b); yield; yield* ribbon(P, q.top, q.k); yield; yield* carry(P, q.k, L, foot); yield* signs(P, q.k); yield; }
   for (const q of SPLITS) { yield* walls(q, of, L); yield* ends(q, of, L); } yield;
   // the gates, the tunnels, their mouths in the cave
   const first = parts[0].k, last = of(GATE_B - 1), gA = yield* gate(first, doors, L, 0); yield; const gB = yield* gate(last, doors, L, 1); yield; U.uAx.value[0].set(...gA.r); U.uAx.value[1].set(...gB.r);
@@ -39,10 +41,10 @@ export function* buildTrack(L: Lamps = new Lamps()): Generator<void, Track, void
   const add = (g: THREE.BufferGeometry, m: THREE.Material, shade: boolean, order = 0) => { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = shade; q.renderOrder = order; group.add(q); return q; }, wm = works(), rm = road();
   for (const q of parts) { const sun = !q.id && (q.a === 0 || q.b === GATE_B); yield* q.top.bake(L); if (q.top.i) add(q.top.done(), rm, sun).castShadow = false; yield; yield* q.k.bake(L); add(q.k.done(), wm, sun); yield; }
   yield* out.bake(L); add(out.done(), wm, true); yield; add(sheet, yardMaterial(), true).castShadow = false; yield* doors.bake(L); { const m = add(doors.done(), works(true), true); m.castShadow = false; m.frustumCulled = false; } add(air.done(), airMaterial(), false, 4); for (const m of sc.meshes) group.add(m);
-  let was = -1, at = 0, v = 0;
+  const aim = createAim(); group.add(aim.mesh); let was = -1, at = 0, v = 0;
   return { group, labels: sc.labels, update(sec, st) {
     // how fast and which way it goes: from where it was the last time
     const dt = sec - at; if (was >= 0 && dt > 0 && dt < 0.25) { let d = st.s - was; if (st.s < RIBBON && was < RIBBON) { if (d > LAP / 2) d -= LAP; else if (d < -LAP / 2) d += LAP; } const q = d / dt; if (Math.abs(q) < 700) { v += (Math.abs(q) - v) * 0.2; if (st.mode && Math.abs(q) > 12) U.uDir.value = Math.sign(q); } } else if (dt) v = 0; if (dt) { was = st.s; at = sec; }
-    U.uT.value = sec; U.uS.value = st.s; U.uV.value = st.mode ? Math.min(v, 320) / 120 : 0; U.uDoor.value.set(st.door, st.doorB); U.uMode.value = st.mode; U.uFlash.value = st.lapGlow;
+    U.uT.value = sec; U.uS.value = st.s; U.uV.value = st.mode ? Math.min(v, 320) / 120 : 0; U.uDoor.value.set(st.door, st.doorB); U.uMode.value = st.mode; U.uFlash.value = st.lapGlow; if (st.ship) aim.update(st.ship.m, st.ship.x, st.ship.z, sec);
   } };
 }

@@ -26,7 +26,7 @@ const deep = (x: number, z: number) => { let k = 0; for (const r of ROOMS) { con
 const plan = (() => { let p: Plan | null = null; return (): Plan => {
   if (p) return p; const r = rng(90210), spots: Spot[] = [], day: P3[] = [], free = (x: number, z: number, R: number) => spots.every((q) => Math.hypot(q.x - x, q.z - z) > R);
   for (const [a, b] of ROADS) for (let s = a + 60; s < b - 20; s += 20) {
-    const wood = s > 21380 && s < 22120, slit = s > 30930 && s < 31800; if (slit || r() > (wood ? 1 : 0.5 + 0.4 * n2(s / 160, 5))) continue;
+    const wood = s > 21470 && s < 22040, slit = s > SLIT.from - 60 && s < SLIT.to + 60; if (slit || r() > (wood ? 1 : 0.5 + 0.4 * n2(s / 160, 5))) continue;
     // in groups: one that stands out, smaller ones at its foot
     const q = bit(s), e = r() < 0.5 ? -1 : 1, u = e * (q.w + 15 + (wood ? 34 : 62) * r() ** 1.4), X = q.x + q.fz * u, Z = q.z - q.fx * u, tint = r(), hue = wood ? (tint < 0.4 ? VIOLET : CYAN) : tint < 0.62 ? CYAN : tint < 0.92 ? GREEN : VIOLET;
     for (let i = 0; i < (wood ? 4 : 2); i++) {
@@ -41,7 +41,7 @@ const plan = (() => { let p: Plan | null = null; return (): Plan => {
   for (let s = SLIT.from + 25; s < SLIT.to; s += 36) { const q = bit(s); day.push([q.x, q.y, q.z]); }
   // water that falls: at the nave's far end, beside the slit, out of the hall's vault, about the great pillar
   const falls = [{ x: 1962, z: -2010, dir: 0, w: 46 }, { x: 1690, z: -1180, dir: 0, w: 22 }, { x: 1010, z: -1190, dir: 0, w: 16 }, { x: 690, z: -575, dir: 0.4, w: 20 }, { x: 60, z: -760, dir: Math.PI / 2, w: 20 }, { x: 1395, z: -1905, dir: 0.5, w: 24 }];
-  for (const [s, e] of [[31345, 1], [31640, -1]]) { const q = bit(s), u = e * (q.w + 14); falls.push({ x: q.x + q.fz * u, z: q.z - q.fx * u, dir: Math.atan2(q.fz, q.fx), w: 13 }); }
+  for (const [s, e] of [[31010, 1], [31700, -1]]) { const q = bit(s), u = e * (q.w + 14); falls.push({ x: q.x + q.fz * u, z: q.z - q.fx * u, dir: Math.atan2(q.fz, q.fx), w: 13 }); }
   return (p = { spots, day, falls });
 }; })();
 
@@ -190,9 +190,13 @@ function* sheets(): Generator<void, THREE.BufferGeometry> {
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeBoundingSphere(); return g;
 }
 
+/** The rock as numbers: first of all, for whatever has to stand on it. */
+export const hollow = () => carve(mobile ? 15 : 11.5);
+/** Where the rock is under a place, or null. (The road itself has room below it.) */
+export const footing = (S: Space, x: number, y: number, z: number): number | null => { for (const d of [9, 5, 13]) { const t = S.cast(x, y - d, z, 0, -1, 0, 260); if (t !== null) return y - d - t; } return null; };
 /** Builds it, a little at a time. l must hold every lamp by now: the cave's own (cavernLamps) and the roads'. */
-export function* buildCavern(l: Lamps): Generator<void, Cavern> {
-  const group = new THREE.Group(), S = yield* carve(mobile ? 15 : 11.5), nX = mobile ? 5 : 6, nZ = 4, parts = yield* skin(S, nX, nZ), { spots, day, falls } = plan(), rows = 3, heaps = Array.from({ length: rows * 2 }, () => new Heap()), heap = (x: number, z: number) => heaps[clamp(Math.floor(((x - BOX.x0) / (BOX.x1 - BOX.x0)) * rows), 0, rows - 1) * 2 + (z < -1230 ? 1 : 0)];
+export function* buildCavern(l: Lamps, has?: Space): Generator<void, Cavern> {
+  const group = new THREE.Group(), S = has ?? (yield* hollow()), nX = mobile ? 5 : 6, nZ = 4, parts = yield* skin(S, nX, nZ), { spots, day, falls } = plan(), rows = 3, heaps = Array.from({ length: rows * 2 }, () => new Heap()), heap = (x: number, z: number) => heaps[clamp(Math.floor(((x - BOX.x0) / (BOX.x1 - BOX.x0)) * rows), 0, rows - 1) * 2 + (z < -1230 ? 1 : 0)];
   const put = (g: THREE.BufferGeometry, m: THREE.Material, order = 0) => { const q = new THREE.Mesh(g, m); q.renderOrder = order; group.add(q); return q; };
   const add = (x: number, z: number) => parts[clamp(Math.floor(((z - BOX.z0) / (BOX.z1 - BOX.z0)) * nZ), 0, nZ - 1) * nX + clamp(Math.floor(((x - BOX.x0) / (BOX.x1 - BOX.x0)) * nX), 0, nX - 1)];
   yield* spikes(S, add); yield;
@@ -206,7 +210,7 @@ export function* buildCavern(l: Lamps): Generator<void, Cavern> {
     for (let n = 0; n < (mobile ? 2 : 4); n++) { const a = r() * TAU, D = 4 + r() * 16, x = q.x + Math.cos(a) * D, z = q.z + Math.sin(a) * D, t = S.at(x, y + 12, z) > 0 ? S.cast(x, y + 12, z, 0, -1, 0, 40) : null, h = 2.5 + 5 * r(); if (t === null) continue; const Y = y + 12 - t, c = rgb(q.hex), up: P3 = [x + (r() - 0.5) * h * 0.4, Y + h, -z + (r() - 0.5) * h * 0.4], w = h * (0.25 + 0.2 * r()); if (S.road(x, Y + h, z) > -4) continue; k.beam([x, Y - 1, -z], up, h * 0.05, [0.3, 0.45, 0.45], 0.2); for (let m = 0; m < 5; m++) { const A = (m / 5) * TAU, B = ((m + 1) / 5) * TAU, g: P3 = [up[0] + Math.cos(A) * w, up[1] - w * 0.25, up[2] + Math.sin(A) * w], f: P3 = [up[0] + Math.cos(B) * w, up[1] - w * 0.25, up[2] + Math.sin(B) * w], M = (A + B) / 2; k.flat([g, f, [up[0], up[1] + w * 0.35, up[2]]], [c[0] * 0.6, c[1] * 0.6, c[2] * 0.6], 0.8, [Math.cos(M), 1, Math.sin(M)]); k.flat([g, f, [up[0], up[1], up[2]]], c, 1.6, [Math.cos(M), -2, Math.sin(M)]); } }
   } yield;
   // shelves of fungus on the walls beside the roads, and crystals in the canyon's
-  for (const [a, b] of ROADS) for (let s = a + 30; s < b; s += 23) { const slit = s > 30930 && s < 31800; if (r() > (slit ? 0.7 : 0.55)) continue; const q = bit(s), e = r() < 0.5 ? -1 : 1, X = q.fz * e, Z = -q.fx * e, y = q.y + mix(-14, 42, r()), t = S.cast(q.x, y, q.z, X, 0, Z, 95); if (t === null || t < q.w + 6) continue; const x = q.x + X * t, z = q.z + Z * t, k = heap(x, z), hex = r() < 0.7 ? CYAN : GREEN, c = rgb(hex), old = k.mark();
+  for (const [a, b] of ROADS) for (let s = a + 30; s < b; s += 23) { const slit = s > SLIT.from - 60 && s < SLIT.to + 60; if (r() > (slit ? 0.7 : 0.55)) continue; const q = bit(s), e = r() < 0.5 ? -1 : 1, X = q.fz * e, Z = -q.fx * e, y = q.y + mix(-14, 42, r()), t = S.cast(q.x, y, q.z, X, 0, Z, 95); if (t === null || t < q.w + 6) continue; const x = q.x + X * t, z = q.z + Z * t, k = heap(x, z), hex = r() < 0.7 ? CYAN : GREEN, c = rgb(hex), old = k.mark();
     if (slit && r() < 0.5) { needles(k, [x + X * 2, y, -z - Z * 2], [-X, 0.5, Z], 7 + 8 * r(), ICE, r() * 90); if (k.keep(S, old)) l.add([x - X * 8, y + 3, -z + Z * 8], ICE, 0.9, 40); continue; }
     for (let n = 0; n < 5; n++) { const u = (r() - 0.5) * 17, Y = y + (r() - 0.5) * 22, T = S.cast(q.x + q.fx * u, Y, q.z + q.fz * u, X, 0, Z, 110); if (T === null || Math.abs(T - t) > 16) continue; const w = 2.2 + 3.6 * r(), o: P3 = [q.x + q.fx * u + X * (T + 1), Y, -(q.z + q.fz * u + Z * (T + 1))]; if (S.road(o[0] - X * w * 1.4, Y, -o[2] - Z * w * 1.4) > -1) continue; const rim: P3[] = []; for (let m = 0; m <= 6; m++) { const A = Math.PI * (m / 6 - 0.5), C = Math.cos(A) * w * 1.35, D = Math.sin(A) * w; rim.push([o[0] - X * C + q.fx * D, o[1] + 0.12 * C, o[2] + Z * C - q.fz * D]); } for (let m = 0; m < 6; m++) { k.flat([[o[0], o[1] + w * 0.4, o[2]], rim[m], rim[m + 1]], [c[0] * 0.3, c[1] * 0.35, c[2] * 0.4], 0.25, [0, 1, 0]); k.flat([[o[0], o[1] - w * 0.12, o[2]], rim[m], rim[m + 1]], c, 1.5, [0, -1, 0]); } }
     if (k.keep(S, old)) l.add([x - X * 9, y - 3, -z + Z * 9], hex, 1.0, 44); }

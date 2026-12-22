@@ -36,29 +36,37 @@ How it is made: `src/sim/mission/terrain.ts` holds the heights and everything so
 
 Over the road, **D-pad down** (F) attaches the ship to it: it hangs three metres over the surface and runs like an F-Zero glider (`src/sim/mission/glide.ts`). **D-pad up** (R) lets go again, but only outside, between the two gates. Outside it also lets go by itself as soon as you leave the road. It works on the road only, not on open desert.
 
-- You are always pushed on: 125 m/s, with all power in the drives 180, on the trigger 1.3 times that. The brake goes down to 60.
-- It goes exactly where the nose points; how tight it turns depends on its speed. Leaning (A) turns 1.4 times as hard and costs speed. Braking makes a bend tighter only because you are slower.
+- You are always pushed on: 125 m/s, with all power in the drives 180, on the trigger 1.3 times that. The brake goes down to 75 (`glide.brake`).
+- It goes exactly where the nose points; how tight it turns depends on its speed. Leaning (A) turns twice as hard (`glide.lean`) and costs a little speed: at full power the stick alone goes round in about 160 m, with A in about 80. Braking makes a bend tighter only because you are slower.
 - There is no sliding for now (`glide.loose` 0). It comes back with the double tap, when that is decided.
-- The rails throw you back and take little speed. A bump costs **boost** (a light one 4 %, a hard one 30 %; `glide.bump`), never the ship: with none left you drive on without it, and it fills again slowly. The bar under the speed shows it; white is what a bump has just taken. Nothing on the track kills. Off a crest it flies, and falls.
+- The rails throw you back **into the middle third** of the road, straight along it, and take little speed (`glide.throw`): you never hang on the wall. A bump costs **boost** (a light one 4 %, a hard one 30 %; `glide.bump`), never the ship: with none left you drive on without it, and it fills again slowly. The bar under the speed shows it; white is what a bump has just taken. Nothing on the track kills. Off a crest it flies, and falls.
 - All of it is in the settings group "Glider". Where the model comes from: the handling of F-Zero X.
 
-The track (`track.ts`, picture in `src/systems/desert/track*.ts` and `cavern*.ts`) is a net of roads. From the valley only the **approach** can be seen. It leads straight into **gate A** in the eastern cliff. **Gate B**, where a lap comes out, is behind the ridge: from there a bend leads round to A again, or you go up and leave. Whoever brakes hard and leans in can turn off the approach into B and drive everything backwards. That does not happen by accident.
+The track (`track.ts`, picture in `src/systems/desert/track*.ts` and `cavern*.ts`) is a net of roads. From the valley only the **approach** can be seen. It leads straight into **gate A** in the eastern cliff. **Gate B**, where a lap comes out, is behind the ridge: from there a bend leads round to A again, or you go up and leave. Whoever leans in hard (A) can turn off the approach into B and drive everything backwards. With the stick alone it cannot be done, so it does not happen by accident.
 
 Before gate A it tells you two things, one after the other: attach to the road; then all power into the drives. Then the gate opens. Behind it a tunnel leads down into one huge cave. The **main road** (5 km) goes almost straight through and up again to B. In the cave three roads fork off, each under a screen that shows what it is for. Each comes round and **jumps back onto the main road before the first fork**, so you can take it again and again, or another, or go straight on.
 
 | Road | What you practise | Bends |
 |---|---|---|
 | 1, left | the stick alone | 260, 260, 230, 240 m |
-| 2, right | the air brake (A) | 240 with the stick; 140, 145 with A; 270 that tightens to 128 |
-| 3, left | the brake, then both | 240 with the stick; 105, 95 with the brake; 55, 55 with both |
+| 2, right | the air brake (A) | 240 with the stick; five of 70 m, 67°, with A |
+| 3, left | the brake, then both | 240 with the stick; two of 47 m, 88°, with the brake; two of 30 m, 100°, with both |
 
-A small screen before each bend shows its shape and what it asks for. `npm run test:training` drives every bend from several lines with each set of tools and checks that it can be done with what it asks for and not with less (`Ask` in `track.ts`).
+**The colours are those of ski slopes**, and they hold for every bend there will ever be: **blue** the stick, **red** the air brake (A) as well, **black** the brake, or both (the screen before the bend says which). The harder the bend, the higher its outer edge. Each is a tier, and how well you come in is worth one of them:
+
+- on the best line, or within about 5 % of it, **one tier less** is enough;
+- on an ordinary line, straight in through the middle, it takes **what the colour says**;
+- deep in the wrong third it takes **one tier more**.
+
+`npm run test:training` drives every bend this way (`tools/ladder.ts`). The middle holds for every single one. How much a perfect line saves and the wrong third costs differs a little from bend to bend, with what lies before it, and is checked for each tier as a whole. Short, sharp bends make this possible: in a long one the line is worth nothing. A tight bend comes and goes softly (`EASE` in `track.ts`).
+
+On the three practice roads, and only there, **the way you are going is drawn ahead of the ship** (`foresee` in `glide.ts`, `trackaim.ts`): green where it stays on the road, amber with a cross where it meets the rail. Press A and you see it tighten.
 
 Numbers: one `s` for all roads, each has its own ten thousand (`RIBBON`). `bit(s)` is a place on any of them, `SPLITS` the forks, `along(x, z)` the way back from a place to a number.
 
 ### What a track is made of
 
-Four kinds of bend: one you just take; one where you let go of the trigger; one where you brake; one where you lean in (what the air brakes are in F-Zero GX). At the speed of full power on the trigger that is a radius over about 260 m, over 180 m, under 100 m, and 110 to 180 m.
+Four kinds of bend: one you just take; one where you let go of the trigger; one where you brake; one where you lean in (what the air brakes are in F-Zero GX). How tight each may be on the practice roads is in the table above; a new one is measured with `tools/ladder.ts` before it gets its colour.
 
 They come one at a time, the easy ones first. The further on, the more of them and the less time between them, until everything has been needed once; from then on they are mixed. It is never everything all the time: in between it goes straight for a while, you breathe, and there something beautiful or strange stands beside the road. Then the hard part comes back.
 

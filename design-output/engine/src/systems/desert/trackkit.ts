@@ -56,8 +56,8 @@ export interface Look { c: P3; k: number; e: number }
 export const look = (hex: number, k = 0, e = 0): Look => ({ c: [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255], k, e });
 export const K = { plain: 0, concrete: 1, steel: 2, hazard: 3, lamp: 4, run: 5, strip: 6, board: 7, status: 8, rim: 9, crystal: 10, pulse: 11, check: 12 };
 export const CONCRETE = look(0x8d897f, K.concrete), PALE = look(0xa19b8e, K.concrete), WORN = look(0x716d65, K.concrete), DARK = look(0x2c3036, K.steel), GRAPHITE = look(0x3b4047, K.steel), STEEL = look(0x5b6169, K.steel), LIGHT = look(0x8b9095, K.steel), BLACK = look(0x16181b), YELLOW = look(0xc79a2a), HAZARD = look(0xc79a2a, K.hazard), CHECK = look(0xd8d4ca, K.check), AMBER = 0xffa63a, CYAN = 0x6fd8ff, WARM = 0xffe2b4, RED = 0xff4a26;
-/** What a bend asks, as a number for the shaders: 0 nothing, 1 the stick, 2 the air brake, 3 the brake, 4 both; and its colour. */
-export const ASK = { steer: 1, bank: 2, brake: 3, both: 4 } as const, HUE = [0xe8f0f4, CYAN, AMBER, RED, AMBER];
+/** What a bend asks, as a number for the shaders: 0 nothing, 1 the stick, 2 the air brake, 3 the brake, 4 both; and its colour, as on a ski slope: blue, red, black (black cannot shine: it is black on white). */
+export const ASK = { steer: 1, bank: 2, brake: 3, both: 4 } as const, HUE = [0x9fb4c2, 0x2f6cff, 0xff2a1c, 0xffffff, 0xffffff];
 export const lamp = (hex: number, e = 1.6): Look => look(hex, K.lamp, e);
 
 // ── lamps ──
@@ -150,8 +150,8 @@ export const GLSL = /* glsl */ `
   float ahead(float g){ float r = floor((g + 500.)/1e4), l = g - r*1e4, d = (g - uS)*uDir; if (uMode < .5 || r != floor((uS + 500.)/1e4)) return .35*pow(max(0., 1. - fract(l/96. - uT*1.6)), 6.);
     if (r < .5) d = mod(d, LAP); return (.10 + (d < 0. ? 0. : exp(-d/260.)))*pow(max(0., 1. - fract(d/84. - uT*2.6)), 4.); }
   const vec3 AMB = vec3(1., .42, .075), CYA = vec3(.12, .62, 1.), RED = vec3(1., .10, .025), PAL = vec3(.75, .84, .9);
-  // the colour of what is asked; both: by turns
-  vec3 hue(float k, float s){ return k < .5 ? PAL : k < 1.5 ? CYA : k < 2.5 ? AMB : k < 3.5 ? RED : mix(AMB, RED, step(.5, fract(s/48.))); }`;
+  // the colour of what is asked, as on a ski slope: blue, red, black (black on white, by turns)
+  vec3 hue(float k, float s){ return k < .5 ? PAL : k < 1.5 ? vec3(.03, .20, 1.) : k < 2.5 ? vec3(1., .045, .02) : mix(vec3(.95, .97, 1.), vec3(.012), smoothstep(.0, .06, abs(fract(s/8.) - .5) - .25)); }`;
 /** One of three's standard materials that takes what the kit gives. The GLSL sets diffuseColor.rgb, rough, metal and glow (linear). */
 export function material(name: string, color: string, o: { attr?: string; pars?: string; vert?: string; normal?: string; light?: string; side?: THREE.Side } = {}): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, side: o.side ?? THREE.FrontSide });
@@ -184,7 +184,7 @@ export const works = (door = false) => material("works" + door, /* glsl */ `
   else if (kd == 6.) { // the strip of energy in the rails; cells of 8 m
     float s = vU.x, f = fwidth(s) + uV + .02, c = bar(s, 8., 7.3, f), y = abs(vU.y*2. - 1.), a = ahead(s + vK.z); vec3 base = vK.y < .5 ? CYA : hue(vK.y, s); glow = base*(.55 + 1.9*a)*c*(1.15 - .6*y*y) + (vec3(.75, .95, 1.) + base)*uFlash*1.6*c; diffuseColor.rgb = vec3(.02); }
   else if (kd == 7.) { // a board with arrows: vU.x −1 … 1 along the way they point
-    float x = vU.x*3. + 3. - abs(vU.y)*1.05, q = bar(x + .1, 2., .95, fwidth(x) + .01)*step(abs(vU.y), .82)*step(.1, x)*step(x, 5.4), i = floor((x + .1)*.5); vec3 col = hue(vK.y, vK.z); glow = mix(col, vec3(1., .9, .8), .12)*q*(.5 + 1.9*pow(max(0., 1. - fract(uT*1.7 - i/3.)*1.6), 2.)); diffuseColor.rgb = mix(vec3(.018, .02, .024), col*.3, q); rough = .5; }
+    float x = vU.x*3. + 3. - abs(vU.y)*1.05, q = bar(x + .1, 2., .95, fwidth(x) + .01)*step(abs(vU.y), .82)*step(.1, x)*step(x, 5.4), i = floor((x + .1)*.5); float blk = step(2.5, vK.y); vec3 col = mix(hue(vK.y, vK.z), vec3(.95, .97, 1.), blk); q = mix(q, 1. - q, blk); glow = mix(1., .5, blk)*mix(col, vec3(1., .9, .8), .12)*q*(.5 + 1.9*pow(max(0., 1. - fract(uT*1.7 - i/3.)*1.6), 2.)); diffuseColor.rgb = mix(vec3(.018, .02, .024), col*.3, q); rough = .5; }
   else if (kd == 8.) { float o = vK.z < .5 ? uDoor.x : uDoor.y; glow = mix(vec3(1.7, .06, .03), vec3(.08, 1.5, .35), smoothstep(vK.y - .04, vK.y + .04, o*1.05)); glow *= o > .02 && o < .98 ? .55 + .75*step(.5, fract(uT*3.)) : 1.; diffuseColor.rgb = vec3(.03); } // red, then green, one after the other
   else if (kd == 9.) { float o = vK.z < .5 ? uDoor.x : uDoor.y; glow = mix(mix(vec3(1.5, .16, .05), AMB*1.5, step(.5, uMode)), vec3(.2, 1.1, 1.4), o)*(1. + .3*sin(uT*2.4)) + vec3(1.2)*uFlash; diffuseColor.rgb = vec3(.03); } // the frame round a gate
   else if (kd == 10.) { float fr = 1. - abs(dot(normalize(vViewPosition), normalize(vNormal))); glow = vC.rgb*vK.y*(.30 + .9*fr*fr + .55*tn(vO*.8))*(.92 + .08*sin(uT*.7 + vO.x*.3)); diffuseColor.rgb *= .25; rough = .15; }
