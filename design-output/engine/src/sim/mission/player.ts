@@ -1,6 +1,6 @@
 // player.ts — your ship in a mission: steering and the aim point, boost, guns and heat,
 // the railgun and polarity, missiles, salvage drones, and taking hits.
-import { astern, boresight, heavy, JOINT, JOINT_BACK, muzzle, turned } from "./attitude.ts";
+import { astern, boresight, heavy, JOINT, JOINT_BACK, muzzle, turned, wring } from "./attitude.ts";
 import type { World } from "../world.ts";
 import { BTN, has, mx, my, type Packed } from "../../core/input.ts";
 import { type Mission, type Enemy, type Bolt, K, F, USED } from "./types.ts";
@@ -177,7 +177,7 @@ export function flyShip(w: World, p: Packed) {
   }
   if (s.rolling) {
     // once round from however it lies now, so a roll out of a bank does not jump
-    const more = Math.min(DT / 0.46, 1 - s.rollT);
+    const more = Math.min(DT / 0.56, 1 - s.rollT);
     const by = s.rollDir * TAU * (turned(s.rollT + more) - turned(s.rollT));
     s.rollT += more; s.roll += by; m.nose.wr = by / DT;
     if (s.rollT > 1 - 1e-9) { s.rolling = false; s.rollT = 0; s.rollCd = 0.25; s.roll = Math.atan2(Math.sin(s.roll), Math.cos(s.roll)); }
@@ -204,14 +204,14 @@ export function flyShip(w: World, p: Packed) {
   else {
     m.used |= USED.fire;
     const big = over(m, 2), shell = tip === 2, per = (cadence(m) * 4) / 7200, eye = open(w);
-    const lie = down ? astern(m.look, s.roll) : { yaw: m.nose.yaw, pitch: m.nose.pitch, roll: s.roll }, [tx, ty] = boresight(a.gx, a.gy, lie, down ? JOINT_BACK : JOINT); // along the barrels
+    const lie = down ? astern(m.look, s.roll) : { yaw: m.nose.yaw, pitch: m.nose.pitch, roll: s.roll }, wr = wring(s.rolling, s.rollT, s.roll), gx = a.gx + wr[0], gy = a.gy + wr[1], [tx, ty] = boresight(gx, gy, lie, down ? JOINT_BACK : JOINT); // along the barrels
     const len = Math.hypot(tx, ty, 1), V = drift(w), R = target ? Math.max(40, lead(w, target).r) : 260, P = [0, 0, 0], Q = [0, 0, 0], loose = shell ? 0.004 : 0.0022;
     for (m.gun += per; m.gun >= 1; m.gun--) {
-      const g = [0, 3, 1, 2][m.gi++ % 4], [ox, oy, oz] = muzzle(g, a.gx, a.gy, lie, down), late = ((m.gun - 1) / per) * DT * G.boltSpeed; // it left a part of a tick ago
+      const g = [0, 3, 1, 2][m.gi++ % 4], [ox, oy, oz] = muzzle(g, gx, gy, lie, down), late = ((m.gun - 1) / per) * DT * G.boltSpeed; // it left a part of a tick ago
       // the four barrels meet at the target
       const dx = (tx + rs(m) * loose - ox / R) / len, dy = (ty + rs(m) * loose - oy / R) / len, dz = -1 / len;
       eye.toRail(ox + dx * late, oy + dy * late, oz + dz * late, m.d, P); eye.toRail(dx * G.boltSpeed, dy * G.boltSpeed, dz * G.boltSpeed, m.d, Q);
-      m.p.push({ x: s.x + P[0], y: s.y + P[1], d: m.d + P[2], vx: Q[0] + (free ? V[0] : 0), vy: Q[1], vd: Q[2] + V[2], t: 0, dmg: shell ? 2.2 : big ? 0.42 : 0.17, g, hv: shell ? 2 : big ? 1 : 0 });
+      m.p.push({ x: s.x + P[0], y: s.y + P[1], d: m.d + P[2], vx: Q[0] + (free ? V[0] : 0), vy: Q[1], vd: Q[2] + V[2], t: 0, dmg: shell ? 2.2 : big ? 0.42 : 0.17, g, hv: shell ? 2 : big ? 1 : 0, tw: s.rolling ? 1 : 0 });
       m.shots++; m.fired = m.t;
     }
   }

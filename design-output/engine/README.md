@@ -100,6 +100,11 @@ With the workbench panel open (`` ` ``): P pause · , and . one frame (hold to s
   three sizes, seams one pixel wide, paint worn off exactly along the solid's real edges.
 - **Planet** (`src/systems/planet/crisp.ts`): the large shapes are baked once into two cube maps,
   everything finer is computed per pixel, down to the pixel, at any distance.
+- **Guns** (`cad-workbench/public/models/draftc.js`, `src/sim/mission/attitude.ts`): one long bay in each corner face. The poses
+  `run` (front ↔ back of the bay), `back` (ahead ↔ over the tail), `backX`/`backY` come from the model; `AHEAD`, `ASTERN`, `LONG`
+  are measured in the exported file: change a gun's numbers and they change too. The barrels glow with the heat (finish `barrel`).
+  In a barrel roll the barrels are dragged off their line (`wring`), so the stream winds into a corkscrew; every round flies straight.
+- **Warp points**: buttons in the Workbench panel (`PLACES` in `src/sim/mission/index.ts`).
 - **Loading on the way** : the air's shaders and clouds load during the fall (`systems/air`, `begin`): the driver builds them on
   the side, the air fades in when they are there (at the latest at k = 0.16). When the escape leaves the carrier, `systems/level`
   (`unload`) throws the asteroids, the fleet and the ship's inside off the graphics card. A browser without

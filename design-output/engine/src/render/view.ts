@@ -8,7 +8,7 @@ import { lerp, lerpAngle, clamp, wobble } from "../core/math.ts";
 import type { World, SceneId } from "../sim/world.ts";
 import type { Mission } from "../sim/mission/types.ts";
 import { T } from "../sim/tuning.ts";
-import { spin, toShip, turned } from "../sim/mission/attitude.ts";
+import { spin, toShip, turned, wring } from "../sim/mission/attitude.ts";
 import { chaseRest, keepIn } from "../sim/camera.ts";
 import { EXIT, insideAt } from "../sim/mission/level1.ts";
 import { END } from "../sim/mission/index.ts";
@@ -44,7 +44,8 @@ export interface View {
   /** The mission and how far between its last two ticks we are; null when there is none to see. */
   level: { m: Mission; a: number; d: number; push: Push | null;
     /** where the ship is beside the rail, and where in the picture; how far you look to the left of where the rail heads */
-    x: number; y: number; pic: number; look: number } | null;
+    x: number; y: number; pic: number; look: number;
+    /** a barrel roll drags the barrels off their line, by this per unit ahead (sim/mission/attitude.ts, wring) */ wr: [number, number] } | null;
   turn: number; // how far you have turned since the drop (to the left): sky, planet and sun stay where they are
   inside: number; // a roof overhead: no sun
   /** The way down to the planet (systems/air): k = 0 in space … 1 close over the water; dist = metres flown since it began;
@@ -97,7 +98,7 @@ export function viewOf(w: World, alpha: number, warpVariant: string): View {
 
 /** Where in the level you are, and what that does to the sky. */
 function place(v: View, m: Mission, a: number, d: number, look = lookAt(d), x = v.ship.pos[0], y = v.ship.pos[1]) {
-  v.level = { m, a, d, push: null, x, y, pic: v.ship.pos[0], look }; v.inside = insideAt(d); v.turn = headingAt(d) + look - START;
+  v.level = { m, a, d, push: null, x, y, pic: v.ship.pos[0], look, wr: [0, 0] }; v.inside = insideAt(d); v.turn = headingAt(d) + look - START;
   // the planet stands in the world: its direction, seen from here, in the sky's own frame
   const f = frameAt(d), px = PLANET.x - f.x, py = PLANET.y, pz = PLANET.z - f.z, D = Math.hypot(px, py, pz), c = Math.cos(START), s = Math.sin(START);
   v.planet = { ...v.planet, dir: [(px * c - pz * s) / D, py / D, (px * s + pz * c) / D], theta: Math.asin(PLANET.r / D) };
@@ -111,6 +112,7 @@ function levelView(v: View, w: World, a: number): View {
   place(v, m, a, d, look, X, Y);
   v.phase = m.mode === 1 ? "lost" : m.mode === 2 ? `reactor ${m.boss.phase}` : m.mode === 3 ? "escape" : m.mode === 4 ? "over the ground" : m.mode === 5 ? (m.dv.phase === 2 ? `hunter ${m.hn.stage}` : `down ${m.dv.phase}/${m.dv.wave}`) : `level ${Math.round(m.d)}`;
   const N = m.nose, lie = { yaw: lerp(N.pyaw, N.yaw, a), pitch: lerp(N.ppitch, N.pitch, a), roll: v.ship.roll };
+  v.level!.wr = wring(s.rolling, s.rollT, v.ship.roll);
   v.ship.yaw = lie.yaw; v.ship.pitch = -lie.pitch; // (the ship systems turn it the other way round)
   const A = m.acc.map((q, i) => lerp(m.pacc[i], q, a)); // the acceleration it has, in its own frame
   A[0] -= m.arena ? w.speed * m.wy : w.speed * w.speed * (headingAt(d + 4) - headingAt(d - 4)) / 8; // where the way turns, something has to push it round

@@ -734,3 +734,21 @@ shoot at the rear", not: the ship looks at what chases it.
 - **Barrel roll in the shots (owner, 2026-12-22):** "in the Expanse … when you do a barrel roll, you can really see the barrel roll in
   the flight path of your projectiles … So maybe we need to make the trails a bit longer, or make the barrel roll slower, or the
   projectiles slower. I'm not sure. Play around with it a bit. … If we do a barrel roll, we see a twist in the projectiles."
+
+- **Boss and free flight, again (owner, 2026-12-22):** "the boss fight really doesn't work. … The feeling in the free flight mode is not
+  good, and I guess we're missing a brake button. … So maybe the space needs to be bigger so that we can actually fly towards the
+  thing." Lylat Wars as the model: "It had pylons you need to destroy first to open up the shield. … Pylons, turrets, enemies."
+  - Buttons: "left trigger is going into that bank mode. So left trigger and going left and right banks me in that direction …
+    double click left trigger will propel me in the direction I'm pointing at, which could also be up and down. … And then right
+    trigger can be braking. What would be the benefit of that? … if we want to aim very, very tightly at something, the aim becomes a
+    bit slower, but the sensitivity goes up. So if I want to aim at something specific, I brake."
+  - "multiple chambers. So we have small shield reactors in multiple chambers, and to fly to that chamber … it's a bit tricky. You
+    have to fly well, and then in that chamber, you don't have enough space to turn around. You really have to hit, or you have to
+    fly back and try again. And in the main chamber, you have that problem with these plasma walls that move around. So you have to
+    fly into like 4 chambers, delete all the shield reactors there, and then you can attack the core. So it teaches you free flight
+    mode, navigation in small spaces, that sometimes you have to bank: there should be tight spaces where you have to bank to get
+    through. … if that chamber is too big for the outer structure of the carrier, then make the structure bigger. The four chambers
+    could even show up as structure elements you can see from outside."
+- **Hangar (owner, 2026-12-22):** "it's a bit empty. It doesn't make a lot of sense that there's only one ship there. And then it's
+  exactly the ship that we see later. It's more like the hangar is full. It's not completely full because some ships are outside, but
+  there's a lot of ships in there, and one of them is the one we see later."

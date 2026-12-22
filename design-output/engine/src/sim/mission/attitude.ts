@@ -48,5 +48,10 @@ export function heavy(q: number, rate: number, to: number, w: number, dt: number
 }
 /** How far round a barrel roll is after the share t of its time: it speeds up, then slows down. */
 export const turned = (t: number) => t * t * (3 - 2 * t);
+/** A barrel roll drags the barrels round with it, a few degrees off their line, and lets them go as it ends: each round still
+ *  flies straight along its barrel, but the stream winds itself into a corkscrew. Per unit ahead, right and up; t: how far
+ *  the roll is (0…1), roll: how the ship lies. */
+export const WRING = 0.15;
+export const wring = (rolling: boolean, t: number, roll: number): [number, number] => { const k = rolling ? WRING * 4 * t * (1 - t) : 0; return [-Math.sin(roll) * k, Math.cos(roll) * k]; };
 /** The ship's angular acceleration in its own frame, from that of its yaw, pitch and roll. */
 export function spin(yaw: number, pitch: number, roll: number, q: Attitude): V { const [x, y, z] = toShip([pitch, yaw, 0], { yaw: 0, pitch: q.pitch, roll: q.roll }); return [x, y, z + roll]; }

@@ -284,6 +284,8 @@ const start = (data: Saved) => {
       param: params.set,
       get passes() { return renderer.passes.costs(); },
       get ready() { return renderer.ready; },
+      /** Go on by n ticks with these buttons held, standing still in between (for pictures). */
+      hold: (n: number, buttons: number) => { clock.paused = true; for (let i = 0; i < n; i++) step(world, [0, 0, 0, 0, i ? buttons & ~3 : buttons]); },
       get info() { return renderer.info; },
       goto, jump, set: variants.set, ref, audio, mobile, tri: () => hud.tri, run: () => { clock.paused = false; },
       onClaude,

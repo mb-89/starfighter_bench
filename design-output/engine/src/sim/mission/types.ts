@@ -30,7 +30,8 @@ export interface Enemy {
   tr: number[]; // where it was: x, y, d … (the ping shows it)
 }
 export interface Shot { x: number; y: number; d: number; vx: number; vy: number; vd: number; k: number; t: number; id: number }
-export interface Bolt { x: number; y: number; d: number; vx: number; vy: number; vd: number; t: number; dmg: number; g: number; hv: number }
+export interface Bolt { x: number; y: number; d: number; vx: number; vy: number; vd: number; t: number; dmg: number; g: number; hv: number;
+  /** fired in a barrel roll: its trail shows the twist */ tw: number }
 export interface Rocket { x: number; y: number; d: number; vx: number; vy: number; vd: number; t: number; to: number; cell: number; tr: number[] }
 export interface Salvage { x: number; y: number; d: number; vx: number; vy: number; vd: number; t: number; tx: number; ty: number; td: number; back: number; pay: [number, number, number]; big: number }
 export interface Fx { id: number; k: number; x: number; y: number; d: number; vx: number; vy: number; vd: number; t: number; s: number; a: number; b: number; c: number }
