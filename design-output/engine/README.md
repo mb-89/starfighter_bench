@@ -153,7 +153,7 @@ scaled to the seed ship's size on screen; boosting opens the main thruster.
 
 ## Backlog (owner)
 
-- **The reactor's ducts need another idea**: they feel like the pipes of a water temple (narrow, alike, they carry you along). Open.
+- **The reactor's ducts stay** (owner); what has to be right is the flying in them.
 - **The level's corridor on the new physics**, once free flight feels right.
 - **Explosions as a simulation**: burns and blasts still look like textures; the idea of the game is that there are none. Later.
 - F-Zero feeling for the escape; Bulwark's turret mode; sound redesign; red borders round danger zones.
