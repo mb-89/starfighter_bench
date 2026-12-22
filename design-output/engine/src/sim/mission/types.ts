@@ -53,6 +53,8 @@ export interface Mission {
   gv: [number, number]; // and this is how you move there: sideways, along
   push: [number, number]; // what is left of a push: to the right, up
   side: number; // banking: which side it lies on, −1 … 1 (to the left)
+  tilt: number; ptilt: number; // how steeply you look up with it (radians)
+  thr: number; surge: number; psurge: number; stun: number; // the drives' push now; how it speeds up (m/s²); ticks until it obeys again after a knock
   sway: number; psway: number; // how far the ship is aside in the picture, flying freely
   train: number; leave: number; gold: number; back: number[]; // 1: on the training ground; 1: through its gate, home; the way you came there (x, y, z, look; the last seconds); gold: the golden balloons you have, a bit each
   ring: number; ringT: number; // the training ground's next ring

@@ -14,9 +14,9 @@ P.group("cam", "Chase camera", [
   { id: "cam.look", label: "Looks above the ship", min: -2, max: 4, step: 0.05, def: 0.9 },
 ]);
 
-/** Where the camera rests for a ship at (x, y): position and look target. */
-export function chaseRest(x: number, y: number): { pos: V3; target: V3 } {
-  const f = P.get("cam.follow"), h = P.get("cam.height");
+/** Where the camera rests for a ship at (x, y): position and look target. free: there is no middle to stay near, it goes along wholly. */
+export function chaseRest(x: number, y: number, free = false): { pos: V3; target: V3 } {
+  const f = free ? 1 : P.get("cam.follow"), h = P.get("cam.height");
   return { pos: [x * f, y * f + h, P.get("cam.dist")], target: [x * f, y * f + P.get("cam.look"), -40] };
 }
 

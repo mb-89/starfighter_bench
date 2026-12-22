@@ -134,8 +134,13 @@ function levelView(v: View, w: World, a: number): View {
   const k = m.shake * 0.62;
   v.cam.pos = [v.cam.pos[0] + wobble(T * 1.3, 1) * k * 0.6, v.cam.pos[1] + wobble(T * 1.3, 2) * k * 0.6, v.cam.pos[2]];
   v.cam.target = [v.cam.target[0] + wobble(T * 1.3, 4) * k * 2.2 + lerp(m.aim.pcx, m.aim.cx, a) * 5, v.cam.target[1] + wobble(T * 1.3, 5) * k * 2.2 + lerp(m.aim.pcy, m.aim.cy, a) * camUp(m), v.cam.target[2]];
-  v.cam.roll = -(s.roll - (s.rolling ? s.rollDir * turned(s.rollT) * Math.PI * 2 : 0)) * 0.05 + wobble(T, 3) * k * 0.05;
+  v.cam.roll = -(s.roll - (s.rolling ? s.rollDir * turned(s.rollT) * Math.PI * 2 : 0)) * (m.arena ? P.get("fly.horizon") : 0.05) + wobble(T, 3) * k * 0.05;
   if (m.arena) { const q = lerp(m.psway, m.sway, a); v.cam.pos[0] -= q; v.cam.target[0] -= q * 0.8; } // in a turn the ship goes ahead of the camera
+  if (m.arena) { // speeding up, the ship draws away; climbing, you look up with it
+    const rest = chaseRest(0, Y, true).pos[1], lead = clamp((Math.asin(clamp(s.vy / Math.max(1, w.speed), -1, 1)) - m.tilt) * P.get("fly.sway"), -0.6, 1.4); v.cam.pos[1] = rest - lead + wobble(T * 1.3, 2) * k * 0.6; v.cam.target[1] -= lead * 0.8;
+    v.cam.pos[2] += P.get("fly.far") * (clamp((w.speed - 80) / 80, 0, 1.2) * 2.4 - clamp((74 - w.speed) / 42) * m.br * 0.4) + clamp(lerp(m.psurge, m.surge, a) * P.get("fly.surge"), -0.6, 2.6);
+    const t = lerp(m.ptilt, m.tilt, a), S = v.ship.pos, c = Math.cos(t), n = Math.sin(t); for (const q of [v.cam.pos, v.cam.target]) { const y = q[1] - S[1], z = q[2] - S[2]; q[1] = S[1] + y * c - z * n; q[2] = S[2] + y * n + z * c; }
+  }
   if (m.train) { // the camera stays out of the ground, too
     const c = Math.cos(look), n = Math.sin(look), C = v.cam.pos, up = groundAt(X + (C[0] - v.ship.pos[0]) * c + C[2] * n, d - TRAIN.d + (C[0] - v.ship.pos[0]) * n - C[2] * c) + 2.6; if (C[1] < up) { v.cam.target[1] += (up - C[1]) * 0.5; C[1] = up; }
   }
@@ -171,7 +176,7 @@ function trainingView(v: View, w: World, a: number): View {
   // the gas stays where the ship was: sideways speed against forward speed slants the trail
   v.wake = [-s.vx / w.speed, -s.vy / w.speed, 1];
   v.cam.pos = [...keepIn(x, y, lerp(c.px, c.x, a), lerp(c.py, c.y, a)), lerp(c.pz, c.z, a)];
-  v.cam.target = chaseRest(x, y).target;
+  v.cam.target = chaseRest(x, y, w.m?.arena === 1).target;
   v.cam.fov = lerp(c.pfov, c.fov, a);
   v.warp = lerp(w.pfold, w.fold, a);
   v.sky = { x: v.cam.pos[0], y: v.cam.pos[1] - P.get("cam.height"), travel: 0 };

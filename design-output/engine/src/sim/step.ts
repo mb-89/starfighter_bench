@@ -170,7 +170,7 @@ function edgeStop(s: World["ship"], a: "x" | "y", v: "vx" | "vy", lo: number, hi
 function chaseCam(w: World) {
   const s = w.ship, c = w.cam;
   const k = 1 - Math.exp(-T.camLerp * DT);
-  const r = chaseRest(w.m ? picX(w) : s.x, s.y).pos;
+  const r = chaseRest(w.m ? picX(w) : s.x, s.y, w.m?.arena === 1).pos;
   c.x += (r[0] - c.x) * k;
   c.y += (r[1] - c.y) * k;
   c.z += (r[2] - c.z) * k;

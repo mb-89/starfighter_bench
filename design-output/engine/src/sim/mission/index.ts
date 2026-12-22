@@ -24,7 +24,7 @@ export function newMission(seed = 1): Mission {
     mis: G.missiles, ping: 0, locks: [], lockT: 0, launchT: 0, dwell: 0, dwellId: -1,
     e: [], b: [], p: [], r: [], dr: [], fx: [], kills: 0, deaths: 0, kcp: 0, rk: [],
     boss: { phase: 0, t: 0, a: 0, pa: 0, open: 0, popen: 0, beam: 0, ray: 0, pray: 0, hp: 1, cells: 15, doors: [0, 0, 0, 0] },
-    look: 0, plook: 0, wy: 0, arm: -1, was: [], arena: 0, gv: [0, 60], push: [0, 0], side: 0, sway: 0, psway: 0, train: 0, leave: 0, gold: 0, back: [], ring: 0, ringT: 0, br: 0, auto: 0, wall: 0, fired: -99, out: 0, dv: { k: 0, pk: 0, wave: 0, t: 0, sw: 0, phase: 0, tr: [], ev: null, dg: 0 }, hn: newHunter(),
+    look: 0, plook: 0, wy: 0, arm: -1, was: [], arena: 0, gv: [0, 60], push: [0, 0], side: 0, tilt: 0, ptilt: 0, thr: 30, surge: 0, psurge: 0, stun: 0, sway: 0, psway: 0, train: 0, leave: 0, gold: 0, back: [], ring: 0, ringT: 0, br: 0, auto: 0, wall: 0, fired: -99, out: 0, dv: { k: 0, pk: 0, wave: 0, t: 0, sw: 0, phase: 0, tr: [], ev: null, dg: 0 }, hn: newHunter(),
     fire: -1e6, zone: -1, broke: 0, used: 0, risk: 0, riskT: 0, safeT: 0, rid: -1, hint: 0, hintT: 0, flak: 0,
   };
 }
@@ -62,7 +62,7 @@ function die(w: World) {
 function crash(w: World) {
   const m = w.m!, s = w.ship;
   if (m.mode === 1 || m.mode === 4) return;
-  if (m.train) { touchGround(w, (v) => { if (m.t % 5 === 0) emit(m, F.crash, s.x, s.y, m.d + 1.5); m.shake = Math.max(m.shake, 0.2 + v * 0.02); w.speed *= 1 - 0.0012 * v; }); return; }
+  if (m.train) { touchGround(w, (v) => { if (m.t % 5 === 0) emit(m, F.crash, s.x, s.y, m.d + 1.5); m.shake = Math.max(m.shake, 0.2 + v * 0.02); }); return; }
   for (let i = 0; i < SOLIDS.length; i++) {
     const q = SOLIDS[i], r = q.d - m.d;
     if (r > q.hd + 2.5) { if (r > 200) break; continue; }

@@ -2,7 +2,7 @@
 // the railgun and polarity, missiles, salvage drones, and taking hits.
 import { TRAIN } from "./ground.ts";
 import { room } from "./terrain.ts";
-import { fly, leaning, pace } from "./flight.ts";
+import { fly, leaning, torque } from "./flight.ts";
 import { through } from "../camera.ts";
 import { astern, boresight, heavy, JOINT, JOINT_BACK, muzzle, turned, wring } from "./attitude.ts";
 import type { World } from "../world.ts";
@@ -87,7 +87,7 @@ export function bump(m: Mission, amt: number, at: { x: number; y: number }, s: {
 /** Where to shoot to hit something that moves: tangents from where you look, how far ahead it is now (r), and the place
  *  itself in the picture. A shot flies straight and takes the ship's own way along. */
 export function lead(w: World, e: { x: number; y: number; d: number; vx: number; vy: number; vd: number }, speed = G.boltSpeed) {
-  const m = w.m!, eye = open(w), P = seen(w, e.x, e.y, e.d), V = eye.toPic(e.vx, e.vy, e.vd, e.d, [0, 0, 0]), q = drift(w), S = eye.toPic(m.arena ? q[0] : 0, 0, q[2], m.d, [0, 0, 0]);
+  const m = w.m!, eye = open(w), P = seen(w, e.x, e.y, e.d), V = eye.toPic(e.vx, e.vy, e.vd, e.d, [0, 0, 0]), q = drift(w), S = eye.toPic(m.arena ? q[0] : 0, m.arena ? q[1] : 0, q[2], m.d, [0, 0, 0]);
   const vx = V[0] - S[0], vy = V[1] - S[1], vz = -(V[2] - S[2]); let t = 0;
   for (let i = 0; i < 3; i++) t = clamp(Math.hypot(P[0] + vx * t, P[1] + vy * t, P[2] + vz * t) / speed, 0, 1.3);
   const X = P[0] + vx * t, Y = P[1] + vy * t, R = Math.max(4, P[2] + vz * t);
@@ -130,7 +130,8 @@ export function aimFor(w: World, x: number, y: number): [number, number, number,
   const D = 40 + params.get("cam.dist"), up = params.get("cam.look") - params.get("cam.height");
   const [ex, ey] = through(qx * EDGE, qy * EDGE, down ? 0 : Math.atan2(cx * 5, D), down ? Math.atan2(cy * 16, 42.5) : Math.atan2(up + cy * camUp(m), D), w.cam.fov + (down ? 0 : clamp((w.speed - 115) / 70, 0, 1) * 14));
   const far = Math.min(1, Math.max(Math.abs(qx), Math.abs(qy))) ** 4;
-  return [cx + (ex - cx) * far, cy + (ey - cy) * far, cx, cy];
+  const X = cx + (ex - cx) * far, Y = cy + (ey - cy) * far, c = Math.cos(m.tilt), n = Math.sin(m.tilt), f = Math.max(0.2, c - Y * n); // (you may look up or down with the ship)
+  return [X / f, (Y * c + n) / f, cx, cy];
 }
 const EDGE = 0.94;
 /** The stick that aims there (for the pilot). */
@@ -160,11 +161,11 @@ export function flyShip(w: World, p: Packed) {
   let v = along(SPEEDS, m.d)[0];
   if (m.mode === 4 || down) v = dive.speed(m);
   else if (gunner) v = 5;
-  else if (free && !m.auto) v = pace(w, boosting, tip === 2);
+  else if (free && !m.auto) v = w.speed; // (its forces say: flight.ts)
   else if (tip === 0) v = boosting ? 188 : 172;
   else if (boosting) v += over(m, 0) ? 88 : 50;
   if (!free && !down && m.mode !== 4) v *= 1 - 0.4 * m.br;
-  if (m.mode === 1) v = 26;
+  if (m.mode === 1 && !(free && !m.auto)) v = 26;
   const ds = v - w.speed;
   w.speed += Math.sign(ds) * Math.min(Math.abs(ds), (gunner && !down ? 55 : 150) * DT);
 
@@ -181,7 +182,7 @@ export function flyShip(w: World, p: Packed) {
   if (!alive || down || !has(p, BTN.bank)) m.side = 0; else if (Math.abs(ix) > (m.side ? 0.6 : 0.25)) m.side = -Math.sign(ix); // it stays on that side until you let go, or steer hard the other way
   const bank = m.side, side = bank ? params.get("bank.side") : 1;
   m.plook = m.look;
-  if (free && !m.auto) fly(w, bank);
+  if (free && !m.auto) fly(w, boosting, tip === 2);
   else {
     if (!down) s.vx += ix * acc * side * DT;
     if (!gunner && !m.auto) s.vy += iy * acc * 0.86 * DT;
@@ -195,7 +196,7 @@ export function flyShip(w: World, p: Packed) {
       if (!free) { const [hw, lo, hi] = along(ROOM, m.d); edge(s, "x", "vx", -hw, hw); edge(s, "y", "vy", lo, hi); }
     }
   }
-  if (!s.rolling) [s.roll, m.nose.wr] = heavy(s.roll, m.nose.wr, down ? dive.lean(w) : bank ? s.roll + Math.max(-1.8, Math.min(1.8, (bank * TAU) / 4 - s.roll)) : free && !m.auto ? leaning(w) : -(s.vx / 52) * params.get("bank.lean"), params.get("bank.turn") * (bank ? 1.7 : 0.8), DT);
+  if (!s.rolling) [s.roll, m.nose.wr] = heavy(s.roll, m.nose.wr, down ? dive.lean(w) : bank ? s.roll + Math.max(-1.8, Math.min(1.8, (bank * TAU) / 4 - s.roll)) : free && !m.auto ? leaning(w) : -(s.vx / 52) * params.get("bank.lean"), bank ? params.get("bank.turn") * 1.7 : free && !m.auto ? params.get("fly.rolls") : params.get("bank.turn") * 0.8, DT);
   if (s.rollCd > 0) s.rollCd -= DT;
   // ── the push: up, down, or to a side, and then it is a barrel roll; without the stick to the side it lies on ──
   if (alive && !gunner && !m.auto && !s.rolling && s.rollCd <= 0 && has(p, BTN.dash)) {
@@ -221,7 +222,8 @@ export function flyShip(w: World, p: Packed) {
     // the nose after the guns: slowly, and the sooner the less joint they have left
     const ty = down ? 0 : -Math.atan(a.gx), tp = down ? 0 : Math.atan2(a.gy, Math.hypot(1, a.gx)), far = Math.min(1.9, Math.max(Math.abs(ty - N.yaw), Math.abs(tp - N.pitch)) / JOINT), q = params.get("nose.slow") + (params.get("nose.fast") - params.get("nose.slow")) * far * far;
     N.pyaw = N.yaw; N.ppitch = N.pitch;
-    [N.yaw, N.wy] = heavy(N.yaw, N.wy, ty, q, DT); [N.pitch, N.wp] = heavy(N.pitch, N.wp, tp, q, DT);
+    if (free && !m.auto) { const T = params.get("fly.torque"), M = params.get("fly.spin"); [N.yaw, N.wy] = torque(N.yaw, N.wy, ty, T, M); [N.pitch, N.wp] = torque(N.pitch, N.wp, tp, T, M); }
+    else { [N.yaw, N.wy] = heavy(N.yaw, N.wy, ty, q, DT); [N.pitch, N.wp] = heavy(N.pitch, N.wp, tp, q, DT); }
     s.pitch = -N.pitch; // (as the ship systems take it: down)
     // what push all this took: its acceleration, and what the drag eats while it moves; the valves take a moment
     const drag = params.get("thr.drag"), now = [(s.vx - v0x) / DT + drag * s.vx + m.push[0] * 5, (s.vy - v0y) / DT + drag * s.vy + m.push[1] * 5, (N.wy - n0.wy) / DT, (N.wp - n0.wp) / DT, (N.wr - n0.wr) / DT], kv = 1 - Math.exp(-DT / 0.03);
@@ -241,7 +243,7 @@ export function flyShip(w: World, p: Packed) {
       // the four barrels meet at the target
       const dx = (tx + rs(m) * loose - ox / R) / len, dy = (ty + rs(m) * loose - oy / R) / len, dz = -1 / len;
       eye.toRail(ox + dx * late, oy + dy * late, oz + dz * late, m.d, P); eye.toRail(dx * G.boltSpeed, dy * G.boltSpeed, dz * G.boltSpeed, m.d, Q);
-      m.p.push({ x: s.x + P[0], y: s.y + P[1], d: m.d + P[2], vx: Q[0] + (free ? V[0] : 0), vy: Q[1], vd: Q[2] + V[2], t: 0, dmg: shell ? 1.3 : full ? 0.11 : big ? 0.127 : 0.04, g, hv: shell ? 2 : big ? 1 : 0, n: m.shots });
+      m.p.push({ x: s.x + P[0], y: s.y + P[1], d: m.d + P[2], vx: Q[0] + (free ? V[0] : 0), vy: Q[1] + (free ? V[1] : 0), vd: Q[2] + V[2], t: 0, dmg: shell ? 1.3 : full ? 0.11 : big ? 0.127 : 0.04, g, hv: shell ? 2 : big ? 1 : 0, n: m.shots });
       m.shots++; m.fired = m.t;
     }
   }

@@ -147,7 +147,7 @@ export function confine(w: World) {
 }
 /** How fast you may meet a wall, straight on: up to TOUCH it costs nothing (braking, you can feel your way along), above
  *  CRASH it is the end of the ship. In between you scrape along it, and it hurts a little. */
-export const TOUCH = 16, CRASH = 30;
+export const TOUCH = 16, CRASH = 38;
 function strike(w: World, v: number) {
   const m = w.m!, s = w.ship; if (v <= 0 || m.mode !== 2) return;
   if (v > CRASH && m.inv <= 0) { m.hull = 0; m.shake = 1; }

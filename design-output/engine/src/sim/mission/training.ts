@@ -39,17 +39,21 @@ export function trainingStep(w: World) {
 /** A target: it hangs there, and bobs. */
 export function hover(e: Enemy) { const vy = Math.cos(e.t / 60 + e.mi * 0.6) * 5; e.vx = e.vd = 0; e.vy = vy; e.y += vy * DT; e.yaw += DT * 0.4; }
 
-/** Faster than this into something solid, and that was it (m/s, straight at it). */
-const HARD = 26;
-/** The ground and all that stands on it: you slide along it, or you do not. After you have moved. */
-export function touchGround(w: World, scrape: (hard: number) => void) {
+/** Straight into something solid, faster than this, is the end of the ship: across its way (m/s) and as a share of its speed.
+ *  All else knocks it away, with a part of the speed it came with. */
+const HARD = { v: 60, share: 0.82, any: 140 }, SPRING = 0.45, RUB = 0.1;
+/** The ground and all that stands on it. After you have moved. */
+export function touchGround(w: World, knock: (hard: number) => void) {
   const m = w.m!, s = w.ship, R = 2.4;
   for (let i = 0; i < 2; i++) {
     const z = m.d - TRAIN.d, c = room(s.x, s.y, z) - R; if (c >= 0) return;
-    const n = outward(s.x, s.y, z), into = -(m.gv[0] * n[0] + s.vy * n[1] + m.gv[1] * n[2]), k = Math.min(3, -c + 0.02);
+    const n = outward(s.x, s.y, z), g = m.gv, into = -(g[0] * n[0] + s.vy * n[1] + g[1] * n[2]), v = Math.hypot(g[0], s.vy, g[1]), k = Math.min(3, -c + 0.02);
     s.x += n[0] * k; s.y += n[1] * k; m.d += n[2] * k;
-    if (into > HARD) { m.hull = 0; return; }
-    if (into > 0) { m.gv[0] += n[0] * into * 1.2; s.vy += n[1] * into * 1.2; m.gv[1] += n[2] * into * 1.2; if (into > 3) scrape(into); }
+    if (into <= 0) continue;
+    if ((into > HARD.v && into > HARD.share * v) || into > HARD.any) { m.hull = 0; return; }
+    // the knock: back out of the wall, some of its speed along it is rubbed off, and it is thrown off its balance for a moment
+    const out = into * (1 + SPRING) + Math.min(6, into), rub = 1 - RUB * clamp(into / 30, 0, 1); g[0] = (g[0] + n[0] * out) * rub; s.vy = (s.vy + n[1] * out) * rub; g[1] = (g[1] + n[2] * out) * rub;
+    if (into > 4) { const side = n[0] * Math.cos(m.look) + n[2] * Math.sin(m.look), h = clamp(into / 40, 0, 1); m.stun = Math.max(m.stun, Math.round(14 + 30 * h)); if (!s.rolling) m.nose.wr -= side * (2 + 5 * h); m.nose.wy -= side * 3 * h; m.push = [0, 0]; m.aim.sx *= 1 - h; m.aim.sy *= 1 - h; knock(into); }
   }
   // still inside something: straight up and out
   const z = m.d - TRAIN.d; if (room(s.x, s.y, z) < 0) s.y = Math.max(s.y, groundAt(s.x, z) + R);
@@ -58,7 +62,7 @@ export function touchGround(w: World, scrape: (hard: number) => void) {
 export function again(w: World) {
   const m = w.m!, s = w.ship, b = m.back, k = Math.max(0, b.length - 12), at = b.length ? b.slice(k, k + 4) : [0, 0, GATE.z + 40, 0];
   Object.assign(s, { x: at[0], px: at[0], y: at[1], py: at[1], vx: 0, vy: 0, roll: 0, proll: 0, pitch: 0, ppitch: 0, rolling: false, rollT: 0, rollCd: 0 });
-  m.mode = 6; m.mt = 2; m.d = m.pd = TRAIN.d + at[2]; m.look = m.plook = at[3]; m.wy = 0; m.wall = 0; m.side = 0; m.sway = m.psway = 0; m.push = [0, 0]; w.speed = 60; m.gv = [-Math.sin(at[3]) * 60, Math.cos(at[3]) * 60];
+  m.mode = 6; m.mt = 2; m.d = m.pd = TRAIN.d + at[2]; m.look = m.plook = at[3]; m.wy = 0; m.wall = 0; m.tilt = m.ptilt = 0; m.thr = 30; m.surge = m.psurge = 0; m.stun = 0; Object.assign(m.nose, { yaw: 0, pitch: 0, pyaw: 0, ppitch: 0, wy: 0, wp: 0, wr: 0 }); m.side = 0; m.sway = m.psway = 0; m.push = [0, 0]; w.speed = 60; m.gv = [-Math.sin(at[3]) * 60, Math.cos(at[3]) * 60];
   Object.assign(m.aim, { x: 0, y: 0, px: 0, py: 0, sx: 0, sy: 0, cx: 0, cy: 0, pcx: 0, pcy: 0 }); m.hull = 1; m.inv = 60; m.shield = 1; m.heat = 0; m.jam = 0; m.shake = 0; m.red = 0; m.back = b.slice(0, k + 4); m.p = []; m.b = [];
   const c = w.cam; c.x = c.px = 0; c.y = c.py = s.y + (c.y - c.py) * 0; emit(m, F.respawn, s.x, s.y, m.d);
 }
