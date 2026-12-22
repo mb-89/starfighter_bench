@@ -25,8 +25,9 @@ const TURNS: [number, number, number, boolean][] = [
   [1900, CLEAR + 50, -0.56, false], [6950, 7850, -Q, false], [8700, 9450, 0, false], [BEND1, HALL0, Q, true], [BEND2, BAY2, 0, true], [EXIT + 200, HOME, -1.45, false],
 ];
 const FROM = TURNS.length, LAST = -1.45;
+// (never more than 0.32 off its heading: beyond that the clouds would have to be lit anew, systems/air)
 // on the way down the course swings from side to side: seen from the back of the ship, its own trail bends away
-for (let i = 0; i < 16; i++) { const a = HOME + 2300 + i * 2300; TURNS.push([a, a + 950, LAST + [0.34, -0.3, 0.12, -0.36, 0.3, -0.1][i % 6], false]); }
+for (let i = 0; i < 16; i++) { const a = HOME + 2300 + i * 2300; TURNS.push([a, a + 950, LAST + [0.3, -0.27, 0.12, -0.3, 0.28, -0.1][i % 6], false]); }
 export const START = -Q;
 
 export function headingAt(d: number): number {

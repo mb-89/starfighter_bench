@@ -46,9 +46,10 @@ export interface View {
     /** where the ship is beside the rail, and where in the picture; how far you look to the left of where the rail heads */
     x: number; y: number; pic: number; look: number } | null;
   turn: number; // how far you have turned since the drop (to the left): sky, planet and sun stay where they are
-  /** The way down (systems/air): how deep in the air, 0…1; metres flown in it; which way you fly, as seen from where you look (to the left; π: backwards). */
-  air: { k: number; dist: number; back: number } | null;
   inside: number; // a roof overhead: no sun
+  /** The way down to the planet (systems/air): k = 0 in space … 1 close over the water; dist = metres flown since it began;
+   *  back = from the picture's −z to the direction of flight, round y (π: you look straight back). null: no air. */
+  air: { k: number; dist: number; back: number } | null;
   fade: number; hurt: number; ab: number; // black, red at the edges, colour split
   wake: [number, number, number]; // where the exhaust goes in the world: back (+z), slanted by sideways speed
 }
