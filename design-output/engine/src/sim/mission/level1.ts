@@ -3,12 +3,14 @@
 // reads this file; nothing here is code that runs per tick.
 //
 //   0      the drop: among asteroids and a wreck, a dogfight; the rocks hide what is behind them
-//   3000   the field ends: the carrier, side on, on its way to the planet. It sees you, and its flak opens up
-//   4500   its escort: two frigates in their own flak; then a field too dense for anything but shields
-//   7850   along its flank   9700 into its bay   10360 the armoured gate: break it open (shields' tip)
+//   3000   the field ends: the carrier and its fleet, side on, on their way to the planet. They see you, and their flak opens up
+//   4400   between the cruisers of the first row; two frigates in their own flak; under a cruiser of the second row
+//   6260   a field too dense for anything but shields   6900 along the carrier's flank, under its batteries, 9700 into its bay
 //   10400  through the ship: corridor, cargo hall   12171 the reactor (weapons' tip at the end)
 //   12571  out, fast (drives' tip): past the engines, out of the bay on the other side   15443 clear of it, on to the planet
 import { CLEAR, MOUTH, THROAT, BEND1, HALL0, TUNNEL_END, ARENA, CORE, OUT, BEND2, BAY2, EXIT, HOME } from "./rail.ts";
+import { rail3 } from "./rail.ts";
+import { DECK_GUNS, onCruiser } from "./fleet.ts";
 export { CLEAR, MOUTH, THROAT, BEND1, HALL0, TUNNEL_END, ARENA, CORE, OUT, BEND2, BAY2, EXIT, HOME };
 
 /** The flak: where it is, how wide, from where on it burns (when the carrier has seen you), how early you are warned (8 s). */
@@ -30,13 +32,18 @@ export const PATHS: number[][][] = [
 ];
 
 export type Ev =
-  | { at: number; wave: "interceptor" | "swarmer"; n: number; path: number; gap?: number; x?: number; y?: number; dx?: number; dy?: number; pol?: number }
+  | { at: number; wave: "interceptor" | "swarmer"; n: number; path: number; gap?: number; x?: number; y?: number; dx?: number; dy?: number; pol?: number; /** where they come from, x, y, d along the way (else out of nowhere you look) */ from?: number[] }
   | { at: number; gunship: true; path: number; x?: number; y?: number; pol?: number }
   | { at: number; platform: true; x: number; y: number; d: number; yaw?: number }
   | { at: number; frigate: true; x: number; y: number; d: number; vd: number; yaw?: number }
   | { at: number; turret: true; x: number; y: number; d: number; up: number; pol?: number }
   | { at: number; flakAt: number; to: number; k: number }
   | { at: number; cp: number };
+
+/** Out of a cruiser: a place in its frame, along your way. */
+const out = (i: number, p: number[]): number[] => { const q = onCruiser(i, p), r = rail3(q[0], q[2], 3000 + (3300 - q[2]) * 1.6); return [r[0], q[1], r[1]]; };
+/** The gun platforms in the asteroid field: d, x, y. The rocks leave them room. */
+export const PLATFORMS: [number, number, number][] = [[1080, 44, -8], [2080, -46, 6], [2620, 40, 12]];
 
 /** Guns on a deck or under a ceiling: [d, x, up (1) or down (−1), charge]. */
 const guns = (y: number, l: [number, number, number, number?][]): Ev[] => l.map(([d, x, up, pol]) => ({ at: d - 420, turret: true, x, y: up > 0 ? -y : y, d, up, pol }));
@@ -53,29 +60,31 @@ export const SCRIPT: Ev[] = [
   { at: 1760, wave: "swarmer", n: 6, path: 7, gap: 0.3, dx: 10, x: -25, y: 4 },
   { at: 2100, wave: "interceptor", n: 3, path: 4, gap: 0.6, dx: -12 },
   { at: 2450, wave: "interceptor", n: 4, path: 5, gap: 0.45 },
-  // the field is behind you: it sees you, and sends what it has
+  // gun platforms, hidden between the rocks
+  ...PLATFORMS.map(([d, x, y]) => ({ at: Math.max(0, d - 760), platform: true as const, x, y, d })),
+  // the field is behind you: they see you. Between the cruisers of the first row, whose fighters drop from their racks
   { at: CLEAR, cp: 2 },
   { at: CLEAR + 260, wave: "interceptor", n: 4, path: 2, gap: 0.35, dx: 16, x: -24 },
-  { at: 3050, platform: true, x: -46, y: -6, d: 3800 },
-  { at: 3420, platform: true, x: 52, y: 10, d: 4180 },
-  { at: 3560, wave: "swarmer", n: 10, path: 7, gap: 0.18, dx: 7, x: -32, y: 12 },
-  { at: 3860, wave: "interceptor", n: 4, path: 3, gap: 0.5, dx: 10, pol: 1 },
-  // its escort, and its flak
+  { at: 3480, gunship: true, path: 3, x: -8, y: 4 },
+  { at: 3560, wave: "swarmer", n: 10, path: 7, gap: 0.18, dx: 7, x: -32, y: 12, from: out(0, [0, -62, -40]) },
+  { at: 3860, wave: "interceptor", n: 4, path: 1, gap: 0.45, dy: 7, from: out(1, [0, -60, 60]) },
+  ...DECK_GUNS.map((q) => ({ at: q.d - 520, turret: true as const, x: q.x, y: q.y + q.up, d: q.d, up: q.up })),
+  // the frigates that turned round for you, and the second row
   { at: 4600, cp: 3 },
   { at: 4500, frigate: true, x: -56, y: 14, d: 5100, vd: 8, yaw: 0 },
   { at: 4850, wave: "interceptor", n: 4, path: 1, gap: 0.45, dy: 8, pol: 0 },
   { at: 4880, frigate: true, x: 54, y: -12, d: 5540, vd: 10, yaw: 0 },
   { at: 5100, wave: "interceptor", n: 4, path: 3, gap: 0.5, dx: 9, pol: 1 },
-  { at: 5440, wave: "swarmer", n: 12, path: 7, gap: 0.15, dx: 6, x: -34, y: 0 },
+  { at: 5440, wave: "swarmer", n: 12, path: 7, gap: 0.15, dx: 6, x: -34, y: 0, from: out(2, [0, -70, 0]) },
   { at: 6010, flakAt: FLAK.at, to: FLAK.to, k: 1 },
-  // along its flank
+  // along its flank: whatever can still fly comes out of the bay, round the bend, towards you
   { at: 6900, cp: 4 },
-  { at: 6920, wave: "interceptor", n: 3, path: 2, gap: 0.4, dx: 16, x: -16 },
-  { at: 7300, platform: true, x: 50, y: -14, d: 7960 },
-  { at: 7560, wave: "interceptor", n: 4, path: 0, gap: 0.45, dy: 8 }, // out of its bays, from the left
-  { at: 7700, platform: true, x: -40, y: 16, d: 8380 },
-  { at: 7980, wave: "swarmer", n: 12, path: 7, gap: 0.15, dx: -7, x: 32, y: -8 },
-  { at: 8420, wave: "interceptor", n: 3, path: 3, gap: 0.6, dx: 10, pol: 0 },
+  { at: 6920, gunship: true, path: 4, x: 6, y: 6 },
+  { at: 7060, wave: "interceptor", n: 3, path: 2, gap: 0.4, dx: 16, x: -16, from: out(5, [0, -60, 0]) },
+  { at: 7560, wave: "interceptor", n: 4, path: 0, gap: 0.45, dy: 8, from: out(6, [0, -60, -40]) },
+  { at: 7930, wave: "swarmer", n: 12, path: 7, gap: 0.15, dx: -7, x: 32, y: -8, from: [20, -10, MOUTH + 30] },
+  { at: 8230, wave: "interceptor", n: 4, path: 2, gap: 0.4, dx: 12, x: -18, from: [-30, 12, MOUTH + 30] },
+  { at: 8520, wave: "interceptor", n: 3, path: 1, gap: 0.5, dy: 9, pol: 0, from: [40, 20, MOUTH + 30] },
   // into the bay: what is still in there comes out at you
   { at: MOUTH - 330, cp: 5 },
   { at: MOUTH - 300, wave: "interceptor", n: 4, path: 2, gap: 0.35, dx: 10, x: -15 },
@@ -113,6 +122,7 @@ function build(): Solid[] {
     const d = 330 + r() * (CLEAR - 330), big = r() < 0.2, R = big ? 16 + r() * 20 : 3.5 + r() * 8, a = r() * Math.PI * 2, rad = big ? 88 + r() * 80 : 13 + r() * 90;
     const x = Math.cos(a) * rad, y = Math.sin(a) * rad * 0.7;
     if (Math.abs(d - 1545) < 200 && Math.abs(x) < 74 && Math.abs(y) < 62) continue;
+    if (PLATFORMS.some((p) => Math.hypot(d - p[0], x - p[1], y - p[2]) < R + 30)) continue;
     rock(d, x, y, R);
   }
   // the wreck: bow to the left, stern to the right and further on, the way between them

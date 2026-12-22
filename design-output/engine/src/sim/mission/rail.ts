@@ -100,3 +100,9 @@ export class Bend {
   toPic(vx: number, vy: number, vd: number, D: number, o: number[]) { const t = this.turn(D), c = Math.cos(t), s = Math.sin(t); o[0] = vx * c - vd * s; o[1] = vy; o[2] = -vx * s - vd * c; return o; }
   toRail(x: number, y: number, z: number, D: number, o: number[]) { const t = this.turn(D), c = Math.cos(t), s = Math.sin(t); o[0] = x * c - z * s; o[1] = y; o[2] = -x * s - z * c; return o; }
 }
+
+/** From the carrier's frame to your way: how far to the side of it (x), and beside which d. near: where to begin looking. */
+export function rail3(x: number, z: number, near: number): [number, number] {
+  let d = near; for (let i = 0; i < 40; i++) { frameAt(d, a0); const l = -Math.sin(a0.h) * (x - a0.x) - Math.cos(a0.h) * (z - a0.z); d += Math.max(-300, Math.min(300, l)); if (Math.abs(l) < 0.01) break; }
+  frameAt(d, a0); return [Math.cos(a0.h) * (x - a0.x) - Math.sin(a0.h) * (z - a0.z), d];
+}

@@ -5,7 +5,7 @@ import { type Mission, K, F, USED, SHIPS } from "./types.ts";
 import { DT, clamp, emit, lifeOf, rnd, rs } from "./util.ts";
 import { SCRIPT, CHECKPOINTS, SOLIDS, THROAT, HOME, TUNNEL_END, BREACH_ZONE, EXIT, type Ev, FLAK } from "./level1.ts";
 import { flyShip, bolts, drones, hurt, solidAt, rockHits, G, FRIGATE, inFlak, bump } from "./player.ts";
-import { foes, shots, spawn } from "./foes.ts";
+import { batteries, foes, shots, spawn } from "./foes.ts";
 import { bossStep, startBoss, startEscape, rayNear, coreOpen } from "./boss.ts";
 import { descentStep, startDescent, LEAVE, WAVES } from "./descent.ts";
 import { newHunter } from "./hunter.ts";
@@ -84,8 +84,11 @@ function crash(w: World) {
   }
 }
 
+/** A frigate lays its flak out of its turrets: no turret, no flak. */
+const armed = (m: Mission, id: number) => m.e.some((q) => q.par === id && q.k === K.turret && q.hp > 0);
+
 function zones(w: World) {
-  const m = w.m!;
+  const m = w.m!; batteries(w);
   let z = -1;
   if (m.mode === 0 && !m.broke && m.d > BREACH_ZONE[0] && m.d < BREACH_ZONE[1]) z = 1;
   else if (m.mode === 0 && m.broke && m.zone === 1 && m.d < BREACH_ZONE[1]) z = 1;
@@ -105,7 +108,7 @@ function zones(w: World) {
   if (m.flak > 0 && m.mode === 0 && m.t % 7 === 0) emit(m, F.flak, s.x + rs(m) * 46, s.y + rs(m) * 28, m.d + 18 + rnd(m) * 210, { s: 0.7 + rnd(m) * 0.8 });
   // every frigate lays its own round itself, and takes it along
   if (m.mode === 0) for (const e of m.e) {
-    if (e.k !== K.frigate || e.hp <= 0) continue;
+    if (e.k !== K.frigate || e.hp <= 0 || !armed(m, e.id)) continue;
     m.flak = Math.max(m.flak, clamp((1 - inFlak(e, s, m.d)) * 5, 0, 1));
     if ((m.t + e.id * 5) % 16 === 0 && Math.abs(e.d - m.d) < 500) emit(m, F.flak, e.x + rs(m) * FRIGATE.flak.x, e.y + rs(m) * FRIGATE.flak.y, e.d + rs(m) * FRIGATE.flak.z, { s: 0.7 });
   }
@@ -124,7 +127,7 @@ function danger(w: World): [number, boolean, number] {
   // a frigate's flak, if you are about to fly into it: steering clear of it is an answer too
   let id = -1, near = 1e9;
   for (const e of m.e) {
-    if (e.k !== K.frigate || e.hp <= 0) continue;
+    if (e.k !== K.frigate || e.hp <= 0 || !armed(m, e.id)) continue;
     const q = e.d - m.d, edge = q - FRIGATE.flak.z, side = Math.hypot((s.x - e.x) / FRIGATE.flak.x, (s.y - e.y) / FRIGATE.flak.y);
     if (q < -FRIGATE.flak.z * 0.8 || edge > (w.speed - e.vd) * 6 || side > (e.id === m.rid ? 1.25 : 1.05) || edge > near) continue;
     near = edge; id = e.id;

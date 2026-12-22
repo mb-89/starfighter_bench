@@ -1,6 +1,8 @@
 // foes.ts — what the enemies do. Flyers chase a point along a path given in your frame
 // (level1.ts PATHS) through a spring, so they swing wide and bank like things with mass;
 // turrets ride on what carries them; every shot is announced by a glow a moment before.
+import { BATTERIES } from "./fleet.ts";
+import { rail3 } from "./rail.ts";
 import type { World } from "../world.ts";
 import { type Mission, type Enemy, K, S, F } from "./types.ts";
 import { DT, clamp, emit, rnd, rs } from "./util.ts";
@@ -30,11 +32,12 @@ export function pathAt(i: number, t: number): number[] {
 }
 const lastT = (i: number) => PATHS[i][PATHS[i].length - 1][0];
 
-export function wave(w: World, k: number, n: number, path: number, o: { gap?: number; x?: number; y?: number; dx?: number; dy?: number; pol?: number } = {}) {
+export function wave(w: World, k: number, n: number, path: number, o: { from?: number[]; gap?: number; x?: number; y?: number; dx?: number; dy?: number; pol?: number } = {}) {
   const m = w.m!;
   for (let i = 0; i < n; i++) {
     const c = i - (n - 1) / 2, ox = (o.x ?? 0) + (o.dx ?? 0) * i, oy = (o.y ?? 0) + (o.dy ?? 0) * c, P = pathAt(path, 0);
-    foe(m, k, P[0] + ox, P[1] + oy, m.d + P[2] + i * 6, { path, ox, oy, t: -Math.round(i * (o.gap ?? 0.4) * 120), vd: w.speed, pol: o.pol !== undefined && i === 0 ? o.pol : -1, cd: 150 + i * 70 + Math.floor(rnd(m) * 90) });
+    const F = o.from, fr = F ? [F[0] + c * 5, F[1], F[2] + i * 7, clamp((F[2] - m.d - P[2]) / 210, 1.8, 5)] : undefined;
+    foe(m, k, F ? fr![0] : P[0] + ox, F ? fr![1] : P[1] + oy, F ? fr![2] : m.d + P[2] + i * 6, { ...(fr ? { fr } : {}), path, ox, oy, t: -Math.round(i * (o.gap ?? 0.4) * 120), vd: w.speed, pol: o.pol !== undefined && i === 0 ? o.pol : -1, cd: 150 + i * 70 + Math.floor(rnd(m) * 90) });
   }
 }
 
@@ -57,8 +60,8 @@ export function mountAt(par: Enemy, mi: number): { x: number; y: number; d: numb
 const SPEED = { small: 215, heavy: 170, charged: 150 }; // how fast a shot closes on you at cruise
 /** A shot from e to where you will be. It flies straight; on the rail it takes the ship's cruise along, so that it closes on
  *  you as fast as it should. */
-function shoot(w: World, e: { x: number; y: number; d: number }, k: number, spread: number) {
-  const m = w.m!, s = w.ship, v = k === S.small ? SPEED.small : k === S.heavy ? SPEED.heavy : SPEED.charged, eye = open(w), P = seen(w, e.x, e.y, e.d), D = Math.hypot(...P), t = D / v, q = drift(w);
+function shoot(w: World, e: { x: number; y: number; d: number }, k: number, spread: number, faster = 1) {
+  const m = w.m!, s = w.ship, v = (k === S.small ? SPEED.small : k === S.heavy ? SPEED.heavy : SPEED.charged) * faster, eye = open(w), P = seen(w, e.x, e.y, e.d), D = Math.hypot(...P), t = D / v, q = drift(w);
   const own = eye.toPic(q[0], q[1], m.arena ? q[2] : 0, m.d, [0, 0, 0]), ride = eye.toPic(0, 0, m.arena ? 0 : 60, m.d, [0, 0, 0]), miss = spread * D;
   const X = own[0] * t * 0.55 + rs(m) * miss - P[0], Y = own[1] * t * 0.55 + rs(m) * miss - P[1], Z = own[2] * t * 0.55 + P[2], L = Math.hypot(X, Y, Z);
   const V = eye.toRail((X / L) * v + ride[0], (Y / L) * v, (Z / L) * v + ride[2], e.d, [0, 0, 0]);
@@ -66,6 +69,15 @@ function shoot(w: World, e: { x: number; y: number; d: number }, k: number, spre
   emit(m, F.enemyShot, e.x, e.y, e.d, { a: k });
 }
 export const shootAt = shoot;
+
+/** The carrier's batteries: while you fly along its flank they shoot at you, in turn, from far away: you see each one coming. */
+export function batteries(w: World) {
+  const m = w.m!; if (m.mode !== 0 || m.d < 7600 || m.d > 8900 || m.t % 84) return;
+  const n = Math.floor(m.t / 84), l = BATTERIES.map((_, i) => i).filter((i) => Math.abs(muzzles[i][1] - m.d - 120) < 620); if (!l.length) return;
+  const i = l[(n * 5) % l.length], q = muzzles[i]; shoot(w, { x: q[0], y: BATTERIES[i][1], d: q[1] }, S.heavy, 0.006, 1.75);
+}
+/** Where they are, along your way. */
+const muzzles = BATTERIES.map((q) => rail3(q[0], q[2] + 50, 8200));
 
 /** A fighter in the reactor's chamber: it flies as you do, always forward. It comes at you, breaks off, and comes again. */
 function prowl(w: World, e: Enemy) {
@@ -105,8 +117,13 @@ export function foes(w: World, live: boolean) {
     }
     if (m.arena && e.k === K.interceptor) { prowl(w, e); trace(e); continue; }
     if (e.k === K.interceptor || e.k === K.swarmer) {
-      if (e.t < 0) { e.d = m.d + pathAt(e.path, 0)[2] + -e.t * 0.2; e.vd = w.speed; continue; }
-      const T = e.t / 120, P = pathAt(e.path, T);
+      if (e.t < 0) { if (!e.fr) e.d = m.d + pathAt(e.path, 0)[2] + -e.t * 0.2; e.vd = w.speed; continue; }
+      const J = e.fr ? e.fr[3] : 0, T = e.t / 120 - J, P = pathAt(e.path, Math.max(0, T));
+      if (T < 0) {
+        // it launches, and flies to where its attack begins
+        const u = 1 + T / J, k = u * u * (3 - 2 * u), F = e.fr!, x = F[0] + (P[0] * 0.68 + e.ox + s.x * 0.7 - F[0]) * k, y = F[1] + (P[1] * 0.75 + e.oy + s.y * 0.7 - F[1]) * k, d = F[2] + (m.d + P[2] - F[2]) * k;
+        e.vx = (x - e.x) / DT; e.vy = (y - e.y) / DT; e.vd = (d - e.d) / DT; e.x = x; e.y = y; e.d = d; e.yaw = Math.atan2(-e.vx, e.vd || 1); trace(e); continue;
+      }
       let tx = P[0] * 0.68 + e.ox + s.x * 0.7, ty = P[1] * 0.75 + e.oy + s.y * 0.7;
       if (e.k === K.swarmer) {
         // a swarm: each weaves its own way, then goes for you

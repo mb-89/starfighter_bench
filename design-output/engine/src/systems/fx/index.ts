@@ -8,12 +8,13 @@ import { drift } from "../../sim/mission/see.ts";
 import { F, S, K, type Fx, type Mission } from "../../sim/mission/types.ts";
 import { lerp, clamp, rng } from "../../core/math.ts";
 import { atCarrier, rail, mapped, wreck } from "../../render/bend.ts";
-import { ARENA, CORE, EXIT } from "../../sim/mission/level1.ts";
+import { ARENA, CORE, EXIT, MOUTH } from "../../sim/mission/level1.ts";
 import { cadence } from "../../sim/mission/energy.ts";
 import { createSheets } from "./sheets.ts";
 import { fires, leaver, LEAVING, onHalf } from "../level/fall.ts";
 import { astern, BACK, barrel } from "../../sim/mission/attitude.ts";
-import { flak, screen } from "./flak.ts";
+import { CRUISERS, CRUISER_DRIVES, onCruiser } from "../../sim/mission/fleet.ts";
+import { barrage, flak, screen } from "./flak.ts";
 import { Lines, Sprites, SP, type RGB } from "./batch.ts";
 
 export const HUE: Record<string, RGB> = { drive: [0.25, 1, 0.5], shieldB: [0.2, 0.55, 1], shieldV: [0.66, 0.3, 1], weapon: [1, 0.24, 0.16] };
@@ -238,7 +239,14 @@ export function createFx(): FxSystem {
         }
       }
 
-      if (m.mode === 0 || (m.mode === 1 && !m.arena && !m.out)) { flak(L.d, sx, sy, sec, lines, sprites, flashes); for (const e of m.e) if (e.k === K.frigate && e.hp > 0) screen(e.id, e.x, e.y, Z(lerp(e.pd, e.d, a)), e.vd, sx, sy, sec, lines, sprites, flashes); }
+      if (m.mode === 0 || (m.mode === 1 && !m.arena && !m.out)) { flak(L.d, sx, sy, sec, lines, sprites, flashes); barrage(L.d, sx, sy, 62, lines, sprites, flashes); for (const e of m.e) if (e.k === K.frigate && e.hp > 0) screen(e, m.e.filter((q) => q.par === e.id && q.k === K.turret && q.hp > 0 && !q.s && !q.n), Z(lerp(e.pd, e.d, a)), sx, sy, sec, lines, sprites, flashes); }
+      // the fleet's engines
+      if (L.d < MOUTH + 500) {
+        const bend = lines.bend; lines.bend = sprites.bend = null;
+        for (let i = 0; i < CRUISERS.length; i++) for (const q of CRUISER_DRIVES) { const c = onCruiser(i, q), p = rail.world(c[0], c[1], c[2], u3); if (p[2] > 60) continue; const x = p[0], y = p[1], z = p[2], w = rail.world(c[0] - q[3] * 9, c[1], c[2], u3), f = 0.9 + 0.1 * Math.sin(sec * 31 + i + q[0]); sprites.add(SP.glow, x, y, z, q[3] * 2.6, 0, 0, 0, [0.7, 0.85, 1.2], 0.9 * f); lines.add(x, y, z, w[0], w[1], w[2], q[3] * 0.85, q[3] * 0.2, [0.45, 0.65, 1.1], 1.1 * f, 0, 0.3); }
+        lines.bend = sprites.bend = bend;
+      }
+      for (const e of m.e) if (e.k === K.gunship && e.hp > 0) { const c = Math.cos(e.yaw), s = Math.sin(e.yaw), x = lerp(e.px, e.x, a), y = lerp(e.py, e.y, a), z = Zi(e.pd, e.d); for (const X of [-8.9, 8.9]) { const p = (l: number) => [x + X * c + l * s, y, z - X * s + l * c], q = p(32), w = p(50 + 3 * Math.sin(sec * 40)); lines.add(q[0], q[1], q[2], w[0], w[1], w[2], 2.6, 0.5, [1, 0.62, 0.3], 1.6, 0, 0.3); sprites.add(SP.glow, q[0], q[1], q[2], 9, 0, 0, 0, [1, 0.62, 0.3], 1); } }
 
       // guns about to fire glow, with the colour of what is coming
       for (const e of m.e) {

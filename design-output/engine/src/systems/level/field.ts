@@ -6,6 +6,7 @@ import { rng } from "../../core/math.ts";
 import { mobile } from "../../core/touch.ts";
 import { Bend, frameAt } from "../../sim/mission/rail.ts";
 import { CLEAR, SOLIDS } from "../../sim/mission/level1.ts";
+import { CRUISERS } from "../../sim/mission/fleet.ts";
 import { rockGeometry } from "./rocks.ts";
 
 const PART = 500; // drawn in stretches, so that what lies behind you costs nothing
@@ -19,6 +20,7 @@ export function createField(mat: THREE.Material) {
     frameAt(d, f); const c = Math.cos(f.h), s = Math.sin(f.h), wx = f.x + x * c, wz = f.z - x * s;
     for (const [px, pz] of way) if (Math.hypot(wx - px, y, wz - pz) < R * 1.25 + 84) return false; // your way stays free
     view.set(CLEAR).world(wx, y, wz, o); if (-o[2] > 60 + R && Math.abs(o[0]) < 1500) return false; // nothing stands before the carrier once you are out
+    if (CRUISERS.some((c) => Math.abs(wx - c[0]) < 260 + R && Math.abs(y - c[1]) < 120 + R && Math.abs(wz - c[2]) < 60 + R)) return false; // nor where the first ships are
     if (taken.some((q) => Math.hypot(wx - q[0], y - q[1], wz - q[2]) < (R + q[3]) * 0.95)) return false;
     taken.push([wx, y, wz, R]);
     let near = 0, nd = 1e9; for (const [px, pz, pd] of way) { const D = Math.hypot(wx - px, wz - pz); if (D < nd) { nd = D; near = pd; } }

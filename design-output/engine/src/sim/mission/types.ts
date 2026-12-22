@@ -14,6 +14,7 @@ export const F = {
 } as const;
 
 export interface Enemy {
+  /** it launches from here: x, y, d, and how long until its path begins (s) */ fr?: number[];
   id: number; k: number;
   x: number; y: number; d: number; vx: number; vy: number; vd: number; px: number; py: number; pd: number;
   hp: number; max: number;
