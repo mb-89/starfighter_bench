@@ -52,7 +52,7 @@ export const game = {
   },
   /** One round of flak. It hangs where it went off: the field has to be read from far away. */
   flak(id: number, s: number, x: number, y: number, z: number, vz: number, t: number, near: number, flat: boolean) {
-    this.at("flak", id, 3.4 * s, x, y, z, [0, 0, vz], t, { slow: 0.22, fire: 0.75, heat: 2350, soot: 0.8, bits: z > -420 ? 0.35 : 0, shock: 0.5, last: 1.15, clear: 1 - near }, flat);
+    this.at("flak", id, 3.4 * s, x, y, z, [0, 0, vz], t, { slow: 0.2, fire: 1, heat: 2700, soot: 0.8, bits: z > -420 ? 0.35 : 0, shock: 0.5, last: 1.15, clear: 1 - near }, flat);
   },
   /** A ship comes apart (systems/wreck): each break is an explosion of its own; its pieces are the ship's, not ours. */
   torn(id: number, size: number, push: number, x: number, y: number, z: number, v: V3, D: number, t: number, first: boolean, parts: Piece[]) {

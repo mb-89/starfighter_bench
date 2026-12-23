@@ -1,17 +1,18 @@
 # Explosions
 
-A simulation of how an explosion looks, as a system of its own: `src/systems/blast/`. Not in the game yet.
+A simulation of how an explosion looks, as a system of its own: `src/systems/blast/`. In the game on the branch `claude/explosion-simulation`, with a switch (pause menu, Explosions: Simulated / Drawn).
 
 ## State of the work
 
 - [x] facts gathered, fluid simulation, drawing, sparks, trails, shock, page, measuring, plan for the game (all below)
-- [ ] the owner looks at the page and decides
+- [x] in the game, together with the ships that break into pieces (branch `claude/3d-builds-cad` is merged into this one)
+- [ ] the owner plays it. Not in the "Starfighter" artifact and not on the main line yet
 - [ ] frame time on a real graphics card and on a real phone (the page has a button for it: More → Measure this device)
-- [ ] into the game (plan at the end). The game does not use any of this yet
 
 Commands: `npm run explosions` builds the page into `.cache/explosions` · `npm run test:explosions` (after building: every kind in
 every place, the same picture twice, nothing left behind; 12 s) · `node tools/blast/look.mjs ground:fighter:0.1,0.5,1.5` pictures ·
-`node tools/blast/measure.mjs space fighter 640x360` times · `node tools/blast/ways.mjs` the ways compared.
+`node tools/blast/measure.mjs space fighter 640x360` times · `node tools/blast/ways.mjs` the ways compared ·
+`node tools/blast/ingame.mjs 6500+200 kills` pictures from the level (`--old`, `--boom=11,3,60`) · `node tools/blast/level.mjs 6500+200` the level's time, old against new.
 
 ## How it is done
 
@@ -60,34 +61,41 @@ the empty scene, average over the first 2.5 s. This compares, it does not say wh
 - Reduced: fire at a third of the screen's size, half the steps, half the sparks.
 - **Not measured:** any graphics card, any phone, how long the simulation takes on a phone, how it goes together with the whole level.
 
-## Plan for the game
+**In the level** (same renderer, the whole picture at 640 × 360, milliseconds):
 
-1. **Load.** `compute()` in a worker while the title is up. Until it is done, today's look stays.
-2. **Order in `renderer.ts`.** Give the target in `post.ts` a depth texture. Draw the solid things, then `blasts.draw`, then everything the player has
-   to see (shots, bolts, marks, the shield, warnings). Today all of that is one scene (`ship.scene`), so the bright part of `fx` moves into a scene of its own.
-   This way no explosion ever covers a shot or a warning.
-3. **Place.** The list is made in picture coordinates: x and y as now, z = `Z(f.d)`, through `mapped()`. Velocity is the effect's. Air comes from `v.air`
-   (0 in space, rising on the way down), 1 on the training ground, with the ground's height from `groundAt`; walls and tunnels from the level's numbers (`room.ts`).
-4. **In the way.** What goes off right before the player gets `clear` (see-through), as flak has it now; smoke gets `last` so it never stays over the way.
-5. **Lights.** `blasts.lights()` takes the place of `flashes`.
+| Where | Explosions at once | Drawn (old) | Simulated |
+| --- | --- | --- | --- |
+| first fighters | 2 | 297 | 306 |
+| before the flak | 124 | 252 | 287 |
+| in the flak | 77 | 226 | 288 |
+| gunships break up | 36 | 273 | 360 |
+| the escape | 15 | 333 | 392 |
+| the carrier dying | 23 | 392 | 425 |
+| on the way down | 45 | 345 | 455 |
 
-| Now | Then |
+So a whole picture takes 3 to 32 % longer. With the phone setting: 23 % in the flak, 18 % at the gunships.
+
+## In the game
+
+- `game.ts` turns the mission's effects into explosions; `fx/index.ts`, `fx/flak.ts` and `wreck/index.ts` call it where they used to draw. The mission itself is untouched.
+- `renderer.ts` draws solid things, then explosions, then shots, marks, shield and flames, so an explosion does not cover them.
+- The fluid is worked out in a worker after the start, the shaders are built before the first use; until then the old explosions are drawn.
+- What goes off right before you is see-through, and smoke is gone after about 2 seconds for a fighter (`last`), so that it does not stay in your way.
+- Halls and tunnels of the carrier have air (fire and smoke), outside is space, the way down gets air with height, the training ground is on the ground.
+
+| Effect | Now |
 | --- | --- |
-| `boom` (rocket, rock, turret; fighter and drone: see the wrecks below) | `make("fighter" / "drone" / "missile" / "rock")`, size from `f.s` |
-| `boom` with small `s` (a shot blown away) | `missile` at 0.3, no trails |
-| `bigBoom` (platform; gunship and frigate: see the wrecks below) | `chain`: small ones along the hull, then the large one |
-| `bigBoom` a = 99 (you) | `fighter`, near, with `clear` so that you see what happened |
-| `flak`, the field, the barrage, the frigates' screen | `flak`; far away only flash and puff. A field has hundreds at once: the far ones stay today's points of light until measured |
-| `crash`, `hullHit`, `spark`, `armour` | only sparks (`bits.ts`) and a short flash, no fire on your own ship |
-| `breach` | `gunship` with a strong shock and little fire |
-| `coreDeath` | `reactor`, with the chamber's walls |
-| `giant` | `chain("carrier")`; the burning wreck on the way down: `chain` with air |
-| escape through the tunnel (balls of fire behind and ahead) | the tunnel case, its age set by how far the fire is |
-| `launch`, `rail`, shield, trails of shots | stay as they are: no explosions |
+| `boom`, `bigBoom` | fighter, missile, rock or gunship by size; you yourself: a fighter you can see through |
+| a ship that breaks up | one explosion for every break, its larger pieces trail smoke |
+| flak, yours and theirs | flak bursts whose gas hangs in its place |
+| rockets, burning wreckage | a trail of simulated smoke |
+| `breach`, `coreDeath`, the fire in the escape | gunship explosions; the glow of the core is weaker, the drawn rings are gone |
+| `giant`, the dying carrier | seven explosions of 240 to 900 m, then large ones along both halves |
+| `spark`, `crash`, `hullHit`, `armour`, `rail`, shield, trails | as before |
 
 ### Together with the wrecks
 
-Read on `claude/3d-builds-cad` at 4ab4b9c (not merged here, nothing of this tried yet): interceptor, swarmer, gunship and frigate break into
+Done as written here, but for the falling. Interceptor, swarmer, gunship and frigate break into
 their own pieces there (`src/systems/wreck/`, `docs/DESTRUCTION-AND-CAD.md`). For these four:
 
 - **One explosion for each break**, not `chain`. A wreck's plan lists its breaks (`Break`: when, where, drift, size, energy, seed). Each becomes one
@@ -108,7 +116,9 @@ their own pieces there (`src/systems/wreck/`, `docs/DESTRUCTION-AND-CAD.md`). Fo
 - In a tunnel the fire's front is still too round and even. Things beside a tunnel's wall are not seen by the blast.
 - Smoke does not feel other explosions or a ship flying through it.
 - Smoke is hidden by a wall it runs into, it does not spread along it (only along the ground).
-- The carrier vanishes at one moment: it has no break-up yet.
+- On the test page the carrier vanishes at one moment; in the game it breaks in two halves.
+- Pieces of a broken ship neither slow down nor fall in air, their smoke does.
+- The tunnel case (a plug of fire that fills a pipe) is only on the page; the carrier's halls use free explosions.
 
 ## How explosions behave
 

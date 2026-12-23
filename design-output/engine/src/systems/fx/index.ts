@@ -256,7 +256,7 @@ export function createFx(): FxSystem {
           case F.breach: { boom({ ...f, s: f.s * 1.2 } as Fx, t, z0, 1); if (t < 1.1 && !game.on) { const k = t / 1.1; sprites.add(SP.ring, f.x, f.y, z0 - f.vd * t, 10 + 120 * (1 - (1 - k) ** 2), k, 1, 0, [1.4, 1.1, 0.9], 2); } break; }
           case F.coreDeath: {
             const k = clamp(t / 2.6); for (let i = 0; i < 6; i++) { const t2 = t - i * 0.28; if (t2 > 0 && t2 < 2.6) { const r = rng(f.id + i * 13); boom({ ...f, id: f.id + i * 31, x: (r() - 0.5) * 70, y: (r() - 0.5) * 60, s: 1.7 + r() * 1.4 } as Fx, t2, z0, 1); } }
-            sprites.add(SP.glow, f.x, f.y, z0, 60 + 130 * k, 0, 0, 0, [2.4, 1.5, 0.7], k * 2.2 * (t < 2.9 ? 1 : 0)); if (t < 1.4 && !game.on) sprites.add(SP.ring, f.x, f.y, z0, 30 + 230 * k, k, 3, 0, [1.8, 1.1, 0.6], 2);
+            sprites.add(SP.glow, f.x, f.y, z0, 60 + 130 * k, 0, 0, 0, [2.4, 1.5, 0.7], k * (game.on ? 0.5 : 2.2) * (t < 2.9 ? 1 : 0)); if (t < 1.4 && !game.on) sprites.add(SP.ring, f.x, f.y, z0, 30 + 230 * k, k, 3, 0, [1.8, 1.1, 0.6], 2);
             flashes.push({ x: 0, y: 0, z: z0, g: 6 * (1 - k * 0.5), c: AMBER }); break; }
           case F.giant: {
             if (game.on) { // the whole ship: the middle goes, then along both halves

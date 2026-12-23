@@ -38,7 +38,7 @@ export function createMenu(o: { resume(): void; quit(): void; restart(): void; t
   const state = () => `${pads.pad.name}|${pads.pad.blocked}|${o.touch()}`;
   function draw() {
     const id = (b?: Element | null) => { const d = (b as HTMLElement | null)?.dataset; return d ? d.b ?? d.v ?? d.a : undefined; }, was = el.contains(document.activeElement) ? id(document.activeElement) : undefined; drawn = state();
-    const ships = variants.all().find((s) => s.id === "ship")!, spots = variants.all().find((s) => s.id === "display")!;
+    const ships = variants.all().find((s) => s.id === "ship")!, spots = variants.all().find((s) => s.id === "display")!, booms = variants.all().find((s) => s.id === "blast")!;
     const pick = (s: typeof ships, label: string) => `<div class="pick"><span>${label}</span>${s.variants.filter((v) => !["seed", "draftA"].includes(v.id)).map((v) => `<button data-v="${s.id}:${v.id}" aria-pressed="${v.id === s.active}">${v.label}</button>`).join("")}</div>`;
     el.innerHTML = `<div class="box" role="dialog" aria-label="Paused">
       ${o.touch() ? byHand() : `<table>
@@ -59,7 +59,7 @@ export function createMenu(o: { resume(): void; quit(): void; restart(): void; t
         ${chord("Power to weapons", "fire")}
         ${line("Pause", btn("pause"), "<kbd>Esc</kbd>", key(0, "pause"))}
       </table><p class="seen"><span>${seen()}</span>${B.changed() ? '<button data-a="reset">Reset controls</button>' : ""}</p>`}
-      ${pick(ships, "Ship")}${o.touch() ? "" : pick(spots, "Display")}
+      ${pick(ships, "Ship")}${o.touch() ? "" : pick(spots, "Display")}${pick(booms, "Explosions")}
       <div class="go"><button data-a="resume" class="main">Resume</button><button data-a="restart">Start over</button><button data-a="train">Training ground</button><button data-a="quit">Leave the mission</button></div>
     </div>`;
     if (was) (buttons().find((b) => id(b) === was) ?? (el.querySelector(".main") as HTMLElement)).focus();
