@@ -68,5 +68,21 @@ Marks: track / open 2D / corridor / open 3D. 1 is best.
 | 2 | its way follows the nose at one rate (`fly.follow`), the stick more even (`fly.fine`), a limit to how steep (`fly.steep`) | – / – / 1.8 / 2.8 | kept |
 | 3 | let go, it first flies on as you left it, then comes level (`fly.wait`) | the same | kept: the search alone would have switched levelling off, which only the marks like |
 | – | the judge got new lines: how much the view jerks (stick to and fro, and on the way into the canyon and the ducts), the hardest knock there, brake and boost, and somebody new to it (later, slower, less steady hands) | 1.3 / 1.9 / 4.8 / 2.7 | marks from here on are not to be compared with those above |
+| 4 | the canyon's line goes through the middle of the rock gate, not past its left foot; the ducts' field comes on softly also for somebody who comes in at a slant (it jumped from 0 to 0.45) | corridor 4.8 → 2.9 | kept: a fault of the map, no jolt any more (7544 → 90 m/s²) |
+| 5 | the view may be swung round only so hard (`fly.soft`, 5.5 rad/s²), sideways and up and down | way in: 14 → 5.5 rad/s² | kept: it is as soon there as before, only without the kick |
+| 6 | let go, the lift is gone at once and the nose swings back by itself (`fly.let`); before, the ship turned on until the nose was back | open 3D 2.8 → 2.4 | kept: the greatest step of all |
+| 7 | the nose goes no further off its way than 30° (`fly.off`; the guns' joints and the lead of the way over the view do the rest) | nose off 42° → 30° | kept, but not in corridors: there the view runs ahead, and it cost control (2.9 → 4.4) |
+| 8 | the stick says how fast it turns, whatever the view does (`fly.own`) | open 3D 2.4 → 2.2, then nothing | thrown out again: the search turned it down to 0 as soon as the view was quicker |
+| 9 | in wide corridors it turns along less by itself (`way.loose`) | canyon 35.7 → 44 s | not kept: everybody swings from wall to wall |
+| 10 | `way.carry` 0.45 → 0.15, the view looks into a bend later (`way.view` 8 → 3.5), a hard turn costs by its square and a soft one next to nothing (`fly.hard`) | hands off 36 s and wide, steered 34.9 s, cut 34.0 s; boosting 21.0 and 20.9 s | kept: the canyon no longer flies itself. With boost steering well pays, but only just |
+| 11 | `glide.turn` 1.15 → 1.12, `glide.quick` 16 → 19, `glide.nose` 0.45 | open 2D 1.9 → 1.7 | kept: the colours are true again. 1.12 alone sat on a cliff (slalom 2.4 × the ideal; below 1.10 it still falls off), quicker into the turn made up for it |
+| 12 | the corridor's pull to the middle stays while the hand is light (`way.firm`), and is harder | duct 1.6 → 0.95 m off | kept |
+| 13 | it levels out only when the hand is off the stick, sideways too | climbing to a new direction 1.9 → 1.0 × the ideal | kept: before, it sank away under somebody who held it with small corrections |
+| 14 | on its side (A) it turns harder by 1.4 (`fly.edge`) and pays for it | A against without 1.2 → 1.5 × | kept: the hard turn of Ace Combat |
+| 15 | the nose off its way wastes less thrust | nothing | not kept |
+
+What the search does if one lets it: it makes the ship turn slower (48°/s), because what turns slowly is easy to fly. So `fly.jets` begins at 68 (`tune.ts`): it is a fighter. And `guard.ts` keeps it from flying the canyon for you.
+
+Limits of `test:training` that were changed: "at first it flies straight on" (it may have come half as far after 0.2 s as something without a mass; before 1.7°, which asked for more delay than the marks allow); "let go, it levels out" is looked at after 6.5 s, not 4.5 (it waits on purpose); the ship scrapes along the rail for 16 s, not 12, until its boost is gone (it turns a little less, and so meets the rail less often).
 
 Checked after 3 with the older tests, which know nothing of these marks: the level is won (704 s, no ship lost). Still to be mended: the view kicks on the way into a duct (12 to 14 rad/s², at most 8); into the canyon from the plain something hits it hard (the line to follow brushed the left foot of the rock gate; it belongs in the middle); `way.carry` 0.45 flies too much of the canyon for you; two bends of the practice roads can now be driven with one tool less than their colour says.
