@@ -1,6 +1,6 @@
 // deep.ts — the deep shaft of the mine, as numbers: what they left in a hurry, and what is wrong with it further down. mine.ts takes these
 // into its own tables; what happens: deepplay.ts; who lies at the bottom: queen.ts. Everything about the warp down here is in these three
-// files and in systems/level/deepgrown.ts, deepfold.ts and queenshape.ts, so it can be changed without the rest of the mine.
+// files and in systems/level/deepway.ts, deepfold.ts, deepqueen.ts, flesh.ts and queenshape.ts (its picture: render/warpwindow.ts), so it can be changed without the rest of the mine.
 //
 //   6450   the plug is gone. Still a shaft like the others, but dark: lamps dead, tools dropped, props that hold up what is left of the roof
 //   7900   the rock is not where it was: slabs across the way that turn, each with one way through, off its middle
