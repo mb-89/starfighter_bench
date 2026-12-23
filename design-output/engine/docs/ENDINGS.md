@@ -11,9 +11,15 @@ The level forks twice. Nobody is told; the result screen draws the ways you have
 All in `src/sim/mission/`; drawn in `src/systems/level/`. Every way is a stretch of rail of its own (`spurs.ts`), counted from
 another number: 0 main, 1 mine, 2 saucer, 3 the service way inside the carrier, which comes back to the main one.
 
-**What the next level finds.** Main way and saucer: the carrier is destroyed. Mine: it is not; it has gone down to the planet, and one
-meets it there. So the next level is a little different after the mine (not built yet). There is no more level between the mine and
-the planet, on purpose.
+**Where each way leads** (the next levels are not built yet).
+
+| Way | The carrier | Where you go on |
+|---|---|---|
+| Main way | destroyed | at the planet |
+| The mine | whole; nobody destroyed it | at the planet too, but the carrier is there, so that level is a little different |
+| The saucer | destroyed | somewhere completely different: through hyperspace after the saucer, not to the planet |
+
+There is no more level between the mine and the planet, on purpose.
 
 ## The mine (spoilers)
 

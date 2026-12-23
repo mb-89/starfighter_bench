@@ -973,3 +973,5 @@ Researched and first numbers: docs/TRACKS.md.
 (Whether GitHub should run the test on every push:) "No. Keep going"
 
 "Okay, so if we are in the mine, then the carrier doesn't burn because nobody destroys it, right? That's the whole point. Like, if we are at the mine, when we leave the mine, we just fly towards the planet, and then we meet the carrier back on the planet. So the next level will change a bit. But yeah, the carrier doesn't get destroyed if we don't do it. So I guess there's not much of a level between the planet and us, but that's okay."
+
+"So just to be clear, if you follow the saucer, you end up somewhere completely different, right? But yeah, the saucer ending, the carrier is destroyed the main way also."
