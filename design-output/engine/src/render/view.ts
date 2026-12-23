@@ -185,7 +185,9 @@ function levelView(v: View, w: World, a: number): View {
 function after(v: View, m: Mission, a: number, T: number) {
   const far = m.sp!.jd - v.level!.d, back = v.cam.pos[2]; v.points = { front: 1, behind: 0.3 }; v.voidLight = clamp(1 - (far + back) / 120); v.burn = m.mode === 4 ? 1 - ease(clamp(m.mt / 120 / 1.5)) : 1; v.warp = Math.max(v.warp, 0);
   if (m.mode !== 4 || far + back > 1.5) return;
-  const t = (m.mt - 1 + a) / 120, k = ease(clamp((t - 1.2) / 4)), q = titleView(base(), 0), C = v.cam, mix = (x: V3, y: V3) => x.map((c, i) => c + (y[i] - c) * k) as V3; void T;
+  const t = (m.mt - 1 + a) / 120, k = ease(clamp((t - END.all + 3.4) / 3.2)), up = ease(clamp((t - 0.5) / 2.6)) * (1 - k), q = titleView(base(), 0), C = v.cam, mix = (x: V3, y: V3) => x.map((c, i) => c + (y[i] - c) * k) as V3; void T;
+  // (while the result is read the ship flies over it)
+  C.target = [C.target[0], C.target[1] - up * 0.42 * Math.abs(C.target[2] - C.pos[2]), C.target[2]];
   v.cam = { pos: mix(C.pos, q.cam.pos), target: mix(C.target, q.cam.target), roll: C.roll + (q.cam.roll - C.roll) * k, fov: C.fov + (q.cam.fov - C.fov) * k };
   v.ship = { ...v.ship, pos: mix(v.ship.pos, q.ship.pos), pitch: v.ship.pitch * (1 - k), yaw: v.ship.yaw * (1 - k), roll: v.ship.roll * (1 - k), glow: v.ship.glow + (q.ship.glow - v.ship.glow) * k }; v.throttle += (q.throttle - v.throttle) * k; v.speed *= 1 - k;
   v.cap = { ...q.cap }; v.voidLight = 1; v.level = null; v.inside = 0;
