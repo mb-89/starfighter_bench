@@ -34,6 +34,11 @@ export interface Bolt { x: number; y: number; d: number; vx: number; vy: number;
   /** the how many-th round it is: every fifth from each barrel burns brighter */ n: number }
 export interface Rocket { x: number; y: number; d: number; vx: number; vy: number; vd: number; t: number; to: number; cell: number; tr: number[] }
 export interface Salvage { x: number; y: number; d: number; vx: number; vy: number; vd: number; t: number; tx: number; ty: number; td: number; back: number; pay: [number, number, number]; big: number }
+/** What a killed ship leaves: where and when (tick t), its true speed (m/s along x, y, d), which way it breaks (0 something
+ *  shot off, 1 in the middle, 2 blown apart), and what says how it lay (systems/level/lie.ts). Only seen, never met. */
+export interface Dead { id: number; k: number; x: number; y: number; d: number; vx: number; vy: number; vd: number; t: number; way: number; ex: number; ey: number; yaw: number; ox: number; free: 0 | 1 | 2 }
+/** Seconds a wreck is kept, and how many at once. */
+export const WRECKS = { life: 16, most: 32 };
 export interface Fx { id: number; k: number; x: number; y: number; d: number; vx: number; vy: number; vd: number; t: number; s: number; a: number; b: number; c: number }
 
 /** Shares of the power: drives, shields, weapons; they always add up to 1. */
@@ -91,7 +96,7 @@ export interface Mission {
   rail: number; // ticks the shield button has been held (0: up)
   pol: number; polT: number;
   mis: number; ping: number; locks: number[]; lockT: number; launchT: number; dwell: number; dwellId: number;
-  e: Enemy[]; b: Shot[]; p: Bolt[]; r: Rocket[]; dr: Salvage[]; fx: Fx[];
+  e: Enemy[]; b: Shot[]; p: Bolt[]; r: Rocket[]; dr: Salvage[]; fx: Fx[]; wr?: Dead[];
   kills: number; deaths: number; kcp: number; // kcp: kills when the checkpoint was reached
   rk: number[]; // rocks shot: index, hits, index, hits … (3 hits: gone)
   boss: { phase: number; t: number; a: number; pa: number; open: number; popen: number; beam: number; ray: number; pray: number; hp: number;

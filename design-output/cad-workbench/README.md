@@ -68,6 +68,7 @@ node tools/export.mjs drafta --p=podX:10      # build in Node: times, parts, siz
 node tools/render.mjs drafta 3d side top      # headless screenshots of the built page, out/*.png
 node tools/drag-check.mjs drafta              # headless: drag a pod and a sketch handle, print the numbers
 node tools/export-fleet.mjs carrier           # rebuild one fleet model into ../engine/public/fleet/fleet.json
+node tools/break.mjs interceptor              # cut a model into closed pieces that can fly apart (tools/breaks/)
 node tools/check-carrier.mjs --list           # is the way through the carrier clear? parts, triangles, budgets
 ```
 

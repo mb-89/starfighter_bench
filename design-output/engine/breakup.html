@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ship break-ups</title>
+<meta name="claude:search" content="A 3D view of four enemy ships breaking up in space, from a small drone to a frigate. Choose the ship and how it goes: something shot off, broken in the middle or blown apart; show one or twenty, slow it down, drag through time and measure what it costs on this device. Dark view with glowing torn metal. Also: destruction demo, wreck viewer, explosion test.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark;--bg:#05070c;--panel:#11151c;--ink:#e9e4d6;--dim:#a39f94;--line:#2c323c;--hot:#ff8a3c}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Saira,"Segoe UI",system-ui,sans-serif;display:grid;grid-template-rows:minmax(280px,1fr) auto}
+main{position:relative}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
+h1{position:absolute;left:16px;top:12px;margin:0;font-size:20px;font-weight:600;pointer-events:none}#wait{position:absolute;left:16px;top:44px;margin:0}
+footer{background:var(--panel);border-top:1px solid var(--line);padding:12px 16px;display:grid;gap:10px;max-height:52vh;overflow:auto}
+.row{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}.set{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.set>span{color:var(--dim);font-size:14px;margin-right:2px}
+button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:4px;background:#1a2029;color:var(--ink);font:inherit;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}button[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#160a02}button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.big button{font-size:17px;font-weight:600}input[type=range]{flex:1 1 200px;height:44px;accent-color:var(--hot);margin:0}
+p{margin:0;color:var(--dim);font-size:14px;max-width:72ch}table{border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}td,th{padding:3px 14px 3px 0;text-align:right;font-weight:400}td:first-child,th:first-child{text-align:left}th{color:var(--dim)}
+</style>
+</head>
+<body>
+<main><canvas id="view" aria-label="A ship breaking up. Drag to turn, scroll or pinch to come closer."></canvas><h1>Ship break-ups</h1><p id="wait">Loading the ship …</p></main>
+<footer>
+  <div class="row"><div class="set"><span>Ship</span><button data-ship="interceptor">Interceptor</button><button data-ship="swarmer">Swarmer</button><button data-ship="gunship">Gunship</button><button data-ship="frigate">Frigate</button></div></div>
+  <div class="row big"><div class="set"><button data-way="wing">Wing shot off</button><button data-way="middle">Broken in the middle</button><button data-way="burst">Blown apart</button><button data-way="mix">All three mixed</button></div></div>
+  <div class="row"><button id="play">Pause</button><input id="time" type="range" min="0" max="8" step="0.01" value="0" aria-label="Time"><button id="seed">Other pieces</button></div>
+  <div class="row">
+    <div class="set"><span>How many</span><button data-many="1">1</button><button data-many="20">20</button></div>
+    <div class="set"><span>Speed</span><button data-slow="1">Real</button><button data-slow="0.25">Slow</button></div>
+    <div class="set"><span>Cut</span><button data-cut="seams">Where it is joined</button><button data-cut="pattern">Random cells</button></div>
+    <button id="measure">Measure this device</button>
+  </div>
+  <p id="result" role="status">Drag to turn, scroll or pinch to come closer. Drag the time back and forth: the same moment always looks the same.</p>
+  <table id="table" hidden><thead><tr><th>Shown</th><th>ms</th><th>Triangles</th><th>Draw calls</th></tr></thead><tbody></tbody></table>
+</footer>
+<script type="module" src="./tools/breakup/main.ts"></script>
+</body>
+</html>

@@ -24,6 +24,8 @@ import { batteryAim, sweep } from "../../render/guns.ts";
 import { createParked } from "./parked.ts";
 import { createHunter } from "./hunter.ts";
 import { ARM, ARMS, MID, global, local, part } from "../../sim/mission/room.ts";
+import { lie } from "./lie.ts";
+import { createLevelWrecks, loadWrecks } from "../wreck/index.ts";
 import { createArms } from "./arms.ts";
 import { rockGeometry, rockMaterial } from "./rocks.ts";
 
@@ -78,8 +80,9 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
   const head = new THREE.SpotLight(0xdfeaff, 0, 340, 0.5, 0.7, 1.4); scene.add(head, head.target);
   scene.fog = new THREE.Fog(0x05060a, 1e5, 1e6);
 
+  let torn: ReturnType<typeof createLevelWrecks> | null = null; // what the killed ones leave
   let fleet: Fleet | null = null, build: ReturnType<typeof assemble> | null = null;
-  loadFleet("./fleet/fleet.json").then((f) => { fleet = f; build = assemble(f); }).catch((e) => console.error("fleet:", e));
+  Promise.all([loadFleet("./fleet/fleet.json"), loadWrecks().catch((e) => (console.error("wrecks:", e), null))]).then(([f, w]) => { fleet = f; build = assemble(f); if (w) torn = createLevelWrecks(w, root); }).catch((e) => console.error("fleet:", e));
 
   function assemble(f: Fleet) {
     const D = f.carrier, R = f.reactor, geo = (m: FleetModel, id: string) => (m.parts.find((p) => p.id === id))!.geo;
@@ -146,7 +149,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
     for (const [o, v, f, n] of was) { o.visible = v; o.frustumCulled = f; if (n >= 0) (o as THREE.InstancedMesh).count = n; }
   }
 
-  function place(v: View, m: Mission, a: number, d: number) {
+  function place(v: View, m: Mission, a: number, d: number, cam: THREE.PerspectiveCamera, pix: number) {
     const b = build!, sec = (m.t - 1 + a) / 120, z = (D: number) => d - D, gone0 = wreck.sec, dead = gone0 > BLOW + 0.35;
     for (const q of Object.values(b.mats)) q.u.uTime.value = sec;
     b.field.update(d); inWorld(b.field.group);
@@ -236,13 +239,15 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
       const D = d - zz, at = mapped(x, y, zz); g.position.set(at[0], at[1], at[2]); if (!rail.straight(D)) g.quaternion.premultiply(Q.setFromAxisAngle(UP, rail.turn(D))); // where the way has turned, so has what flies on it
     }
     b.junk.done(); for (const p of Object.values(b.pools)) p.done();
+    torn?.update(m, T, d, cam.position, pix);
   }
 
   function unit(e: Enemy, u: Unit, m: Mission, sec: number, sx: number, sy: number, zz: number, x: number, y: number) {
     const g = u.g;
-    if (e.k === K.interceptor && m.arena) { g.rotation.set(clamp(e.vy * 0.014, -0.5, 0.5), e.yaw, clamp(e.ox * 0.9, -1.2, 1.2)); u.mat.u.uGlow.value = 1.2 + (e.s > 0 ? 1.5 : 0); }
-    else if (e.k === K.interceptor) { const c = Math.cos(e.yaw); g.rotation.set(clamp(e.vy * 0.012, -0.6, 0.6) * c, e.yaw - clamp(e.vx * 0.006, -0.5, 0.5) * c, clamp(-e.vx * 0.026, -1.35, 1.35) * c); u.mat.u.uGlow.value = 1.2 + (e.s > 0 ? 1.5 : 0); }
-    else if (e.k === K.swarmer) { { const c = m.mode === 5 ? 1 : -1; g.rotation.set(clamp(e.vy * 0.02, -0.6, 0.6) * -c, (c > 0 ? 0 : Math.PI) - clamp(e.vx * 0.02, -0.7, 0.7) * c, sec * 5 + e.id); } u.mat.u.uGlow.value = 1.7; }
+    if (e.k === K.interceptor || e.k === K.swarmer || e.k === K.gunship || e.k === K.frigate) {
+      lie(g.rotation, { k: e.k, id: e.id, ex: e.vx, ey: e.vy, yaw: e.yaw, ox: e.ox, free: e.k === K.interceptor ? (m.arena ? 1 : 0) : m.mode === 5 ? 2 : 0 }, sec);
+      if (e.k !== K.frigate) u.mat.u.uGlow.value = e.k === K.interceptor ? 1.2 + (e.s > 0 ? 1.5 : 0) : e.k === K.swarmer ? 1.7 : 1.3;
+    }
     else if (e.k === K.turret) {
       const up = upOf(m, e); g.rotation.set(0, 0, up > 0 ? 0 : Math.PI);
       // the head turns to you, the guns lift
@@ -253,8 +258,6 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
       u.parts.guns.position.set(0, 7.4 - 7.4 * Math.cos(el), 7.4 * Math.sin(el) * -1 * -1); u.parts.guns.rotation.x = el; u.parts.guns.position.z = -7.4 * Math.sin(el);
       u.mat.u.uGlow.value = 1 + (e.s > 0 ? 2.2 : 0);
     } else if (e.k === K.platform) { g.rotation.set(0, 0, 0); u.parts.ring.rotation.y = sec * 0.7; u.parts.core.rotation.y = -sec * 2; u.mat.u.uGlow.value = 1.3 + 0.3 * Math.sin(sec * 4); }
-    else if (e.k === K.frigate) g.rotation.set(0, e.yaw, 0);
-    else if (e.k === K.gunship) { const c = Math.cos(e.yaw); g.rotation.set(clamp(e.vy * 0.01, -0.4, 0.4) * c, e.yaw - clamp(e.vx * 0.004, -0.4, 0.4) * c, clamp(-e.vx * 0.012, -0.7, 0.7) * c); u.mat.u.uGlow.value = 1.3; }
     if (e.k === K.gunship || e.k === K.rocket) void zz;
   }
 
@@ -320,7 +323,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
       if (!L) { enclosed = false; for (const l of lamps) l.intensity = 0; head.intensity = 0; const f = scene.fog as THREE.Fog; f.near = 1e5; f.far = 1e6; sun.castShadow = true; sun.target.position.set(0, 0, 0); sun.position.copy(sunDir).multiplyScalar(50); return; }
       const d = L.d;
       enclosed = d > THROAT + 60 && d < BEND2 + 120 && !!build && v.cap.theta >= Math.PI;
-      if (build) place(v, L.m, L.a, d);
+      if (build) place(v, L.m, L.a, d, cam, pix);
       light(v, L.m, d);
       // shadows follow you, in steps of a texel so their edges do not crawl
       const t = 260 / 2048 * 4; sun.target.position.set(Math.round(v.ship.pos[0] * 0.5 / t) * t, 0, -70); sun.position.copy(sun.target.position).addScaledVector(turned.copy(sunDir).applyAxisAngle(UP, -v.turn), 420);

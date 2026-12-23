@@ -85,15 +85,16 @@ export function createFx(): FxSystem {
 
   const flashes: Flash[] = [];
 
+  const broke = (m: Mission, f: Fx) => !!m.wr?.some((q) => q.t === f.t && q.x === f.x && q.y === f.y);
   /** A blast: flash, ring, balls of fire that turn to soot, sparks, plates. */
-  function boom(f: Fx, t: number, z0: number, big: number) {
+  function boom(f: Fx, t: number, z0: number, big: number, torn = false) { // torn: its own pieces fly off (systems/wreck), so no drawn fire hides them, and no plates stand in for them
     const r = rng(f.id * 7 + 3), s = f.s * (big ? 2.3 : 1), life = big ? 2.6 : 1.15, x = f.x + f.vx * t * 0.7, y = f.y + f.vy * t * 0.7, z = z0 - f.vd * t;
     if (t < 0) return;
     if (t < 0.28) flashes.push({ x, y, z, g: (1 - t / 0.28) * s * 1.5, c: WHITE });
     if (t < 0.16) sprites.add(SP.flash, x, y, z, 15 * s, t / 0.16, r(), 0, [2.4, 1.9, 1.3]);
     if (t < 0.12) sprites.add(SP.glow, x, y, z, 11 * s, 0, 0, 0, [3, 2.2, 1.4], 1 - t / 0.12);
     if (t < 0.55) { const k = t / 0.55; sprites.add(SP.ring, x, y, z, (3 + 21 * (1 - (1 - k) ** 2.6)) * s, k, r(), r() * 6, [1.6, 0.85, 0.42], 1.5); }
-    const n = big ? 17 : 8;
+    const n = torn ? 0 : big ? 17 : 8;
     for (let i = 0; i < n; i++) {
       const a = r() * 6.283, b = Math.acos(r() * 2 - 1), v = (3.4 + r() * 7) * s, t0 = i < 3 ? 0 : r() * (big ? 0.55 : 0.1), u = (t - t0) / (life * (0.55 + r() * 0.45)), S0 = (1.7 + r() * 2.1) * s, sd = r(), q = r() * 6.28;
       if (u <= 0 || u >= 1) continue;
@@ -107,7 +108,7 @@ export function createFx(): FxSystem {
       const D = (q: number) => (1 - Math.exp(-q * 2.2)) / 2.2 * v, d1 = D(t), d0 = D(Math.max(0, t - 0.045)), dx = Math.sin(b) * Math.cos(a), dy = Math.sin(b) * Math.sin(a), dz = Math.cos(b), g = 2.6 * (1 - t / L);
       lines.add(x + dx * d0, y + dy * d0, z + dz * d0, x + dx * d1, y + dy * d1, z + dz * d1, 0.03 * s, 0.11 * s, AMBER, g * 0.2, g, 0.6);
     }
-    const np = big ? 26 : 8, lp = big ? 3.8 : 2;
+    const np = torn ? 0 : big ? 26 : 8, lp = big ? 3.8 : 2;
     for (let i = 0; i < np && nd < 420; i++) {
       const a = r() * 6.283, b = Math.acos(r() * 2 - 1), v = (7 + r() * 26) * s, sz = (0.18 + r() * r() * 1.1) * s, w1 = r() * 9 - 4.5, k = clamp((lp - t) / 0.5);
       if (k <= 0) continue;
@@ -214,8 +215,8 @@ export function createFx(): FxSystem {
       for (const f of m.fx) {
         const t = (T - f.t) / 120, z0 = Z(f.d); if (t < 0) continue;
         switch (f.k) {
-          case F.boom: boom(f, t, z0, 0); break;
-          case F.bigBoom: boom(f, t, z0, 1); break;
+          case F.boom: boom(f, t, z0, 0, broke(m, f)); break;
+          case F.bigBoom: boom(f, t, z0, 1, broke(m, f)); break;
           case F.spark: {
             if (t > 0.3) break; const r = rng(f.id), z = z0 - f.vd * t, x = f.x + f.vx * t, y = f.y + f.vy * t;
             if (t < 0.07) sprites.add(SP.flash, x, y, z + 1, 2.1 * f.s, t / 0.07, r(), 0, f.a ? [1.4, 1.1, 0.8] : [2, 0.9, 0.5]);
