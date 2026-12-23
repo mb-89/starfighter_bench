@@ -12,7 +12,7 @@ import { F, S, K, type Fx, type Mission } from "../../sim/mission/types.ts";
 import { lerp, clamp, rng } from "../../core/math.ts";
 import { atCarrier, rail, mapped, wreck } from "../../render/bend.ts";
 import { TUNNEL_END, CLEAR, CORE, EXIT, MOUTH } from "../../sim/mission/level1.ts";
-import { allDead } from "../../sim/mission/standing.ts";
+import { allDead, Nr, ST, bare, onCruiserSide, standing } from "../../sim/mission/standing.ts";
 import { cadence } from "../../sim/mission/energy.ts";
 import { createSheets } from "./sheets.ts";
 import { fade } from "../air/haze.ts";
@@ -20,6 +20,7 @@ import { fires, leaver, LEAVING, onHalf } from "../level/fall.ts";
 import { astern, muzzle } from "../../sim/mission/attitude.ts";
 import { CRUISERS, CRUISER_DRIVES, onCruiser } from "../../sim/mission/fleet.ts";
 import { game } from "../blast/game.ts";
+import { own } from "../wreck/index.ts";
 import { barrage, flak, screen } from "./flak.ts";
 import { Lines, Sprites, SP, type RGB } from "./batch.ts";
 
@@ -87,7 +88,7 @@ export function createFx(): FxSystem {
 
   const flashes: Flash[] = [];
 
-  const broke = (m: Mission, f: Fx) => f.a === K.plate || !!m.wr?.some((q) => q.t === f.t && q.x === f.x && q.y === f.y);
+  const broke = (m: Mission, f: Fx) => f.a === K.plate || !!m.wr?.some((q) => q.t === f.t && q.x === f.x && q.y === f.y && (q.k !== K.you || own.has));
   /** A blast: flash, ring, balls of fire that turn to soot, sparks, plates. */
   function boom(f: Fx, t: number, z0: number, big: number, torn = false) { // torn: its own pieces fly off (systems/wreck), so no drawn fire hides them, and no plates stand in for them
     const r = rng(f.id * 7 + 3), s = f.s * (big ? 2.3 : 1), life = big ? 2.6 : 1.15, x = f.x + f.vx * t * 0.7, y = f.y + f.vy * t * 0.7, z = z0 - f.vd * t;
@@ -204,8 +205,11 @@ export function createFx(): FxSystem {
         if (r.t <= 0) continue;
         const z = Z(r.d), p = [...r.tr, r.x, r.y, r.d];
         for (let i = 0; i + 5 < p.length; i += 3) { const g = i / p.length; lines.add(p[i], p[i + 1], Z(p[i + 2]), p[i + 3], p[i + 4], Z(p[i + 5]), 0.28 - g * 0.14, 0.26 - g * 0.14, [0.9, 0.8, 0.72], g * g * 0.42, g * g * 0.48, 0); }
-        sprites.add(SP.flash, r.x, r.y, z, 1.7, 0.1, r.t * 0.13, 0, [1.8, 1.1, 0.6]); sprites.add(SP.glow, r.x, r.y, z, 1.5, 0, 0, 0, FIRE, 1.5);
         const sp = Math.hypot(r.vx, r.vy, r.vd) || 1; lines.add(r.x, r.y, z, r.x + r.vx / sp * 1.5, r.y + r.vy / sp * 1.5, z - r.vd / sp * 1.5, 0.13, 0.1, [0.9, 0.9, 0.95], 1, 1, 0.2);
+        // its engine: a narrow flame behind it that flickers, and little more light than that
+        const q = r.t * 7.3, L = 2.1 + 0.5 * Math.sin(q) + 0.3 * Math.sin(q * 2.7), ux = r.vx / sp, uy = r.vy / sp, uz = -r.vd / sp;
+        lines.add(r.x, r.y, z, r.x - ux * L, r.y - uy * L, z - uz * L, 0.17, 0.02, FIRE, 1.5, 0, 0.5); lines.add(r.x, r.y, z, r.x - ux * L * 0.45, r.y - uy * L * 0.45, z - uz * L * 0.45, 0.09, 0.02, WHITE, 1.8, 0.2, 0.2);
+        sprites.add(SP.glow, r.x - ux * 0.2, r.y - uy * 0.2, z - uz * 0.2, 0.55, 0, 0, 0, FIRE, 0.9);
       }
       // ── the drones ──
       for (const q of m.dr) {
@@ -278,7 +282,9 @@ export function createFx(): FxSystem {
       // the fleet's engines
       if (L.d > CLEAR - 1400 && L.d < MOUTH + 500) {
         const bend = lines.bend; lines.bend = sprites.bend = null;
-        for (let i = 0; i < CRUISERS.length; i++) for (const q of CRUISER_DRIVES) { const c = onCruiser(i, q), p = rail.world(c[0], c[1], c[2], u3); if (p[2] > 60) continue; const x = p[0], y = p[1], z = p[2], w = rail.world(c[0] - q[3] * 9, c[1], c[2], u3), f = 0.9 + 0.1 * Math.sin(sec * 31 + i + q[0]); sprites.add(SP.glow, x, y, z, q[3] * 2.6, 0, 0, 0, [0.7, 0.85, 1.2], 0.9 * f); lines.add(x, y, z, w[0], w[1], w[2], q[3] * 0.85, q[3] * 0.2, [0.45, 0.65, 1.1], 1.1 * f, 0, 0.3); }
+        const sunk = allDead(m); for (let i = 0; i < CRUISERS.length; i++) if (!sunk.has(Nr.reactor(i)) && bare(m, i)) { const c = CRUISERS[i], p = rail.world(c[0] - 7, c[1], c[2], u3), q = 0.7 + 0.3 * Math.sin(sec * 9); if (p[2] < 60) sprites.add(SP.glow, p[0], p[1], p[2], 34 + 7 * q, 0, 0, 0, [1.2, 0.46, 0.12], 1.2 * q); } // a bare reactor
+        for (const e of standing(m)) if (e.k === K.clamp) { const n = onCruiserSide(e.id - ST), p = rail.world(n[0], n[1], n[2], u3), q = 0.5 + 0.5 * Math.sin(sec * 5); sprites.add(SP.glow, p[0], p[1], p[2], 9 + 4 * q, 0, 0, 0, [1.4, 0.5, 0.1], 0.5 + 0.9 * q); } // the clamps: a light that beats, so that you see where to shoot
+        for (let i = 0; i < CRUISERS.length; i++) if (!sunk.has(Nr.reactor(i))) for (const q of CRUISER_DRIVES) { const c = onCruiser(i, q), p = rail.world(c[0], c[1], c[2], u3); if (p[2] > 60) continue; const x = p[0], y = p[1], z = p[2], w = rail.world(c[0] - q[3] * 9, c[1], c[2], u3), f = 0.9 + 0.1 * Math.sin(sec * 31 + i + q[0]); sprites.add(SP.glow, x, y, z, q[3] * 2.6, 0, 0, 0, [0.7, 0.85, 1.2], 0.9 * f); lines.add(x, y, z, w[0], w[1], w[2], q[3] * 0.85, q[3] * 0.2, [0.45, 0.65, 1.1], 1.1 * f, 0, 0.3); }
         lines.bend = sprites.bend = bend;
       }
       for (const e of m.e) if (e.k === K.gunship && e.hp > 0) { const c = Math.cos(e.yaw), s = Math.sin(e.yaw), x = lerp(e.px, e.x, a), y = lerp(e.py, e.y, a), z = Zi(e.pd, e.d); for (const X of [-8.9, 8.9]) { const p = (l: number) => [x + X * c + l * s, y, z - X * s + l * c], q = p(32), w = p(50 + 3 * Math.sin(sec * 40)); lines.add(q[0], q[1], q[2], w[0], w[1], w[2], 2.6, 0.5, [1, 0.62, 0.3], 1.6, 0, 0.3); sprites.add(SP.glow, q[0], q[1], q[2], 9, 0, 0, 0, [1, 0.62, 0.3], 1); } }

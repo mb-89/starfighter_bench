@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { ShapeUtils, Vector2 } from "three";
 import { piece, plan, pose, lasts, type Notes, type V3, type Q4 } from "../../src/systems/wreck/motion.ts";
 let bad = 0; const say = (ok: boolean, t: string) => { if (!ok) bad++; console.log(ok ? "ok  " : "BAD ", t); };
-for (const name of ["interceptor", "swarmer", "gunship", "frigate", "platform", "turret", "draftc", "heron", "bulwark2"]) {
+for (const name of ["interceptor", "swarmer", "gunship", "frigate", "cruiser", "platform", "turret", "draftc", "heron", "bulwark2"]) {
 const f = JSON.parse(readFileSync(`public/fleet/wrecks/${name}.json`, "utf8")).models[name] ?? Object.values(JSON.parse(readFileSync(`public/fleet/wrecks/${name}.json`, "utf8")).models)[0], N = f.notes as Notes, S = f.scale as number, X: V3 = [0, 0, 0], Q: Q4 = [0, 0, 0, 1];
 console.log(name);
 const at = (p: ReturnType<typeof plan>, i: number, t: number, c: V3): V3 => { pose(p, i, t, X, Q); const [x, y, z, w] = Q, [a, b, d] = c.map((v) => v * S), u = [2 * (y * d - z * b), 2 * (z * a - x * d), 2 * (x * b - y * a)]; return [a + w * u[0] + y * u[2] - z * u[1] + X[0], b + w * u[1] + z * u[0] - x * u[2] + X[1], d + w * u[2] + x * u[1] - y * u[0] + X[2]]; };

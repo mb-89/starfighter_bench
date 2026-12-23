@@ -55,7 +55,7 @@ export function spawn(w: World, ev: Ev) {
   else if ("platform" in ev) { const e = foe(m, K.platform, ev.x, ev.y, ev.d, { yaw: ev.yaw ?? 0 }); MOUNTS.platform.forEach((_, i) => foe(m, K.turret, ev.x, ev.y, ev.d, { par: e.id, mi: i, cd: 100 + i * 60 })); fit(m, e); }
   else if ("frigate" in ev) { const e = foe(m, K.frigate, ev.x, ev.y, ev.d, { yaw: ev.yaw ?? 0, vd: ev.vd }); MOUNTS.frigate.forEach((_, i) => foe(m, K.turret, ev.x, ev.y, ev.d, { par: e.id, mi: i, cd: 90 + i * 37, pol: i % 4 === 1 ? (i >> 2) % 2 : -1 })); fit(m, e); }
   else if ("gunship" in ev) { const P = pathAt(ev.path, 0), e = foe(m, K.gunship, P[0] + (ev.x ?? 0), P[1] + (ev.y ?? 0), m.d + P[2], { path: ev.path, ox: ev.x ?? 0, oy: ev.y ?? 0, vd: w.speed }); MOUNTS.gunship.forEach((_, i) => foe(m, K.turret, e.x, e.y, e.d, { par: e.id, mi: i, cd: 150 + i * 70, pol: i === 1 ? ev.pol ?? -1 : -1 })); fit(m, e); }
-  else if ("turret" in ev) foe(m, K.turret, ev.x, ev.y + (ev.up > 0 ? -1 : 1), ev.d, { mi: ev.up > 0 ? 0 : 1, pol: ev.pol ?? -1, cd: 60 + Math.floor(rnd(m) * 80) });
+  else if ("turret" in ev) { if (ev.on === undefined || !dead(m, Nr.reactor(ev.on))) foe(m, K.turret, ev.x, ev.y + (ev.up > 0 ? -1 : 1), ev.d, { mi: ev.up > 0 ? 0 : 1, pol: ev.pol ?? -1, cd: 60 + Math.floor(rnd(m) * 80), ...(ev.on === undefined ? {} : { on: ev.on }) }); }
   else if ("flakAt" in ev) { /* read from the script by mission.ts */ }
 }
 

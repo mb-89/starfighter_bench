@@ -3,7 +3,7 @@
 // what is ahead of you by r is drawn at z = −r.
 
 /** Enemy kinds. */
-export const K = { interceptor: 0, swarmer: 1, turret: 2, platform: 3, frigate: 4, emitter: 5, core: 6, rock: 7, gunship: 8, rocket: 9, hunter: 10, plate: 11, node: 12, spine: 13, pod: 14, debris: 15, cell: 16, battery: 17, flakgun: 18, /** an armoured panel on a ship's hull, and what it covers: weak.ts */ hatch: 20, vital: 21, you: 99 } as const;
+export const K = { interceptor: 0, swarmer: 1, turret: 2, platform: 3, frigate: 4, emitter: 5, core: 6, rock: 7, gunship: 8, rocket: 9, hunter: 10, plate: 11, node: 12, spine: 13, pod: 14, debris: 15, cell: 16, battery: 17, flakgun: 18, /** an armoured panel on a ship's hull, and what it covers: weak.ts */ hatch: 20, vital: 21, /** a cruiser: only as a wreck; what clasps its reactor, and the reactor itself (standing.ts) */ cruiser: 19, clamp: 22, reactor: 23, you: 99 } as const;
 /** Shot kinds: small arms, heavy gun, and the two charged ones (polarity 0 blue, 1 violet). */
 export const S = { small: 0, heavy: 1, blue: 2, violet: 3 } as const;
 /** Effects. The renderer draws them as functions of their age, the sound plays once per id. */
@@ -23,6 +23,7 @@ export interface Enemy {
   par: number; mi: number; // parent id and mount, for turrets (−1: none)
   yaw: number; // which way it points: 0 along with you, π toward you
   shot?: number; // the last time it fired
+  on?: number; // a turret on a cruiser's deck: which one
   pol: number; cd: number; // cooldown to the next shot; burst left in `n`
   n: number;
   hit: number; // mission tick of the last hit (flash)
@@ -39,7 +40,7 @@ export interface Salvage { x: number; y: number; d: number; vx: number; vy: numb
  *  A turret: yaw where its head pointed, ey up or down, free 1: on something that moves about. A rock: ex its size, ox its seed. You: ex, yaw, ox your pitch, yaw, roll. */
 export interface Dead { id: number; k: number; x: number; y: number; d: number; vx: number; vy: number; vd: number; t: number; way: number; ex: number; ey: number; yaw: number; ox: number; free: 0 | 1 | 2; /** how much larger than usual it was drawn */ sc?: number; /** on the way down: how deep in the air (0 … 1). Its pieces are slowed and fall there */ air?: number }
 /** Seconds a wreck is kept, and how many at once. */
-export const WRECKS = { life: 16, most: 40 };
+export const WRECKS = { life: 16, long: 40, most: 40 }; // (long: a cruiser's)
 export interface Fx { id: number; k: number; x: number; y: number; d: number; vx: number; vy: number; vd: number; t: number; s: number; a: number; b: number; c: number }
 
 /** Shares of the power: drives, shields, weapons; they always add up to 1. */

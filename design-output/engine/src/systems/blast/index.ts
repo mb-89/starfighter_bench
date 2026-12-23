@@ -63,7 +63,7 @@ export function createBlasts(gl: THREE.WebGLRenderer, T: Awaited<ReturnType<type
       void main(){ vec4 c0 = texture2D(tLow, vUv); if (c0.a < .002 && c0.r < .002) discard; vec2 g = vUv*uLow - .5, m = floor(g + .5); float d = dep(vUv), W = 0.; vec4 s = vec4(0.);
         for (int k = 0; k < 9; k++) { vec2 i = m + vec2(float(k % 3) - 1., float(k / 3) - 1.), q = (i + .5)/uLow, z = wide(abs(i - g)); float w = z.x*z.y; if (w <= 0.) continue; w /= .12 + abs(dep(q) - d)/d; s += texture2D(tLow, q)*w; W += w; }
         s /= max(W, 1e-6); if (s.a < .002 && s.r < .002) discard; gl_FragColor = s; }` })); lay.frustumCulled = false; lay.renderOrder = 3; over.add(lay);
-  const own = new Map<string, Piece[]>(), mid: V3 = [0, 0, 0], v = new THREE.Vector3(), order: { d: number; g: Going }[] = [];
+  const own = new Map<string, Piece[]>(), mid: V3 = [0, 0, 0], v = new THREE.Vector3(), order: { d: number; g: Going; s: number; n: number }[] = [];
   const count = { volumes: 0, sparks: 0, trails: 0, shocks: 0, /** steps for every pixel of the small picture, before the limit */ load: 0 };
   /** The explosion's own pieces, put where it is and turned as it is. Worked out once for each, about the origin. */
   const partsOf = (g: Going): Piece[] => {
@@ -85,15 +85,14 @@ export function createBlasts(gl: THREE.WebGLRenderer, T: Awaited<ReturnType<type
       const W = target.width, H = target.height, w = Math.max(8, Math.round(W * q.res)), h = Math.max(8, Math.round(H * q.res)); if (low.width !== w || low.height !== h) low.setSize(w, h);
       U.tDepth.value = target.depthTexture; U.tScene.value = target.texture; U.uNF.value.set(cam.near, cam.far); cam.getWorldDirection(U.uFwd.value); U.uVP.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
       U.uSun.value.set(...S.sun).normalize(); U.uSunC.value.set(...S.sunC); U.uSky.value.set(...S.sky); U.uGround.value.set(...S.ground); U.uSteps.value = q.steps; const tan = Math.tan((cam.fov * Math.PI) / 360); U.uPixH.value = h / 2 / tan; U.uPix.value = (2 * tan) / H;
-      order.length = 0; for (const g of list) if (g.t >= 0 && g.t < lasts(g.b)) { middle(g.b, g.t, mid); order.push({ d: v.set(...mid).sub(cam.position).dot(U.uFwd.value), g }); } order.sort((a, b) => b.d - a.d);
+      order.length = 0; for (const g of list) if (g.t >= 0 && g.t < lasts(g.b)) { middle(g.b, g.t, mid); const d = v.set(...mid).sub(cam.position).dot(U.uFwd.value); order.push({ d, g, s: d < -g.b.R * 3 ? 0 : g.b.R / Math.max(g.b.R, v.length()), n: 0 }); } order.sort((a, b) => b.d - a.d);
       sparks.begin(); trails.begin(); shocks.begin(); let n = 0, row = 0;
-      const skipV = Math.max(0, order.length - MAX), skipR = Math.max(0, order.length - ROWS); let at = -1; // too many: the farthest go without
-      for (const { d, g } of order) {
-        at++;
+      if (order.length > ROWS) [...order].sort((a, b) => b.s - a.s).forEach((q, i) => (q.n = i)); // too many: those that look smallest go without, so a dying ship never makes room for a puff of flak
+      for (const { d, g, n: rank } of order) {
         const { b, t } = g, air = airy(b), life = lasts(b), u = t / life, body = 1 - 0.88 * (b.clear ?? 0); middle(b, t, mid); const far = v.set(...mid).distanceTo(cam.position), seen = b.R / Math.max(far, b.R) * U.uPixH.value / q.res; // how large it is on the screen
         const wall = b.in.wall, up = wall && !air ? wall.n : b.in.pipe && caseOf(b) === PIPE ? b.in.pipe.dir : ([0, 1, 0] as V3);
         if (wall && b.in.dust) U.uDust.value.set(...b.in.dust);
-        if (at >= skipV && n < MAX) {
+        if (rank < MAX && n < MAX) {
           const o = n * VECS * 4, D = vol.data, seed = ((b.id * 0.618034) % 1 + 1) % 1, flash = Math.exp(-t / (0.02 + 0.006 * Math.sqrt(b.R))), many = clamp(1 + 0.3 * Math.log2(b.R / 6), 0.8, 2.6); // a large fire has more billows, not larger ones
           if (!air) {
             const R = gasAt(b, t), thin = (b.R / R) ** 2 * 1.0, keep = 1 - clamp((u - 0.55) / 0.45), K = b.heat * Math.pow(b.R * 0.5 / (R * 0.34 + b.R * 0.3), 0.5) * (1 + 0.9 * flash);
@@ -107,7 +106,7 @@ export function createBlasts(gl: THREE.WebGLRenderer, T: Awaited<ReturnType<type
           }
         }
         if (air && show.shock) { const s = shockAt(b, t), P = b.in.pipe && caseOf(b) === PIPE ? b.in.pipe : null, du = b.in.dust ?? [0.5, 0.4, 0.3]; if (s.k > 0.01) shocks.add([mid[0], mid[1], mid[2], s.r, P ? P.dir[0] : 0, P ? P.dir[1] : 0, P ? P.dir[2] : 0, P ? P.r : 0, s.k * body, 0.035 + 0.05 * b.R / s.r, (b.in.damp ?? 0) * body * clamp(s.k * 1.5 - 0.15) * 0.55 * clamp(s.r / b.R - 1.2), 0, du[0], du[1], du[2], wall ? 1.1 : 0]); }
-        if (show.bits && at >= skipR && row < ROWS) {
+        if (show.bits && rank < ROWS && row < ROWS) {
           const near = Math.min(1, seen / 26), sp = 24 * Math.sqrt(b.R) * (0.6 + 0.4 * b.shock), life2 = air ? 0.35 + 0.28 * Math.sqrt(b.R) : 0.9 + 0.35 * Math.sqrt(b.R); rows.set([b.x, b.y, b.z, b.R, b.vx, b.vy, b.vz, t, b.in.air, life2, 2050, sp, b.id % 60000, b.in.g, wall ? wall.h : 0, 0.012 * b.R + 0.02, ...(wall ? wall.n : [0, 0, 0]), wall ? 1 : 0, ...(b.in.pipe ? b.in.pipe.dir : [0, 0, 0]), b.in.pipe ? 1 : 0, Math.cos(b.turn ?? 0), Math.sin(b.turn ?? 0), 0, 0], row * COLS * 4);
           sparks.add(row++, Math.round(Math.min(900, 130 * b.bits * Math.pow(b.R / 6, 0.35)) * q.bits * near * (0.4 + 0.6 * body)));
           if (seen > 7 && (body > 0.4 || g.parts)) { const col = b.tint ?? [0.11, 0.105, 0.1]; partsOf(g).slice(0, g.parts ? 40 : Math.ceil(b.trails * q.bits)).forEach((p) => trails.add(p, g.flat ? { ...b.in, g: 0 } : b.in, t - (p.from ?? 0), col, d, wall ? b.y - wall.h : -1e9, b.R)); }

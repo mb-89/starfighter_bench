@@ -3,27 +3,28 @@
 import * as THREE from "three";
 import { loadFleet, type FleetModel } from "../fleet/models.ts";
 import { Lines, Sprites } from "../fx/batch.ts";
-import { mapped, rail } from "../../render/bend.ts";
+import { inWorld, mapped, rail } from "../../render/bend.ts";
 import { K, type Dead, type Mission } from "../../sim/mission/types.ts";
 import { piece, plan, lasts, type Medium, type Notes, type Plan, type V3, type Way } from "./motion.ts";
 import { createWrecks, sparks, type Wreck } from "./wrecks.ts";
 import { game } from "../blast/game.ts";
 import type { Piece } from "../blast/types.ts";
+import { CRUISERS } from "../../sim/mission/fleet.ts";
 import { lie } from "../level/lie.ts";
 import { createRubble } from "./rubble.ts";
 import { groundAt } from "../../sim/mission/terrain.ts";
 import { TRAIN } from "../../sim/mission/ground.ts";
 import { active } from "../../core/variants.ts";
 
-/** Your own ship is in pieces: systems/ship does not draw it. */
-export const own = { torn: false };
+/** torn: your own ship is in pieces, systems/ship does not draw it. has: the ship you fly has pieces to break into. */
+export const own = { torn: false, has: false };
 
 /** A turret on something that turns and rolls: its base cannot stay where it was. */
 const adrift = (w: Way): Way => JSON.parse(JSON.stringify(w), (k, v) => (k === "hold" ? undefined : v));
 /** What is many times larger comes apart more slowly for its size. */
 const heavy = (w: Way): Way => JSON.parse(JSON.stringify(w), (k, v) => (v && typeof v === "object" && "into" in v ? { ...v, push: v.push * 0.4, spin: v.spin * 0.45 } : v));
 /** Which kinds leave pieces, and how many of each at once. */
-const KINDS: [number, string, number][] = [[K.interceptor, "interceptor", 16], [K.swarmer, "swarmer", 20], [K.gunship, "gunship", 4], [K.frigate, "frigate", 2], [K.turret, "turret", 14], [K.platform, "platform", 2], [K.battery, "turret", 5]];
+const KINDS: [number, string, number][] = [[K.interceptor, "interceptor", 16], [K.swarmer, "swarmer", 20], [K.gunship, "gunship", 4], [K.frigate, "frigate", 2], [K.turret, "turret", 14], [K.platform, "platform", 2], [K.battery, "turret", 5], [K.cruiser, "cruiser", 2]];
 export async function loadWrecks(): Promise<Record<string, FleetModel>> { return Object.assign({}, ...(await Promise.all(KINDS.map(([, n]) => loadFleet(`./fleet/wrecks/${n}.json`))))); }
 
 type Rocks = { shapes: THREE.BufferGeometry[]; mat: THREE.Material; pose(seed: number, r: number, sec: number, q: THREE.Quaternion, s: THREE.Vector3): void };
@@ -52,7 +53,7 @@ export function createLevelWrecks(models: Record<string, FleetModel>, root: THRE
     const way = s.N.ways[Math.min(w.way, s.N.ways.length - 1)];
     p = plan(s.N, w.k === K.turret && w.free ? adrift(way) : w.k === K.battery ? heavy(way) : way, w.id, s.scale, v0.toArray() as V3, spin.toArray() as V3, air); if (w.k === K.battery) p.ends[s.N.pieces.findIndex((q) => q.id === "base")] = 0; if (plans.size > 80) plans.clear(); plans.set(w.id, p); return p;
   };
-  let ids = 0;
+  let ids = 0; const berth = new THREE.Object3D();
   // every break is an explosion (systems/blast), and the larger pieces trail smoke from there on, each stretch of their way a straight one
   const at = new THREE.Vector3(), to = new THREE.Vector3(), turn = new THREE.Quaternion(), no = new THREE.Vector3(), sz = new THREE.Vector3();
   function burst(p: Plan, age: number, M: THREE.Matrix4, w: Dead, z: number) {
@@ -75,12 +76,15 @@ export function createLevelWrecks(models: Record<string, FleetModel>, root: THRE
     update(m: Mission, clock: number, d: number, cam: THREE.Vector3, pix: number) {
       if (m.ids < ids) plans.clear(); ids = m.ids; // another game: its numbers start again
       lines.begin(pix); sprites.begin();
-      const you = ship(); own.torn = false; for (const q of mine.values()) if (q && q !== you) q.it.draw([], 0);
+      const you = ship(); own.torn = false; own.has = !!you; for (const q of mine.values()) if (q && q !== you) q.it.draw([], 0);
       for (const s of you ? [...sets, you] : sets) {
         const list: Wreck[] = [];
         for (let i = (m.wr?.length ?? 0) - 1; i >= 0 && list.length < s.max; i--) {
           const w = m.wr![i]; if (w.k !== s.k || (w.k === K.you && m.mode !== 1)) continue; const age = (clock - w.t) / 120; if (age < 0) continue;
           const p = of(w, s); if (age > lasts(p)) continue;
+          if (w.k === K.cruiser) { // it kept station with the carrier, so its pieces drift in the carrier's frame
+            if (m.mode > 1 && m.mode !== 6) continue; inWorld(berth, ...CRUISERS[w.ox], -Math.PI / 2); M.compose(berth.position, berth.quaternion, one.setScalar(1)); list.push({ plan: p, age, at: M.clone(), seed: w.id }); if (game.on) burst(p, age, M, w, d - w.d); continue;
+          }
           const on = p.air ? 0 : age, z = d - (w.d + w.vd * on); if ((z > 60 && !m.arena && m.mode !== 5) || Math.abs(z) > 3200) continue; // behind you, or too far to see
           const at = mapped(w.x + w.vx * on, w.y + w.vy * on, z); lie(e, w, w.t / 120); Q.setFromEuler(e); if (w.k !== K.you && !rail.straight(d - z)) Q.premultiply(R.setFromAxisAngle(UP, rail.turn(d - z)));
           P.set(at[0], at[1], at[2]); if (w.k === K.battery) P.add(size.set(0, w.ey === 0 ? -17 : -6, 0).applyQuaternion(Q)); M.compose(P, Q, one.setScalar(w.sc ?? 1)); if (w.k === K.you) own.torn = true; list.push({ plan: p, age, at: M.clone(), seed: w.id }); if (game.on) burst(p, age, M, w, z);

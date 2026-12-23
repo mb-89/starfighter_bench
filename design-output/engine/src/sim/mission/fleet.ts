@@ -18,6 +18,9 @@ export const onCruiser = (i: number, p: number[]): V => { const c = CRUISERS[i];
 /** Where its flak comes from: the muzzles of its eight guns, six on top, two below (cruiser.js, notes.flak). */
 export const CRUISER_FLAK: V[] = [[29.5, 45.8, -132], [-29.5, 45.8, -132], [30.5, 54.7, 22], [-30.5, 54.7, 22], [39, 56.1, 122], [-39, 56.1, 122], [29, -48.2, 22], [-29, -48.2, 22]];
 export const CRUISER_DRIVES = [[0, 33, 234, 11.7], [0, 2, 238, 13.5], [0, -29, 234, 11.7], [19.5, 17.5, 222, 5], [-19.5, 17.5, 222, 5], [19.5, -13.5, 222, 5], [-19.5, -13.5, 222, 5]];
+/** The way to bring a cruiser down. Its reactor hangs in the window amidships, clasped by two clamps on each flank, one
+ *  ahead of the window and one behind it. Shoot off both of the side you see and the reactor lies bare. In its frame. */
+export const CLAMPS: V[] = [[27, -2, -84], [35, 24, 91]], REACTOR: V = [0, 0, 7];
 /** Turrets that shoot at you, on the decks you pass: [cruiser, x, y, z in its frame, up]. */
 const DECKS: [number, number, number, number, number][] = [
   [0, 0, 47, 20, 1], [0, 10, 56, 165, 1], [0, -10, -49, 160, -1], [1, 0, 47, 0, 1], [1, 6, 45, -125, 1], [1, 10, -40, -20, -1],
@@ -25,7 +28,7 @@ const DECKS: [number, number, number, number, number][] = [
   [5, 0, 47, 20, 1], [5, 10, 56, 165, 1], [6, 0, 47, 20, 1], [6, -10, 56, 160, 1], [6, 10, -49, 150, -1], [7, 0, 47, 20, 1], [7, 6, 45, -125, 1],
 ];
 /** The same along your way: x, y, d, up. */
-export const DECK_GUNS = DECKS.map(([i, x, y, z, up]) => { const q = onCruiser(i, [x, y, z]), r = rail3(q[0], q[2], 3000 + (3300 - CRUISERS[i][2]) * 1.6); return { x: r[0], y: q[1], d: r[1], up }; });
+export const DECK_GUNS = DECKS.map(([i, x, y, z, up]) => { const q = onCruiser(i, [x, y, z]), r = rail3(q[0], q[2], 3000 + (3300 - CRUISERS[i][2]) * 1.6); return { x: r[0], y: q[1], d: r[1], up, on: i }; });
 
 /** The batteries on the carrier's near flank: great turrets that stand out of the wall. */
 export const BATTERIES: V[] = [];

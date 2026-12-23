@@ -201,7 +201,7 @@ export function missionStep(w: World, p: Packed, live = true) {
   else if (m.mode === 1 && m.mt > DEAD_FOR * 120 && m.deaths < SHIPS) respawn(w);
   hints(w);
   m.fx = m.fx.filter((f) => m.t - f.t < lifeOf(f.k) * 120);
-  if (m.wr?.length) m.wr = m.wr.filter((q) => m.t - q.t < WRECKS.life * 120);
+  if (m.wr?.length) m.wr = m.wr.filter((q) => m.t - q.t < (q.k === K.cruiser ? WRECKS.long : WRECKS.life) * 120);
   m.pb = (p[4] & (BTN.fire | BTN.shield | BTN.missile | BTN.power | BTN.split)) | (p[2] > 0 ? BTN.wasBoost : 0);
 }
 /** The last ship is gone, and the picture is dark. */

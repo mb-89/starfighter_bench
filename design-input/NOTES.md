@@ -935,3 +935,5 @@ Researched and first numbers: docs/TRACKS.md.
 "I guess you can do that. I guess you can start the simulation, the explosion simulation. They might fit together, but yeah, the idea is we don't need assets for explosions, but they also don't look too bad. Like, make it halfway realistic, right? Shockwaves, usually a blast, there's more of a blast than of fire, right? Think about how they behave in space and how they behave on a planet side, right? And yeah, I'm gonna call in the reset soon, so you can spend tokens on it. That's okay. When we are stopped, I'm gonna call in the reset."
 
 (A second separate session, branch `claude/explosion-simulation`; its findings go to design-output/engine/docs/EXPLOSIONS.md.)
+
+"Y" (to: join both copies, simulated explosions and break-ups with the new targets, into one game, so there is only one to test. The main game stays as it is until the owner says so.)

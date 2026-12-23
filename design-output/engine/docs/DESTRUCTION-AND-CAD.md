@@ -42,6 +42,7 @@ Not checked: a real graphics card or a phone; a frigate shot down in play (the t
 - **Turrets on ships:** the box round the hull used to catch the rounds first (on a frigate 17 of 20 tries failed). A round on its way to a turret now passes; every one falls in under a second.
 - **What was only scenery** (`standing.ts`, state `Mission.st`): the carrier's 14 wall batteries, 104 cruiser flak guns, the patrols, the ships parked in the hangar. A dead gun stops firing and lays no more flak.
 - **Weak points** (`weak.ts`): gunship, frigate and gun platform have armoured panels. Steady fire takes one off; the heart under it glows and can be locked; when it dies the whole ship goes. Railgun and missiles on the hull work as before.
+- **Cruisers** (`CLAMPS`, `REACTOR` in `fleet.ts`): two clamps on each flank hold the reactor in the window amidships. Both of one side off, and it lies bare; when it dies the cruiser breaks up (`tools/breaks/cruiser.js`: 9 pieces, 10,004 → 14,340 triangles, 205 KB, seen for up to 40 s) and its guns and turrets go with it. A simulated hand brings one down in 6 of 14 single passes. The aim help leaves the clamps alone unless you point at them: at first it drew the guns off the fighters, and the test pilot lost 16 ships in ten runs instead of 10.
 - Checks: `npm run test:shootable`, `npm run test:weak`.
 
 ## 3D Builds: what it is
@@ -140,7 +141,8 @@ The wreck does not feel the explosion: the push is part of the break. If the sim
 | Hunter | Has parts already; closed cuts with insides would improve its end |
 | Carrier | Later: one good cross-section at the break |
 | Player's ship | **Done** |
-| Cruisers, escape pods | Cruisers only if they can be shot; pods no |
+| Cruisers | **Done** |
+| Escape pods | No |
 | Asteroids | **Done** for the small ones, with random cells: rock has no seams |
 | Bridges, pylons, gates | Only where the player can bring them down |
 | Base, track, cave | No. Nothing there is destroyed; crates or fuel tanks at most |

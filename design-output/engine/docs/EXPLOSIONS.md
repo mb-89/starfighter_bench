@@ -1,6 +1,6 @@
 # Explosions
 
-A simulation of how an explosion looks, as a system of its own: `src/systems/blast/`. In the game on the branch `claude/explosion-simulation`, with a switch (pause menu, Explosions: Simulated / Drawn).
+A simulation of how an explosion looks, as a system of its own: `src/systems/blast/`. In the game on the branch `claude/clever-sagan-u8m4s3`, where it is joined with the break-ups and the new targets; with a switch (pause menu, Explosions: Simulated / Drawn).
 
 ## State of the work
 
@@ -57,6 +57,7 @@ the empty scene, average over the first 2.5 s. This compares, it does not say wh
 
 - So it costs far more than today's explosions, about ten times or more in this renderer.
 - Script time stays at 1 to 2.5 ms a picture even with thirty.
+- At most 160 bodies of fire and 64 sprays of sparks at once; what looks smallest goes without (the flak field asks for up to 245).
 - A limit holds the work: all explosions together get a fixed number of steps for each pixel. Without it ten in space cost 501 ms here; with it 60.
 - Reduced: fire at a third of the screen's size, half the steps, half the sparks.
 - **Not measured:** any graphics card, any phone, how long the simulation takes on a phone, how it goes together with the whole level.
@@ -89,6 +90,8 @@ So a whole picture takes 3 to 32 % longer. With the phone setting: 23 % in the f
 | a ship that breaks up | one explosion for every break, its larger pieces trail smoke |
 | flak, yours and theirs | flak bursts whose gas hangs in its place |
 | rockets, burning wreckage | a trail of simulated smoke |
+| your missiles | a narrow flame of two lines; the star of light as wide as half a ship is gone |
+| a cruiser | one explosion for every break, in the carrier's frame |
 | `breach`, `coreDeath`, the fire in the escape | gunship explosions; the glow of the core is weaker, the drawn rings are gone |
 | `giant`, the dying carrier | seven explosions of 240 to 900 m, then large ones along both halves |
 | `spark`, `crash`, `hullHit`, `armour`, `rail`, shield, trails | as before |

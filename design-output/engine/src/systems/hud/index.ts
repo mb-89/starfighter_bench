@@ -342,7 +342,7 @@ export function createHud(parent: HTMLElement): Hud {
       for (const e of [...m.e, ...standing(m)]) {
         if (e.hp <= 0 || e.k === K.hunter || (e.k >= K.node && e.s) || e.k === K.hatch) continue;
         const p = on(cam, lerp(e.px, e.x, a), lerp(e.py, e.y, a), Z(e.pd, e.d)); if (!p) continue;
-        const size = (e.k === K.core ? 40 : e.k === K.platform ? 17 : e.k === K.frigate || e.k === K.gunship ? 24 : e.k === K.battery ? 14 : e.k === K.flakgun ? 8 : e.k === K.plate || e.k === K.node || e.k === K.spine || e.k === K.vital ? 8 : 5) * p[2], big = e.k >= K.platform && e.k !== K.rocket;
+        const size = (e.k === K.core ? 40 : e.k === K.platform ? 17 : e.k === K.frigate || e.k === K.gunship ? 24 : e.k === K.battery || e.k === K.reactor ? 16 : e.k === K.clamp ? 15 : e.k === K.flakgun ? 8 : e.k === K.plate || e.k === K.node || e.k === K.spine || e.k === K.vital ? 8 : 5) * p[2], big = e.k >= K.platform && e.k !== K.rocket;
         if (m.ping > 0 && e.k !== K.core && !m.locks.includes(e.id) && p[3] < m.ping * 9) brackets(p[0], p[1], Math.max(9 * u, size), "rgba(140,215,255,.55)", 1);
         if (m.locks.includes(e.id)) { const n = m.locks.filter((q) => q === e.id).length; brackets(p[0], p[1], Math.max(12 * u, size * 1.15), HUES.w[1], 2.2, 0.785); if (n > 1) { g.fillStyle = HUES.w[1]; g.font = `500 ${14 * u}px Saira`; g.textAlign = "left"; g.fillText("×" + n, p[0] + Math.max(14 * u, size), p[1] - 10 * u); } }
         if (e.k === K.core) {
