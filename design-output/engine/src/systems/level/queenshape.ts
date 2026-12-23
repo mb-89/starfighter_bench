@@ -10,7 +10,7 @@ const TAU = Math.PI * 2, bump = (x: number, w: number) => Math.exp(-(x * x) / (w
 /** Her middle: a breast like a cage of ribs, open before the heart; round that stand teeth. */
 export function trunk(): THREE.BufferGeometry {
   const G = new Grown(); // (the tube runs from her neck down; a = where round it: the front is found by its place)
-  G.tube([[0, 21, 2, 4.5], [0, 14, -1, 8.4], [0, 5, -1, 11.4], [0, -4, 0, 11.6], [0, -12, -2, 8.2], [0, -17, -4, 6]], 40, 46, (t, a) => { const rib = Math.max(0, Math.sin(t * 44)) * 0.09, front = hole(t, a, 0.62, FRONT, 0.13, 0.5), side = Math.max(hole(t, a, 0.36, FRONT + 1.5, 0.07, 0.34), hole(t, a, 0.40, FRONT - 1.5, 0.08, 0.3), hole(t, a, 0.2, FRONT + 0.45, 0.045, 0.2)); return [1 + rib * (1 - front) + 0.10 * bump(front - 0.42, 0.12), Math.max(front, side), 0.1]; }, 1.15);
+  G.tube([[0, 21, 2, 4.5], [0, 14, -1, 8.4], [0, 5, -1, 11.4], [0, -4, 0, 11.6], [0, -12, -2, 8.2], [0, -17, -4, 6]], 40, 46, (t, a) => { const rib = Math.max(0, Math.sin(t * 44)) * 0.09, front = hole(t, a, 0.62, FRONT, 0.17, 0.66), side = Math.max(hole(t, a, 0.36, FRONT + 1.5, 0.07, 0.34), hole(t, a, 0.40, FRONT - 1.5, 0.08, 0.3), hole(t, a, 0.2, FRONT + 0.45, 0.045, 0.2)); return [1 + rib * (1 - front) + 0.10 * bump(front - 0.42, 0.12), Math.max(front, side), 0.1]; }, 1.15);
   for (let k = 0; k < 14; k++) { const s = k % 2 ? 1 : -1, y = 4 - Math.floor(k / 2) * 2.3, w = 6.2 * Math.sqrt(Math.max(0, 1 - ((y + 3) / 9) ** 2)) + 0.8; G.tube([[s * (w + 3), y + 0.6, 9.5, 1.0], [s * (w + 1), y + 0.2, 12.6, 0.75], [s * (w - 2.6), y - 0.6, 13.4, 0.12]], 7, 8); } // the teeth
   for (const s of [-1, 1]) G.tube([[s * 9, 15, -3, 2.6], [s * 15, 21, -6, 2.4], [s * 19, 30, -13, 1.3], [s * 17, 38, -20, 0.2]], 9, 14); // what stands up from her shoulders
   return G.done();
@@ -22,19 +22,19 @@ export function head(): THREE.BufferGeometry {
   return G.done();
 }
 /** [along, round, how large]: on one side; the other has the same. */
-const EYES: [number, number, number][] = [[0.52, 0.55, 0.058], [0.4, 0.85, 0.05], [0.64, 0.35, 0.044], [0.3, 0.5, 0.04], [0.46, 1.2, 0.034]];
+const EYES: [number, number, number][] = [[0.52, 0.55, 0.078], [0.4, 0.85, 0.064], [0.66, 0.35, 0.056], [0.3, 0.5, 0.05], [0.46, 1.25, 0.046]];
 /** One half of her mouth, on its hinge (0, 0, 0): opens to the side. */
 export function jaw(): THREE.BufferGeometry { const G = new Grown(); G.tube([[0, 0, 0, 1.9], [4.4, -1.6, 4, 1.8], [5, -4.4, 9, 1.2], [1.6, -7, 13, 0.12]], 10, 16, (t) => [1 + 0.08 * Math.sin(t * 30), 0, 0]); for (let i = 0; i < 4; i++) G.tube([[4.2 - i * 0.2, -2.4 - i * 1.0, 5 + i * 1.8, 0.5], [1.8 - i * 0.3, -3 - i * 1.0, 5.8 + i * 1.8, 0.06]], 5, 3); G.tube([[1, -1, 1, 0.8], [2.4, -7, 4, 0.7], [0.4, -12, 6, 0.4], [1.6, -15, 5, 0.08]], 6, 10); return G.done(); }
 /** Her back: hung under her, swollen, ringed; between the rings the skin is thin, and open in many places. Her young come out of its end. */
 export function back(): THREE.BufferGeometry {
-  const G = new Grown(), r = rng(41), W: [number, number, number, number][] = Array.from({ length: 26 }, (_, i) => [0.10 + 0.8 * r(), r() * TAU, 0.032 + 0.035 * r(), 0.2 + 0.28 * r()]);
+  const G = new Grown(), r = rng(41), W: [number, number, number, number][] = Array.from({ length: 26 }, (_, i) => [0.10 + 0.8 * r(), r() * TAU, 0.045 + 0.045 * r(), 0.3 + 0.36 * r()]);
   G.tube([[0, -13, -3, 5], [0, -18, -8, 10], [0, -26, -13, 15.5], [0, -36, -12, 17.5], [0, -45, -4, 15], [0, -47, 6, 10], [0, -43, 13, 5.5], [0, -39, 16, 4.4]], 44, 72, (t, a) => { const ring = Math.abs(Math.sin(t * Math.PI * 9)), thin = 1 - ring ** 0.6; let o = 0; for (const q of W) o = Math.max(o, hole(t, a, ...q)); return [0.93 + 0.10 * ring ** 0.5 + 0.03 * Math.sin(a * 7 + t * 9), t > 0.985 ? 0.9 : o, thin * 0.9 + 0.1]; }, 1.1);
   for (let k = 0; k < 9; k++) { const a = (k / 9) * TAU, c = Math.cos(a), s = Math.sin(a); G.tube([[c * 4.4, -39 + s * 3, 15 + s * 2.4, 0.9], [c * 7, -36.5 + s * 5, 17.6 + s * 3, 0.6], [c * 5.6, -33 + s * 4.6, 20 + s * 2, 0.08]], 6, 8); } return G.done();
 }
 /** A leg, from the shoulder (0, 0, 0): thigh, shin, foot; ends lie so far out as `reach` says. */
 export function leg(reach: V, knee: V): THREE.BufferGeometry {
   const G = new Grown(), k = knee, e = reach, m = (a: V, b: V, t: number, up = 0): V => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + up, a[2] + (b[2] - a[2]) * t], o: V = [0, 0, 0], q = (v: V, r: number): [number, number, number, number] => [...v, r];
-  G.tube([q(o, 2.6), q(m(o, k, 0.35, 1), 3.4), q(m(o, k, 0.85, 0.6), 2.1), q(k, 2.7), q(m(k, e, 0.18), 1.7), q(m(k, e, 0.5), 2.3), q(m(k, e, 0.85), 1.1), q(e, 0.15)], 13, 44, (t, a) => [1 + 0.06 * Math.sin(t * 70), Math.max(hole(t, a, 0.24, 1.2, 0.05, 0.6), hole(t, a, 0.62, 2.4, 0.06, 0.7), hole(t, a, 0.68, 5.2, 0.04, 0.6)), 0.1]);
+  G.tube([q(o, 2.6), q(m(o, k, 0.35, 1), 3.4), q(m(o, k, 0.85, 0.6), 2.1), q(k, 2.7), q(m(k, e, 0.18), 1.7), q(m(k, e, 0.5), 2.3), q(m(k, e, 0.85), 1.1), q(e, 0.15)], 13, 44, (t, a) => [1 + 0.06 * Math.sin(t * 70), Math.max(hole(t, a, 0.24, 1.2, 0.07, 0.8), hole(t, a, 0.62, 2.4, 0.08, 0.9), hole(t, a, 0.68, 5.2, 0.06, 0.8)), 0.1]);
   for (let i = 0; i < 6; i++) { const t = 0.12 + i * 0.13, b = m(k, e, t), d: V = [k[0] > 0 ? 0.3 : -0.3, 1, 0.2]; G.tube([q(b, 0.8), q([b[0] + d[0] * 4, b[1] + d[1] * 4.4, b[2] + d[2] * 4], 0.06)], 5, 4); } return G.done();
 }
 /** A wing: a torn skin between long fingers; more hole than skin, and the holes are not empty. s: which side */

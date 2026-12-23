@@ -7,7 +7,7 @@ import { mapped, onRail, rail, railMatrix } from "../../render/bend.ts";
 import { clamp, lerp, rng } from "../../core/math.ts";
 import { MINE } from "../../sim/mission/spurs.ts";
 import { tubeAt } from "../../sim/mission/mine.ts";
-import { BEAT, DEEP, EGGS, FOLDS, HOLES, SHOWS, SLAB, SLABS, VEILS, WAVES } from "../../sim/mission/deep.ts";
+import { BEAT, DEEP, FOLDS, HOLES, SHOWS, SLAB, SLABS, VEILS, WAVES } from "../../sim/mission/deep.ts";
 import { waveAt } from "../../sim/mission/deepplay.ts";
 import { lit } from "../../sim/mission/ping.ts";
 import { K } from "../../sim/mission/types.ts";
@@ -20,7 +20,7 @@ import { createQueen } from "./deepqueen.ts";
 import { endWall, outline, skin, slabShape } from "./minerock.ts";
 import { bakeAt, setCube, steel, type Switch } from "./minelight.ts";
 import { stands } from "./minemove.ts";
-import { grownAt, world } from "./mineplace.ts";
+import { world } from "./mineplace.ts";
 import { markAll } from "./mark.ts";
 
 const A = MINE.at, ECHO: RGB = [0.4, 0.9, 1];
@@ -44,7 +44,7 @@ export function createDeep(kit: Kit, root: THREE.Object3D, w: ReturnType<typeof 
   // what they left: ships of theirs that did not get out; and some shells of eggs, over a crate, a good way before one meets the first egg
   const dm = steel({ panel: 5, edge: 0.25, grime: 1, seed: 47 }, sw.shafts); dm.u.uGlow.value = 0; dm.u.uTint.value.setRGB(0.5, 0.5, 0.52); const lost = ([["gunship", 6985, -9, 0, 0.5, 0.35, 1], ["swarmer", 7395, 12, 0, 2.2, 1.9, 1.5], ["interceptor", 7590, -15, 0, -1.2, 0.8, 1.4], ["gunship", 7760, 14, 0, 2.6, -0.5, 1]] as [keyof Kit["fleet"], number, number, number, number, number, number][]).flatMap(([name, s, x, , yaw, roll, big]) => { const f = kit.fleet[name]; if (!f) return []; const lo = tubeAt(s)[1], g = hide(new THREE.Group()), y = lo - 2; for (const p of f.parts) { const q = p.geo.clone(), at = new THREE.Matrix4().multiplyMatrices(stands(s, x, y), new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.2, yaw, roll))).multiply(new THREE.Matrix4().makeScale(f.scale * big, f.scale * big, f.scale * big)); bakeAt(q, at); g.add(new THREE.Mesh(q, dm)); } return [{ g, s, x, y, yaw, roll, k: f.scale * big }]; });
   const shells: [number, number, number, number][] = [[7424, -7, 0.3, 0.42], [7427, -8.4, -0.4, 0.3], [7421.5, -8, 0.7, 0.24], [7735, 9, 0.2, 0.5]];
-  const queen = createQueen(root, w, sw.hall, hm), cubes = [eggs.mat.u, brood.mat.u]; void DEEP;
+  const queen = createQueen(root, w, sw.hall, hm), cubes = [eggs.mat.u, brood.mat.u];
   return {
     queen,
     update(n: Now, s: number, lines: Lines, sprites: Sprites) {
@@ -77,4 +77,3 @@ function shape(lines: Lines, z: number, x0: number, y0: number, k: number, sec: 
   for (let i = 0; i < N; i++) { const t = i / N, c = at(t), r = thick(t), e = at((i + 1) / N), r2 = thick((i + 1) / N); let px = 0, py = 0, pz = 0; for (let j = 0; j <= 14; j++) { const a = (j / 14) * Math.PI * 2, x = c[0], y = c[1] + Math.sin(a) * r, Z = c[2] + Math.cos(a) * r; if (j) lines.add(px, py, pz, x, y, Z, 0.35 * k + 0.05, 0.35 * k + 0.05, ECHO, b * 0.5, b * 0.5, 0.3); px = x; py = y; pz = Z; } for (const s of [-1, 1]) lines.add(c[0], c[1] + s * r, c[2], e[0], e[1] + s * r2, e[2], 0.5 * k + 0.05, 0.5 * k + 0.05, ECHO, b * 0.8, b * 0.8, 0.3); }
   for (let i = 0; i < 6; i++) { const c = at(0.12 + i * 0.05), s = i % 2 ? 1 : -1, w = Math.sin(sec * 1.6 + i * 1.1), kx = c[0] + way * k * (14 + 10 * w), ky = c[1] + s * k * 44, ex = c[0] + way * k * (40 + 22 * w), ey = c[1] + s * k * (70 - 14 * w); lines.add(c[0], c[1], c[2], kx, ky, c[2] + 12 * k, 0.8 * k + 0.05, 0.6 * k + 0.05, ECHO, b, b, 0.3); lines.add(kx, ky, c[2] + 12 * k, ex, ey, c[2] + 20 * k, 0.6 * k + 0.05, 0.2 * k, ECHO, b, b * 0.6, 0.3); }
 }
-void grownAt;

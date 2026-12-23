@@ -56,8 +56,8 @@ export function fleshMaterial(w: Warp, o: FleshOpts = {}): THREE.MeshStandardMat
         // (what is not here is a shadow, with the openings faint in it; it comes in patches)
         float skin = uIn < .999 ? smoothstep(uIn*1.3 - .3, uIn*1.3 - .1, fnoise(gp*.35 + 3.)*.7 + fnoise(gp*1.3)*.3) : 0.;
         vec3 pic = fO > .001 ? warpSee(vV, vM, uSize) : vec3(0.); float deep = smoothstep(at, at + .22, edge); fIn = pic*fO*(.22 + .78*deep)*uLight*(1. - .72*skin); fShade = 1. - .93*skin;
-        vec2 vc = fcell(gp*.23 + 4.); float vein = (1. - smoothstep(.02, .06 + fwidth(vc.y - vc.x), vc.y - vc.x))*(.4 + .6*sin(uT*1.1 - vP.y*.2 + vc.x*3.)); vein = max(vein, 0.)*(1. - fO);
-        vec3 shell = mix(vec3(.020,.012,.030), vec3(.085,.042,.105), clamp(fH*.8, 0., 1.)), flesh = mix(vec3(.30,.07,.20), vec3(.62,.24,.36), clamp(fH, 0., 1.)); diffuseColor.rgb = mix(mix(shell, flesh*.8, vWin.y*.75), flesh, fLip); fIn += vec3(.72,.20,.62)*vein*uVein*.45*fShade + vec3(.50,.10,.34)*vWin.y*uVein*.16*fShade;
+        vec2 vc = fcell(gp*.23 + 4.); float vw = fwidth(vc.y - vc.x), vein = (1. - smoothstep(.008, .03 + vw, vc.y - vc.x))*(1. - .8*smoothstep(.03, .16, vw))*(.4 + .6*sin(uT*1.1 - vP.y*.2 + vc.x*3.)); vein = max(vein, 0.)*(1. - fO);
+        vec3 shell = mix(vec3(.012,.007,.018), vec3(.060,.030,.078), clamp(fH*.8, 0., 1.)), flesh = mix(vec3(.30,.07,.20), vec3(.62,.24,.36), clamp(fH, 0., 1.)); diffuseColor.rgb = mix(mix(shell, flesh*.8, vWin.y*.75), flesh, fLip); fIn += vec3(.72,.20,.62)*vein*uVein*.45*fShade + vec3(.50,.10,.34)*vWin.y*uVein*.16*fShade;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.), fO)*fShade; ${o.sheer ? "diffuseColor.a = clamp(.30 + .22*fH + .7*(1. - vWin.y) + fLip + fO, 0., 1.);" : ""}
         if (uTorn.w > 0.) { float td = length(vP - uTorn.xyz) + (fnoise(gp*.7) - .5)*9.; if (td < uTorn.w) discard; fIn += vec3(1.,.45,.8)*(1. - smoothstep(0., 2.4, td - uTorn.w)); }`)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(mix(.36, .16, fLip), .9, fO);")

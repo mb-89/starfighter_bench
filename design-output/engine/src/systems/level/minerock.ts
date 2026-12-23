@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { frameAt } from "../../sim/mission/rail.ts";
 import { MINE } from "../../sim/mission/spurs.ts";
 import { CAVE, PLACE, SKIPS, tubeAt } from "../../sim/mission/mine.ts";
-import { FOLDS, HOLES, NEST, SHOWS, SLAB, SLABS } from "../../sim/mission/deep.ts";
+import { HOLES, NEST, SHOWS, SLAB } from "../../sim/mission/deep.ts";
 import { bake, type Lamp } from "./minelight.ts";
 import { f, grownAt, noise, ringNoise, smooth, world, type V } from "./mineplace.ts";
 
@@ -80,7 +80,7 @@ export function hallPiece(mat: THREE.Material, own: Lamp[]): Piece {
 export function slabShape(half: number, off: number, seed: number): THREE.BufferGeometry {
   const S = new Skin(), R = 52, T = SLAB.thick, step = 4.4; for (const side of [1, -1]) {
     const e = off + side * half, far = side * R, rows = Math.max(3, Math.round(Math.abs(far - e) / step)), cols = Math.round((2 * R) / step), P = (i: number, j: number, z: number): V => { const v = i / rows, y = e + (far - e) * v, x = -R + (j / cols) * 2 * R, edge = 1 - smooth(0, 0.16, v), n = noise(x / 11 + seed, y / 11, z + 3), n2 = noise(x / 5, y / 5 + seed, z); return [x, y + (1 - edge) * (n2 - 0.5) * 2, z * (T - 0.8 * edge * 2) + Math.sign(z) * (n * 5.5 + n2 * 2) * (1 - edge)]; };
-    for (const z of [1, -1]) for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) { const a = P(i, j, z), b = P(i, j + 1, z), c = P(i + 1, j + 1, z), d = P(i + 1, j, z), [p, q] = [a, b]; void p; void q; if (side * z > 0) S.quad(a, b, c, d); else S.quad(b, a, d, c); }
+    for (const z of [1, -1]) for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) { const a = P(i, j, z), b = P(i, j + 1, z), c = P(i + 1, j + 1, z), d = P(i + 1, j, z), [p, q] = [a, b]; void q; if (side * z > 0) S.quad(a, b, c, d); else S.quad(b, a, d, c); }
     for (let j = 0; j < cols; j++) { const a = P(0, j, 1), b = P(0, j + 1, 1), c = P(0, j + 1, -1), d = P(0, j, -1); if (side > 0) S.quad(d, c, b, a); else S.quad(a, b, c, d); }
   }
   return S.done([], (p) => { const v = Math.min(Math.abs(p[1] - off - half), Math.abs(p[1] - off + half)); return 0.28 + 0.72 * (1 - smooth(1, 9, v)); });
@@ -91,7 +91,6 @@ export function endWall(): THREE.BufferGeometry {
   for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const q = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)], inn = q.filter((c) => c[1] < -0.01).length; if (inn === 4 || (inn > 0 && q.every((c) => c[1] <= 0.01))) continue; if (inn) { const p = q.filter((c) => c[1] >= -0.01); if (p.length === 3) S.tri(p[0][0], p[1][0], p[2][0]); continue; } S.quad(q[0][0], q[1][0], q[2][0], q[3][0]); }
   return S.done([], (p) => { let v = 99; for (let h = 0; h < 3; h++) v = Math.min(v, Math.hypot(p[0] - HOLES.x[h], p[1] - HOLES.y[h]) - HOLES.r); return 0.45 + 0.55 * (1 - smooth(0, 8, v)); });
 }
-void FOLDS; void SLABS;
 
 /** The asteroid's outside, seen from where you come: rings round the mouth, wider and wider, over its bulge. */
 export const GIANT = { r: 1500, n: 120 };
@@ -112,8 +111,8 @@ function outside(mat: THREE.Material): Piece { return piece(mat, -9999, PLACE.mo
 const PROFILE: [number, number][] = (() => { const r = CAVE.r, o: [number, number][] = []; for (let i = 0; i <= 16; i++) o.push([(i / 16) * (r - 96), CAVE.floor]); for (const [x, y] of [[-94, -150], [-64, -146], [-62, -131], [-34, -127], [-32, -112], [-6, -108], [-2, -90], [0, -72], [2, -54], [3, -36], [3, -18], [3, 0], [3, 18], [2, 36], [0, 54], [0, 72], [0, 90], [-4, 108], [-12, 126], [-26, 143], [-44, 159], [-66, 174]]) o.push([r + x, y]); for (let i = 15; i >= 0; i--) { const x = (i / 16) * (r - 80); o.push([x, CAVE.top + 42 * (1 - (x / r) ** 2) - (i === 15 ? 12 : 0)]); } return o; })();
 /** Where the cavern's skin is, on row j, at angle a (0: on along the way, to the right). */
 function cave(j: number, a: number): V {
-  const [r, y] = PROFILE[j], x = Math.sin(a) * r, z = Math.cos(a) * r, p = world(CAVE.d - A, 0, 0), q: V = [x, y, z], N = PROFILE.length, floor = y <= CAVE.floor + 1, roof = j > N - 17;
-  const far = Math.hypot(x, y - 1), open = Math.abs(z) > CAVE.r * 0.9 ? smooth(40, 110, far) : 1; void p;
+  const [r, y] = PROFILE[j], x = Math.sin(a) * r, z = Math.cos(a) * r, q: V = [x, y, z], N = PROFILE.length, floor = y <= CAVE.floor + 1, roof = j > N - 17;
+  const far = Math.hypot(x, y - 1), open = Math.abs(z) > CAVE.r * 0.9 ? smooth(40, 110, far) : 1;
   const big = noise(x / 95 + 3, y / 95, z / 95), mid = noise(x / 34, y / 34 + 8, z / 34), fine = noise(x / 13, y / 13, z / 13 + 4);
   if (floor || roof) { const k = smooth(30, 90, r), up = (big ** 2 * 46 + mid * 20 + fine * 7) * (0.35 + 0.65 * k); q[1] += floor ? -up * 0.8 + 6 : up * 1.15 - (mid > 0.72 ? (mid - 0.72) * 90 : 0); return q; }
   const out = (big * big * 60 + mid * 20 + fine * 8) * open * smooth(-128, -96, y + (y > 0 ? 200 : 0)) + (y < -100 ? (mid * 9 + fine * 5) : 0), k = (r + out) / r; q[0] *= k; q[2] *= k; return q;

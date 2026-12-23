@@ -58,10 +58,9 @@ export function createDigger(root: THREE.Object3D) {
   const hull = M(body(), mat), front = M(shield(), mat), face = M(lampFace(), glow), D = M(drive(), hurt), W = M(wheel(), hurt); mark(hull); mark(front); const pg = petal(), leaves = Array.from({ length: 8 }, (_, i) => { const h = new THREE.Group(); h.position.set(0, 2, -23.4); h.rotation.z = (i / 8) * TAU; const p = new THREE.Group(); p.position.y = -15.8; h.add(p); g.add(h); return { p, m: M(pg, mat, p) }; });
   const b0 = bone(30, 2.7), b1 = bone(30, 2.1), jb = jointBox(), jc = jointCore(), jl = jointLid(), cu = cutter(), arms = AT.joint.map((_j, i) => { const m = arms4[i], q = { root: new THREE.Group(), up: M(b0, m), low: M(b1, m), cut: M(cu, m), box: M(jb, m), core: M(jc, m), lids: [M(jl, m), M(jl, m)] }; for (const o of [q.up, q.low, q.cut, q.box]) mark(o); return q; });
   const Y = new THREE.Vector3(0, 1, 0), a3 = new THREE.Vector3(), b3 = new THREE.Vector3(), c3 = new THREE.Vector3(), n3 = new THREE.Vector3(), aim = (o: THREE.Object3D, from: THREE.Vector3, to: THREE.Vector3, L: number) => { o.position.copy(from); n3.copy(to).sub(from); const l = n3.length(); o.quaternion.setFromUnitVectors(Y, n3.divideScalar(l || 1)); o.scale.set(1, L ? l / L : 1, 1); };
-  const pic = (p: V): number[] => { const o = mapped(p[0], p[1], at.d - p[2]); return [o[0], o[1], o[2]]; }, at = { d: 0 }, L3: [number, number, number] = [0, 0, 0];
+  const pic = (p: V): number[] => { const o = mapped(p[0], p[1], at.d - p[2]); return [o[0], o[1], o[2]]; }, at = { d: 0 };
   /** What flies off when it is done for: which way, how it turns. */
   const r = rng(5), fly = [front, face, D, W, ...leaves.map((l) => l.m), ...arms.flatMap((q) => [q.up, q.low, q.cut, q.box])].map(() => ({ v: new THREE.Vector3((r() - 0.5) * 60, r() * 40 - 6, -10 - r() * 60), w: new THREE.Vector3((r() - 0.5) * 3, (r() - 0.5) * 3, (r() - 0.5) * 3) }));
-  void lerp; void L3;
   return {
     light: { k: 0, x: 0, y: 0, z: 0, c: HOT as RGB },
     update({ m, a, d, sec }: Now, lines: Lines, sprites: Sprites, lamps: THREE.Color) {
@@ -84,7 +83,7 @@ export function createDigger(root: THREE.Object3D) {
       // its end: it is lifted off the station, and comes apart
       if (went) { const u = went / 120, k = soft(went / 520); hull.position.set(0, -6 * u * u * 0.4, -5 * u); hull.rotation.set(0.32 * k, 0.1 * k, 0.5 * k); [front, face, D, W, ...leaves.map((l) => l.m)].forEach((o, i) => { if (!o.visible) return; const f = fly[i], v = Math.max(0, u - 0.4 - i * 0.07), e = 1 - Math.exp(-v * 0.8); o.position.addScaledVector(f.v, e * 1.7); o.rotation.x += f.w.x * v; o.rotation.y += f.w.y * v; }); for (const o of [hull, front]) o.visible = went < 560; } else { hull.position.set(0, 0, 0); hull.rotation.set(0, 0, 0); hull.visible = true; for (const o of [D, face, ...leaves.map((l) => l.m)]) { o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); } W.rotation.x = W.rotation.y = 0; }
       // light: its lamp, the drive, the beams
-      const E = pic(on(s, [AT.eye[0], AT.eye[1], AT.eye[2] + 3])), H = pic(on(s, AT.heart)); if (!torn && lamp > 0.3) { sprites.add(SP.glow, E[0], E[1], E[2], 15 + 14 * lamp, 0, 0, 0, SODIUM as RGB, 0.45 * lamp); this.light = { k: 5000 * lamp, x: E[0], y: E[1], z: E[2] + 12, c: SODIUM as RGB }; }
+      const E = pic(on(s, [AT.eye[0], AT.eye[1], AT.eye[2] + 3])), H = pic(on(s, AT.heart)); if (!torn && lamp > 0.3) { sprites.add(SP.glow, E[0], E[1], E[2], 15 + 14 * lamp, 0, 0, 0, SODIUM as RGB, 0.45 * lamp); this.light = { k: 2200 * lamp, x: E[0], y: E[1], z: E[2] + 26, c: SODIUM as RGB }; }
       if (torn && went < 160) { sprites.add(SP.glow, H[0], H[1], H[2], 20 + 26 * open, 0, 0, 0, DRIVE, 0.35 + 0.5 * open); this.light = { k: 5000 * heat, x: H[0], y: H[1], z: H[2], c: DRIVE }; }
       for (const b of B) {
         const c = Math.cos(b.e), n: V = [Math.sin(b.a) * c, Math.sin(b.e), Math.cos(b.a) * c]; let L = 40; while (L < 1200 && !rockAt(b.o[0] + n[0] * L, b.o[1] + n[1] * L, b.o[2] + n[2] * L)) L += 12; const far: V = [b.o[0] + n[0] * L, b.o[1] + n[1] * L, b.o[2] + n[2] * L]; L *= past(b.o, far); const p0 = pic([b.o[0] + n[0] * 8, b.o[1] + n[1] * 8, b.o[2] + n[2] * 8]), e: V = [b.o[0] + n[0] * L, b.o[1] + n[1] * L, b.o[2] + n[2] * L], p1 = pic(e);
@@ -92,7 +91,6 @@ export function createDigger(root: THREE.Object3D) {
         const f = 0.92 + 0.08 * Math.sin(sec * 47); lines.add(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], Q.beam * 0.62, Q.beam * 0.62, HOT, 1.5 * f, 1.5 * f, 1); lines.add(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], Q.beam * 1.9, Q.beam * 1.9, HOT, 0.2, 0.2, 0); sprites.add(SP.flash, p0[0], p0[1], p0[2], 9, 0.2, 3, sec * 3, PALE, 1.2); sprites.add(SP.glow, p1[0], p1[1], p1[2], 34, 0, 0, 0, HOT, 1.1 * f); sprites.add(SP.flash, p1[0], p1[1], p1[2], 13 + 3 * Math.sin(sec * 53), 0.25, 5, sec * 4, PALE, 1.1); this.light = { k: 9000, x: p1[0] - n[0] * 14, y: p1[1] - n[1] * 14, z: p1[2] + n[2] * 14, c: HOT };
         for (let i = 0; i < 9; i++) { const t = (sec * (1.2 + i * 0.13) + i * 0.37) % 1, z = i * 2.4 + Math.floor(sec * (1.2 + i * 0.13) + i * 0.37) * 1.7, vx = -n[0] * 40 + Math.cos(z) * 26, vy = -n[1] * 40 + Math.sin(z) * 26 + 8, vd = -n[2] * 40 + Math.sin(z * 1.7) * 26, P = (t: number) => pic([e[0] + vx * t, e[1] + vy * t - 30 * t * t, e[2] + vd * t]), u = P(t), v = P(t + 0.07); lines.add(u[0], u[1], u[2], v[0], v[1], v[2], 0.5, 0.3, [1, 0.6, 0.22], 1.4 * (1 - t), 1.4 * (1 - t), 0.5); }
       }
-      void R; void A0;
     },
   };
 }

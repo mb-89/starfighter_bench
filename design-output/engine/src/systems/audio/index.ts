@@ -156,11 +156,11 @@ export function createAudio(o: { mute: boolean }): Audio {
       gMetal.gain.setTargetAtTime(0.75 * ins, t, 0.2); gOpen.gain.setTargetAtTime(0.4 * (1 - ins), t, 0.2);
 
       // the score: which piece, and how much of it. `heat` is the fight: it rises fast and falls slowly
-      const want = m.mode === 2 ? "boss" : m.mode === 3 || m.mode === 5 ? "escape" : m.mode === 0 || (m.mode === 1 && piece) ? (m.mode === 1 ? piece : "level") : "";
+      const mine = m.route === 1 && (m.mode === 0 || (m.mode === 1 && piece === "boss")) ? m.sp?.ph : undefined, want = m.mode === 2 || (mine !== undefined && m.mode === 0) ? "boss" : m.mode === 3 || m.mode === 5 ? "escape" : m.mode === 0 || (m.mode === 1 && piece) ? (m.mode === 1 ? piece : "level") : "";
       if (want !== piece) { for (const l of SCORE) if (l.piece === piece) cut("m." + l.id); piece = want; t0 = t + 0.08; heat = piece === "level" ? 0 : 1; }
       const near = m.e.reduce((a, e) => a + (e.d - m.d < 420 ? (e.k >= K.platform ? 0.34 : 0.1) : 0), 0) + m.b.length * 0.02 + m.flak * 0.5, goal = clamp(near) * 0.85 + (m.d > MOUTH - 1500 ? 0.25 : 0);
       heat += (goal - heat) * (1 - Math.exp(-dt / (goal > heat ? 1.6 : 7)));
-      const step = (lo: number, hi: number) => { const x = clamp((heat - lo) / (hi - lo)); return x * x * (3 - 2 * x); }, dead = m.mode === 1 ? 0.12 : 1, ph = m.boss.phase;
+      const step = (lo: number, hi: number) => { const x = clamp((heat - lo) / (hi - lo)); return x * x * (3 - 2 * x); }, dead = m.mode === 1 ? 0.12 : 1, ph = mine ?? m.boss.phase; // (the mine's two count theirs in m.sp)
       const lv: Record<string, number> = {
         "level.ground": 0.8, "level.run": step(0.05, 0.3), "level.drive": step(0.32, 0.6), "level.war": step(0.62, 0.95),
         "boss.ground": 1, "boss.call": ph === 1 || ph === 3 ? 0.95 : 0.35, "boss.run": ph === 0 ? 0 : ph === 1 ? 0.4 : 1, "escape.run": 1, "escape.war": m.mode === 5 ? (m.dv.phase === 2 ? 1 : m.dv.phase === 1 ? 0.7 : 0.3) : clamp(m.mt / 900) * 0.6 + 0.4,

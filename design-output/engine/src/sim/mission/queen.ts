@@ -52,7 +52,7 @@ export const LIMB = { thick: 4.4, soft: 34 };
 
 const sp = (w: World) => w.m!.sp!, own = (m: Mission) => m.e.find((e) => e.k === K.queen);
 KINDS[K.limb] = { hp: Q.limb, size: 7.5, points: 4, bang: 1.3, hidden: (_w, e) => e.t < 120, move: (w, e) => { if (e.d < w.m!.d - 40) return false; const L = limbOf(e), l = LIMB.soft * L.out; e.x = L.x + Math.cos(L.a) * l; e.y = L.y + Math.sin(L.a) * l; }, died: (w, e) => {
-  const q = sp(w); if (q.ph === 1) q.left--; emit(w.m!, F.breach, e.x, e.y, e.d, { s: 0.5 });
+  const q = sp(w); if (q.ph === 1) q.left--; emit(w.m!, F.boom, e.x, e.y, e.d, { s: 0.5, a: K.queen });
 } };
 KINDS[K.queen] = { hp: Q.dark, size: 19, points: 12, bang: 3.2, move: () => {}, hidden: (w) => { const q = sp(w); return q.ph === 2 ? q.seen <= 0 && eyes(q) < 0.5 : q.ph === 3 ? q.in < 0.5 : true; }, takes: (w, _e, amt, by) => {
   const q = sp(w), a = by === "rail" ? Math.min(34, amt * 0.6) : by === "missile" ? amt * 0.8 : q.ph === 2 && eyes(q) < 0.5 ? amt * 0.5 : amt; const left = Math.max(0, (q.ph === 2 ? Q.most : Q.once) - q.felt), b = Math.min(a, left); q.felt += b; if (q.ph === 3 && left <= b && q.hot > 40) q.hot = 40; return b;
@@ -83,7 +83,7 @@ export const foldAt = (q: Sp, i: number, t: number): [number, number] => { const
 export function queenStep(w: World) {
   const m = w.m!, q = m.sp!, live = m.mode === 0; let at = m.d - A;
   q.px = q.x; q.py = q.y; q.pz = q.z; q.pdk = q.dk; q.pin = q.in; q.T++;
-  if (q.ph === 0) { q.z = NEST.lies + A - m.d; q.x += (0 - q.x) * DT; if (q.z < NEST.near && live) { q.free = m.t; m.shake = 0.9; emit(m, F.telegraph, 0, q.y, m.d + q.z, { a: -1, s: 3 }); emit(m, F.breach, 0, -10, m.d + q.z - 20, { s: 1.4 }); part(w, q.from); } else return; }
+  if (q.ph === 0) { q.z = NEST.lies + A - m.d; q.x += (0 - q.x) * DT; if (q.z < NEST.near && live) { q.free = m.t; m.shake = 0.9; emit(m, F.telegraph, 0, q.y, m.d + q.z, { a: -1, s: 3 }); emit(m, F.boom, 0, -10, m.d + q.z - 20, { s: 1.4, a: K.queen }); part(w, q.from); } else return; }
   // the hall runs past, again and again
   if (at > NEST.to && q.ph < 4) { shift(w, -NEST.loop); at -= NEST.loop; if (q.ws) q.ws -= NEST.loop; if (q.vs) q.vs -= NEST.loop; }
   // ── where she is ──
@@ -105,13 +105,13 @@ export function queenStep(w: World) {
   for (const [s, x, y, r] of [["ws", "wx", "wy", "wr"], ["vs", "vx", "vy", "vr"]]) if (q[s] && at >= q[s]) { if (live) meet(w, q[x], q[y], q[r]); q[s] = 0; }
   if (live && q.ph >= 1 && q.ph <= 3) attack(w, at);
   // ── from part to part ──
-  if (q.ph === 1 && q.left <= 0) { emit(m, F.breach, q.x, q.y, m.d + q.z - 10, { s: 1.4 }); m.shake = 1; part(w, 2); }
+  if (q.ph === 1 && q.left <= 0) { emit(m, F.boom, q.x, q.y, m.d + q.z - 10, { s: 1.4, a: K.queen }); m.shake = 1; part(w, 2); }
   else if (q.ph === 2 && q.T > 2) {
-    if (!e || e.hp <= 0) { emit(m, F.breach, q.x, q.y, m.d + q.z, { s: 1.6 }); m.shake = 1; part(w, 3); }
+    if (!e || e.hp <= 0) { emit(m, F.boom, q.x, q.y, m.d + q.z, { s: 1.6, a: K.queen }); m.shake = 1; part(w, 3); }
     else if (q.mv === 0 && (q.felt >= Q.most || (q.at === 0 && q.w === 40 && q.n % 2 === 0))) { if (q.felt >= Q.most) { hatch(m, 3, q.x, q.y, m.d + q.z - 10); q.seen = 0; } q.at = 0; q.w = 150; leap(w, 170); }
   } else if (q.ph === 3 && q.T > 2 && (!e || e.hp <= 0)) {
     Object.assign(q, { ph: 4, T: 0, at: 0, ws: 0, vs: 0, went: m.t, full: 0 }); m.b = []; m.r = []; for (const o of m.e) if (o.k === K.brood) emit(m, F.boom, o.x, o.y, o.d, { s: 0.6, a: K.brood }); m.e = []; m.auto = 1; m.locks = []; m.inv = 1e5; m.kills += 12;
-    emit(m, F.coreDeath, q.x, q.y, m.d + q.z - 12, { s: 1.4 }); m.shake = 1.6;
+    emit(m, F.boom, q.x, q.y, m.d + q.z - 12, { s: 5, a: K.queen }); m.shake = 1.6;
   }
   if (q.ph === 4) { // all of it is drawn in
     m.shake = Math.max(m.shake, 0.2 + 0.4 * clamp(q.T / END.you, 0, 1)); const s = w.ship, k = 1 - Math.exp(-DT * 1.2); s.x += (q.x - s.x) * k; s.y += (q.y - s.y) * k; s.vx *= 0.95; s.vy *= 0.95;

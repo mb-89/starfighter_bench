@@ -18,7 +18,6 @@ import { DT, clamp, emit, rnd, rs } from "./util.ts";
 import { KINDS } from "./kinds.ts";
 import { foe, shootAt } from "./foes.ts";
 import { bump, hurt } from "./player.ts";
-import { over } from "./energy.ts";
 import { loose } from "./boss.ts";
 import { drift } from "./see.ts";
 import { CAVE, past } from "./mine.ts";
@@ -180,5 +179,4 @@ export function runOut(w: World): boolean {
 }
 /** A beam is on its way to you: for the hint, that the big shield would do. */
 export const beamNear = (m: Mission) => { const q = m.sp; return !!q && (q.at === 1 || q.at === 7 || q.at === 8) && q.u > 30 && q.u < Q.tell + Q.sweep; };
-void over;
 export type { Enemy };

@@ -11,6 +11,7 @@ import { drift } from "../../sim/mission/see.ts";
 import { F, S, K, type Fx, type Mission } from "../../sim/mission/types.ts";
 import { lerp, clamp, rng } from "../../core/math.ts";
 import { atCarrier, rail, mapped, wreck } from "../../render/bend.ts";
+import { ofWarp, warpBurst } from "../level/warpburst.ts";
 import { PING, TRAIL, lit, litMark } from "../../sim/mission/ping.ts";
 import { MINE } from "../../sim/mission/spurs.ts";
 import { QUIET, TUNNEL_END, CLEAR, CORE, EXIT, MOUTH } from "../../sim/mission/level1.ts";
@@ -94,7 +95,7 @@ export function createFx(): FxSystem {
   /** A blast: flash, ring, balls of fire that turn to soot, sparks, plates. */
   function boom(f: Fx, t: number, z0: number, big: number, torn = false) { // torn: its own pieces fly off (systems/wreck), so no drawn fire hides them, and no plates stand in for them
     const r = rng(f.id * 7 + 3), s = f.s * (big ? 2.3 : 1), life = big ? 2.6 : 1.15, x = f.x + f.vx * t * 0.7, y = f.y + f.vy * t * 0.7, z = z0 - f.vd * t;
-    if (t < 0) return;
+    if (t < 0) return; if (ofWarp(f.a)) return warpBurst(f, t, z0, big, lines, sprites, flashes); // (nothing in them burns)
     if (game.on) { if (!torn || f.a === K.rock || f.a === K.plate) game.boom(f, t, z0, big, lines.clear, !lines.bend); return; } // simulated (systems/blast); a wreck brings its own
     if (t < 0.28) flashes.push({ x, y, z, g: (1 - t / 0.28) * s * 1.5, c: WHITE });
     if (t < 0.16) sprites.add(SP.flash, x, y, z, 15 * s, t / 0.16, r(), 0, [2.4, 1.9, 1.3]);

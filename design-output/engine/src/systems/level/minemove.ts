@@ -1,7 +1,7 @@
 // minemove.ts — what moves in the mine's shafts: crushers, skips on their cables, the cutters' heads and their fences of light, curtains
 // of charge, the plugs of the cavern. Where each is at a moment: sim/mission/mine.ts.
 import * as THREE from "three";
-import type { Kit, Now } from "./ways.ts";
+import type { Now } from "./ways.ts";
 import { mapped, onRail, railMatrix } from "../../render/bend.ts";
 import { clamp, lerp } from "../../core/math.ts";
 import { Lines, SP, Sprites, type RGB } from "../fx/batch.ts";
@@ -33,7 +33,7 @@ export class Movers {
   done() { this.mesh.count = this.n; this.mesh.visible = this.n > 0; if (this.n) { this.mesh.instanceMatrix.needsUpdate = true; this.b.needsUpdate = true; } this.n = 0; }
 }
 
-export function createMoves(_k: Kit, root: THREE.Object3D, m0: { sm: Hull; cm: Hull; hm: Hull; shafts: Switch; cavern: Switch; hall: Switch }) {
+export function createMoves(root: THREE.Object3D, m0: { sm: Hull; cm: Hull; hm: Hull; shafts: Switch; cavern: Switch; hall: Switch }) {
   const hide = <T extends THREE.Object3D>(q: T) => { q.visible = false; root.add(q); return q; };
   // the crushers: each jaw with the light it stands in
   const jaws = SOLIDS.filter((q) => q.mine === "jaw").map((q) => { const s = q.d - A, up = q.rot === 2; return { q, s, mesh: hide(new THREE.Mesh(bakeAt(jaw(q.hw, q.hh), stands(s, q.x, q.y, up ? 0 : Math.PI)), m0.sm)), up }; });

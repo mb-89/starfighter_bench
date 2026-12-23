@@ -378,7 +378,7 @@ export function createHud(parent: HTMLElement): Hud {
 
       // ── flying freely: where the next thing is that you want, when it is not in the picture ──
       if (m.arena && m.mode !== 1 && m.arm < 0 && !m.gl && !(m.co && m.co.run >= 0)) {
-        const D = v.level?.d ?? m.d, at: [number, number, number][] = m.train ? [((q) => [q[0], q[1], TRAIN.d + q[2]] as [number, number, number])(ringAt(m.ring))] : m.boss.phase === 1 ? [0, 1, 2, 3].filter((i) => (m.boss.cells >> i) & 1).map((i) => mouth(i, m.boss.doors[i] > 0.95)) : [[0, 0, CORE]];
+        const D = v.level?.d ?? m.d, at: [number, number, number][] = m.train ? [((q) => [q[0], q[1], TRAIN.d + q[2]] as [number, number, number])(ringAt(m.ring))] : m.boss.phase === 1 ? [0, 1, 2, 3].filter((i) => (m.boss.cells >> i) & 1).map((i) => mouth(i, m.boss.doors[i] > 0.95)) : m.route === 1 ? m.e.filter((e) => (e.k === K.arm || e.k === K.heart) && e.hp > 0).slice(0, 1).map((e) => [e.x, e.y, e.d] as [number, number, number]) : [[0, 0, CORE]];
         for (const [x, y, d] of at) {
           const w3 = mapped(x, y, D - d); v3.set(w3[0], w3[1], w3[2]).applyMatrix4(cam.matrixWorldInverse); const t0 = Math.tan((cam.fov * Math.PI) / 360), nx = v3.x / (t0 * cam.aspect), ny = v3.y / t0, z = -v3.z;
           if (z > 0 && Math.abs(nx) < z * 0.96 && Math.abs(ny) < z * 0.94) continue;

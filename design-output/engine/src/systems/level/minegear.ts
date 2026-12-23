@@ -11,8 +11,8 @@ import { CAVE, CURTAINS, FENCES, GUNS, JAW, PLACE, SKIPS, SLITS, gunY, tubeAt } 
 import { Shape, type Fin } from "./passages.ts";
 import { COLD, LAMPS, RIBS, bake, type Lamp } from "./minelight.ts";
 import { outline, piece, skin, type Piece } from "./minerock.ts";
-import { f, grownAt, noise, type V } from "./mineplace.ts";
-import { DEEP, NEST, VEILS } from "../../sim/mission/deep.ts";
+import { f, type V } from "./mineplace.ts";
+import { DEEP, NEST } from "../../sim/mission/deep.ts";
 
 const A = MINE.at, TAU = Math.PI * 2, LONG = 240;
 type P2 = [number, number];
@@ -188,4 +188,3 @@ export function cradle(): Shape {
 export function clampArm(): Shape {
   const { S, B } = own(); B.box(0, 0, 0, 4.6, 4, 4.6, "plate"); B.truss([0, 3, 0], [0, 30, 0], 2.1, "paint", 0, 6, 0.5); B.beam([0, 3, 3.4], [0, 26, 3.4], 0.9, "metal", 0); B.beam([0, 3, 3.4], [0, 14, 3.4], 1.5, "stripe", 0); B.box(0, 0, 32, 5.4, 2.4, 4, "plate"); for (const k of [-1, 1]) { B.beam([k * 4.6, 33, 0], [k * 6.4, 41, 0], 1.5, "metal", 0); B.beam([k * 6.4, 41, 0], [k * 3, 46, 0], 1.2, "stripe", 0); } return S;
 }
-void DEEP; void VEILS; void grownAt; void noise;
