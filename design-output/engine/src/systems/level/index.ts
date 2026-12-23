@@ -220,7 +220,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
         if (d > CLEAR + 600 && routeOf(s.d) === 0) continue; const w = PLACE[i]!, q = rail.world(w[0], w[1], w[2], O); if (q[2] > 160 || q[2] < -3600 || Math.abs(q[0]) > 3600 || rockHits(m, i) >= 3) continue;
         rockPose(s.seed!, s.r!, sec, Q, S1); (Math.hypot(q[0], q[2]) > 450 ? b.farRocks : b.rocks)[s.seed! % 5].add(M.compose(P.fromArray(q), Q, S1)); S1.set(1, 1, 1); continue;
       }
-      if (!near(s.d, 120, 1700)) continue;
+      if (s.mine || !near(s.d, 120, 1700)) continue; // (the mine's own: mineway.ts)
       const p = solidAt(s, { t: m.t - 1 + a });
       if (s.t === "box") b.c.container.add(railMatrix(M, s.d, p.x, p.y));
       else if (s.t === "beam") b.c.beam.add(railMatrix(M, s.d, 0, p.y));
