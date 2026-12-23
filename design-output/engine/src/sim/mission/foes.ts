@@ -121,7 +121,7 @@ export function foes(w: World, live: boolean) {
     if (KINDS[e.k]) { if (KINDS[e.k].move?.(w, e, live) === false) gone.add(e.id); trace(e); continue; } // (kinds.ts)
     if (e.k >= K.hunter) continue; // hunter.ts, boss.ts
     if (e.k === K.rocket) { rocket(w, e); continue; }
-    if ((m.mode === 5 || (m.mode === 1 && m.out)) && e.k !== K.turret) {
+    if ((m.mode === 5 || (m.mode === 1 && m.out && !m.route)) && e.k !== K.turret) {
       chaser(w, e); trace(e);
       if (e.t > 0 && e.k !== K.swarmer) {
         const D = m.d - e.d;

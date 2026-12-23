@@ -14,7 +14,7 @@ import { loadCAD } from "./occ-node.mjs";
 import { build, defaults } from "../src/pipeline.js";
 import { compact } from "./compact.mjs";
 
-const ALL = ["interceptor", "swarmer", "turret", "platform", "frigate", "wreck", "carrier", "reactor", "gunship", "cruiser", "pod", "hunter", "vital", "wasp"];
+const ALL = ["interceptor", "swarmer", "turret", "platform", "frigate", "wreck", "carrier", "reactor", "gunship", "cruiser", "pod", "hunter", "vital", "wasp", "saucer", "dock"];
 const args = process.argv.slice(2);
 const only = args.filter((a) => !a.startsWith("--"));
 const names = only.length ? only : ALL;

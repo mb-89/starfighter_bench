@@ -13,7 +13,7 @@ import { again, startTraining, touchGround, trainingStep } from "./training.ts";
 import { GATE_B, outside } from "./track.ts";
 import { approaching, fullHere } from "./glide.ts";
 import { mineBegin, mineStep } from "./mineplay.ts";
-import { relayStep, saucerBegin, saucerStep } from "./saucerplay.ts";
+import { relayStep, saucerBegin, saucerStep, sheet } from "./saucerplay.ts";
 import { RELAYS, gateOpen } from "./saucer.ts";
 import { BEGIN, MINE, SAUCER, SPUR, routeOf } from "./spurs.ts";
 import { trailStep } from "./ping.ts";
@@ -140,6 +140,7 @@ function danger(w: World): [number, boolean, number] {
   if (m.zone === 0) return [4, m.pw[0] >= 0.99, -1];
   if (m.mode === 2) return rayNear(w) ? [2, over(m, 1), -1] : coreOpen(w) ? [3, tipped(m) === 2, -1] : [0, false, -1]; // a sheet comes: shield; else the core is before you: weapons
   if (m.mode === 5) return m.mt > LEAVE.turned * 120 && m.dv.phase < 2 ? [3, tipped(m) === 2, -1] : [0, false, -1];
+  if (m.route === 2) return sheet(m) ? [2, over(m, 1), -1] : [0, false, -1];
   if (m.d > FLAK.at - FLAK.warn && m.d < FLAK.to - 60) return [2, over(m, 1), -1];
   // a frigate's flak, if you are about to fly into it: steering clear of it is an answer too
   let id = -1, near = 1e9;
@@ -263,7 +264,7 @@ export function jumpTo(w: World, d: number, phase = 1) {
   if (!route) { if (d < TUNNEL_END - 60) cp = Math.min(cp, 6); if (d < HOME) cp = Math.min(cp, 8); }
   w.m = newMission(w.tick + 3); w.m.cp = cp; w.m.boss.phase = phase; w.m.boss.cells = phase > 1 ? 0 : 15; w.m.t = 1200;
   respawn(w); w.m.fx = []; w.m.wr = []; w.m.inv = 0;
-  if (cp === 9 || cp === 10 || route === 2) w.m.out = w.m.t - 40 * 120;
+  if (cp === 9 || cp === 10) w.m.out = w.m.t - 40 * 120;
   if (cp < 7 || route) { w.m.d = w.m.pd = d; const n = SCRIPT.findIndex((ev) => ev.at >= (route ? Math.max(d - 500, CHECKPOINTS[cp]) : d - 500)); w.m.next = n < 0 ? SCRIPT.length : n; }
   if (d === QUIET.at + 1) { w.m.tl = [100, 100]; w.m.ktl = [100, 100]; }
   if (cp === 8 && d === CHECKPOINTS[8] + 1) w.m.rl = (1 << RELAYS) - 1;

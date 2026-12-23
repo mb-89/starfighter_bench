@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { Bend, headingAt, START } from "../sim/mission/rail.ts";
 import type { Mission } from "../sim/mission/types.ts";
 import { outFor } from "../sim/mission/descent.ts";
+import { LIFT } from "../sim/mission/saucer.ts";
 import { clamp } from "../core/math.ts";
 
 export const rail = new Bend();
@@ -21,7 +22,7 @@ export const onRail = (g: THREE.Object3D, D: number, x = 0, y = 0) => { const q 
  *  then from where it would be (carrier's frame), and the seconds since you left it. */
 export const wreck = { x: 0, y: 0, z: 0, sec: -1 };
 export function fallen(m: Mission, a: number) {
-  wreck.x = wreck.y = wreck.z = 0; wreck.sec = outFor(m, a); if (wreck.sec < 0) return;
+  wreck.x = wreck.y = wreck.z = 0; wreck.sec = outFor(m, a); if (m.route === 2) { wreck.y = LIFT; return; } if (wreck.sec < 0) return;
   const x = -1500 - rail.f.x, z = -1000 - rail.f.z, D = Math.hypot(x, z) || 1, k = m.dv.pk + (m.dv.k - m.dv.pk) * a, to = D < 2600 ? D : 2600 + (D - 2600) * 0.3, q = to / D - 1;
   wreck.x = x * q; wreck.z = z * q; const u = clamp(k / 0.7); wreck.y = to * 0.62 * u * (2 - u) + 60 * u;
 }

@@ -11,6 +11,8 @@
 // v at the drop is drop / tau, so L reaches 0 exactly. The braking carries on
 // after you take control. The planet's size and place on screen follow from L.
 
+import type { Mission } from "./mission/types.ts";
+import { leaps } from "./mission/saucer.ts";
 import * as P from "../core/params.ts";
 
 P.group("warp", "Warp timing", [
@@ -100,9 +102,9 @@ export function tearStep(tr: Tear, t: number, dt: number, start: number) {
 
 /** The ship's switchover (0 = battle … 1 = warp), one tick: before a warp it folds up while still
  *  in real space; after the drop it first slows down, then unfolds. */
-export function foldStep(w: { fold: number; pfold: number; scene: string }, sceneT: number, seed: number) {
+export function foldStep(w: { fold: number; pfold: number; scene: string; m?: Mission | null }, sceneT: number, seed: number) {
   w.pfold = w.fold;
-  const target = w.scene === "training" || w.scene === "level" ? 0 : w.scene === "warpout" && sceneT >= outTimes(seed).drop + P.get("warp.slow") ? 0 : 1;
+  const target = w.scene === "level" && leaps(w.m) ? 1 : w.scene === "training" || w.scene === "level" ? 0 : w.scene === "warpout" && sceneT >= outTimes(seed).drop + P.get("warp.slow") ? 0 : 1;
   const d = 1 / (120 * P.get("warp.switch"));
   w.fold = target > w.fold ? Math.min(target, w.fold + d) : Math.max(target, w.fold - d);
 }
