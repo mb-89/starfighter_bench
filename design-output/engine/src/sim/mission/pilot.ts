@@ -120,7 +120,7 @@ export function createPilot(seed: number, delay = 30) {
       if (where !== 1) {
         const g = A.gates.filter((q) => (q.s - S) * dir > -q.len / 2 - 1).sort((p, q) => (p.s - q.s) * dir)[0], far = g ? (g.s - S) * dir - g.len / 2 : 999;
         if (g && far < 85) { const h = hole(i, g, m.t), then = hole(i, g, m.t + (Math.max(0, far) / Math.max(12, w.speed)) * 120), miss = Math.abs(off - h.u) + Math.abs(up - h.y); side = h.u * dir; y = h.y; bank = g.kind === "slot" && far < 62; go = clamp(far + 4, 12, 26); br = far > 0 && far < (g.kind === "slot" ? 34 : 46) && (miss > (g.kind === "slot" ? 0.8 : 1.6) || (g.kind === "shutter" && (then.w < 3.4 || h.w < 2.4 || hole(i, g, m.t + ((Math.max(0, far) + g.len + 4) / Math.max(12, w.speed)) * 120).w < 3))) ? 1 : 0; }
-        else if (where === 0 && S > A.hall[0] - 30) br = 0.6;
+        else if ((where === 0 && S > A.hall[0] - 30) || (dir < 0 && where === 2 && stands && S < A.hall[1] + 40)) br = 0.6;
       } else {
         const left = m.e.filter((e) => e.k === K.cell && armOf(e) === i && (A.cells[e.mi][0] - S) * dir > 12), c = A.cells.find((q) => (q[0] - S) * dir > -8); if (c) side = (c[1] > 0 ? -1 : 1) * dir * Math.max(0, A.r + 7 - Math.abs(c[1]));
         br = stands && left.length ? 1 : 0.4; if (stands && left.length && best && armOf(best) === i) { [X, Y] = stickFor(w, ax, ay); if (Math.hypot(ax - m.aim.x, ay - m.aim.y) < 0.14 && m.heat < 0.93 && !m.jam) btn |= BTN.fire; const near = c ? (c[0] - S) * dir : 99; aimed = near > 34; }

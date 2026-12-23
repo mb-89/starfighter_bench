@@ -17,23 +17,24 @@ const SURF: Record<string, V> = { paint: [0.25, 0.6, 0], plate: [0.12, 0.58, 0],
 
 /** Geometry the hull material can draw (fleet/hull.ts), made face by face. */
 export class Shape {
-  pos: number[] = []; nor: number[] = []; col: number[] = []; surf: number[] = []; edge: number[] = [];
+  /** 17 numbers a corner: place, normal, colour, surface, distance to its triangle's edges. */ private a = new Float32Array(17 * 3 * 6000); private n = 0;
   lamp: V; constructor(lamp: V = [1, 0.7, 0.4], dim = 0.5) { this.lamp = lamp.map((c) => c * dim) as V; }
   tri(a: V, b: V, c: V, f: Fin, e0: boolean, e1: boolean, e2: boolean) { // e0: side a–b is an edge …
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, A = Math.hypot(nx, ny, nz); if (A < 1e-7) return;
-    const C = f === "lamp" ? this.lamp : COL[f], S = SURF[f], L = [Math.hypot(ux, uy, uz), Math.hypot(c[0] - b[0], c[1] - b[1], c[2] - b[2]), Math.hypot(vx, vy, vz)], E = [e0, e1, e2];
-    [a, b, c].forEach((p, k) => { this.pos.push(...p); this.nor.push(nx / A, ny / A, nz / A); this.col.push(...C); this.surf.push(0, ...S); for (let e = 0; e < 3; e++) this.edge.push(E[e] ? (k === (e + 2) % 3 ? A / (L[e] || 1e-9) : 0) : 1e4); });
+    const C = f === "lamp" ? this.lamp : COL[f], S = SURF[f], l0 = Math.hypot(ux, uy, uz) || 1e-9, l1 = Math.hypot(c[0] - b[0], c[1] - b[1], c[2] - b[2]) || 1e-9, l2 = Math.hypot(vx, vy, vz) || 1e-9;
+    if ((this.n + 3) * 17 > this.a.length) { const q = new Float32Array(this.a.length * 2); q.set(this.a); this.a = q; } const o = this.a;
+    for (let k = 0; k < 3; k++) { const p = k === 0 ? a : k === 1 ? b : c, i = this.n++ * 17; o[i] = p[0]; o[i + 1] = p[1]; o[i + 2] = p[2]; o[i + 3] = nx / A; o[i + 4] = ny / A; o[i + 5] = nz / A; o[i + 6] = C[0]; o[i + 7] = C[1]; o[i + 8] = C[2]; o[i + 9] = 0; o[i + 10] = S[0]; o[i + 11] = S[1]; o[i + 12] = S[2]; o[i + 13] = 0; o[i + 14] = e0 ? (k === 2 ? A / l0 : 0) : 1e4; o[i + 15] = e1 ? (k === 0 ? A / l1 : 0) : 1e4; o[i + 16] = e2 ? (k === 1 ? A / l2 : 0) : 1e4; }
   }
   /** a b c d round the face, against the clock as you look at it; which of its sides are edges of the thing. */
   quad(a: V, b: V, c: V, d: V, f: Fin, e: [boolean, boolean, boolean, boolean] = [true, true, true, true]) { this.tri(a, b, c, f, e[0], e[1], false); this.tri(a, c, d, f, false, e[2], e[3]); }
   /** Between two outlines with as many corners (each against the clock seen from the b end): sides, and lids. */
   hull(a: V[], b: V[], f: Fin, lids = true, ends = true) { const n = a.length; for (let i = 0; i < n; i++) { const j = (i + 1) % n; this.quad(a[i], a[j], b[j], b[i], f, [ends, true, ends, true]); } if (lids) { this.lid(b, f); this.lid([...a].reverse(), f); } }
   lid(p: V[], f: Fin) { for (let i = 1; i < p.length - 1; i++) this.tri(p[0], p[i], p[i + 1], f, i === 1, true, i === p.length - 2); }
-  /** A box: middle, half its size along three directions. */
+  /** A box: middle, half its size along three directions (right, up, and towards you: a right-handed three). */
   box(c: V, x: V, y: V, z: V, f: Fin, k = 1) { const q = (s: number, t: number, w: number, m = 1): V => [c[0] + (x[0] * s + y[0] * t) * m + z[0] * w, c[1] + (x[1] * s + y[1] * t) * m + z[1] * w, c[2] + (x[2] * s + y[2] * t) * m + z[2] * w]; const O: P2[] = [[-1, -1], [1, -1], [1, 1], [-1, 1]]; this.hull(O.map(([s, t]) => q(s, t, -1)), O.map(([s, t]) => q(s, t, 1, k)), f); }
-  get tris() { return this.pos.length / 9; }
+  get tris() { return this.n / 3; }
   done() {
-    const g = new THREE.BufferGeometry(), put = (n: string, a: number[], k: number) => g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(a), k)); put("position", this.pos, 3); put("normal", this.nor, 3); put("color", this.col, 3); put("surf", this.surf, 4); put("edge3", this.edge, 3); g.computeBoundingSphere(); return g;
+    const g = new THREE.BufferGeometry(), n = this.n; for (const [name, at, k] of [["position", 0, 3], ["normal", 3, 3], ["color", 6, 3], ["surf", 9, 4], ["edge3", 14, 3]] as const) { const q = new Float32Array(n * k); for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) q[i * k + j] = this.a[i * 17 + at + j]; g.setAttribute(name, new THREE.BufferAttribute(q, k)); } g.computeBoundingSphere(); return g;
   }
 }
 
@@ -54,7 +55,7 @@ class Along {
   /** A bar along the way: its outline at s (against the clock as you fly in). */
   bar(a: number, b: number, out: P2[] | ((q: Spot, s: number) => P2[]), f: Fin, lids = true, step = 8) {
     const S = this.cuts(a, b, step), R = S.map((s) => { const o = typeof out === "function" ? out({ ...this.spot(s) }, s) : out; return o.map(([x, y]) => this.p(s, x, y)); });
-    for (let j = 1; j < R.length; j++) this.s.hull(R[j - 1], R[j], f, false, false); if (lids) { this.s.lid(R[R.length - 1], f); this.s.lid([...R[0]].reverse(), f); }
+    for (let j = 1; j < R.length; j++) this.s.hull(R[j], R[j - 1], f, false, false); if (lids) { this.s.lid(R[0], f); this.s.lid([...R[R.length - 1]].reverse(), f); }
   }
   /** A rib: a frame round the way, from its skin inwards. */
   rib(a: number, b: number, ring: (w: number, t: number) => P2[], deep: number, f: Fin) {
@@ -62,7 +63,7 @@ class Along {
     for (let k = 0; k < n; k++) { const l = (k + 1) % n; this.s.quad(E[0].i[k], E[0].i[l], E[1].i[l], E[1].i[k], f, [true, false, true, false]); this.s.quad(E[0].o[k], E[0].o[l], E[0].i[l], E[0].i[k], f, [false, false, true, false]); this.s.quad(E[1].o[l], E[1].o[k], E[1].i[k], E[1].i[l], f, [false, false, true, false]); }
   }
   /** A box on the way: from s − l to s + l. */
-  box(s: number, off: number, up: number, w: number, h: number, l: number, f: Fin) { const q = this.spot(s), c = Math.cos(q.h), n = Math.sin(q.h); this.s.box(this.p(s, off, up), [c * w, 0, -n * w], [0, h, 0], [n * l * -1, 0, -c * l], f); }
+  box(s: number, off: number, up: number, w: number, h: number, l: number, f: Fin) { const q = this.spot(s), c = Math.cos(q.h), n = Math.sin(q.h); this.s.box(this.p(s, off, up), [c * w, 0, -n * w], [0, h, 0], [n * l, 0, c * l], f); }
 }
 const rect = (x0: number, x1: number, y0: number, y1: number): P2[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 const eight = (w: number, t: number, c: number): P2[] => [[-w + c, -t], [w - c, -t], [w, -t + c], [w, t - c], [w - c, t], [-w + c, t], [-w, t - c], [-w, -t + c]];
@@ -87,7 +88,7 @@ export function inner(i: number): Shape {
     } else if (i === 2) { // rings of light
       if (n % 2 === 0) W.rib(l - 0.25, l + 0.25, (a) => round(a + 0.25), 0.2, "lamp"); else for (let k = 0; k < 4; k++) { const b = (k + 0.5) * (Math.PI / 2), R = q.w + 0.1; W.box(l, Math.cos(b) * R, Math.sin(b) * R, 1.6, 0.4, 2.4, "plate"); }
     } else { // light in the corners, now two, now the other two: it winds
-      const c = 1.15; for (const k of [-1, 1]) W.bar(l - 4, l + 4, (z) => { const x = k * (z.w - c + 0.5), y = (n % 2 ? k : -k) * (z.t - c + 0.5); return rect(x - 0.3, x + 0.3, y - 0.3, y + 0.3); }, "lamp"); for (const k of [-1, 1]) W.box(l, k * (w + 0.2), 0, 0.3, t * 0.34, 2.6, n % 2 ? "plate" : "metal");
+      const c = 1.15; for (const k of [-1, 1]) W.bar(l - 4, l + 4, (z) => { const x = k * (z.w - c + 0.12), y = (n % 2 ? k : -k) * (z.t - c + 0.12); return rect(x - 0.42, x + 0.42, y - 0.42, y + 0.42); }, "lamp"); for (const k of [-1, 1]) W.box(l, k * (w + 0.2), 0, 0.3, t * 0.34, 2.6, n % 2 ? "plate" : "metal");
     }
     if (H) { // the hall: lamps high on its sides, boxes and pipes along the floor
       for (const k of [-1, 1]) { const R = i === 2 ? 0.7 : 1; for (let v = 0; v < (i === 2 ? 0 : 4); v++) { const hh = 0.8 + r() * 2.2, x = k * (w * R - 0.4), y = -t * R + 1 + v * 3.4 + r(); W.box(s + r() * 3, x, i === 2 ? y * 0.6 : y, 0.5 + r() * 0.9, hh * 0.5, 1 + r() * 1.6, r() < 0.3 ? "plate" : "metal"); } W.box(l, k * w * 0.62 * R, t * (i === 2 ? 0.72 : 1) - 0.1, 1.8, 0.25, step * 0.3, "lamp"); }
@@ -142,7 +143,7 @@ export function portal(i: number): Shape {
     const c = sg * (q.t + 30); B(0, 17, rect(-7, 7, c - 6, c + 6), "paint"); B(0, 12, rect(-3, 3, Math.min(sg * (q.t + 9), c), Math.max(sg * (q.t + 9), c)), "metal"); B(17, 19, rect(-4.5, 4.5, c - 4.5, c + 4.5), "plate");
     // tracks of light: over the roof's slope and the floor's, from the middle to it
     const az = Math.atan2(A.x[6], A.z[6]), e: V = [Math.sin(az), 0, -Math.cos(az)], n: V = [Math.cos(az), 0, Math.sin(az)];
-    for (const v of [-1, 1]) for (let d = 190; d < MAIN.r - 14; d += 26) for (const x of [-1, 1]) { const L = 9, y0 = v * (roof(d - L) - 4.5), y1 = v * (roof(d + L) - 4.5), m = (y1 - y0) / (2 * L), X = x * 11; S.box([e[0] * d + n[0] * X, (y0 + y1) / 2, e[2] * d + n[2] * X], [n[0] * 2, 0, n[2] * 2], [0, 0.5, 0], [e[0] * L, m * L, e[2] * L], "lamp"); }
+    for (const v of [-1, 1]) for (let d = 190; d < MAIN.r - 14; d += 26) for (const x of [-1, 1]) { const L = 9, y0 = v * (roof(d - L) - 4.5), y1 = v * (roof(d + L) - 4.5), m = (y1 - y0) / (2 * L), X = x * 11; S.box([e[0] * d + n[0] * X, (y0 + y1) / 2, e[2] * d + n[2] * X], [n[0] * 2, 0, n[2] * 2], [0, 0.5, 0], [-e[0] * L, -m * L, -e[2] * L], "lamp"); }
   }
   return S;
 }

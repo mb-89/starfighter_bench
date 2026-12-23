@@ -220,7 +220,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
 
     // ── the reactor ──
     const inCham = d > CARGO.at - 60 && d < BEND2 - 200, open = lerp(m.boss.popen, m.boss.open, a), ph = m.boss.phase, gone = m.mode === 3 || (ph === 4 && m.boss.t > 150);
-    b.cham.visible = inCham; b.core.visible = b.ring1.visible = b.ring2.visible = inCham && !gone && m.mode !== 3 && m.cp < 8;
+    b.cham.visible = inCham; b.core.visible = b.ring1.visible = b.ring2.visible = inCham && m.mode !== 3 && m.cp < 8 && !(ph === 4 && m.boss.t > 420); b.ball.visible = !gone;
     if (inCham) {
       const at = mapped(0, 0, z(CORE)), cx = at[0], zc = at[2]; b.arms.update(m, a, sec, v.level!.x, d - CORE, at, rail.turn(CORE), gone); if (!b.arms.seen(m)) b.core.visible = b.ring1.visible = b.ring2.visible = false;
       b.core.position.set(cx, 0, zc); b.core.rotation.y = rail.turn(CORE) + sec * 0.12;
@@ -230,8 +230,12 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
       b.petals.forEach(({ h, p }, i) => {
         const up = i < 6 ? 1 : -1, an = (i % 6) * (Math.PI / 3) + (up < 0 ? Math.PI / 6 : 0);
         h.rotation.set(up < 0 ? Math.PI : 0, an, 0, "YXZ");
-        const o = open * open * (3 - 2 * open); p.rotation.x = -o * 0.95; p.position.set(0, o * 9, -o * 4 + o * 18);
+        const o = open * open * (3 - 2 * open); p.rotation.x = -o * 0.95; p.position.set(0, o * 9, -o * 4 + o * 18); p.scale.setScalar(1);
+        if (ph === 4) { // it comes apart: the armour is lifted, and thrown out when the core goes
+          const T4 = m.boss.t - 1 + a, u = Math.max(0, T4 - 150) / 120, l = clamp(T4 / 150) ** 2, r = 0.6 + 0.8 * (((i * 7) % 12) / 12), v = 1 - Math.exp(-u * 1.1); p.position.z += l * 14 + v * 260 * r; p.position.y += l * 8 + v * 90 * r; p.rotation.x -= l * 0.5 + u * 2.6 * r; p.rotation.z = u * 1.7 * (r - 1); p.scale.setScalar(clamp((420 - T4) / 90));
+        } else p.rotation.z = 0;
       });
+      const flung = ph === 4 ? Math.max(0, m.boss.t - 151 + a) / 120 : 0, drift = 1 - Math.exp(-flung * 0.9); [b.ring1, b.ring2].forEach((g, i) => { const k = i ? 1 : -1; g.scale.setScalar(1.5 * (1 + drift * 0.8) * (ph === 4 ? clamp((420 - m.boss.t) / 90) : 1)); if (flung) { g.position.y += k * drift * 120; g.rotateX(k * flung * 1.5); g.rotateZ(flung * 0.9); } });
       const core = m.e.find((e) => e.k === K.core), fl = core ? Math.max(0, 1 - (m.t - 1 + a - core.hit) / 10) : 0, hurt = core ? 1 - core.hp / core.max : 0;
       b.sunU.uT.value = sec * (1 + open); b.sunU.uHot.value = open + (ph === 4 ? 1.4 : 0) + 0.2 * Math.sin(sec * 11) * hurt; b.sunU.uHit.value = fl * 0.8; b.ball.scale.setScalar(1 + 0.035 * Math.sin(sec * 3.1) + 0.05 * fl);
       b.mats.petal.u.uBurn.value = ph >= 3 ? 0.55 : ph === 2 ? hurt * 0.9 : 0; b.mats.petal.u.uGlow.value = 1 + open * 1.4;

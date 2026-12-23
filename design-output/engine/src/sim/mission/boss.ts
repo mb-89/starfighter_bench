@@ -20,7 +20,7 @@ import { drift, seen } from "./see.ts";
 
 /** core: what it takes; at three the last part begins. cell: what the shield pylons of one hall take together. rim: where each ring's sheet begins.
  *  shield: how large the shield round the core is. early: how long before a sheet is on you that you are told. */
-export const B = { core: 800, three: 390, cell: 27, rim: [93, 72], shield: 68, early: 1.6, spin: [0.12, 0.16, 0.21] };
+export const B = { core: 800, three: 390, cell: 23, rim: [93, 72], shield: 68, early: 1.6, spin: [0.12, 0.16, 0.21] };
 type V = [number, number, number];
 const unit = (az: number, el: number): V => [Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)];
 /** Which way the two sheets face (x, y, d): 0 the outer ring's, 1 the inner's. The inner ring hangs in the outer one, about
@@ -145,10 +145,15 @@ export function bossStep(w: World) {
   b.hp = b.phase < 2 ? 1 : b.phase === 4 ? 0 : Math.max(0, core.hp / B.core);
 }
 
-const OUTRUN = 5;
-/** The core is going: round it, faster and faster, to the far gate. */
-function runOut(w: World, T: number) {
-  const m = w.m!, s = w.ship, z = m.d - CORE, R = Math.hypot(s.x, z) || 1, a = Math.atan2(s.x, z), left = Math.max(DT, OUTRUN - T);
+const WATCH = 1.9, OUTRUN = 5;
+/** The core is going: you see it come apart, pushed back by it; then round it, faster and faster, to the far gate. */
+function runOut(w: World, T0: number) {
+  const m = w.m!, s = w.ship, z = m.d - CORE, R = Math.hypot(s.x, z) || 1, T = T0 - WATCH;
+  if (T < 0) {
+    const out = R < MAIN.fly - 60 ? 26 + 60 * clamp((260 - R) / 100, 0, 1) : 0, k = 1 - Math.exp(-DT * 2.5); m.gv[0] += ((s.x / R) * out - m.gv[0]) * k; m.gv[1] += ((z / R) * out - m.gv[1]) * k; s.x += m.gv[0] * DT; m.d += m.gv[1] * DT; s.y += (0 - s.y) * (1 - Math.exp(-DT)); s.vy *= 0.97;
+    const q = Math.atan2(s.x, -z) - m.look; m.look += Math.atan2(Math.sin(q), Math.cos(q)) * (1 - Math.exp(-DT * 5)); w.speed += (Math.hypot(m.gv[0], m.gv[1]) - w.speed) * k; return;
+  }
+  const a = Math.atan2(s.x, z), left = Math.max(DT, OUTRUN - T);
   // angle to go, spread over the time that is left: slow, fast, slow
   const u = clamp(T / OUTRUN, 0, 1), k = Math.min(1, ((30 * u * u * (1 - u) * (1 - u)) / Math.max(1e-4, 1 - u * u * u * (u * (u * 6 - 15) + 10))) * (DT / OUTRUN));
   const a2 = a * (1 - k), R2 = R + ((u < 0.5 ? 400 : MAIN.r - 100) - R) * (1 - Math.exp(-DT * (u < 0.5 ? 1.4 : 2))), x = Math.sin(a2) * R2, d = CORE + Math.cos(a2) * R2, vx = (x - s.x) / DT, vd = (d - m.d) / DT, V = Math.hypot(vx, vd);

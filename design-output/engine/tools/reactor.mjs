@@ -1,5 +1,5 @@
 // reactor.mjs — pictures of the reactor (after npx vite build): node tools/reactor.mjs place … [--out=file.png] [--size=844x390] [--cols=2] [--dist=dist] [--ui]
-//   c:x,y,z,look[:phase[:ticks]]   in the chamber, x to the right, z along your way in from the core, look in degrees to the left; held for so many ticks after
+//   c:x,y,z,look[:phase[:ticks]]   in the chamber, x to the right, z along your way in from the core, look in degrees to the left; held for so many ticks after (phase 4: the core has just gone)
 //   a:arm,s,off,up[,dir][:ticks]   in a side chamber, s along its way (dir −1: against it)      f:ticks[:phase]   as the test pilot flies      w:d+ticks   anywhere on the way
 // --cells=5: which shield reactors still run (bits). Prints draw calls and triangles of each.
 import { createServer } from "node:http";
@@ -17,9 +17,9 @@ for (const it of A.filter((a) => !a.startsWith("--"))) {
   const r = await p.evaluate(async ([k, n, ph, tk, core, gate, cells, in_]) => {
     const e = window.__engine, w = () => e.world, R = Math.PI / 180;
     if (k === "w") e.jump(n[0], n[1] ?? 0, 1); else if (k === "f") e.jump(gate - 40, n[0], +(ph ?? 1)); else {
-      e.jump(gate - 40, 420, k === "c" ? +(ph ?? 1) : 1); const m = w().m, s = w().ship;
+      e.jump(gate - 40, 420, k === "c" ? Math.min(3, +(ph ?? 1)) : 1); const m = w().m, s = w().ship;
       const put = () => { let x = n[0], y = n[1], z = n[2], look = n[3] * R; if (k === "a") { const dir = n[4] ?? 1; [x, y, z] = in_.at; look = in_.h + (dir < 0 ? Math.PI : 0); m.arm = n[0]; m.was = [n[0], n[1], n[2] ?? 0, dir]; m.boss.doors[n[0]] = n[1] > in_.hall ? 1 : 0; } else m.arm = -1; s.x = s.px = x; s.y = s.py = y; m.d = m.pd = core + z; m.look = m.plook = look; m.gv = [-Math.sin(look) * 40, Math.cos(look) * 40]; w().speed = 40; m.nose.yaw = m.nose.pitch = 0; m.wall = 0; m.inv = 0; m.hull = 1; if (m.boss.phase === 1) { m.boss.cells = cells; m.e = m.e.filter((q) => q.k !== 16 || (cells >> (q.path - 10)) & 1); } };
-      const T = +((k === "a" ? ph : tk) ?? 0); put(); for (let i = 0; i < 40; i++) { e.hold(1, 0); put(); } if (T) e.hold(T, 0); m.fx = []; m.inv = 0; m.red = 0; }
+      const T = +((k === "a" ? ph : tk) ?? 0); put(); for (let i = 0; i < 40; i++) { e.hold(1, 0); put(); } if (ph === "4") m.e.forEach((q) => { if (q.k === 6) q.hp = 0; }); if (T) e.hold(T, 0); if (ph !== "4") m.fx = []; m.inv = 0; m.red = 0; }
     const d0 = e.draws; await new Promise((r) => { const f = () => (e.draws > d0 + 2 ? r() : requestAnimationFrame(f)); f(); });
     const m = w().m; return `x=${w().ship.x.toFixed(0)} y=${w().ship.y.toFixed(0)} z=${(m.d - core).toFixed(0)} arm=${m.arm} ph=${m.boss.phase} cells=${m.boss.cells} ${JSON.stringify(e.info)}`;
   }, [k, n, ph, tk, core, gate, cells, in_]).catch((e) => String(e));

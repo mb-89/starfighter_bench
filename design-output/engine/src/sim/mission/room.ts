@@ -45,16 +45,16 @@ interface Plan {
 const PLANS: Plan[] = [
   { name: "cooler", way: [[660, 30], [800, 30], [868, 50], [800, 70], [660, 70]], round: [0, 70, 90, 60, 0], high: [[0, 80], [0.25, 80], [0.62, 60], [1, 60]],
     size: [[0, 4.6, 17], [0.5, 4.6, 17], [0.55, 17, 30], [0.72, 17, 30], [0.77, 7, 9], [1, 7, 9]], hall: [0.53, 0.75],
-    gates: [{ at: 0.065, len: 8, kind: "slot", off: 0 }, { at: 0.275, len: 26, kind: "slot", off: -1.6 }, { at: 0.42, len: 44, kind: "slot", off: 1.6 }], cells: [[0.68, -5, 0]], r: 5, guns: [] },
+    gates: [{ at: 0.065, len: 8, kind: "slot", off: 0 }, { at: 0.275, len: 26, kind: "slot", off: -1.6 }, { at: 0.42, len: 44, kind: "slot", off: 1.6 }], cells: [[0.65, -5, 0]], r: 5, guns: [] },
   { name: "weir", way: [[660, 110], [790, 110], [850, 131], [790, 150], [660, 150]], round: [0, 60, 90, 60, 0], high: [[0, 70], [0.06, 70], [0.17, 48], [0.26, 60], [0.37, 36], [0.46, 46], [0.58, 16], [1, 16]],
     size: [[0, 15, 7.5], [0.52, 15, 7.5], [0.57, 34, 13], [0.74, 34, 13], [0.79, 9, 7.5], [1, 9, 7.5]], hall: [0.55, 0.77],
-    gates: [{ at: 0.065, len: 8, kind: "ledge", off: 4.6 }, { at: 0.22, len: 8, kind: "ledge", off: -4.6 }, { at: 0.33, len: 8, kind: "ledge", off: 4.6 }, { at: 0.44, len: 8, kind: "ledge", off: -4.6 }], cells: [[0.71, 0, 0]], r: 6, guns: [[0.75, -20, 1], [0.75, 20, 1]] },
+    gates: [{ at: 0.065, len: 8, kind: "ledge", off: 4.6 }, { at: 0.22, len: 8, kind: "ledge", off: -4.6 }, { at: 0.33, len: 8, kind: "ledge", off: 4.6 }, { at: 0.44, len: 8, kind: "ledge", off: -4.6 }], cells: [[0.67, 0, 0]], r: 6, guns: [[0.75, -20, 1], [0.75, 20, 1]] },
   { name: "press", way: [[660, -150], [900, -150], [850, -131], [660, -130]], round: [0, 45, 55, 0], high: [[0, 0], [1, 0]],
     size: [[0, 9.5, 9.5], [0.44, 9.5, 9.5], [0.5, 26, 26], [0.64, 26, 26], [0.7, 9.5, 9.5], [1, 9.5, 9.5]], bore: true, hall: [0.44, 0.69],
-    gates: [{ at: 0.08, len: 10, kind: "shutter", off: 0 }, { at: 0.16, len: 10, kind: "shutter", off: -1.9 }, { at: 0.24, len: 10, kind: "shutter", off: -3.8 }], cells: [[0.62, 0, 0]], r: 6, guns: [[0.66, 13, 1], [0.66, -13, -1]] },
+    gates: [{ at: 0.08, len: 10, kind: "shutter", off: 0 }, { at: 0.16, len: 10, kind: "shutter", off: -1.9 }, { at: 0.24, len: 10, kind: "shutter", off: -3.8 }], cells: [[0.585, 0, 0]], r: 6, guns: [[0.66, 13, 1], [0.66, -13, -1]] },
   { name: "knot", way: [[660, -70], [770, -70], [800, -58], [905, -53], [860, -38], [770, -30], [660, -30]], round: [0, 45, 45, 50, 70, 50, 0], high: [[0, -80], [0.08, -80], [0.5, 10], [0.85, 60], [1, 60]],
     size: [[0, 8.5, 8.5], [0.5, 8.5, 8.5], [0.55, 24, 22], [0.76, 24, 22], [0.81, 8.5, 8.5], [1, 8.5, 8.5]], hall: [0.53, 0.79],
-    gates: [{ at: 0.055, len: 8, kind: "ledge", off: 4.6 }, { at: 0.235, len: 14, kind: "slot", off: 0 }, { at: 0.36, len: 8, kind: "shutter", off: 1 }, { at: 0.47, len: 14, kind: "slot", off: -2 }], cells: [[0.64, -11, -8], [0.69, 11, 7], [0.74, -11, 9]], r: 4, guns: [[0.77, 14, 1], [0.78, -14, 1]] },
+    gates: [{ at: 0.055, len: 8, kind: "ledge", off: 4.6 }, { at: 0.235, len: 14, kind: "slot", off: 0 }, { at: 0.36, len: 8, kind: "shutter", off: 1 }, { at: 0.47, len: 14, kind: "slot", off: -2 }], cells: [[0.62, -11, -8], [0.665, 11, 7], [0.71, -11, 9]], r: 4, guns: [[0.77, 14, 1], [0.78, -14, 1]] },
 ];
 
 /** A way, laid out: a place every STEP metres, from FAR inside the chamber to FAR inside it again. h: where it leads (as m.look), k: how it bends (to the left, per metre). */
