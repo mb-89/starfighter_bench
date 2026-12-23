@@ -48,7 +48,7 @@ function draw() {
   lines.begin(2 * Math.tan((cam.fov * Math.PI) / 360) / canvas.height); sprites.begin(); flash.intensity = 0;
   const r0 = rng(99); for (let i = 0; i < 70; i++) { const L = 160 * g, x = (r0() - 0.5) * 120 * g, y = (r0() - 0.5) * 80 * g, z = ((r0() * L + st.t * SPEED) % L) - L / 2, far = Math.hypot(x, y) < 7 * g ? 0 : 0.4; lines.add(x, y, z - 0.9 * g, x, y, z + 0.9 * g, 0.02 * g, 0.02 * g, [0.6, 0.72, 1], far, far * 2.4); }
   // (a simulated explosion goes here: each break says where, when, how large, how strong and which way: `Break` in motion.ts)
-  const size = (now.it.big as number), many = st.many > 1; sparks(broken ? wrecks : [], size, cam.position, lines, sprites, many);
+  const size = (now.it.big as number), many = st.many > 1; sparks(age >= 0 ? wrecks : [], size, cam.position, lines, sprites, many);
   if (!many) for (const b of wrecks[0].plan.breaks) { const t = age - b.t; if (t >= 0 && t < 0.3) { flash.position.set(b.at[0] + b.v[0] * t, b.at[1] + b.v[1] * t, b.at[2] + b.v[2] * t).applyMatrix4(wrecks[0].at); flash.distance = 60 * g; flash.intensity = 150 * (b.push / 9) * g ** 1.6 * (1 - t / 0.3) ** 2; } }
   lines.end(); sprites.end();
   const r = (st.many > 1 ? 46 : 14) * g; sun.position.set(-0.6, 0.55, -0.45).multiplyScalar(r * 2); Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: r * 5 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = 0.03;
