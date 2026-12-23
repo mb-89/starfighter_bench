@@ -112,6 +112,7 @@ With the workbench panel open (`` ` ``): P pause · , and . one frame (hold to s
 - **Guns** (`energy.ts`, `cadence`): rounds per barrel and minute, by power and heat; sound (`guns`, `shells` in `kit.ts`)
   is one second of the real burst, looped at the pace they fire. 4,000 to 6,000 a minute, each a short dash, no trails; every
   fifth from a barrel is brighter, or the eye would see the strings stand still (more than one round per picture).
+- **Wrecks** (`src/systems/wreck/`): killed ships break into pieces cut by the CAD workbench (`public/fleet/wrecks/`), as a function of `Mission.wr` and age: `docs/DESTRUCTION-AND-CAD.md`.
 - **Fleet** (`src/systems/fleet/`): enemy hulls from the CAD workbench (`node
   ../cad-workbench/tools/export-fleet.mjs`) and the material all hulls and ships share: plating in
   three sizes, seams one pixel wide, paint worn off exactly along the solid's real edges.

@@ -1,15 +1,33 @@
 # Break-ups, and whether 3D Builds should be our CAD
 
-Status: a study with one working proof (2026-12-23). Nothing in the game has changed.
+Status (2026-12-23): the owner took the recommendation. Interceptor, swarmer, gunship and frigate now break up in the level, on the branch `claude/3d-builds-cad`; the study that led there is below.
 
 ## Recommendation
 
 1. **Do the break-ups, with our own workbench.** It can cut our real models into closed pieces with something inside, by itself, in about ten seconds a model. The proof shows three ways for the interceptor to go.
 2. **Do not move our CAD to 3D Builds.** It is made for things people build. Its rules refuse turrets, guns and missiles as models, it has no way out to the game's format, and it has no break-up feature.
-3. **Next step, if the owner agrees:** put the interceptor's break-up into the level, play it, then do the swarmer, gunship and frigate.
+3. **Done since:** those four ships in the level. **Next:** the owner plays it; then turrets, gun platform and the player's own ship, and rock with random cells.
 
 - Break-up demo: https://claude.ai/artifact/B3czHpXhH6BQtgrnRq2jHY
 - The interceptor as a 3D Build, without its guns: https://claude.ai/artifact/KhyjfAuVsQra1qQ5qGKJ6t
+
+## In the level now
+
+- **The sim** (`Mission.wr`, written in `player.ts`, `leave`) notes for every kill: place, true speed, how the ship lay, and which way it breaks. A railgun breaks it in the middle, a missile blows it apart, rounds do any of the three. A wreck is only seen: nothing collides with it. Two whole levels flown by the test pilot end with the same time, score and deaths as before.
+- **The picture** (`src/systems/wreck/`): `motion.ts` (how pieces fly), `wrecks.ts` (how they look), `index.ts` (from the sim's list to the screen). `level/lie.ts` says how a flying ship lies, for the ship and its wreck alike.
+- **The drawn flames are gone** for these four; what is left of the old blast is its flash, ring and sparks. Turrets, rockets and everything else still use the old one until the simulated explosion comes.
+- Wrecks cast no shadows. At once at most 16 interceptors, 20 swarmers, 4 gunships and 2 frigates are drawn; in the test flights up to 27 ships died within four seconds.
+
+| Ship | Pieces | Triangles whole → in pieces | File | Pieces last |
+|---|---|---|---|---|
+| Interceptor | 11 | 2,020 → 7,154 | 103 KB | 3 to 8 s |
+| Swarmer | 5 | 924 → 2,966 | 44 KB | 3 to 5 s |
+| Gunship | 9 | 8,256 → 14,558 | 206 KB | 5 to 9 s |
+| Frigate | 8 | 13,342 → 16,702 | 237 KB | 7 to 15 s |
+
+A new ship: write `cad-workbench/tools/breaks/<name>.js` (where to cut, three ways to go), run `node tools/break.mjs <name>` (10 to 20 s), add it to `KINDS` in `systems/wreck/index.ts` and to the list in `player.ts`. Look at it: `npm run breakup` (a page with all four), `node tools/wrecks.mjs` (pictures out of the level).
+
+Not checked: a real graphics card or a phone; a frigate shot down in play (the test pilot never manages it, so a tool broke one). The second and third break of a wreck make no sound yet.
 
 ## 3D Builds: what it is
 
@@ -54,11 +72,11 @@ Status: a study with one working proof (2026-12-23). Nothing in the game has cha
 | Beforehand, random cells | No list to write, but the pieces look like cut cheese, not like parts of a ship. 11 pieces, 3,226 triangles, 51 KB. Good for rock |
 | In flight | Breaks exactly where it was hit. About 2 to 3 ms per cut on this machine, so 370 to 570 ms for twenty ships with ten cuts each, and with flat cuts and nothing inside |
 
-## The proof
+## The proof (the interceptor, before it went into the level)
 
 - `cad-workbench/tools/break.mjs` cuts the CAD solids along ragged surfaces, hollows the hull behind each cut and puts frames, pipes and a hot line in. `tools/breaks/interceptor.js` holds the cuts and the three ways to go.
 - **Three ways from one set of pieces:** a wing is shot off and the rest rolls away and breaks later; the core breaks in the middle and both halves tumble; everything flies apart from the inside. The seed changes the side, the timing and the tumbling.
-- **Motion** (`engine/tools/breakup/motion.ts`) depends only on the way, the seed and the age. Pieces take over speed and spin, light ones fly off faster, and the middle of them all stays on the ship's course.
+- **Motion** (`engine/src/systems/wreck/motion.ts`) depends only on the way, the seed and the age. Pieces take over speed and spin, light ones fly off faster, and the middle of them all stays on the ship's course.
 - **Look:** the game's own hull material, light and glow. The cuts glow and cool, soot has hard edges, and at the end the plating burns off plate by plate. No image textures and no fire sprites: only sparks, chips and one short flash.
 
 ```bash
@@ -87,21 +105,11 @@ The milliseconds only compare the rows with each other: this machine draws witho
 ### Not checked
 
 - Phones and real graphics cards. The demo page on claude.ai itself (the same files were tested here in a headless browser).
-- Any model but the interceptor. Large hulls with many small solids will take longer to cut.
-- How it feels in the level, where you pass a wreck in a second or two.
-
-## What the game would need
-
-- An explosion in the list of effects already has a number (the seed), a start and a speed. Which way the ship was facing and rolling must be added.
-- Small explosions stay in that list for 2.2 s, wrecks last 3 to 8 s. Either the entries stay longer or the wrecks burn up sooner.
-- Which way it breaks can follow the hit: from the side takes a wing, a railgun breaks the middle, a missile blows it apart.
-- For cost: no shadows from wrecks, and the simpler pieces without insides when far away.
-- Sound for the second and third break.
-- The carrier and the hunter already come apart. The carrier is cut in the picture only, with a glowing edge and nothing behind it; the hunter loses real parts. Real pieces would give the carrier a cross-section to look into.
+- How it feels to play.
 
 ## Where a simulated explosion fits in
 
-How fire, smoke and flash look is a job of its own (`docs/EXPLOSIONS.md` on `claude/explosion-simulation`). The demo keeps them plain: sparks, chips, one short flash. The place for the simulation is marked in `tools/breakup/main.ts`. Both sides are plain functions of a few numbers, defined in `tools/breakup/motion.ts`:
+How fire, smoke and flash look is a job of its own (`docs/EXPLOSIONS.md` on `claude/explosion-simulation`). The demo keeps them plain: sparks, chips, one short flash. The place for the simulation is `sparks` in `src/systems/wreck/wrecks.ts`. Both sides are plain functions of a few numbers, defined in `src/systems/wreck/motion.ts`:
 
 - **Every break of a wreck** (`plan(…).breaks`, known from the start; one to four per wreck): `t` when, in seconds of the wreck's age · `at` where, in metres from the ship's origin, in the frame the ship had when it was hit · `v` the speed it drifts on with · `size` metres across · `energy` what the pieces take, as volume × (m/s)² / 2, so only comparable between wrecks · `seed` · `out` for each part: direction, speed gained, share of the volume.
 - **Every piece at any age** (`piece(plan, i, age)`): `at` its middle · `v` m/s · `spin` rad/s · `size` metres across · `heat` of its hottest cut (over 1 white, 0.5 orange, 0 cold) · `burning` 0 to 1 while it burns away · `gone`. Smoke that trails a piece can ask for earlier ages.
@@ -112,8 +120,7 @@ The wreck does not feel the explosion: the push is part of the break. If the sim
 
 | Thing | Worth it? |
 |---|---|
-| Interceptor, swarmer | **First.** They die most often. For the swarmer three claws and a core are enough |
-| Gunship, frigate | **Yes.** Seen large and for long; two or three stages with decks inside |
+| Interceptor, swarmer, gunship, frigate | **Done** |
 | Turret, gun platform | Yes, small: the head flies off, a burnt base stays |
 | Hunter | Has parts already; closed cuts with insides would improve its end |
 | Carrier | Later: one good cross-section at the break |

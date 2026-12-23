@@ -9,7 +9,7 @@ import { through } from "../camera.ts";
 import { astern, boresight, heavy, JOINT, JOINT_BACK, muzzle, turned, wring } from "./attitude.ts";
 import type { World } from "../world.ts";
 import { BTN, brake, has, mx, my, type Packed } from "../../core/input.ts";
-import { type Mission, type Enemy, type Bolt, K, F, USED } from "./types.ts";
+import { type Mission, type Enemy, type Bolt, K, F, USED, WRECKS } from "./types.ts";
 import { DT, along, clamp, emit, rs, rnd } from "./util.ts";
 import { E, cadence, over, pay, powerButton, recharge, tipped } from "./energy.ts";
 import { drift, evenHere, glide, open, picX, seen } from "./see.ts";
@@ -380,6 +380,12 @@ export function damage(w: World, e: Enemy, amt: number, x: number, y: number, d:
   wound(w, e, amt, x, y, d, rail);
   if (by) wound(w, by, amt, x, y, d, false);
 }
+/** Its wreck: a railgun breaks it in the middle, a missile blows it apart, rounds do any of the three. */
+function leave(m: Mission, e: Enemy, way: number) {
+  const free = e.k === K.interceptor ? (m.arena ? 1 : 0) : m.mode === 5 ? 2 : 0, wr = (m.wr ??= []);
+  wr.push({ id: e.id, k: e.k, x: e.x, y: e.y, d: e.d, vx: (e.x - e.px) * 120, vy: (e.y - e.py) * 120, vd: (e.d - e.pd) * 120, t: m.t, way, ex: e.vx, ey: e.vy, yaw: e.yaw, ox: e.ox, free });
+  if (wr.length > WRECKS.most) wr.shift();
+}
 /** The kill, its salvage and what goes down with it. */
 function wound(w: World, e: Enemy, amt: number, x: number, y: number, d: number, rail: boolean) {
   const m = w.m!;
@@ -395,6 +401,7 @@ function wound(w: World, e: Enemy, amt: number, x: number, y: number, d: number,
   const big = e.k === K.platform || carries(e.k) || e.k === K.emitter || e.k === K.cell;
   m.kills++;
   emit(m, big ? F.bigBoom : F.boom, e.x, e.y, e.d, { vx: e.vx * 0.5, vy: e.vy * 0.5, vd: e.vd * (e.k <= 1 ? 0.75 : 1), s: e.k === K.frigate ? 2.6 : e.k === K.gunship ? 2 : e.k === K.platform ? 1.7 : e.k === K.swarmer ? 0.75 : 1, a: e.k });
+  if (e.k === K.interceptor || e.k === K.swarmer || e.k === K.gunship || e.k === K.frigate) leave(m, e, rail ? 1 : amt >= 5 ? 2 : e.id % 3);
   const pd = Math.hypot(e.x - w.ship.x, e.y - w.ship.y, e.d - m.d);
   if (m.mode === 5) return; // nothing to fetch on the way down
   m.shake = Math.max(m.shake, clamp((big ? 60 : 16) / (pd + 20), 0, 0.8));

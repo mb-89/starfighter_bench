@@ -5,7 +5,7 @@
 // ones. Each takes over the speed it had there (the body's own, and what its spin gives it), is pushed away from the point
 // where it broke, light ones faster than heavy ones, and tumbles on. The pushes add up to nothing, so the middle of all the
 // pieces goes on along the ship's own way. Metres and seconds of the game; model metres times `scale`.
-import { rng } from "../../src/core/math.ts";
+import { rng } from "../../core/math.ts";
 
 export type V3 = [number, number, number];
 export type Q4 = [number, number, number, number];
@@ -13,7 +13,8 @@ export interface PieceNote { id: string; mid: V3; mass: number; cuts: { id: numb
 interface Then { t: number; from: V3; push: number; spin: number; into: Into[] | "each" }
 interface Into { set: string[]; push?: number; spin?: number; roll?: V3; then?: Then }
 export interface Way { id: string; label: string; all: { then: Then } }
-export interface Notes { pieces: PieceNote[]; cuts: string[]; ways: Way[] }
+/** unit: how coarse the ship is (1: a fighter); life: seconds a piece flies on before it burns up, the largest twice as long. */
+export interface Notes { unit: number; life: number; pieces: PieceNote[]; cuts: string[]; ways: Way[] }
 
 interface Body { t0: number; t1: number; x: V3; v: V3; q: Q4; w: V3; c: V3 }
 /** One break of a wreck: all an explosion has to know. Where (`at`) and when (`t`, seconds of the wreck's age), the speed it
@@ -56,7 +57,7 @@ export function plan(N: Notes, way: Way, seed: number, scale: number, v: V3 = [0
   // when each cut of each piece opens: the first moment a piece from across that cut flies in another body
   const open = P.map((p, i) => p.cuts.map((c) => { const side = (q: PieceNote) => q.mid[0] * c.n[0] + q.mid[1] * c.n[1] + q.mid[2] * c.n[2] > c.at; let t = Infinity; P.forEach((q, j) => { if (j === i || side(q) === side(p) || !q.cuts.some((k) => k.id === c.id)) return; for (let k = 0; k < Math.max(chain[i].length, chain[j].length); k++) if (chain[i][k] !== chain[j][k]) { t = Math.min(t, (chain[i][k] ?? chain[j][k]).t0); break; } }); return t; }));
   const last = P.map((_, i) => chain[i][chain[i].length - 1].t0), biggest = Math.max(...P.map((p) => p.mass)); // the small ones burn up first
-  return { chain, mids: P.map((p) => p.mid.map((k) => k * scale) as V3), sizes: P.map((p) => 2 * Math.cbrt((p.mass * scale ** 3 * 3) / 12.566)), open, ends: P.map((p, i) => last[i] + 2.2 + 2.2 * Math.cbrt(p.mass / biggest) + r() * 0.8), breaks: breaks.sort((a, b) => a.t - b.t), scale };
+  return { chain, mids: P.map((p) => p.mid.map((k) => k * scale) as V3), sizes: P.map((p) => 2 * Math.cbrt((p.mass * scale ** 3 * 3) / 12.566)), open, ends: P.map((p, i) => last[i] + N.life * (1 + Math.cbrt(p.mass / biggest) + r() * 0.36)), breaks: breaks.sort((a, b) => a.t - b.t), scale };
 }
 /** Where piece i is at this age: writes place and turn; the piece's own model coordinates (times scale) go in. */
 export function pose(p: Plan, i: number, age: number, x: V3, q: Q4) {

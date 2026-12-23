@@ -4,9 +4,10 @@
 // below and above: a piece's name, or the next cut. They sit where the ship is really joined: the blades' feet, the arms'
 // roots, the engines, the middle of the core.
 // ways: a tree of bodies in time. Every body is a list of pieces flying as one; `then` says when it breaks again, where the
-// push comes from (`from`), how hard (`push`, m/s at the scale of the game) and how much it spins.
+// push comes from (`from`), how hard (`push`, m/s at the scale of the game) and how much it spins. The game chooses by number:
+// 0 something is shot off, 1 it breaks in the middle, 2 it is blown apart. `unit`: how coarse its skin, struts and rags are.
 export default {
-  model: "interceptor", rag: 0.5, step: 2.2, skin: 0.24, seed: 5,
+  model: "interceptor", unit: 1, rag: 0.5, step: 2.2, skin: 0.24, seed: 5,
   cuts: { n: [0, 1, 0], at: 3.15, name: "foot of the upper blade",
     hi: { n: [0, 0, 1], at: -8, name: "upper horn", lo: "upHorn", hi: { n: [0, 0.35, 1], at: 6.2, name: "upper blade", lo: "upMid", hi: "upTail" } },
     lo: { n: [0, 1, 0], at: -3.15, name: "foot of the lower blade",

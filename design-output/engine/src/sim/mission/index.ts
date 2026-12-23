@@ -1,7 +1,7 @@
 // index.ts — one tick of the mission, and how it starts, ends and starts again.
 import type { World } from "../world.ts";
 import { type Packed, BTN } from "../../core/input.ts";
-import { type Mission, K, F, USED, SHIPS } from "./types.ts";
+import { type Mission, K, F, USED, SHIPS, WRECKS } from "./types.ts";
 import { DT, clamp, emit, lifeOf, rnd, rs } from "./util.ts";
 import { SCRIPT, CHECKPOINTS, SOLIDS, THROAT, HOME, TUNNEL_END, BREACH_ZONE, EXIT, type Ev, FLAK } from "./level1.ts";
 import { flyShip, bolts, drones, hurt, solidAt, rockHits, G, FRIGATE, inFlak, bump } from "./player.ts";
@@ -24,7 +24,7 @@ export function newMission(seed = 1): Mission {
     nose: { yaw: 0, pitch: 0, pyaw: 0, ppitch: 0, wy: 0, wp: 0, wr: 0 }, acc: [0, 0, 0, 0, 0], pacc: [0, 0, 0, 0, 0], boost: 1, shield: 1, heat: 0, dry: 0, jam: 0, quiet: 999, hull: 1, inv: 0, red: 0, shake: 0,
     gun: 0, gi: 0, shots: 0, rail: 0, pol: 0, polT: 999,
     mis: G.missiles, ping: 0, locks: [], lockT: 0, launchT: 0, dwell: 0, dwellId: -1,
-    e: [], b: [], p: [], r: [], dr: [], fx: [], kills: 0, deaths: 0, kcp: 0, rk: [],
+    e: [], b: [], p: [], r: [], dr: [], fx: [], wr: [], kills: 0, deaths: 0, kcp: 0, rk: [],
     boss: { phase: 0, t: 0, a: 0, pa: 0, open: 0, popen: 0, beam: 0, ray: 0, pray: 0, hp: 1, cells: 15, doors: [0, 0, 0, 0] },
     look: 0, plook: 0, wy: 0, arm: -1, was: [], arena: 0, gv: [0, 60], push: [0, 0], side: 0, tilt: 0, ptilt: 0, thr: 30, surge: 0, psurge: 0, stun: 0, gl: 0, slip: 0, hand: [0, 0, 0, 0], toss: 0, knock: 0, hs: 0, head: 0, om: 0, air: 0, cant: 0, pcant: 0, lean: 0, door: 0, doorB: 0, run: 0, lapT: 0, last1: 0, best: 0, bestB: 0, way: 1, beside: 0, hug: 0, phug: 0, dirn: 1, lapF: 0, auth: 1, sway: 0, psway: 0, train: 0, leave: 0, gold: 0, back: [], ring: 0, ringT: 0, br: 0, auto: 0, wall: 0, fired: -99, out: 0, dv: { k: 0, pk: 0, wave: 0, t: 0, sw: 0, phase: 0, tr: [], ev: null, dg: 0 }, hn: newHunter(),
     fire: -1e6, zone: -1, broke: 0, used: 0, risk: 0, riskT: 0, safeT: 0, rid: -1, hint: 0, hintT: 0, flak: 0,
@@ -39,7 +39,7 @@ export const END = { all: 12, early: 3.5 };
 
 export function respawn(w: World) {
   const m = w.m!, cp = m.cp, fresh = newMission(1);
-  const keep = { t: m.t, seed: m.seed, ids: m.ids, cp, kills: m.kcp, kcp: m.kcp, deaths: m.deaths, used: m.used, pol: m.pol, fx: m.fx, broke: cp >= 6 ? 1 : 0, out: cp >= 9 ? m.out : 0, pw: m.pw, boss: { ...fresh.boss, phase: m.boss.phase, ray: m.boss.ray, pray: m.boss.ray, cells: m.boss.cells }, rk: m.rk };
+  const keep = { t: m.t, seed: m.seed, ids: m.ids, cp, kills: m.kcp, kcp: m.kcp, deaths: m.deaths, used: m.used, pol: m.pol, fx: m.fx, wr: m.wr, broke: cp >= 6 ? 1 : 0, out: cp >= 9 ? m.out : 0, pw: m.pw, boss: { ...fresh.boss, phase: m.boss.phase, ray: m.boss.ray, pray: m.boss.ray, cells: m.boss.cells }, rk: m.rk };
   Object.assign(m, fresh, keep);
   closeTip(m);
   m.d = m.pd = CHECKPOINTS[cp]; m.inv = 200;
@@ -200,6 +200,7 @@ export function missionStep(w: World, p: Packed, live = true) {
   else if (m.mode === 1 && m.mt > DEAD_FOR * 120 && m.deaths < SHIPS) respawn(w);
   hints(w);
   m.fx = m.fx.filter((f) => m.t - f.t < lifeOf(f.k) * 120);
+  if (m.wr?.length) m.wr = m.wr.filter((q) => m.t - q.t < WRECKS.life * 120);
   m.pb = (p[4] & (BTN.fire | BTN.shield | BTN.missile | BTN.power | BTN.split)) | (p[2] > 0 ? BTN.wasBoost : 0);
 }
 /** The last ship is gone, and the picture is dark. */
@@ -225,7 +226,7 @@ export function jumpTo(w: World, d: number, phase = 1) {
   if (d < TUNNEL_END - 60) cp = Math.min(cp, 6);
   if (d < HOME) cp = Math.min(cp, 8);
   w.m = newMission(w.tick + 3); w.m.cp = cp; w.m.boss.phase = phase; w.m.boss.cells = phase > 1 ? 0 : 15; w.m.t = 1200;
-  respawn(w); w.m.fx = []; w.m.inv = 0;
+  respawn(w); w.m.fx = []; w.m.wr = []; w.m.inv = 0;
   if (cp >= 9) w.m.out = w.m.t - 40 * 120;
   if (cp < 7) { w.m.d = w.m.pd = d; const n = SCRIPT.findIndex((ev) => ev.at >= d - 500); w.m.next = n < 0 ? SCRIPT.length : n; }
   if (cp === 8) { w.m.d = w.m.pd = d; w.m.fire = d - 300; w.m.zone = 0; w.m.pw = [1, 0, 0]; w.speed = 172; }
