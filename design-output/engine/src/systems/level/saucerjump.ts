@@ -35,19 +35,19 @@ export function createTear() {
     uniform float uCut, uOpen; varying vec2 vP;
     float hh(vec2 p){ p = fract(p*vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y)*p.x); }
     void main(){
-      float L = max(uCut, 1e-3), x = vP.x/L, w = uTick*.05, h = .47*uOpen*L*(1. + .035*sin(vP.x*7. + w) + .02*sin(vP.x*17. - w*2.1));
-      // the lens: h(1 − x²) over and under the line; how far inside it (d > 0) or outside
-      float ax = abs(x), top = h*max(1. - x*x, 0.), sl = 2.*h*min(ax, 1.)/L, d = ax < 1. ? (top - abs(vP.y))/sqrt(1. + sl*sl) : -length(vec2((ax - 1.)*L, vP.y));
+      // the opening: a line first, torn and ragged; it gives way and is drawn round. d > 0: inside it; else how far outside
+      float L = max(uCut, 1e-3), w = uTick*.05, a = atan(vP.y, vP.x), rag = mix(.16, .012, uOpen);
+      vec2 ab = vec2(L, .004 + .82*uOpen*L)*(1. + rag*sin(a*5. + w*.7) + rag*.7*sin(a*11. - w*1.3)), e = vP/ab; float k0 = length(e), k1 = max(length(e/ab), 1e-4), d = k0 < .02 ? min(ab.x, ab.y) : k0*(1. - k0)/k1;
       float px = max(length(vec2(dFdx(vP.x), dFdy(vP.y))), 1e-5), in_ = smoothstep(-px, px, d)*step(.002, uOpen), out_ = max(-d, 0.);
       vec3 c = vec3(0.); float al = 0.;
       // round it: the light of the stars behind goes round the edge, and is drawn out along it. The nearer the longer; between them it is dark
-      float near = exp(-out_*4.2)*uOpen*smoothstep(1.4, .3, out_), a = atan(vP.y/(.55 + .2*uOpen), vP.x), s = log(out_*6. + 1.)*13.; al = near*.94;
-      for (int i = 0; i < 2; i++) { float q = float(i), row = floor(s + q*.5), N = 9. + floor(hh(vec2(row, 7. + q))*8.), t = (a/6.2831853 + hh(vec2(row, 3. + q)))*N, id = floor(t), on = step(.52, hh(vec2(row*3. + q, mod(id, N) + 17.)));
-        float len = .10 + .36*exp(-out_*3.), f = abs(fract(t) - .5), v = abs(fract(s + q*.5) - .5); c += vec3(.86, .9, 1.)*on*(1. - in_)*(.25 + hh(vec2(id, row + 5.))*.9)*smoothstep(len, len*.4, f)*smoothstep(.26, .03, v)*near*.95; }
+      float near = exp(-out_*3.4)*uOpen*smoothstep(1.3, .3, out_), s = log(out_*6. + 1.)*7.; al = near*.92;
+      for (int i = 0; i < 2; i++) { float q = float(i), row = floor(s + q*.5), N = 7. + floor(hh(vec2(row, 7. + q))*6.), t = (a/6.2831853 + hh(vec2(row, 3. + q)))*N, id = floor(t), on = step(.45, hh(vec2(row*3. + q, mod(id, N) + 17.)));
+        float len = .08 + .40*exp(-out_*3.), f = abs(fract(t) - .5), v = abs(fract(s + q*.5) - .5)/7.*(out_*6. + 1.)/6.; c += vec3(.80, .87, 1.)*on*(1. - in_)*(.2 + hh(vec2(mod(id, N), row + 5.))*.8)*smoothstep(len, len*.2, f)*smoothstep(px*1.1 + .003, 0., v)*near; }
       // the edge: one line, thin, brighter where it is still being cut
-      float line = exp(-d*d/(1.1e-4 + px*px*1.3))*(uCut > .001 ? 1. : 0.), tip = exp(-abs(ax - 1.)*L*22.)*exp(-abs(vP.y)*60.);
-      c += vec3(.86, .90, .96)*(line*(1.7 + 1.6*(1. - uOpen)) + tip*2.2*(1. - .8*uOpen)); al = max(al, line);
-      c = mix(c, voidCol(viewRay()) + vec3(.86, .90, .96)*line*1.7, in_); al = max(al, in_);
+      float line = exp(-d*d/(1.5e-5 + px*px*.7))*(uCut > .001 ? 1. : 0.), tip = exp(-abs(abs(vP.x) - L)*22.)*exp(-abs(vP.y)*60.);
+      c += vec3(.86, .90, .96)*(line*(.95 + 2.2*(1. - uOpen)) + tip*2.2*(1. - uOpen)); al = max(al, line);
+      c = mix(c, voidCol(viewRay()) + vec3(.86, .90, .96)*line*.95, in_); al = max(al, in_);
       if (al < .003) discard; gl_FragColor = vec4(c, al); }` }));
   hole.onBeforeRender = (gl, _s, cam) => { const t = gl.getRenderTarget(); if (t) u.uSize.value.set(t.width, t.height); else gl.getDrawingBufferSize(u.uSize.value); u.uProjInv.value.copy(cam.projectionMatrixInverse); u.uCamWorld.value.copy(cam.matrixWorld); };
   hole.renderOrder = 16; hole.frustumCulled = false; group.add(hole);

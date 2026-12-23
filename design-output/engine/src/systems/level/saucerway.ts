@@ -47,10 +47,14 @@ export function createSaucerWay(k: Kit): Way {
   // ── the saucer ──
   const ship = new THREE.Group(), body = new THREE.Group(); ship.add(body); k.root.add(ship); const hull = mesh(g(S, "hull"), mats.ship, body, true), ring = mesh(g(S, "ring"), mats.ring, body, true); hull.frustumCulled = ring.frustumCulled = false; void hull;
   const guns = GUNS.map((v) => { const mat = hullMaterial(T.wear), base = new THREE.Group(), head = new THREE.Group(), parts = ["base", "head", "guns"].map((id) => { const q = mesh(g(T, id), mat, id === "base" ? base : head); mark(q); return q; }); base.add(head); base.position.set(v[0], v[1] > 0 ? 19.6 : -17.6, v[2]); if (v[1] < 0) base.rotation.x = Math.PI; base.scale.setScalar(0.62); body.add(base); return { base, head, barrels: parts[2], mat, rims: parts.map((q) => q.children[0]) }; });
+  // (the red rim every enemy has is hidden by the hull behind them: so each stands in a collar of red lamps, lit while it lives)
+  const collar = new THREE.InstancedMesh(new THREE.TorusGeometry(8.6, 0.5, 5, 28).rotateX(Q), new THREE.MeshBasicMaterial(), GUNS.length); collar.frustumCulled = false; body.add(collar); GUNS.forEach((v, i) => collar.setMatrixAt(i, M.makeTranslation(v[0], v[1] > 0 ? 20.6 : -18.6, v[2])));
   const flame = new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uK: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: "varying float vZ; varying vec3 vN, vV; void main(){ vZ = position.z; vec4 p = modelViewMatrix*vec4(position,1.); vN = normalize(normalMatrix*normal); vV = normalize(-p.xyz); gl_Position = projectionMatrix*p; }", fragmentShader: "varying float vZ; varying vec3 vN, vV; uniform float uT, uK; void main(){ float f = pow(abs(dot(normalize(vN), normalize(vV))), 1.6), z = clamp(vZ, 0., 1.), d = .8 + .2*sin(z*34. - uT*50.); gl_FragColor = vec4(mix(vec3(1.6,.95,.5), vec3(1.1,.28,.06), z)*f*(1. - z)*(1. - z)*d*uK, 1.); }" });
   const cone = new THREE.CylinderGeometry(0.28, 1, 1, 14, 6, true).rotateX(Q).translate(0, 0, 0.5), flames = [-18, 0, 18].map((x) => { const q = new THREE.Mesh(cone, flame); q.position.set(x, 0, 92); q.renderOrder = 12; body.add(q); return q; });
   const blade = createSheet(); body.add(blade.mesh); const tear = createTear(), tearHold = new THREE.Group(); tearHold.add(tear.group); k.root.add(tearHold);
   const v3 = new THREE.Vector3();
+  // what of it has reached the plane of the tear is on the other side
+  const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 1e7); for (const q of [mats.ship, mats.ring, ...guns.map((q) => q.mat)]) q.clippingPlanes = [plane];
 
   /** The dock where it is now, and how much of it is to be seen. in_: you are in the ship; doors: how far they stand open. */
   function place(n: Now, in_: boolean) {
@@ -85,11 +89,11 @@ export function createSaucerWay(k: Kit): Way {
       }
 
       // ── the saucer: where, and how it lies ──
-      let see = false, w = 0, jump = -1, burn = 0, charge = 0; const lost = m.route === 2 && sp ? GUNS.map((_, i) => !m.e.some((e) => e.k === TURRET && e.mi === i && e.hp > 0)) : null; tear.group.visible = false; blade.mesh.visible = false; ship.scale.set(1, 1, 1); let haul: ReturnType<typeof hauled> = null;
+      let see = false, w = 0, jump = -1, burn = 0, charge = 0; const lost = m.route === 2 && sp ? GUNS.map((_, i) => !m.e.some((e) => e.k === TURRET && e.mi === i && e.hp > 0)) : null; tear.group.visible = false; blade.mesh.visible = false; ship.scale.set(1, 1, 1); plane.normal.set(0, 0, 1); plane.constant = 1e7; let haul: ReturnType<typeof hauled> = null;
       if (on2) {
         const q = (key: string) => { const p = sp![`_${key}`] ?? sp![key]; let to = sp![key] - p; if (key === "q" && to < -1) to += Math.PI * 2; return p + to * a; }; see = sp!.ph !== PH.gone; w = q("q");
         const sd = q("d"), x = q("x"), y = q("y"); onRail(ship, sd, x, y); ship.quaternion.multiply(R.setFromAxisAngle(Z, q("r"))).multiply(R2.setFromAxisAngle(X, q("p"))).multiply(R.setFromAxisAngle(Y, q("a")));
-        burn = 0.05 + lost!.filter(Boolean).length * 0.055; charge = clamp((sp!.w - 1) / 9);
+        burn = 0.05 + lost!.filter(Boolean).length * 0.025; charge = clamp((sp!.w - 1) / 9);
         if (sp!.jt >= 0) { jump = (m.t - 1 + a - sp!.jt) / 120; onRail(tearHold, sp!.jd, 0, 4); tear.update(jump, true, sec, n.pix); haul = see ? hauled(jump, sd - sp!.jd) : null; if (haul && jump > JUMP.open) onRail(ship, sp!.jd + (haul.stern + haul.bow) / 2, x, y); }
         blade.update(sp!.ph === PH.fight && sp!.edge && m.mode !== 1 ? (sp!.t - 1 + a) / 120 : -1, sec);
       } else if (route0 > -3 || (inside && open)) {
@@ -99,13 +103,14 @@ export function createSaucerWay(k: Kit): Way {
         if (route0 > 5) fix(at, t, n); else at(ship, p);
         if (jump >= 0) { haul = hauled(jump, stop[2] - flown(cut)[2] - JUMP.ahead); if (!haul) see = false; tear.update(jump, false, sec, n.pix); }
       }
-      if (haul && jump > JUMP.open) { const L = (haul.bow - haul.stern) / (2 * DISC.r); if (!on2) { ship.position.copy(tearHold.position); ship.quaternion.copy(tearHold.quaternion); ship.translateZ(-(haul.stern + haul.bow) / 2); } ship.scale.set(haul.thin, haul.thin, L); }
+      if (haul && jump > JUMP.open) { const L = (haul.bow - haul.stern) / (2 * DISC.r); if (!on2) { ship.position.copy(tearHold.position); ship.quaternion.copy(tearHold.quaternion); ship.translateZ(-(haul.stern + haul.bow) / 2); } ship.scale.set(haul.thin, haul.thin, L); plane.setFromNormalAndCoplanarPoint(v3.set(0, 0, 1).applyQuaternion(tearHold.quaternion), tearHold.position); }
       ship.visible = see; if (!see) return;
-      ring.rotation.y = -w; mats.ship.u.uBurn.value = burn; mats.ship.u.uGlow.value = 1.1 + charge * 0.9; mats.ring.u.uGlow.value = 1 + 2.6 * charge * (0.85 + 0.15 * Math.sin(sec * 31)); flame.uniforms.uT.value = sec; flame.uniforms.uK.value = on2 && sp!.ph === PH.dock ? clamp(sp!.T - 1.6) : route0 >= 0 ? clamp(route0 - 1.6) : inside ? 0 : 1; for (const [i, f] of flames.entries()) f.scale.set(6, 6, 46 + 8 * Math.sin(sec * 23 + i * 2) + 40 * charge);
+      ring.rotation.y = -w; mats.ship.u.uBurn.value = burn; mats.ship.u.uGlow.value = 1.1 + charge * 0.9; mats.ring.u.uGlow.value = 1 + 2.6 * charge * (0.85 + 0.15 * Math.sin(sec * 31)); flame.uniforms.uT.value = sec; flame.uniforms.uK.value = on2 && sp!.ph === PH.dock ? clamp(sp!.T - 1.6) : route0 >= 0 ? clamp(route0 - 1.6) : inside ? 0 : 1; for (const [i, f] of flames.entries()) f.scale.set(6, 6, 46 + 8 * Math.sin(sec * 23 + i * 2) + 40 * charge); for (const f of flames) f.visible = !(haul && jump > JUMP.open); collar.visible = !haul || jump < JUMP.open;
       // its guns: they follow you with their barrels; where one was, a stump that burns
-      const u = n.v.level!; body.updateWorldMatrix(true, false); const you = P.set(u.pic, u.y, 0), all = new Map<number, Enemy>(); for (const e of m.e) if (e.k === TURRET) all.set(e.mi, e);
+      const u = n.v.level!; collar.instanceColor && (collar.instanceColor.needsUpdate = true); body.updateWorldMatrix(true, false); const you = P.set(u.pic, u.y, 0), all = new Map<number, Enemy>(); for (const e of m.e) if (e.k === TURRET) all.set(e.mi, e);
       guns.forEach((q, i) => {
         const e = on2 ? all.get(i) : null, dead = on2 && !e; q.head.visible = !dead; q.mat.u.uTime.value = sec; q.mat.u.uBurn.value = dead ? 1 : e && e.hp < e.max ? (1 - e.hp / e.max) * 0.8 : 0; q.mat.u.uFlash.value = e ? Math.max(0, 1 - (m.t - 1 + a - e.hit) / 9) * 0.9 : 0; q.mat.u.uGlow.value = dead ? 0.1 : e && e.s > 0 ? 1.2 + 2.2 * (1 - e.s / 62) : 1.1;
+        collar.setColorAt(i, e || !on2 ? C.setRGB(1.9, 0.16, 0.08).multiplyScalar(e && e.s > 0 ? 1.7 : on2 ? 1 : 0.35) : C.setRGB(0.015, 0.012, 0.012));
         const live = !!e && m.mode !== 1 && faces(m2w(m, u), e); for (const r of q.rims) r.visible = live;
         if (dead) { if (sp!.ph <= PH.flee && i % 2 === 0) { q.base.getWorldPosition(v3); const b = v3; game.burning(7100 + i, b.x, b.y, b.z, 0, 0, -26, 3, 1.5, d - b.z); } return; }
         if (on2 && sp!.ph === PH.fight) { v3.copy(you); q.base.worldToLocal(v3); q.head.rotation.y = Math.atan2(-v3.x, -v3.z); const el = clamp(Math.atan2(v3.y - 7, Math.hypot(v3.x, v3.z)), -0.05, 1.35); q.barrels.rotation.x = el; q.barrels.position.set(0, 7.4 - 7.4 * Math.cos(el), -7.4 * Math.sin(el)); } else { q.head.rotation.y = 0; q.barrels.rotation.x = 0; q.barrels.position.set(0, 0, 0); }
@@ -115,7 +120,7 @@ export function createSaucerWay(k: Kit): Way {
       const { m, d, sec } = n, sp = m.sp;
       // the gate has a floodlight of its own over the hall before it: what it is, and that it is shut, is to be seen from far away
       if (!m.route && m.mode === 3) { const s = d - BEND2, w = ease((s + 620) / 200) * (1 - ease((s - 330) / 100)); if (w > 0) { const q = rail.world(-3965, 14, -1000, [0, 0, 0]), L = l.lamps[2]; L.position.set(q[0], q[1], q[2]); L.color.setRGB(1, 0.86, 0.68); L.distance = 420; L.intensity = lerp(L.intensity, 3200, w); l.fog.near = lerp(l.fog.near, 600, w); l.fog.far = lerp(l.fog.far, 2200, w); } return; }
-      if (m.route !== 2 || !sp || d - A > DOCK.to + 200) { if (m.route === 2 && sp && sheet(m) === 2) { const q = mapped(sp.x, sp.y, d - sp.d); l.lamps[0].position.set(q[0] * 0.5, q[1] * 0.5, q[2] * 0.4); l.lamps[0].color.setRGB(1, 0.5, 0.2); l.lamps[0].intensity = 9000; l.lamps[0].distance = 500; } return; }
+      if (m.route !== 2 || !sp || d - A > DOCK.to + 200) { if (m.route === 2 && sp && sheet(m) === 2) { const q = mapped(sp.x, sp.y, d - sp.d); l.lamps[0].position.set(q[0] * 0.5, q[1] * 0.5, q[2] * 0.4); l.lamps[0].color.setRGB(1, 0.5, 0.2); l.lamps[0].intensity = 3500; l.lamps[0].distance = 500; } return; }
       const s = d - A, k0 = ease((s - DOCK.gate + 60) / 220) * (1 - ease((s - DOCK.to + 40) / 160)); if (k0 <= 0) return;
       // the hall: the ship's drive and the light under it, the fire that comes through the gate, and one high over the deck where you are
       const put = (i: number, x: number, y: number, S: number, c: number, I: number, far: number) => { const q = mapped(x, y, s - S), L = l.lamps[i]; L.position.set(q[0], q[1], q[2]); L.color.setHex(c); L.distance = far; L.intensity = lerp(L.intensity, I, k0); }, f = 0.8 + 0.2 * Math.sin(sec * 17) * Math.sin(sec * 7.3);

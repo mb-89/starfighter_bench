@@ -90,6 +90,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
   sun.castShadow = true; { const n = mobile ? 1024 : 2048; sun.shadow.mapSize.set(n, n); }; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.12; sun.shadow.radius = 1;
   Object.assign(sun.shadow.camera, { left: -130, right: 130, top: 130, bottom: -130, near: 1, far: 900 }); sun.shadow.camera.updateProjectionMatrix();
   const sunDir = sun.position.clone().normalize();
+  gl.localClippingEnabled = true; // (the saucer in its jump: only what is before the tear is seen)
   // three lamps that go where they are needed: blasts, the tunnel's lights, the core
   const lamps = [0, 1, 2].map(() => { const l = new THREE.PointLight(0xffffff, 0, 420, 1.6); scene.add(l); return l; });
   // your own headlight: only indoors
