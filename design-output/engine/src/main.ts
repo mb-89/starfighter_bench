@@ -298,6 +298,8 @@ const start = (data: Saved) => {
       /** Go on by n ticks with these buttons held, standing still in between (for pictures). */
       hold: (n: number, buttons: number, x = 0, y = 0, boost = 0, brake = 0) => { clock.paused = true; for (let i = 0; i < n; i++) step(world, [x, y, boost, brake, i ? buttons & ~3 : buttons]); },
       get info() { return renderer.info; },
+      /** The simulated explosions, once they can be drawn: how many just now. */
+      get blasts() { return renderer.blasts; },
       goto, jump, set: variants.set, ref, audio, mobile, tri: () => hud.tri, run: () => { clock.paused = false; },
       onClaude,
       neutral: NEUTRAL,

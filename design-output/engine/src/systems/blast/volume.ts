@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { BOX, NR, NT, NZ, CASES } from "./fluid.ts";
 import { HOT0, HOT1 } from "./stuff.ts";
 
-export const MAX = 64, VECS = 8;
+export const MAX = 160, VECS = 8;
 const boxes = BOX.map((b) => `vec3(${b.r.toFixed(3)}, ${b.z0.toFixed(3)}, ${(b.z1 - b.z0).toFixed(3)})`).join(", ");
 
 export function createVolume(shared: Record<string, THREE.IUniform>) {
@@ -20,7 +20,7 @@ export function createVolume(shared: Record<string, THREE.IUniform>) {
       flat varying vec4 a0, a2, a3, a5, a6, a7; flat varying vec3 e1, e2, e3, vO, vLo; flat varying float vCase, vSteps, vRm; varying vec3 vW;
       uniform float uSteps, uPixH;
       void main(){
-        a0 = i0; a2 = i2; a3 = i3; a5 = i5; a6 = i6; a7 = i7; vCase = i1.w; e3 = i1.xyz; e1 = normalize(cross(e3, abs(e3.y) < .9 ? vec3(0.,1.,0.) : vec3(1.,0.,0.))); e2 = cross(e3, e1);
+        a0 = i0; a2 = i2; a3 = i3; a5 = i5; a6 = i6; a7 = i7; vCase = i1.w; e3 = i1.xyz; e1 = normalize(cross(e3, abs(e3.y) < .9 ? vec3(0.,1.,0.) : vec3(1.,0.,0.))); { float q = i4.w, k = cos(q), n = sin(q); if (e3.y > .9) e1 = vec3(e1.x*k + e1.z*n, 0., -e1.x*n + e1.z*k); } e2 = cross(e3, e1); // (it stands in the world, however you turn)
         // the cylinder it fits in, and the ball round that
         vRm = i4.x; vLo = vec3(i4.x, i4.y, i4.z); float R = i0.w; vec3 c = i0.xyz + e3*(i4.y + i4.z)*.5*R; float rad = length(vec2(i4.x, (i4.z - i4.y)*.5))*R*1.02;
         vec3 d = c - cameraPosition; float L = length(d);

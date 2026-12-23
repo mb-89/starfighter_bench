@@ -24,6 +24,7 @@ export interface Post { target: THREE.WebGLRenderTarget; resize(w: number, h: nu
 
 export function createPost(gl: THREE.WebGLRenderer): Post {
   const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+  target.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType); target.resolveDepthBuffer = false; // (only for the explosions, when there are any: renderer.ts)
   const mips = Array.from({ length: LEVELS }, () => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: false }));
   const cam = new THREE.Camera(), scene = new THREE.Scene(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
   quad.frustumCulled = false; scene.add(quad);

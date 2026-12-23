@@ -3,6 +3,7 @@
 // what fires, where to, and what waits there. The cruisers and the carrier's batteries lay the large field as soon as they
 // have seen you, and keep firing round your way afterwards; a frigate's turrets lay one round its own hull and take it along.
 // A pure function of the time and of where you are: nothing here is kept, so a paused frame stands still.
+import { game } from "../blast/game.ts";
 import type { Lines, Sprites, RGB } from "./batch.ts";
 import { SP } from "./batch.ts";
 import type { Flash } from "./index.ts";
@@ -25,9 +26,10 @@ const SHOTS = 400, SPEED = 1500, PERIOD = 3.3, LIFE = 1.15;
 interface Out { sx: number; sy: number; lines: Lines; sprites: Sprites; flashes: Flash[] }
 
 /** One burst, q seconds old. r: its own dice. */
-function burst(o: Out, x: number, y: number, z: number, s: number, q: number, life: number, r: () => number) {
+function burst(o: Out, x: number, y: number, z: number, s: number, q: number, life: number, r: () => number, id: number) {
   // it must not blind you: what goes off right in front of you is thin
   const near = Math.hypot(x - o.sx, y - o.sy) < 15 ? clamp((-z - 14) / 60) : 1; if (near <= 0) return;
+  if (game.on) { game.flak(id, s, x, y, z, 0, q, near, !o.lines.bend); return; }
   if (q < 0.13) { o.sprites.add(SP.flash, x, y, z, 13 * s, q / 0.13, r(), 0, HOT, near); o.sprites.add(SP.glow, x, y, z, 9 * s, 0, 0, 0, HOT, (1 - q / 0.13) * near); if (z > -160) o.flashes.push({ x, y, z, g: 0.7 * (1 - q / 0.13), c: WARM }); }
   const far = z < -420, puffs = far ? 2 : 4;
   for (let k = 0; k < puffs; k++) { const u = q / (life * (0.6 + r() * 0.4)), an = r() * 6.283, d = (0.5 + 1.6 * Math.sqrt(q)) * s, S = (1.7 + r() * 1.3 + q * 1.7) * s, sd = r(); if (u < 1) o.sprites.add(SP.fire, x + Math.cos(an) * d, y + Math.sin(an) * d, z + sd * 2, S, 0.06 + u * 0.9, sd, an + q, WARM, 1.25, near); }
@@ -53,7 +55,7 @@ export function flak(d: number, sx: number, sy: number, sec: number, lines: Line
       const k = t / fly, k0 = Math.max(0, k - 90 / len), p = (q: number) => [gx + (x - gx) * q, gy + (y - gy) * q, gz + (z - gz) * q], a = p(k0), b = p(k);
       if (b[2] < 0) lines.add(a[0], a[1], a[2], b[0], b[1], b[2], 0.1 * wide, 0.42 * wide, GOLD, 0.15, 2.4, 0.5);
       if (t < 0.09) sprites.add(SP.flash, gx, gy, gz, 26 * wide, t / 0.09, r(), 0, HOT);
-    } else if (t - fly < LIFE) burst(o, x, y, z, s, t - fly, LIFE, rng(i * 131 + n * 17));
+    } else if (t - fly < LIFE) burst(o, x, y, z, s, t - fly, LIFE, rng(i * 131 + n * 17), i * 131 + n * 17);
   }
   lines.bend = sprites.bend = bend;
   // splinters still glowing, all through it: they stand in space, shine evenly, and you fly through them
@@ -86,7 +88,7 @@ export function barrage(d: number, sx: number, sy: number, V: number, lines: Lin
     for (let n = 0; n < 3; n++) {
       const u = t - n * 0.09; if (u < 0) continue; const jx = (r() - 0.5) * 16, jy = (r() - 0.5) * 16;
       if (u < fly) { const q = u / fly, q0 = Math.max(0, q - 60 / len), a = [gx + (x + jx - gx) * q0, gy + (y + jy - gy) * q0, gz + (z - gz) * q0], b = [gx + (x + jx - gx) * q, gy + (y + jy - gy) * q, gz + (z - gz) * q]; if (b[2] < 2) lines.add(a[0], a[1], a[2], b[0], b[1], b[2], 0.1 * wide, 0.36 * wide, GOLD, 0.2, 2.6, 0.5); if (u < 0.09) sprites.add(SP.flash, gx, gy, gz, G.b >= 0 ? 34 * wide : 13 * wide, u / 0.09, r(), 0, HOT); }
-      else if (u - fly < LIFE) burst(o, x + jx, y + jy, z, s * 0.8, u - fly, LIFE, rng(k * 131 + n * 17));
+      else if (u - fly < LIFE) burst(o, x + jx, y + jy, z, s * 0.8, u - fly, LIFE, rng(k * 131 + n * 17), k * 131 + n * 17 + 7e5);
     }
   }
   lines.bend = sprites.bend = bend;
@@ -106,7 +108,7 @@ export function screen(e: Enemy, guns: Enemy[], z: number, sx: number, sy: numbe
         const gx = px + v[0] * 5, gy = py + v[1] * 5, gz = pz + v[2] * 5, k = t / fly, k0 = Math.max(0, k - 0.35), p = (q: number) => [gx + (bx - gx) * q, gy + (by - gy) * q, gz + (bz - gz) * q], a = p(k0), b = p(k);
         if (b[2] < 2) lines.add(a[0], a[1], a[2], b[0], b[1], b[2], 0.05, 0.2, GOLD, 0.15, 2.2, 0.5);
         if (t < 0.08) sprites.add(SP.flash, gx, gy, gz, 5, t / 0.08, r(), 0, HOT);
-      } else if (t - fly < life) burst(o, bx, by, bz + e.vd * (t - fly), 0.6 + r() * 0.7, t - fly, life, rng(e.id + g.mi * 97 + i * 131 + n * 17)); // the smoke stays behind
+      } else if (t - fly < life) burst(o, bx, by, bz + e.vd * (t - fly), 0.6 + r() * 0.7, t - fly, life, rng(e.id + g.mi * 97 + i * 131 + n * 17), e.id * 53 + g.mi * 97 + i * 131 + n * 17 + 9e5); // the smoke stays behind
     }
   }
 }

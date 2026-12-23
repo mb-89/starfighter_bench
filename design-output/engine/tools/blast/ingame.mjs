@@ -1,0 +1,17 @@
+// ingame.mjs — the explosions in the level itself: npx vite build, then node tools/blast/ingame.mjs 6100+200 11440+300:2 … [--old] [--each=ticks,ticks] [--out=file.png]
+// Each place is distance+ticks[:boss phase]; --each: pictures after so many ticks. "kills": where the test pilot kills something.
+import { createServer } from "node:http";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { execFileSync, execSync } from "node:child_process";
+import { createRequire } from "node:module";
+const { chromium } = createRequire(import.meta.url)("playwright"), A = process.argv.slice(2), opt = (k, d) => (A.find((a) => a.startsWith(`--${k}`)) ?? `=${d}`).split("=")[1] ?? "1", out = opt("out", ".cache/blast/game.png"), [W, H] = opt("size", "720x405").split("x").map(Number), old = A.includes("--old"), dir = opt("dist", "dist");
+const type = { html: "text/html", js: "text/javascript", css: "text/css", json: "application/json", woff2: "font/woff2" }, srv = createServer((q, r) => { try { const f = q.url.split("?")[0]; r.setHeader("content-type", type[f.split(".").pop()] ?? "application/octet-stream"); r.end(readFileSync(dir + (f === "/" ? "/index.html" : f))); } catch { r.statusCode = 404; r.end(); } }).listen(0);
+const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] }), p = await b.newPage({ viewport: { width: W, height: H } }), errs = new Set(); p.on("pageerror", (e) => errs.add(String(e.stack ?? e))); p.on("console", (m) => { if (m.type() === "error" || /THREE|shader|INVALID|explosions/i.test(m.text())) errs.add(m.text().slice(0, 700)); });
+if (old) await p.addInitScript(() => localStorage.setItem("sf-engine.variants", JSON.stringify({ blast: "old" })));
+await p.goto(`http://localhost:${srv.address().port}/index.html?lowbake=1&mute&ui=0&w=${W}&h=${H}&p=res.auto:0`); await p.waitForFunction(() => window.__engine?.ready && window.__engine.blasts, null, { timeout: 90000 }).catch(() => console.log("not ready"));
+mkdirSync(".cache/blast/f", { recursive: true }); const files = []; let places = A.filter((a) => !a.startsWith("--") && a !== "kills").map((a) => /^(-?\d+)(?:\+(\d+))?(?::(\d))?$/.exec(a)).map(([, d, t, ph]) => [+d, +(t ?? 0), +(ph ?? 1)]);
+if (A.includes("kills")) { execSync("npx esbuild tools/wrecks-find.ts --bundle --platform=node --format=esm --outfile=.cache/wrecks-find.mjs --log-level=warning"); for (const q of JSON.parse(execSync(`node .cache/wrecks-find.mjs ${opt("at", "300,2500,7000")} 1`).toString())) if (!q.force) places.push([q.at, q.t, 1]); }
+for (const [d, t, ph] of places) for (const more of opt("each", "0").split(",").map(Number)) {
+  const r = await p.evaluate(async ([d, t, ph]) => { const e = window.__engine; e.jump(d, t, ph); const a = e.draws; await new Promise((r) => { const f = () => (e.draws > a + 2 ? r() : requestAnimationFrame(f)); f(); }); const m = e.world.m; return `d ${m.d.toFixed(0)} mode ${m.mode} going ${e.blasts.going}+${e.blasts.loose} ${JSON.stringify(e.blasts.count ?? {})}`; }, [d, t + more, ph]);
+  const f = `.cache/blast/f/g${files.length}.png`; await p.screenshot({ path: f }); files.push(f); console.log(`${d}+${t + more}`, r); }
+execFileSync("montage", [...files, "-tile", `${Math.min(+opt("cols", 3), files.length)}x`, "-geometry", "+3+3", "-background", "#444", out]); console.log(out, [...errs].join("\n")); await b.close(); srv.close(); process.exit(errs.size ? 1 : 0);

@@ -4,7 +4,7 @@ import * as THREE from "three";
 import type { Piece, Surround } from "./types.ts";
 import { HOT0, HOT1 } from "./stuff.ts";
 
-export const ROWS = 64, COLS = 6;
+export const ROWS = 64, COLS = 7;
 const BLEND: Partial<THREE.ShaderMaterialParameters> = { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
 const HOT = `vec3 hot(float K){ return texture2D(tHot, vec2((K - ${HOT0}.)/${HOT1 - HOT0}., .5)).rgb * smoothstep(${HOT0}., ${HOT0 + 150}., K); }`;
 
@@ -22,11 +22,12 @@ export function createSparks(shared: Record<string, THREE.IUniform>, max: number
       float rnd(inout uint s){ return float(pcg(s) >> 8u)/16777216.; }
       ${HOT}
       void main(){
-        int y = int(iRef.x); vec4 A = texelFetch(tRow, ivec2(0, y), 0), B = texelFetch(tRow, ivec2(1, y), 0), C = texelFetch(tRow, ivec2(2, y), 0), D = texelFetch(tRow, ivec2(3, y), 0), W = texelFetch(tRow, ivec2(4, y), 0), P = texelFetch(tRow, ivec2(5, y), 0);
+        int y = int(iRef.x); vec4 A = texelFetch(tRow, ivec2(0, y), 0), B = texelFetch(tRow, ivec2(1, y), 0), C = texelFetch(tRow, ivec2(2, y), 0), D = texelFetch(tRow, ivec2(3, y), 0), W = texelFetch(tRow, ivec2(4, y), 0), P = texelFetch(tRow, ivec2(5, y), 0), Q = texelFetch(tRow, ivec2(6, y), 0);
         gl_Position = vec4(2., 2., 2., 1.); vC = vec4(0.); vUv = vec2(0.); vL = 0.;
         uint s = uint(iRef.y)*1973u + uint(D.x)*9277u + 26699u; pcg(s); float R = A.w, t = B.w, air = C.x, a = rnd(s)*6.2832, c = rnd(s)*2. - 1.; vec3 d = vec3(cos(a)*sqrt(1. - c*c), c, sin(a)*sqrt(1. - c*c));
         // they come in bunches: a hull tears along a few lines
         float bunch = floor(rnd(s)*7.); { uint q = uint(D.x)*31u + uint(bunch)*977u; pcg(q); float a2 = rnd(q)*6.2832, c2 = rnd(q)*2. - 1.; vec3 b = vec3(cos(a2)*sqrt(1. - c2*c2), c2, sin(a2)*sqrt(1. - c2*c2)); if (rnd(s) < .55) d = normalize(b + d*.38); }
+        d.xz = vec2(d.x*Q.x + d.z*Q.y, -d.x*Q.y + d.z*Q.x);
         if (W.w > .5) { float q = dot(d, W.xyz); if (q < .05) d = normalize(d - 2.*q*W.xyz + W.xyz*.15); }
         if (P.w > .5) { float q = dot(d, P.xyz); d = normalize(d*.45 + P.xyz*(q < 0. ? -1. : 1.)); }
         float sp = C.w*(.18 + .82*pow(rnd(s), 1.7)), fine = rnd(s), size = .35 + .9*fine*fine, k = air*mix(3.2, .9, fine), life = C.y*(air > .1 ? mix(.25, 1., rnd(s)) : mix(.4, 1.6, rnd(s))*(.5 + fine)), wob = rnd(s);
@@ -74,7 +75,7 @@ export function createTrails(shared: Record<string, THREE.IUniform>, max: number
         p += vec3(0., 1., 0.)*air*i0.w*1.6*age/burn*min(1., age); if (i3.w > .5) p.y = max(p.y, i3.z + w*.4);
         vec3 to = p - cameraPosition; if ((dot(at(e1) - cameraPosition, uFwd) < i4.w ? 1. : 0.) != uSide) return;
         vec3 side = normalize(cross(d, normalize(to)) + 1e-6); w *= mix(1., .55, position.x*position.x); vW = w; vLit = vec3(dot(uSun, side), dot(uSun, -normalize(to)), dot(vec3(0.,1.,0.), side)); vKeep = 1. - smoothstep(.55, 1., age/len); vKeep *= smoothstep(0., .06, position.x)*smoothstep(.25, 1.1, length(q - i0.xyz)/i5.x);
-        vUv.x = e*sp; gl_Position = projectionMatrix*viewMatrix*vec4(p + side*position.y*w, 1.);
+        vUv.x = e*sp + i5.y; gl_Position = projectionMatrix*viewMatrix*vec4(p + side*position.y*w, 1.);
       }`,
     fragmentShader: /* glsl */ `
       precision highp sampler3D; uniform sampler3D tN; uniform sampler2D tHot; uniform vec3 uSunC, uSky; varying vec2 vUv; varying float vAge, vW, vKeep; varying vec3 vLit, vCol; flat varying vec4 vI; flat varying float vAir;
@@ -95,7 +96,7 @@ export function createTrails(shared: Record<string, THREE.IUniform>, max: number
     /** t: seconds since the piece left; near: how far ahead of the camera its explosion is (what flies nearer is drawn over the fire) */
     add(p: Piece, s: Surround, t: number, col: number[], near: number, floor: number, R: number) {
       if (n >= max || t <= 0 || t > p.burn * 2.6) return; const o = n++ * V * 4, w = !!(s.wall && s.wall.n[1] > 0.7);
-      a.set([p.o[0], p.o[1], p.o[2], p.size * 2.2, p.v[0], p.v[1], p.v[2], p.drag, t, p.burn, p.seed % 97, p.size * 2.2, s.air, s.g, floor, w ? 1 : 0, col[0], col[1], col[2], near, R, 0, 0, 0], o);
+      a.set([p.o[0], p.o[1], p.o[2], p.size * 2.2, p.v[0], p.v[1], p.v[2], p.drag, t, p.burn, p.seed % 97, p.size * 2.2, s.air, s.g, floor, w ? 1 : 0, col[0], col[1], col[2], near, R, (p.run ?? 0) % 4096, 0, 0], o);
     },
     end() { geo.instanceCount = n; for (const m of meshes) m.visible = n > 0; buf.clearUpdateRanges(); buf.addUpdateRange(0, n * V * 4); buf.needsUpdate = true; return n; } };
 }

@@ -26,6 +26,13 @@ export function billows(): Uint8Array {
   return o;
 }
 
+/** Numbers as the graphics card's half floats. */
+export function halves(a: Float32Array): Uint16Array {
+  const o = new Uint16Array(a.length), f = new Float32Array(1), u = new Uint32Array(f.buffer);
+  for (let i = 0; i < a.length; i++) { f[0] = a[i]; const x = u[0], s = (x >>> 16) & 0x8000, e = ((x >>> 23) & 255) - 112; o[i] = e >= 31 ? s | 0x7bff : e > 0 ? s | (e << 10) | ((x >>> 13) & 1023) : s; }
+  return o;
+}
+
 export const HOT0 = 700, HOT1 = 9000, HOTS = 256;
 let BRIGHT = 0; // how bright 2000 K is: a little over white on the screen
 /** What a body of this temperature shines like, linear sRGB. The eye's three curves after Wyman, Sloan and Shirley (2013). The true

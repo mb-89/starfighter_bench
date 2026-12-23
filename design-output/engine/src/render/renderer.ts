@@ -25,6 +25,8 @@ import { makeSheet, type Sheet } from "./silhouette.ts";
 import { createPassTimer, type PassTimer } from "../core/passes.ts";
 import { mobile } from "../core/touch.ts";
 import { fallen, bent, rail } from "./bend.ts";
+import { game } from "../systems/blast/game.ts";
+import { compute, createBlasts, FULL, REDUCED, type Blasts } from "../systems/blast/index.ts";
 import { createLevel } from "../systems/level/index.ts";
 import { createDesert } from "../systems/desert/index.ts";
 import { createAir } from "../systems/air/index.ts";
@@ -45,6 +47,7 @@ export interface Renderer {
   readonly ready: boolean;
   /** The training ground is there to be flown. */
   readonly trainable: boolean; /** Button names for the screens over the track. */ labels(l: { bank: string; brake: string; stick: string; round: boolean }): void;
+  /** The explosions drawn last; null until they are worked out. */ readonly blasts: { going: number; loose: number; count: Record<string, number> } | null;
   readonly info: { calls: number; triangles: number };
 }
 
@@ -102,6 +105,19 @@ export function createRenderer(parent: HTMLElement): Renderer {
   addEventListener("resize", () => resize());
   P.onChange((id) => { if (!id || id.startsWith("res.")) { scale = 1; resize(); } });
 
+  // explosions: the fluid behind them is worked out on the side, then the shaders are built; until then the old ones are drawn
+  let blasts: Blasts | null = null;
+  setTimeout(() => { compute().then(async (t) => { const b = createBlasts(gl, t); await b.warm(cam); blasts = b; game.ready = true; }).catch((e) => console.warn("explosions:", e)); }, 300);
+  const glows: THREE.Object3D[] = [], sunDir = new THREE.Vector3();
+  /** The ships and the place; then the explosions; then all that shines and has to be seen through them: shots, marks, shield, flames. */
+  function solidFirst(v: View) {
+    glows.length = 0; const from = v.air ? 17 : 9; ship.scene.traverseVisible((o) => { if ((o as THREE.Mesh).isMesh && o.renderOrder >= from) glows.push(o); }); for (const o of glows) o.layers.set(1);
+    post.target.resolveDepthBuffer = true; gl.render(ship.scene, cam); post.target.resolveDepthBuffer = false;
+    passes.begin("explosions"); sunDir.copy(ship.sun.position).sub(ship.sun.target.position).normalize();
+    blasts!.draw(game.going, cam, post.target, game.sky(v, [sunDir.x, sunDir.y, sunDir.z]), mobile ? REDUCED : FULL, undefined, game.loose);
+    passes.begin("shots, marks"); const auto = gl.shadowMap.autoUpdate; gl.shadowMap.autoUpdate = false; cam.layers.set(1); gl.setRenderTarget(post.target); gl.render(ship.scene, cam); cam.layers.set(0); gl.shadowMap.autoUpdate = auto; for (const o of glows) o.layers.set(0);
+  }
+
   const passes = createPassTimer(gl.getContext() as WebGL2RenderingContext);
   let real: THREE.WebGLRenderTarget | null = null;
   let due = false; // a new size waits for the next picture: a canvas whose size changes after it was drawn is black until then
@@ -124,6 +140,7 @@ export function createRenderer(parent: HTMLElement): Renderer {
       if (making) try { const r = making.next(); if (r.done) { sheet = r.value; making = null; } } catch (e) { making = null; console.warn(e); }
       return sheet;
     },
+    get blasts() { return blasts && { going: game.going.length, loose: game.loose.length, count: { ...blasts.count } }; },
     get info() { return { calls: gl.info.render.calls, triangles: gl.info.render.triangles }; },
     pace(ms) {
       if (P.get("res.auto") < 0.5 || ms > 250) return;
@@ -194,7 +211,7 @@ export function createRenderer(parent: HTMLElement): Renderer {
       gl.render(vd.scene, cam);
       T.begin("ship");
       gl.clearDepth();
-      gl.render(ship.scene, cam);
+      if (blasts && game.on && inLevel && !part && (game.going.length || game.loose.length)) solidFirst(v); else gl.render(ship.scene, cam);
       if (part) { level.show(true); desert.show(true); }
       T.begin("post");
       post.finish({ fade: v.fade, hurt: v.hurt, ab: v.ab });

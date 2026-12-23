@@ -26,6 +26,8 @@ export interface Blast {
   tint?: V3; // smoke or gas of another colour
   last?: number; // the smoke is gone after this many seconds (0: as nature has it)
   /** 0: as it is … 1: hardly there. For what goes off between the player and something they have to see */ clear?: number;
+  /** how the world lies in the picture (radians round the upright axis): the explosion turns with it */ turn?: number;
+  /** in space: how fast its gas flies, 1 = as usual. Flak hangs in its place, so that a field of it can be read */ slow?: number;
   in: Surround;
 }
 export const G = 9.81;
@@ -77,14 +79,14 @@ export function shockAt(b: Blast, t: number): { r: number; k: number } {
   return { r, k: b.shock * Math.min(1.3, Math.pow(q, 1.15)) * clamp((b.R * (caseOf(b) === PIPE ? 26 : 15) - r) / (b.R * 6)) };
 }
 /** In space: the edge of the gas. It never slows down, there is nothing in its way. */
-export const gasSpeed = (b: Blast) => 34 + 11 * Math.sqrt(b.R) * (0.7 + 0.3 * b.shock);
+export const gasSpeed = (b: Blast) => (34 + 11 * Math.sqrt(b.R) * (0.7 + 0.3 * b.shock)) * (b.slow ?? 1);
 export const gasAt = (b: Blast, t: number) => b.R * 0.3 + gasSpeed(b) * t;
 
 /** Where the middle of the fire is. In air what it flew with is soon lost to the air; in space it is kept for ever. */
 export function middle(b: Blast, t: number, o: V3 = [0, 0, 0]): V3 { const k = b.in.air * 2.2, d = k > 0.05 ? (1 - Math.exp(-k * t)) / k : t; o[0] = b.x + b.vx * d; o[1] = b.y + b.vy * d; o[2] = b.z + b.vz * d; return o; }
 
 /** Something thrown out. Its way is a formula: slowed by the air, falling, lying still once it is down. */
-export interface Piece { o: V3; v: V3; /** how the air slows it (1/s) */ drag: number; size: number; /** K when it left */ heat: number; /** seconds it burns and smokes */ burn: number; spin: V3; seed: number; /** the height at which it lies down */ floor?: number }
+export interface Piece { o: V3; v: V3; /** how the air slows it (1/s) */ drag: number; size: number; /** K when it left */ heat: number; /** seconds it burns and smokes */ burn: number; spin: V3; seed: number; /** the height at which it lies down */ floor?: number; /** seconds after the explosion at which its way begins */ from?: number; /** metres of trail made before this stretch: its pattern goes on */ run?: number }
 /** What the blast does to a thing at p that weighs m kilograms and shows it `area` square metres: the speed it gets, m/s. This is
  *  for the pieces of a model that breaks up: call it once per piece at the moment of the explosion, add it to what the piece had. */
 export function kick(b: Blast, p: V3, m = 200, area = 1, o: V3 = [0, 0, 0]): V3 {

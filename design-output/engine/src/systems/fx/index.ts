@@ -18,6 +18,7 @@ import { fade } from "../air/haze.ts";
 import { fires, leaver, LEAVING, onHalf } from "../level/fall.ts";
 import { astern, muzzle } from "../../sim/mission/attitude.ts";
 import { CRUISERS, CRUISER_DRIVES, onCruiser } from "../../sim/mission/fleet.ts";
+import { game } from "../blast/game.ts";
 import { barrage, flak, screen } from "./flak.ts";
 import { Lines, Sprites, SP, type RGB } from "./batch.ts";
 
@@ -90,6 +91,7 @@ export function createFx(): FxSystem {
   function boom(f: Fx, t: number, z0: number, big: number, torn = false) { // torn: its own pieces fly off (systems/wreck), so no drawn fire hides them, and no plates stand in for them
     const r = rng(f.id * 7 + 3), s = f.s * (big ? 2.3 : 1), life = big ? 2.6 : 1.15, x = f.x + f.vx * t * 0.7, y = f.y + f.vy * t * 0.7, z = z0 - f.vd * t;
     if (t < 0) return;
+    if (game.on) { if (!torn) game.boom(f, t, z0, big, lines.clear, !lines.bend); return; } // simulated (systems/blast); a wreck brings its own
     if (t < 0.28) flashes.push({ x, y, z, g: (1 - t / 0.28) * s * 1.5, c: WHITE });
     if (t < 0.16) sprites.add(SP.flash, x, y, z, 15 * s, t / 0.16, r(), 0, [2.4, 1.9, 1.3]);
     if (t < 0.12) sprites.add(SP.glow, x, y, z, 11 * s, 0, 0, 0, [3, 2.2, 1.4], 1 - t / 0.12);
@@ -187,11 +189,12 @@ export function createFx(): FxSystem {
             lines.add(X, Y, L.d - D0, x, y, L.d - D1, w0 * (1 + t0 * 5), w0 * (1 + t * 5), col, g * f(t0), g * f(t), 0); X = x; Y = y; D0 = D1;
           }
         }
-        for (const e of m.e) if (e.k === K.debris) { const z = Z(lerp(e.pd, e.d, a)), x = lerp(e.px, e.x, a), y = lerp(e.py, e.y, a), r = rng(e.id); for (let i = 0; i < 12; i++) { const k = (sec * 2.2 + i / 12) % 1; sprites.add(SP.fire, x + (r() - 0.5) * 8 * (1 + k), y + (r() - 0.5) * 8 * (1 + k), z + k * 55, 4 + k * 7, 0.1 + k * 0.9, r(), r() * 6, WHITE, 1.1, 0.8); } }
+        for (const e of m.e) if (e.k === K.debris) { const z = Z(lerp(e.pd, e.d, a)), x = lerp(e.px, e.x, a), y = lerp(e.py, e.y, a), r = rng(e.id); if (game.on) { const q = mapped(x, y, z), p = [q[0], q[1], q[2]], w = mapped(x, y, z - 2); for (let i = 0; i < 3; i++) game.burning(e.id * 7 + i, p[0] + (r() - 0.5) * 7, p[1] + (r() - 0.5) * 7, p[2], (w[0] - p[0]) * 40, (w[1] - p[1]) * 40, (w[2] - p[2]) * 40, 5 + (e.t + a) / 120, 1.1 + r(), e.d); continue; } for (let i = 0; i < 12; i++) { const k = (sec * 2.2 + i / 12) % 1; sprites.add(SP.fire, x + (r() - 0.5) * 8 * (1 + k), y + (r() - 0.5) * 8 * (1 + k), z + k * 55, 4 + k * 7, 0.1 + k * 0.9, r(), r() * 6, WHITE, 1.1, 0.8); } }
       }
       // rockets: their fire, and the smoke they leave
       for (const e of m.e) if (e.k === K.rocket) plain(() => {
         const [x, y, z, vx, vy, vz] = fly(e), V = Math.hypot(vx, vy, vz) || 1; sprites.add(SP.flash, x - vx / V * 1.6, y - vy / V * 1.6, z - vz / V * 1.6, 2.6, 0.1, sec * 9 + e.id, 0, [2.2, 1, 0.45]); sprites.add(SP.glow, x, y, z, 4.5, 0, 0, 0, FIRE, 1.1);
+        if (game.on) { game.burning(e.id, x, y, z, vx, vy, vz, (e.t + a) / 120, 0.2, e.d); return; }
         for (let i = 0; i < 9; i++) { const t = ((sec * 3 + i / 9) % 1) * 0.55, r = rng(e.id * 31 + i + Math.floor(sec * 3 + i / 9) * 9); if (t < e.t / 120) sprites.add(SP.fire, x - vx * t * 0.8, y - vy * t * 0.8, z - vz * t * 0.8, 0.5 + t * 3.4, 0.3 + t * 1.2, r(), r() * 6, WHITE, 1, 0.7); }
       });
 
@@ -223,11 +226,13 @@ export function createFx(): FxSystem {
             for (let i = 0; i < 6; i++) { const q = r() * 6.28, vv = 14 + r() * 30, u = r() * 22, g = 2 * (1 - t / 0.3), t0 = Math.max(0, t - 0.04); lines.add(x + Math.cos(q) * vv * t0, y + Math.sin(q) * vv * t0, z + u * t0, x + Math.cos(q) * vv * t, y + Math.sin(q) * vv * t, z + u * t, 0.02, 0.07, AMBER, g * 0.2, g, 0.5); }
             break; }
           case F.flak: if (f.a === 9) { // one of yours: sharp, bright, and gone
+            if (game.on) { game.at("flak", f.id, 3.6, f.x, f.y, z0, [0, 0, -f.vd], t, { fire: 0.5, bits: 0.8, last: 0.7, slow: 0.7 }); break; }
             if (t > 0.5) break; const r = rng(f.id), z = z0 - f.vd * t; if (t < 0.1) { sprites.add(SP.flash, f.x, f.y, z, 9, t / 0.1, r(), 0, [2.6, 1.7, 0.9]); sprites.add(SP.glow, f.x, f.y, z, 8, 0, 0, 0, FIRE, 1.6 * (1 - t / 0.1)); }
             sprites.add(SP.ring, f.x, f.y, z, 2 + 9 * Math.sqrt(t / 0.5), t / 0.5, r(), 0, [1.5, 0.8, 0.4], 1.2); for (let i = 0; i < 2; i++) sprites.add(SP.fire, f.x + (r() - 0.5) * 3, f.y + (r() - 0.5) * 3, z + r(), 1.6 + t * 5, 0.15 + t * 1.7, r(), r() * 6, WHITE, 1, 0.8);
             for (let i = 0; i < 9; i++) { const q = r() * 6.28, e = r() * 2 - 1, c = Math.sqrt(1 - e * e), vv = 26 + r() * 34, t1 = Math.max(0, t - 0.05), g = 2.4 * (1 - t / 0.5); lines.add(f.x + Math.cos(q) * c * vv * t1, f.y + Math.sin(q) * c * vv * t1, z + e * vv * t1, f.x + Math.cos(q) * c * vv * t, f.y + Math.sin(q) * c * vv * t, z + e * vv * t, 0.02, 0.09, AMBER, g * 0.2, g, 0.5); }
             break; }
           { const r = rng(f.id), near = Math.hypot(f.x - sx, f.y - sy) < 14 && z0 > -50, al = near ? 0.3 : 1, k = near ? 0.45 : 1; /* a hit on you must not hide what is behind it */ if (t < 0.09) { sprites.add(SP.flash, f.x, f.y, z0, 7 * f.s, t / 0.09, r(), 0, [2, 1.5, 1]); flashes.push({ x: f.x, y: f.y, z: z0, g: 0.6 * (1 - t / 0.09), c: WHITE }); }
+            if (game.on) { game.flak(f.id, 0.7 * f.s * (near ? 0.7 : 1), f.x, f.y, z0, 0, t, near ? 0.4 : 1, false); break; }
             for (let i = 0; i < 4; i++) { const u = t / (0.8 + r() * 0.45), q = r() * 6.28, d = (0.6 + 1.3 * Math.sqrt(t)) * f.s; if (u < 1) sprites.add(SP.fire, f.x + Math.cos(q) * d, f.y + Math.sin(q) * d, z0 + r(), (1.1 + r() + t * 1.4) * f.s * k, Math.min(1, 0.32 + u * 0.68), r(), q, WHITE, 1, al); else r(); }
             for (let i = 0; i < 6; i++) { const q = r() * 6.28, vv = (30 + r() * 30) * f.s; if (t < 0.2) lines.add(f.x + Math.cos(q) * vv * t * 0.6, f.y + Math.sin(q) * vv * t * 0.6, z0, f.x + Math.cos(q) * vv * t, f.y + Math.sin(q) * vv * t, z0, 0.02, 0.06, AMBER, 0, 2 * (1 - t / 0.2), 0.4); }
             break; }
@@ -248,12 +253,16 @@ export function createFx(): FxSystem {
             });
             if (t < 0.14) flashes.push({ x: sx, y: sy, z: -5, g: 1.2 * (1 - t / 0.14), c });
             break; }
-          case F.breach: { boom({ ...f, s: f.s * 1.2 } as Fx, t, z0, 1); if (t < 1.1) { const k = t / 1.1; sprites.add(SP.ring, f.x, f.y, z0 - f.vd * t, 10 + 120 * (1 - (1 - k) ** 2), k, 1, 0, [1.4, 1.1, 0.9], 2); } break; }
+          case F.breach: { boom({ ...f, s: f.s * 1.2 } as Fx, t, z0, 1); if (t < 1.1 && !game.on) { const k = t / 1.1; sprites.add(SP.ring, f.x, f.y, z0 - f.vd * t, 10 + 120 * (1 - (1 - k) ** 2), k, 1, 0, [1.4, 1.1, 0.9], 2); } break; }
           case F.coreDeath: {
             const k = clamp(t / 2.6); for (let i = 0; i < 6; i++) { const t2 = t - i * 0.28; if (t2 > 0 && t2 < 2.6) { const r = rng(f.id + i * 13); boom({ ...f, id: f.id + i * 31, x: (r() - 0.5) * 70, y: (r() - 0.5) * 60, s: 1.7 + r() * 1.4 } as Fx, t2, z0, 1); } }
-            sprites.add(SP.glow, f.x, f.y, z0, 60 + 130 * k, 0, 0, 0, [2.4, 1.5, 0.7], k * 2.2 * (t < 2.9 ? 1 : 0)); if (t < 1.4) sprites.add(SP.ring, f.x, f.y, z0, 30 + 230 * k, k, 3, 0, [1.8, 1.1, 0.6], 2);
+            sprites.add(SP.glow, f.x, f.y, z0, 60 + 130 * k, 0, 0, 0, [2.4, 1.5, 0.7], k * 2.2 * (t < 2.9 ? 1 : 0)); if (t < 1.4 && !game.on) sprites.add(SP.ring, f.x, f.y, z0, 30 + 230 * k, k, 3, 0, [1.8, 1.1, 0.6], 2);
             flashes.push({ x: 0, y: 0, z: z0, g: 6 * (1 - k * 0.5), c: AMBER }); break; }
           case F.giant: {
+            if (game.on) { // the whole ship: the middle goes, then along both halves
+              for (let i = 0; i < 7; i++) { const r = rng(i * 77 + 5), x = i ? (r() - 0.5) * 4200 : 0, p = atCarrier(x - 1920, i ? (r() - 0.5) * 260 : 0, -1000, u3); game.at("carrier", 9000 + i, i ? 240 + r() * 220 : 900, p[0], p[1], p[2], [0, 0, 0], t - (i ? 0.25 + i * 0.22 : 0), { trails: i ? 4 : 20 }, true); }
+              const p = atCarrier(-1920, 0, -1000, u3), g = t < 0.2 ? t / 0.2 : Math.exp(-(t - 0.2) * 2.2); lines.bend = sprites.bend = null; sprites.add(SP.glow, p[0], p[1], p[2], 2600, 0, 0, 0, [3.2, 2.5, 1.7], g * 1.6); lines.bend = sprites.bend = mapped; break;
+            }
             // the whole ship goes: far from you, and you see it
             const back: typeof lines.bend = lines.bend; lines.bend = sprites.bend = (x, y, z) => atCarrier(x - 1920, y, z - z0 - 1000, u3); const k = t / 5; const g = t < 0.35 ? t / 0.35 : Math.exp(-(t - 0.35) * 1.5);
             sprites.add(SP.glow, 0, 0, z0, 2600, 0, 0, 0, [3.2, 2.5, 1.7], g * 2.4); sprites.add(SP.star, 0, 0, z0, 900 + 900 * k, 0, 0, 0, [3, 2, 1.1], g * 2);
@@ -297,7 +306,7 @@ export function createFx(): FxSystem {
         const heat = clamp(1 - (L.d - m.fire) / 330);
         for (let i = 0; i < 70; i++) { const r = rng(i * 91 + 7), q = r() * 6.28, R = 12 + r() * 30, sp = 60 + r() * 130, z = 20 - ((sec * sp + r() * 400) % 400), g = (0.5 + heat) * 1.3; lines.add(Math.cos(q) * R, Math.sin(q) * R * 0.7, z, Math.cos(q) * R, Math.sin(q) * R * 0.7, z - 3 - sp * 0.02, 0.02, 0.09, FIRE, 0, g, 0.4); }
         for (let c = Math.floor(L.d / 90) - 1; c < L.d / 90 + 9; c++) { const r = rng(c * 131 + 5), at = c * 90 + r() * 60, side = r() * 6.28, trig = at - 330 + r() * 230, t = (L.d - trig) / Math.max(90, v.speed), q = rng(c); if (t > 0 && t < 2.4 && at < EXIT - 40) boom({ id: c * 57, k: 1, x: Math.cos(side) * 50, y: Math.sin(side) * 33, d: at, vx: 0, vy: 0, vd: 0, t: 0, s: 0.9 + q() * 0.7, a: 0, b: 0, c: 0 }, t, Z(at), 1); }
-        const zf = Z(m.fire); if (zf < 60) for (let i = 0; i < 40; i++) { const r = rng(i + Math.floor(sec * 7) * 0), q = r() * 6.28, R = Math.sqrt(r()) * 52, u = (sec * (0.6 + r() * 0.5) + r()) % 1; sprites.add(SP.fire, Math.cos(q) * R, Math.sin(q) * R * 0.68, zf - r() * 30, 13 + u * 12, u * 0.6, r(), q + u, WHITE); }
+        const zf = Z(m.fire); if (game.on) { for (let i = 0; i < 12; i++) { const c = sec * 1.4 + i / 12, n = Math.floor(c), r = rng(i * 71 + n * 977), q = r() * 6.28, R = Math.sqrt(r()) * 46; game.boom({ id: n * 12 + i + 50000, k: 1, x: Math.cos(q) * R, y: Math.sin(q) * R * 0.68, d: m.fire, vx: 0, vy: 0, vd: v.speed * 0.8, t: 0, s: 1 + r() * 0.5, a: 0, b: 0, c: 0 }, (c - n) / 1.4, zf - r() * 30, 1); } } else if (zf < 60) for (let i = 0; i < 40; i++) { const r = rng(i + Math.floor(sec * 7) * 0), q = r() * 6.28, R = Math.sqrt(r()) * 52, u = (sec * (0.6 + r() * 0.5) + r()) % 1; sprites.add(SP.fire, Math.cos(q) * R, Math.sin(q) * R * 0.68, zf - r() * 30, 13 + u * 12, u * 0.6, r(), q + u, WHITE); }
       }
       // dust and embers in the chamber
       if (m.mode === 2) for (let i = 0; i < 90; i++) { const r = rng(i * 17 + 1), an = r() * 6.28 + sec * 0.02, R = 40 + r() * 190, y = (r() - 0.5) * 150 + Math.sin(sec * 0.4 + i) * 4, x = Math.sin(an) * R, z = Z(CORE) + Math.cos(an) * R; lines.add(x, y, z, x + 0.9, y + 0.1, z, 0.03, 0.05, AMBER, 0.1, 0.9, 0); }

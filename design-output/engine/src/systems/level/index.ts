@@ -26,6 +26,8 @@ import { createHunter } from "./hunter.ts";
 import { ARM, ARMS, MID, global, local, part } from "../../sim/mission/room.ts";
 import { lie } from "./lie.ts";
 import { createLevelWrecks, loadWrecks } from "../wreck/index.ts";
+import { game } from "../blast/game.ts";
+import { lightsOf } from "../blast/index.ts";
 import { createArms } from "./arms.ts";
 import { rockGeometry, rockMaterial } from "./rocks.ts";
 
@@ -289,6 +291,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
       }
     }
     // blasts light what is near them (the strongest three win over the lamps)
+    if (game.on) for (const q of lightsOf(game.going).slice(0, 3)) fx.flashes.push({ x: q.x, y: q.y, z: q.z, g: Math.min(9, q.g * 0.2 * Math.pow(q.r / 54, 0.7)), c: q.c });
     fx.flashes.sort((p, q) => q.g - p.g).slice(0, 2).forEach((f, i) => { const l = lamps[2 - i], g = f.g * 2600; if (g > l.intensity) { l.position.set(f.x, f.y, f.z + 6); l.color.setRGB(...f.c); l.intensity = g; } });
     void b; void F;
   }
@@ -318,7 +321,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
       if (build && L && L.m.mode === 5 && L.m.mt > 30 && !unloaded) { unloaded = true; this.freed = unload(); }
       if (unloaded && !L) { unloaded = false; compiled = false; }
       if (build && !compiled) { compiled = true; root.visible = true; warm(cam); root.visible = !!L; }
-      fx.update(v, pix);
+      game.begin(v); fx.update(v, pix);
       gl.getDrawingBufferSize(markU.uView.value); markU.uWide.value = Math.max(1.1, markU.uView.value.y / 700);
       if (!L) { enclosed = false; for (const l of lamps) l.intensity = 0; head.intensity = 0; const f = scene.fog as THREE.Fog; f.near = 1e5; f.far = 1e6; sun.castShadow = true; sun.target.position.set(0, 0, 0); sun.position.copy(sunDir).multiplyScalar(50); return; }
       const d = L.d;
