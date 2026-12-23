@@ -8,7 +8,7 @@ import { clamp, lerp, rng } from "../../core/math.ts";
 import { ARMS, MAIN, armOf, at, crown, hole, place, type Path } from "../../sim/mission/room.ts";
 import { B } from "../../sim/mission/boss.ts";
 import { K, type Mission } from "../../sim/mission/types.ts";
-import { conduit, inner, leaf, portal, pylon } from "./passages.ts";
+import { GRATES, conduit, drain, drainMouths, grate, inner, leaf, portal, pylon } from "./passages.ts";
 
 type Hull = ReturnType<typeof hullMaterial>;
 const SEGS = 36, DEG = Math.PI / 180, all = [0, 1, 2, 3];
@@ -22,6 +22,10 @@ export function createArms(R: FleetModel, wall: Hull, root: THREE.Object3D) {
   const deg = (A: Path, j: number) => Math.round(Math.atan2(A.x[j], A.z[j]) / DEG / 10) * 10, taken = new Set(ARMS.flatMap((A) => [deg(A, 6), deg(A, A.n - 7)]));
   many("seg", Array.from({ length: SEGS }, (_, i) => (i - 17) * 10).filter((a) => a % 180 && !taken.has(a))); many("gate", [0, 180]);
   const cap = new THREE.Mesh(geo("cap"), wall), floor = new THREE.Mesh(geo("cap"), wall); floor.rotation.x = Math.PI; room.add(cap, floor);
+
+  // the fifth way (relays.ts): its mouths are two of a row of drains, all alike
+  const old = hullMaterial({ ...R.wear, windows: 0, panel: 7, grime: 0.95, seed: 26 }), pipe = new THREE.Mesh(drain().done(), hullMaterial({ ...R.wear, windows: 0, panel: 2.2, edge: 0.06, grime: 1, seed: 36 })); room.add(new THREE.Mesh(drainMouths().done(), wall)); cham.add(pipe);
+  { const g = new THREE.InstancedMesh(grate().done(), old, GRATES.length); GRATES.forEach((a, i) => g.setMatrixAt(i, round(a).multiply(T.makeTranslation(0, ARMS[4].y[0], 0)))); g.frustumCulled = false; room.add(g); }
 
   const uT = { value: 0 }, glsl = "varying vec3 vP, vN, vV; varying vec2 vUv;", vert = `${glsl} void main(){ vP = position; vUv = uv; vec4 w = modelMatrix*vec4(position,1.); vN = normalize(mat3(modelMatrix)*normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix*viewMatrix*w; }`;
   const energy = (u: Record<string, { value: unknown }>, body: string, o: THREE.ShaderMaterialParameters = {}) => new THREE.ShaderMaterial({ uniforms: { uT, ...u }, vertexShader: vert, fragmentShader: `${glsl} uniform float uT; ${body}`, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, ...o });
@@ -90,6 +94,7 @@ export function createArms(R: FleetModel, wall: Hull, root: THREE.Object3D) {
         });
         q.uB.uOn.value = on ? 1 - 0.55 * hurt : blink;
       });
+      { const e = at(4, 0), o = at(4, ARMS[4].len); pipe.visible = inside && (m.arm === 4 || (m.arm < 0 && Math.min(Math.hypot(e.x - x, e.z - z), Math.hypot(o.x - x, o.z - z)) < 640)); }
       leaves.visible = inside; if (inside) { doors.forEach((q, n) => { const w = at(q.i, q.s).w + 0.5; pair(n, q.g ? hole(q.i, q.g, T0).w : n < doors.length - 4 ? w * m.boss.doors[q.i] : w * (1 - arms[q.i].shut)); }); leaves.instanceMatrix.needsUpdate = true; }
       const core = m.e.find((e) => e.k === K.core), n = all.reduce((q, i) => q + ((m.boss.cells >> i) & 1), 0);
       shield.visible = n > 0 && !gone && m.mode !== 3; uS.uOn.value = lerp(0.6, 1, n / 4) * (n < 3 && Math.sin(sec * 31) * Math.sin(sec * 7.3) > 0.55 + n * 0.12 ? 0.35 : 1); uS.uHit.value = core ? Math.max(0, 1 - (T0 - core.hit) / 10) : 0;

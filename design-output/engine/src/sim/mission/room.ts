@@ -7,6 +7,7 @@
 //   1 the Weir     low and wide, it goes down in waves, over one weir and under the next: up and down
 //   2 the Press    a straight round bore, and three presses in a row that beat: the brake
 //   3 the Knot     it winds and climbs, with one of each: everything; and three small pylons instead of one
+//   4 the drain    no pylon in it, no lamp, no sign, and its mouth is a hole in the wall like others that lead nowhere: relays.ts
 // Drawn by systems/level/arms.ts and passages.ts from the same numbers.
 //
 // The chamber's coordinates: x to the right, z = d − CORE along your way in. In an arm: s along its way from the wall of the
@@ -55,6 +56,9 @@ const PLANS: Plan[] = [
   { name: "knot", way: [[660, -70], [770, -70], [800, -58], [905, -53], [860, -38], [770, -30], [660, -30]], round: [0, 45, 45, 50, 70, 50, 0], high: [[0, -80], [0.08, -80], [0.5, 10], [0.85, 60], [1, 60]],
     size: [[0, 8.5, 8.5], [0.5, 8.5, 8.5], [0.55, 24, 22], [0.76, 24, 22], [0.81, 8.5, 8.5], [1, 8.5, 8.5]], hall: [0.53, 0.79],
     gates: [{ at: 0.055, len: 8, kind: "ledge", off: 4.6 }, { at: 0.235, len: 14, kind: "slot", off: 0 }, { at: 0.36, len: 8, kind: "shutter", off: 1 }, { at: 0.47, len: 14, kind: "slot", off: -2 }], cells: [[0.62, -11, -8], [0.665, 11, 7], [0.71, -11, 9]], r: 4, guns: [[0.77, 14, 1], [0.78, -14, 1]] },
+  { name: "drain", way: [[660, -90], [800, -90], [860, -100], [800, -110], [660, -110]], round: [0, 60, 80, 60, 0], high: [[0, -88], [0.15, -88], [0.5, -128], [0.75, -128], [1, -88]],
+    size: [[0, 7.5, 6], [0.42, 7.5, 6], [0.47, 15, 12], [0.6, 15, 12], [0.65, 7.5, 6], [1, 7.5, 6]], hall: [0.45, 0.62],
+    gates: [{ at: 0.2, len: 5, kind: "ledge", off: 2.4 }, { at: 0.33, len: 5, kind: "ledge", off: -2.4 }], cells: [], r: 0, guns: [] },
 ];
 
 /** A way, laid out: a place every STEP metres, from FAR inside the chamber to FAR inside it again. h: where it leads (as m.look), k: how it bends (to the left, per metre). */
@@ -117,6 +121,9 @@ export const part = (i: number, s: number) => (s < ARMS[i].hall[0] ? 0 : s <= AR
 /** Does its pylon still stand? */
 export const alive = (m: Mission, i: number) => ((m.boss.cells >> i) & 1) === 1;
 
+/** Can you fly in? (The one without a pylon is never shut.) */
+export const opened = (m: Mission, i: number) => i > 3 || alive(m, i);
+
 /** Is there a wall here? For shots. In the chamber, in one of the arms, and not in a gate or a closed door. */
 export function solid(m: Mission, x: number, y: number, z: number): boolean {
   const R = Math.hypot(x, z); if (R < MAIN.r - 3) return Math.abs(y) > roof(R) || (R < 54 && Math.abs(y) > 132);
@@ -139,12 +146,13 @@ export const mouth = (i: number, out = false): [number, number, number] => { con
 /** Where the crown over an arm's way in feeds its beam to the core. */
 export const crown = (i: number): [number, number, number] => { const [x, y, z] = place(i, -20); return [x, y + (y > 60 ? -1 : 1) * (ARMS[i].t[0] + 30), z]; };
 
-/** Is it on its way into an arm? Which one (+ 4: by the door it left open), or −1: ahead of you, not too far beside, and you fly towards it. */
+/** Is it on its way into an arm? Which one (+ 8: by the door it left open), or −1: ahead of you, not too far beside, and you fly towards it. */
+const WAYS = [0, 1, 2, 3, 4, 8, 9, 10, 11, 12];
 export function intoMouth(w: World): number {
   const m = w.m!, s = w.ship, z = m.d - CORE, V = Math.hypot(m.gv[0], m.gv[1]) || 1;
-  for (let k = 0; k < 8; k++) {
-    const i = k & 3; if (!alive(m, i) || (k > 3 && m.boss.doors[i] < 0.95)) continue;
-    const q = at(i, k > 3 ? ARMS[i].len : 0), sg = k > 3 ? -1 : 1, fx = -Math.sin(q.h) * sg, fz = Math.cos(q.h) * sg, dx = s.x - q.x, dz = z - q.z, far = -(dx * fx + dz * fz), off = (dx * fz - dz * fx), dy = s.y - q.y;
+  for (const k of WAYS) {
+    const i = k & 7; if (!opened(m, i) || (k > 7 && m.boss.doors[i] < 0.95)) continue;
+    const q = at(i, k > 7 ? ARMS[i].len : 0), sg = k > 7 ? -1 : 1, fx = -Math.sin(q.h) * sg, fz = Math.cos(q.h) * sg, dx = s.x - q.x, dz = z - q.z, far = -(dx * fx + dz * fz), off = (dx * fz - dz * fx), dy = s.y - q.y;
     const fp = (m.gv[0] * fx + m.gv[1] * fz) / V; if (far < -30 || far > 340 || fp < 0.6) continue;
     const t = Math.max(0, far) / fp, slip = (m.gv[0] * fz - m.gv[1] * fx) / V, f = Math.max(0, far);
     if (Math.abs(off) < q.w + 8 + f * 0.45 && Math.abs(dy) < q.t + 6 + f * 0.4 && Math.abs(off + slip * t) < 52 + q.w && Math.abs(dy + (s.vy / V) * t) < 52 + q.t) return k;
@@ -159,7 +167,7 @@ export function wayAt(w: World): Way | null {
     return { c: 1, to: dir > 0 ? q.h : q.h + Math.PI, bend: q.k * dir, off: off * dir, offy: up, lim: Math.max(1, q.w - 2), limy: Math.max(1, q.t - (thin ? 0.8 : 2)) };
   }
   const k = intoMouth(w); if (k < 0) return null;
-  const i = k & 3, dir = k > 3 ? -1 : 1, q = at(i, dir < 0 ? ARMS[i].len : 0), dx = s.x - q.x, dz = m.d - CORE - q.z, far = -dir * (-Math.sin(q.h) * dx + Math.cos(q.h) * dz), c = clamp((290 - far) / 220, 0, 1); if (c <= 0) return null;
+  const i = k & 7, dir = k > 7 ? -1 : 1, q = at(i, dir < 0 ? ARMS[i].len : 0), dx = s.x - q.x, dz = m.d - CORE - q.z, far = -dir * (-Math.sin(q.h) * dx + Math.cos(q.h) * dz), c = clamp((290 - far) / 220, 0, 1); if (c <= 0) return null;
   const more = Math.max(0, far) * 0.5; return { c: ease(c), to: dir > 0 ? q.h : q.h + Math.PI, bend: 0, off: dir * (Math.cos(q.h) * dx + Math.sin(q.h) * dz), offy: s.y - q.y, lim: q.w - 2 + more, limy: q.t - 0.8 + more };
 }
 
@@ -168,10 +176,10 @@ export function confine(w: World) {
   const m = w.m!, s = w.ship, z = m.d - CORE, b = m.boss;
   const c = Math.abs(Math.cos(s.roll)), n = Math.abs(Math.sin(s.roll)), wide = 2 * c + 0.45 * n, high = 2 * n + 0.45 * c;
   // the door at the end of a way: it opens once you have been in the hall, stays open while there is something left to do in there, and shuts behind you when there is not
-  for (let i = 0; i < 4; i++) { const on = m.arm === i ? b.doors[i] > 0.999 || (m.was[1] ?? 0) > ARMS[i].hall[0] : alive(m, i) && b.doors[i] > 0.999; b.doors[i] = clamp(b.doors[i] + (on ? DT * 1.6 : -DT * 1.2), 0, 1); }
+  for (let i = 0; i < 5; i++) { const on = m.arm === i ? b.doors[i] > 0.999 || (m.was[1] ?? 0) > ARMS[i].hall[0] : alive(m, i) && b.doors[i] > 0.999; b.doors[i] = clamp(b.doors[i] + (on ? DT * 1.6 : -DT * 1.2), 0, 1); }
   if (m.arm < 0) {
     const k = intoMouth(w);
-    if (k >= 0) { const i = k & 3, e = k > 3 ? ARMS[i].len : 0, [S, off, up] = find(i, s.x, s.y, z, e), q = at(i, S); if (Math.abs(S - e) < 12 && Math.abs(off) < q.w && Math.abs(up) < q.t) { m.arm = i; m.was = [i, S, off, k > 3 ? -1 : 1]; m.wall = 0; return; } if (Math.hypot(s.x, z) > MAIN.r - 90) return; }
+    if (k >= 0) { const i = k & 7, e = k > 7 ? ARMS[i].len : 0, [S, off, up] = find(i, s.x, s.y, z, e), q = at(i, S); if (Math.abs(S - e) < 12 && Math.abs(off) < q.w && Math.abs(up) < q.t) { m.arm = i; m.was = [i, S, off, k > 7 ? -1 : 1]; m.wall = 0; return; } if (Math.hypot(s.x, z) > MAIN.r - 90) return; }
     return wallAt(w, z);
   }
   const i = m.arm, A = ARMS[i], S0 = m.was[1] ?? 0, off0 = m.was[2] ?? 0; let [S, off, y] = find(i, s.x, s.y, z, S0), q = at(i, S), dir = m.was[3] ?? 1; y += LEAD * (q.y - at(i, S0, spot1).y); // (where the way climbs or falls it takes you along, most of the way: the rest is yours)

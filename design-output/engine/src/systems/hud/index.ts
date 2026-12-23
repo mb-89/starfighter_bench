@@ -6,6 +6,7 @@
 //
 // Reading the whole triangle: the point is the split. From it a line of equal share runs to each
 // side; where it lands is how much that side's bar can hold, and the bar fills up to it.
+import { RELAYS } from "../../sim/mission/saucer.ts";
 import { drawCourse } from "./course.ts";
 import { standing, target } from "../../sim/mission/standing.ts";
 import { BALLOONS, TRAIN } from "../../sim/mission/ground.ts";
@@ -402,6 +403,13 @@ export function createHud(parent: HTMLElement): Hud {
           }
         }
       }
+
+      // ── a relay is gone: how many of them there are, and how many are left. No word about what they are for ──
+      { const T = (m.t - 1 + a - m.rt) / 120; if (m.rt && T >= 0 && T < 3.4) {
+        const f = clamp(T * 5) * clamp((3.4 - T) * 2), gap = 26 * u, y = H * 0.24; g.save(); g.globalAlpha = f; for (let i = 0, on = RELAYS - ((n) => { let c = 0; for (; n; n &= n - 1) c++; return c; })(m.rl); i < RELAYS; i++) {
+          const x = W / 2 + (i - (RELAYS - 1) / 2) * gap, going = i === on, k = i < on ? 1 : going ? (T < 0.9 ? (Math.sin(T * 52) > -0.2 ? 1 : 0.15) * (1 - T / 1.1) : 0) : 0; g.beginPath(); g.moveTo(x, y - 9 * u); g.lineTo(x + 6 * u, y); g.lineTo(x, y + 9 * u); g.lineTo(x - 6 * u, y); g.closePath();
+          g.fillStyle = `rgba(255,62,110,${0.9 * k})`; g.fill(); g.strokeStyle = k > 0.2 ? "#ffb0c4" : "rgba(223,230,234,.6)"; g.lineWidth = 1.5 * u; g.stroke(); if (going && T < 0.7) { g.globalAlpha = f * (1 - T / 0.7); ring(x, y, (8 + 34 * T) * u, "#ff5c86", 1.6 * u); g.globalAlpha = f; }
+        } g.restore(); } }
 
       // ── where you aim: a small mark that moves, and draws to what the guns will hit ──
       const tg = m.aim.on >= 0 ? target(m, m.aim.on) : null, ax = lerp(m.aim.px, m.aim.x, a), ay = lerp(m.aim.py, m.aim.y, a);

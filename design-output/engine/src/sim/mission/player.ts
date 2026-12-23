@@ -11,6 +11,7 @@ import type { World } from "../world.ts";
 import { BTN, brake, has, mx, my, type Packed } from "../../core/input.ts";
 import { MOUNTS } from "./mounts.ts";
 import { type Mission, type Enemy, type Bolt, K, F, USED, WRECKS } from "./types.ts";
+import { letGo, press, slide, wide } from "./deck.ts";
 import { KINDS } from "./kinds.ts";
 import { PING, lit, send, waves } from "./ping.ts";
 import { DT, clamp, emit, rs, rnd } from "./util.ts";
@@ -23,7 +24,7 @@ import { inSight, MAIN, solid } from "./room.ts";
 import { broken, flysOn, shown, weak } from "./weak.ts";
 import { dive } from "./descent.ts";
 import * as params from "../../core/params.ts";
-import { roomAt, paceAt, insideAt, SOLIDS, CORE, THROAT, EXIT, QUIET, type Solid } from "./level1.ts";
+import { roomAt, paceAt, insideAt, CARGO, SOLIDS, CORE, THROAT, EXIT, QUIET, type Solid } from "./level1.ts";
 
 const TAU = Math.PI * 2;
 params.group("nose", "Nose (turns after the guns)", [
@@ -106,7 +107,7 @@ export function lead(w: World, e: { x: number; y: number; d: number; vx: number;
 function aimable(w: World, e: Enemy, r: number) {
   const m = w.m!; if (e.hp <= 0 || r < 12) return false;
   if (weak(e)) return shown(w, e);
-  if (KINDS[e.k]?.hidden?.(w, e)) return false;
+  if (KINDS[e.k]?.quiet || KINDS[e.k]?.hidden?.(w, e)) return false;
   if (e.k === K.core) return m.boss.phase >= 2 && m.boss.phase < 4;
   if (e.k === K.hunter || e.k === K.debris) return false; // (of the hunter, its parts are)
   return true;
@@ -175,6 +176,7 @@ export function flyShip(w: World, p: Packed) {
   else if (free && !m.auto) v = w.speed; // (its forces say: flight.ts)
   else if (tip === 0) v = boosting ? 188 : 172;
   else if (boosting) v += over(m, 0) ? 88 : 50;
+  if (m.on && !m.route) v = Math.max(v, boosting ? 150 : 88);
   if (!free && !down && m.mode !== 4) v *= 1 - 0.4 * m.br;
   if (m.mode === 1 && !(free && !m.auto)) v = 26;
   const ds = v - w.speed;
@@ -187,6 +189,7 @@ export function flyShip(w: World, p: Packed) {
   // (braking: the same small push of the stick moves the aim a little less far)
   const ka = (i: number) => 1 - Math.exp(-DT / ((i ? G.aimTau : G.aimBack) * (1 + params.get("brake.slow") * m.br)));
   a.sx += (ix - a.sx) * ka(ix); a.sy += (iy - a.sy) * ka(iy); a.pcx = a.cx; a.pcy = a.cy; [a.x, a.y, a.cx, a.cy] = aimFor(w, a.sx, a.sy);
+  if (!free && !down && alive) press(w, iy, has(p, BTN.lock), has(p, BTN.lift)); else if (m.on) letGo(m);
   const acc = 235 * nim, top = 52 * nim;
   // on its side: the wings carry it left and right, so it is faster there
   const v0x = s.vx, v0y = s.vy, n0 = { ...m.nose };
@@ -198,15 +201,16 @@ export function flyShip(w: World, p: Packed) {
   else if (free && !m.auto) fly(w, boosting, tip === 2);
   else {
     if (!down) s.vx += ix * acc * side * DT;
-    if (!gunner && !m.auto) s.vy += iy * acc * 0.86 * DT;
+    if (!gunner && !m.auto && !m.on) s.vy += iy * acc * 0.86 * DT;
     const damp = Math.exp(-5.2 * DT);
     s.vx *= damp; s.vy *= damp;
     const sp = Math.hypot(s.vx / side, s.vy);
     if (sp > top && !s.rolling) { s.vx *= top / sp; s.vy *= top / sp; }
     if (down) dive.fly(w, edgeTurn(a.sx));
     else {
+      slide(w);
       s.x += (s.vx + m.push[0] * (free ? 0 : 1)) * DT; s.y += (s.vy + m.push[1]) * DT;
-      if (!free) { const [hw, lo, hi] = roomAt(m.d); edge(s, "x", "vx", -hw, hw); edge(s, "y", "vy", lo, hi); }
+      if (!free) { const [hw, lo, hi] = roomAt(m.d); const W = wide(m, hw); if (W - hw > 1 || m.deck <= 0) edge(s, "x", "vx", -W, W); else { edge(s, "x", "vx", -hw, hw, 0.55); } if (!m.on) edge(s, "y", "vy", m.deck > 0 && !m.route ? lo - 24 * m.deck : lo, hi, m.deck > 0 ? 0.45 : 9); }
     }
   }
   if (!s.rolling) [s.roll, m.nose.wr] = heavy(s.roll, m.nose.wr, down ? dive.lean(w) : bank ? s.roll + Math.max(-1.8, Math.min(1.8, (bank * TAU) / 4 - s.roll)) : m.gl ? m.lean - m.cant : free && !m.auto ? leaning(w) : -(s.vx / 52) * params.get("bank.lean"), bank ? params.get("bank.turn") * 1.7 : free && !m.auto ? params.get("fly.rolls") : params.get("bank.turn") * 0.8, DT);
@@ -291,13 +295,13 @@ export function flyShip(w: World, p: Packed) {
 }
 
 /** Keep the ship inside without a bounce: near the edge the outward speed fades. */
-function edge(s: World["ship"], a: "x" | "y", v: "vx" | "vy", lo: number, hi: number) {
+function edge(s: World["ship"], a: "x" | "y", v: "vx" | "vy", lo: number, hi: number, most = 9) {
   const zone = Math.min(9, (hi - lo) * 0.2), out = s[v] > 0 ? hi - s[a] : s[a] - lo;
   if (out < zone) s[v] *= clamp(out / zone, 0, 1);
   // the room can narrow round you: it nudges, it does not snap
   const k = 1 - Math.exp(-DT * 9);
-  if (s[a] > hi) s[a] += (hi - s[a]) * k;
-  if (s[a] < lo) s[a] += (lo - s[a]) * k;
+  if (s[a] > hi) s[a] += Math.max(-most, (hi - s[a]) * k);
+  if (s[a] < lo) s[a] += Math.min(most, (lo - s[a]) * k);
 }
 
 /** One hit-scan shot through everything on the line, as strong as the shield spent on it. */
@@ -502,6 +506,8 @@ function burst(w: World, b: Bolt, hit: Enemy | null) {
   m.b = m.b.filter((q) => { if (Math.hypot(q.x - b.x, q.y - b.y, q.d - b.d) > 13) return true; emit(m, F.boom, q.x, q.y, q.d, { s: 0.35, vd: q.vd * 0.8, a: 1 }); return false; });
 }
 
+/** The cargo hall is far wider than the way through it: as far as its racks. */
+const HALL = [91, -36, 76];
 /** Bolts fly straight, hit enemies, chip rocks, and stop at walls. */
 export function bolts(w: World) {
   const m = w.m!, near: number[] = [], even = evenHere(w), sparks = m.t % 3 === 0;
@@ -536,12 +542,12 @@ export function bolts(w: World) {
         gone = true; break;
       }
       const c = solidAt(q, m);
-      if (Math.abs(b.x - c.x) < q.hw && Math.abs(b.y - c.y) < q.hh) { if (sparks) emit(m, F.spark, b.x, b.y, q.d - q.hd - 0.3, { a: 1 }); gone = true; break; }
+      if (Math.abs(b.x - c.x) < q.hw && Math.abs(b.y - c.y) < q.hh && !(q.odd && m.cov[0] && Math.abs(b.x - c.x) < q.hw - 1.2 && Math.abs(b.y - c.y) < q.hh - 1)) { if (sparks) emit(m, F.spark, b.x, b.y, q.d - q.hd - 0.3, { a: 1 }); gone = true; break; }
     }
     // the walls: of the chamber, and of the ways through the ship, which turn while a round does not
     if (!gone && m.train && room(b.x, b.y, b.d - TRAIN.d) < 0) { if (sparks) emit(m, F.spark, x0, y0, d0, { a: 1, s: 1.6 }); gone = true; }
     if (!gone && m.arena && !m.train && solid(m, b.x, b.y, b.d - CORE)) { if (sparks) emit(m, F.spark, x0, y0, d0, { a: 1 }); gone = true; }
-    if (!gone && !m.arena && (m.route ? insideAt(b.d) > 0.6 : b.d > THROAT && b.d < EXIT)) { const [hw, lo, hi] = roomAt(b.d); if (Math.abs(b.x) > hw + 14 || b.y < lo - 14 || b.y > hi + 14) { if (sparks) emit(m, F.spark, clamp(b.x, -hw - 13, hw + 13), clamp(b.y, lo - 13, hi + 13), b.d, { a: 1 }); gone = true; } }
+    if (!gone && !m.arena && (m.route ? insideAt(b.d) > 0.6 : b.d > THROAT && b.d < EXIT)) { const [hw, lo, hi] = b.d > CARGO.at && b.d < CARGO.at + CARGO.n * 120 - 9 ? HALL : roomAt(b.d); if (Math.abs(b.x) > hw + 14 || b.y < lo - 14 || b.y > hi + 14) { if (sparks) emit(m, F.spark, clamp(b.x, -hw - 13, hw + 13), clamp(b.y, lo - 13, hi + 13), b.d, { a: 1 }); gone = true; } }
     if (!gone) out.push(b);
   }
   m.p = out;

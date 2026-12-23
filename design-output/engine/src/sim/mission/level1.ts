@@ -17,6 +17,7 @@ import { frameAt, rail3 } from "./rail.ts";
 import { along } from "./util.ts";
 import { DECK_GUNS, onCruiser } from "./fleet.ts";
 import { doors, rngOf, type Solid } from "./solids.ts";
+import * as duct from "./duct.ts";
 import { BEGIN, MINE, SAUCER, routeOf } from "./spurs.ts";
 import * as mine from "./mine.ts";
 import * as saucer from "./saucer.ts";
@@ -27,6 +28,8 @@ export { CLEAR, MOUTH, THROAT, BEND1, HALL0, TUNNEL_END, CORE, OUT, BEND2, BAY2,
 export const FLAK = { at: 6260, to: 6840, x: 170, y: 100, seen: CLEAR + 120, warn: 480 };
 /** The cargo hall, between two stretches of corridor: where it begins, and how many pieces of 120 it has. */
 export const CARGO = { at: HALL0 + 120, n: 6 };
+/** The odd one among the containers (relays.ts). */
+export const CRATE = { d: CARGO.at + 450, x: 30, y: -14 };
 
 /** Paths in your frame: [seconds, x, y, ahead]. Flyers chase the point along them. */
 export const PATHS: number[][][] = [
@@ -145,7 +148,7 @@ function build(): Solid[] {
   // the ship: a door before the hall, containers under its cranes, some on their way across, a door behind it
   o.push(...doors(HALL0 + 50, 0, 17, "y"));
   const crates: [number, number, number, number, number][] = [[150, -30, -12, 0, 0], [170, 26, 14, 0, 0], [330, 0, 4, 34, 0.55], [430, -34, 16, 0, 0], [450, 30, -14, 0, 0], [600, 0, -8, 40, 0.7], [650, 14, 20, 0, 0]];
-  for (const [d, x, y, amp, w] of crates) o.push({ t: "box", d: CARGO.at + d, hd: 17, x, y, hw: 13, hh: 7, mv: amp ? { ax: "x", amp, w, ph: d } : undefined });
+  for (const [d, x, y, amp, w] of crates) o.push({ ...(CARGO.at + d === CRATE.d ? { odd: true } : {}), t: "box", d: CARGO.at + d, hd: 17, x, y, hw: 13, hh: 7, mv: amp ? { ax: "x", amp, w, ph: d } : undefined });
   o.push(...doors(TUNNEL_END - 110, 0, 17, "x", { ax: "x", amp: 18, w: 0.8, ph: 1 }));
   // the way out, fast: beams come down, doors stand half shut; in the far bay the last ones fall
   const way: [number, string, number][] = [
@@ -166,14 +169,14 @@ export const ROOM: [number, number, number, number][] = [
 /** Rail speed at cruise. */
 export const SPEEDS: [number, number][] = [[BEGIN, 60], [THROAT - 700, 62], [THROAT - 200, 74], [THROAT + 300, 60], [TUNNEL_END, 60]];
 /** The same on whichever way you are. */
-export const roomAt = (d: number) => along([ROOM, mine.room, saucer.room][routeOf(d)], d) as [number, number, number];
-export const paceAt = (d: number) => along([SPEEDS, mine.speeds, saucer.speeds][routeOf(d)], d)[0];
+export const roomAt = (d: number) => along([ROOM, mine.room, saucer.room, duct.room][routeOf(d)], d) as [number, number, number];
+export const paceAt = (d: number) => along([SPEEDS, mine.speeds, saucer.speeds, duct.speeds][routeOf(d)], d)[0];
 /** Where a tip of the triangle opens (axis 0 drives, 1 shields, 2 weapons); the boss and the escape open theirs by state. */
 export const BREACH_ZONE: [number, number] = [THROAT - 470, THROAT + 60];
 
 /** 0 in the open, 1 with a roof overhead. */
 export function insideAt(d: number): number {
   const s = (a: number, b: number) => { const t = Math.min(1, Math.max(0, (d - a) / (b - a))); return t * t * (3 - 2 * t); };
-  const w = routeOf(d); if (w) { let q = 0; for (const [a, b] of w === 1 ? mine.inside : saucer.inside) q = Math.max(q, s(a - 30, a + 150) * (1 - s(b - 120, b + 30))); return q; }
+  const w = routeOf(d); if (w === 3) return 1; if (w) { let q = 0; for (const [a, b] of w === 1 ? mine.inside : saucer.inside) q = Math.max(q, s(a - 30, a + 150) * (1 - s(b - 120, b + 30))); return q; }
   return s(MOUTH - 30, MOUTH + 200) * (1 - s(EXIT - 160, EXIT + 30));
 }
