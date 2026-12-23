@@ -56,5 +56,8 @@ const lined = (l: Line): Course => ({ at: (s) => { const q = spot(l, s); return 
 export const canyon = (from: number, v = P.get("fly.cruise")) => ({ course: lined(RUN), make: () => { const q = spot(RUN, from), w = ship(q.x, q.y, q.z, q.to, v); w.ship.vy = Math.tan(q.rise) * v; w.m!.look = w.m!.plook = q.to; return craft(w, false); } });
 /** In a duct of the test stand, its gates taken out. */
 export const duct = (i: number) => ({ course: lined(DUCTS[i].line), long: DUCTS[i].line.long, make: () => { const q = spot(DUCTS[i].line, 0), w = ship(q.x, q.y, q.z - 70, 0, 60); return craft(w, false); }, bare<T>(f: () => T): T { const g = DUCTS[i].gates.splice(0); try { return f(); } finally { DUCTS[i].gates.push(...g); } } });
+/** On the way into them from the open plain, not quite straight: the canyon, or a duct (0 … 3). */
+export const intoCanyon = () => ({ course: lined(RUN), from: -200, c: craft(ship(0, 6, 330, 0.05, 78), false) });
+export const intoDuct = (i: number) => { const p = DUCTS[i].line.at[0]; return { course: lined(DUCTS[i].line), from: -330, c: craft(ship(p.x + 14, 14, p.z - 330, 0, 78), false), bare: duct(i).bare }; };
 /** High over the desert, nothing near. */
 export function sky(v = P.get("fly.cruise")): Craft { const w = ship(-300, 420, -900, 0, v), c = craft(w, false); for (let i = 0; i < 90; i++) c.act({ x: 0, y: 0 }); return craft(w, false); }
