@@ -34,7 +34,7 @@ const gaps = ({ P, I }) => { const E = new Map(), k = (i) => [0, 1, 2].map((j) =
 const vol = (s) => Math.abs(bulk(s).v);
 /** The part of a closed mesh above (+1) or below (−1) a flat plane, closed again: for a solid the CAD kernel cannot cut. */
 function half(s, n, d, up) {
-  const m = up > 0 ? n.map((v) => -v) : n, D = up > 0 ? -d : d, tri = []; for (const i of s.I) tri.push(s.P[i * 3], s.P[i * 3 + 1], s.P[i * 3 + 2]); const t = clip(tri, m, D), P = t, I = Array.from({ length: t.length / 3 }, (_, i) => i), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; t.forEach((v, i) => { lo[i % 3] = Math.min(lo[i % 3], v); hi[i % 3] = Math.max(hi[i % 3], v); });
+  const m = up > 0 ? n.map((v) => -v) : n, D = up > 0 ? -d : d, tri = []; for (const i of s.I) for (let k = 0; k < 3; k++) tri.push(s.shape ? Math.round(s.P[i * 3 + k] * 1e4) / 1e4 : s.P[i * 3 + k]); /* faces of a CAD solid meet to within a hair: snapped together */ const t = clip(tri, m, D), P = t, I = Array.from({ length: t.length / 3 }, (_, i) => i), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; t.forEach((v, i) => { lo[i % 3] = Math.min(lo[i % 3], v); hi[i % 3] = Math.max(hi[i % 3], v); });
   return { shape: null, finish: s.finish, P, I, lo, hi };
 }
 /** One solid in two, above and below. The kernel sometimes gives back nothing at all and no error: what comes out must weigh what went in. */

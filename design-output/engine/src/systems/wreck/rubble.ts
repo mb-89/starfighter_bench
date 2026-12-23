@@ -2,25 +2,24 @@
 // level loads, into cells round scattered points (what is nearer to one point than to any other), every cut closed.
 // Where the pieces fly is a function of the rock's seed and its age.
 import * as THREE from "three";
-import { ShapeUtils, Vector2 } from "three";
 import { rng, clamp } from "../../core/math.ts";
 import type { Dead } from "../../sim/mission/types.ts";
 
 type V = [number, number, number];
+/** One order for an edge's two ends, so that both faces beside it cut it in exactly the same point. */
+const before = (a: V, b: V) => a[0] !== b[0] ? a[0] < b[0] : a[1] !== b[1] ? a[1] < b[1] : a[2] < b[2];
 /** The part of a closed mesh (triangles, 9 numbers each) where n·p < d, closed again. */
 export function clip(tri: number[], n: V, d: number): number[] {
-  const out: number[] = [], next = new Map<string, V>(), key = (p: V) => p.map((k) => Math.round(k * 20000)).join(), side = (p: V) => { const s = p[0] * n[0] + p[1] * n[1] + p[2] * n[2] - d; return Math.abs(s) < 1e-7 ? 1e-7 : s; };
+  const out: number[] = [], next = new Map<string, V>(), key = (p: V) => p.join(), side = (p: V) => { const s = p[0] * n[0] + p[1] * n[1] + p[2] * n[2] - d; return Math.abs(s) < 1e-7 ? 1e-7 : s; };
   for (let t = 0; t < tri.length; t += 9) {
     const P = [0, 3, 6].map((k) => [tri[t + k], tri[t + k + 1], tri[t + k + 2]] as V), s = P.map(side), poly: V[] = []; let a: V | null = null, b: V | null = null;
-    for (let e = 0; e < 3; e++) { const f = (e + 1) % 3; if (s[e] < 0) poly.push(P[e]); if (s[e] < 0 !== s[f] < 0) { const k = s[e] / (s[e] - s[f]), p = P[e].map((x, j) => x + (P[f][j] - x) * k) as V; poly.push(p); if (s[e] < 0) a = p; else b = p; } }
+    for (let e = 0; e < 3; e++) { const f = (e + 1) % 3; if (s[e] < 0) poly.push(P[e]); if (s[e] < 0 !== s[f] < 0) { const turn = before(P[f], P[e]), [A, B, u, v] = turn ? [P[f], P[e], s[f], s[e]] : [P[e], P[f], s[e], s[f]], k = u / (u - v), p = A.map((x, j) => x + (B[j] - x) * k) as V; poly.push(p); if (s[e] < 0) a = p; else b = p; } }
     for (let i = 2; i < poly.length; i++) out.push(...poly[0], ...poly[i - 1], ...poly[i]);
     if (a && b) next.set(key(b), a); // the cap runs the other way round
   }
-  const u: V = Math.abs(n[0]) > 0.7 ? [n[1], -n[0], 0] : [0, n[2], -n[1]], l = Math.hypot(...u), U = u.map((x) => x / l) as V, W: V = [n[1] * U[2] - n[2] * U[1], n[2] * U[0] - n[0] * U[2], n[0] * U[1] - n[1] * U[0]];
-  while (next.size) {
-    const first = next.keys().next().value!, loop: V[] = []; let k = first; while (next.has(k)) { const p = next.get(k)!; next.delete(k); loop.push(p); k = key(p); } if (k !== first || loop.length < 3) continue;
-    const flat = loop.map((p) => new Vector2(p[0] * U[0] + p[1] * U[1] + p[2] * U[2], p[0] * W[0] + p[1] * W[1] + p[2] * W[2])), ccw = ShapeUtils.area(flat) > 0;
-    for (const f of ShapeUtils.triangulateShape(flat, [])) { const q = f.map((i) => loop[i]), A = q.map((_, i) => flat[f[i]]), up = ShapeUtils.area(A) > 0; void ccw; out.push(...(up ? [q[0], q[1], q[2]] : [q[0], q[2], q[1]]).flat()); }
+  while (next.size) { // the cut face, as a fan round its middle: it keeps every point of its rim, or the next cut would not meet
+    const first = next.keys().next().value!, loop: V[] = []; let k = first; while (next.has(k)) { const p = next.get(k)!; next.delete(k); loop.push(p); k = key(p); }
+    const c = [0, 1, 2].map((j) => loop.reduce((a, p) => a + p[j], 0) / loop.length); for (let i = 0; i < loop.length; i++) out.push(...c, ...loop[i], ...loop[(i + 1) % loop.length]);
   }
   return out;
 }
