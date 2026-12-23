@@ -72,7 +72,7 @@ export function createSaucerWay(k: Kit): Way {
     dock.rotation.set(0, Q, 0); void n;
   }
   function gate(m: Mission, a: number) {
-    const t = m.route === 2 ? 99 : m.mode === 3 && m.sp?.gate ? (m.t - 1 + a - m.sp.gate) / 120 : -1, up = 62 * ease((t - OPENS.bolts) / OPENS.leaves), sec = m.t / 120; leaves[0].position.y = up; leaves[1].position.y = -up;
+    const t = m.sp?.gate ? (m.t - 1 + a - m.sp.gate) / 120 : -1, up = 62 * ease((t - OPENS.bolts) / OPENS.leaves), sec = m.t / 120; leaves[0].position.y = up; leaves[1].position.y = -up;
     for (let i = 0; i < RELAYS; i++) { const gone = (m.rl >> i) & 1, off = up + (gone ? 24 * (t < 0 ? 0.25 : ease(0.25 + t / OPENS.bolts)) : 0); bolts.setMatrixAt(i, M.makeTranslation(bolt(i), off, 0)); guides.setMatrixAt(i, M.makeTranslation(bolt(i), up, 0)); M.makeTranslation(bolt(i), off + 6, -DOCK.gate + 14.6); lens.setMatrixAt(i, M); M.makeTranslation(bolt(i), off + 6, -DOCK.gate + 15.7); bowl.setMatrixAt(i, M);
       const p = gone ? 0 : 0.88 + 0.12 * Math.sin(sec * 5 + i * 1.3); lens.setColorAt(i, gone ? C.setRGB(0.012, 0.016, 0.02) : C.setRGB(2.5 * p, 0.42 * p, 0.95 * p)); bowl.setColorAt(i, gone ? C.setRGB(0.02, 0.022, 0.026) : C.setRGB(0.75 * p, 0.09 * p, 0.25 * p)); }
     for (const q of [bolts, guides, lens, bowl]) q.instanceMatrix.needsUpdate = true; lens.instanceColor!.needsUpdate = bowl.instanceColor!.needsUpdate = true;
@@ -130,7 +130,7 @@ export function createSaucerWay(k: Kit): Way {
     light(n, l) {
       const { m, d, sec } = n, sp = m.sp;
       // the gate has a floodlight of its own over the hall before it: what it is, and that it is shut, is to be seen from far away
-      if (!m.route && m.mode === 3) { const s = d - BEND2, w = ease((s + 620) / 200) * (1 - ease((s - 330) / 100)); if (w > 0) { const q = rail.world(-3965, 14, -1000, [0, 0, 0]), L = l.lamps[2]; L.position.set(q[0], q[1], q[2]); L.color.setRGB(1, 0.86, 0.68); L.distance = 420; L.intensity = lerp(L.intensity, 3200, w); l.fog.near = lerp(l.fog.near, 600, w); l.fog.far = lerp(l.fog.far, 2200, w); } return; }
+      if (m.route !== 1 && m.route !== 3 && m.mode === 3) { const s = d - (m.route ? A : BEND2), w = ease((s + 620) / 200) * (1 - ease((s - 260) / 90)); if (w > 0) { const q = rail.world(-3965, 14, -1000, [0, 0, 0]), L = l.lamps[2]; L.position.set(q[0], q[1], q[2]); L.color.setRGB(1, 0.86, 0.68); L.distance = 420; L.intensity = lerp(L.intensity, 3200, w); l.fog.near = lerp(l.fog.near, 600, w); l.fog.far = lerp(l.fog.far, 2200, w); } if (!m.route) return; }
       if (m.route !== 2 || !sp || d - A > DOCK.to + 200) { if (m.route === 2 && sp && sheet(m) === 2) { const q = mapped(sp.x, sp.y, d - sp.d); l.lamps[0].position.set(q[0] * 0.5, q[1] * 0.5, q[2] * 0.4); l.lamps[0].color.setRGB(1, 0.5, 0.2); l.lamps[0].intensity = 3500; l.lamps[0].distance = 500; } return; }
       const s = d - A, k0 = ease((s - DOCK.gate + 60) / 220) * (1 - ease((s - DOCK.to + 40) / 160)); if (k0 <= 0) return;
       // the hall: the ship's drive and the light under it, the fire that comes through the gate, and one high over the deck where you are

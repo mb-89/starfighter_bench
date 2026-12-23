@@ -107,8 +107,8 @@ function keep(sp: Record<string, number>) { for (const k of KEEP) sp[`_${k}`] = 
 /** Every tick on the main way: the gate, when all the relays are gone. It opens while you come, and as nothing is in the way any more
  *  you go on looking straight ahead there, not into the bend. */
 export function relayStep(w: World): void {
-  const m = w.m!; if (m.mode !== 3 || !gateOpen(m) || m.d < BEND2 - OPENS.at) return;
-  m.sp ??= {}; if (!m.sp.gate) { m.sp.gate = m.t; m.shake = Math.max(m.shake, 0.4); emit(m, F.crash, 0, 0, BEND2 + DOCK.gate); }
+  const m = w.m!; if (m.mode !== 3 || !gateOpen(m) || m.d < BEND2 - 400) return;
+  m.sp ??= {}; if (!m.sp.gate && m.d > BEND2 - OPENS.at) { m.sp.gate = m.t; m.shake = Math.max(m.shake, 0.4); emit(m, F.crash, 0, 0, BEND2 + DOCK.gate); }
   if (m.d < BEND2) { m.veer = -lookAt(m.d); m.look = 0; }
 }
 
