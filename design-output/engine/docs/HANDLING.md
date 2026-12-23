@@ -57,7 +57,8 @@ What it cannot do: these are calculated marks. Whether it is *fun* it does not k
 
 In the pause menu, at any time, also while flying (`src/sim/mission/handling.ts`):
 
-- **Crosshair**: the stick moves the crosshair, up to the edge of the picture; the ship turns after it, and you see it from the side. Good for shooting. The numbers in the code are these.
+- **Jet** is the standard since 2026-12-23 (the owner: "the jet handling feels probably best"); its numbers are the ones in the code.
+- **Crosshair**: the stick moves the crosshair, up to the edge of the picture; the ship turns after it, and you see it from the side. Good for shooting.
 - **Jet**: the stick turns the ship, as far as it is over; the crosshair stays before its nose, ship and horizon lean into the turn. You aim by turning. The owner found the air in training "not what you would expect"; this is the answer to that. It is the same flight model with other numbers: `fly.reach` (how far the stick takes the crosshair), `fly.own` (how much the stick alone says how fast it turns), `fly.horizon`.
 - **As before**: before the test stand.
 
@@ -98,3 +99,16 @@ What the search does if one lets it: it makes the ship turn slower (48°/s), bec
 Limits of `test:training` that were changed: "at first it flies straight on" (it may have come half as far after 0.2 s as something without a mass; before 1.7°, which asked for more delay than the marks allow); "let go, it levels out" is looked at after 6.5 s, not 4.5 (it waits on purpose); the ship scrapes along the rail for 16 s, not 12, until its boost is gone (it turns a little less, and so meets the rail less often; in 12 s there was 0.01 of it left).
 
 Checked after 3 with the older tests, which know nothing of these marks: the level is won (704 s, no ship lost). Still to be mended: the view kicks on the way into a duct (12 to 14 rad/s², at most 8); into the canyon from the plain something hits it hard (the line to follow brushed the left foot of the rock gate; it belongs in the middle); `way.carry` 0.45 flies too much of the canyon for you; two bends of the practice roads can now be driven with one tool less than their colour says.
+
+### 2026-12-23, the owner's round with the Jet
+
+- **The brake turns tight** in free flight (`fly.tight` 3, `fly.bite` 80, `fly.brake` 15): a circle of 16 m instead of 79, an about-turn in 2 s instead of 3.9.
+- **Corridors take hold later**: none in the canyon (`way.canyon` 0; flown freely, at full speed one has to brake for its bends), the ducts from 110 m at 80 m/s (`way.catch`, was 190). It counts in time: whoever comes faster is taken hold of from further off, up to 1.9 times. Fixed at 110 m, somebody at 150 m/s hit the frame.
+- **The picture is steadied** (`fly.steady` 0.4 s, `steady()`): a low pass over the lean of the horizon and the look aside. Flicked left and right, the horizon goes 10° instead of 23. The ship and the crosshair are as quick as ever. `npm run handling:eye` prints what the picture does.
+- **A drifts**, in the air and on the road. The nose swings out (`fly.swing` 45°), the way follows it slowly (`fly.drift`), the drives push where the nose points; let go, the way comes to the nose (`fly.catch`). On the road: `glide.drift`, `glide.keep` (how much speed it keeps). Clouds stand over the wings, by how far it slides.
+- **The same speed everywhere outside**: 150 m/s in the air (`fly.cruise`, was 80) and on the road (`glide.cruise`, was 125). All forces of the flight grow with it, so it turns as many degrees a second in a wider bend. In close quarters (level, mine, bosses) it is `fly.room` 80, as before.
+- **Surface mode**: see TRAINING.md.
+
+Marks now: 3.1 / 1.5 / 1.8 / 2.6. The track fell from 1.2 because A slides: the judge's hands take A in tight bends and are carried wide. With `glide.drift` and `glide.keep` at 0 it is 1.2 again. That is what was asked for, not a fault to tune away.
+
+The judge was changed for the new speed: the gates of the slalom in the air stand as far aside as the speed asks for (the same weave at any speed), the canyon's time is counted as at 80 m/s, the way into the canyon only counts when it has a field, and the hands come to the ducts from above a ridge they do not see. Following something is off by 0.110 rad at 80 and at 150 m/s: the flight itself did not get worse.

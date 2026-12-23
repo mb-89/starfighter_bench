@@ -73,10 +73,12 @@ export interface Mission {
   push: [number, number]; // what is left of a push: to the right, up
   side: number; // banking: which side it lies on, −1 … 1 (to the left)
   tilt: number; ptilt: number; // how steeply you look up with it (radians)
+  /** What the picture goes along with, steadied (flight.ts, steady): the ship's roll, the crosshair to the side and up; each: on its way, there, and a tick ago */ eye?: number[];
+  /** Drifting in the air (flight.ts): how much, 0 … 1, and how far the nose is off the way it goes (rad, to the left). On the ground: how much longer a burst of boost lasts (s) */ sl?: number; sb?: number; jet?: number;
   thr: number; surge: number; psurge: number; stun: number; calm?: number; // the drives' push now; how it speeds up (m/s²); ticks until it obeys again after a knock; how long nobody has pulled up or down (s)
   // down on the ground (glide.ts): 0 flying, 1 on the ground, 2 on the track; where on the track (m from its gate); where the body
   // points, how fast it turns; ticks off the ground; how the ground lies across you; how it leans; the gates A and B (0 shut, 1 open);
-  // hug: 0 → 1 as the view goes down with it; 1: it may go through, 2: on a lap; slip: it has broken loose; ticks of this lap, of the last and the best one; which way round (1, −1); 1 → 0: just over the line
+  // hug: 0 → 1 as the view goes down with it; 1: it may go through, 2: on a lap; slip: it drifts; ticks of this lap, of the last and the best one; which way round (1, −1); 1 → 0: just over the line
   gl: number; slip: number; /** the hands on the ground: the stick, leaning, boost, all power in the drives */ hand: number[]; /** thrown back from the rail: which side's (1 right), and how much longer (s) */ toss: number; /** boost a bump has just taken, fading (for the instruments) */ knock: number; hs: number; head: number; om: number; air: number; cant: number; pcant: number; lean: number; door: number; doorB: number; run: number; lapT: number; last1: number; best: number; bestB: number; way: number; beside: number; hug: number; phug: number; dirn: number; lapF: number;
   auth: number; // how far the ship is in your hands, 0…1 (training.ts, hands)
   sway: number; psway: number; // how far the ship is aside in the picture, flying freely

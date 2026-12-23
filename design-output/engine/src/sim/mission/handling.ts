@@ -4,11 +4,12 @@ import * as params from "../../core/params.ts"; import * as variants from "../..
 
 export interface Handling { id: string; name: string; say: string; set: Record<string, number> }
 export const HANDLINGS: Handling[] = [
-  { id: "sharp", name: "Crosshair", say: "The stick moves the crosshair, the ship turns after it.", set: {} },
-  { id: "jet", name: "Jet", say: "The stick turns the ship. You aim by turning.", set: {
-    "fly.reach": 0.4, "fly.own": 0.6, "fly.follow": 3, "fly.fine": 2.4, "fly.edge": 1.6, "fly.in": 0.03, "fly.out": 0.2, "fly.cost": 0.03, "fly.hard": 1, "fly.steep": 60, "fly.tilt": 54, "fly.view": 4,
-    "fly.torque": 45, "fly.spin": 5.3, "fly.jets": 80, "fly.wing": 45, "fly.most": 140, "fly.lean": 58, "fly.rolls": 7, "fly.horizon": 0.4, "way.follow": 8, "fly.off": 33, "way.view": 5, "way.free": 0.15, "way.rub": 0.85 } },
+  { id: "jet", name: "Jet", say: "The stick turns the ship. You aim by turning.", set: {} },
+  { id: "sharp", name: "Crosshair", say: "The stick moves the crosshair, the ship turns after it.", set: {
+    "fly.reach": 1, "fly.own": 0, "fly.follow": 6, "fly.fine": 3.9, "fly.edge": 1.4, "fly.in": 0.02, "fly.out": 0.16, "fly.hard": 0.8, "fly.steep": 51, "fly.tilt": 47, "fly.view": 5.7, "fly.torque": 23, "fly.spin": 3.5, "fly.jets": 70, "fly.wing": 55, "fly.most": 190, "fly.lean": 42, "fly.rolls": 8.5, "fly.horizon": 0.16, "way.follow": 7.5, "fly.off": 30, "way.view": 3.5, "way.free": 0.1, "way.rub": 0.8 } },
   { id: "before", name: "As before", say: "The handling until December 23.", set: {
+    "fly.reach": 1, "fly.own": 0, "fly.horizon": 0.16, "fly.steady": 0, "fly.tight": 1, "fly.bite": 42, "fly.brake": 32, "way.canyon": 1, "way.catch": 190,
+    "fly.cruise": 80, "fly.boost": 160, "fly.drift": 0, "glide.cruise": 125, "glide.boost": 1.3, "glide.kick": 0.9, "glide.drift": 0, "glide.keep": 0,
     "glide.soft": 0,
     "fly.rolls": 9,
     "fly.edge": 1,

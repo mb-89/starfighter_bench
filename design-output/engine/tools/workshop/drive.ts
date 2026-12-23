@@ -43,11 +43,11 @@ export function createDrive(canvas: HTMLCanvasElement, on: { lap(l: Lap): void; 
     const m = w.m!, shake = m.shake, b0 = m.hs; step(w, p); tick++; const s = m.hs - RIBBON, b = bit(m.hs), u = (w.ship.x - b.x) * b.fz - (m.d - TRAIN.d - b.z) * b.fx, B = laid.bends;
     let j = B.findIndex((q) => m.hs < q.tail); if (j >= 0) { const q = B[j]; if (b0 < q.from && m.hs >= q.from) { bends[j].u = Math.round(u * 10) / 10; bends[j].v = Math.round(w.speed); } }
     if (m.shake > shake + 0.01) { if (j < 0) j = B.length - 1; const o = B[j - 1]; if (o && m.hs < B[j].from && m.hs - o.tail < 60) j--; if (bends[j]) bends[j].hits++; }
-    if (tick % 6 === 0) rows.push([Math.round(s), Math.round(u * 10), Math.round((p[0] / 127) * 100), (p[4] & BTN.bank ? 1 : 0) | (p[3] > 40 ? 2 : 0) | (p[2] > 40 ? 4 : 0), Math.round(w.speed)]);
+    if (tick % 6 === 0) rows.push([Math.round(s), Math.round(u * 10), Math.round((p[0] / 127) * 100), (p[4] & BTN.bank ? 1 : 0) | (p[3] > 40 ? 2 : 0) | (p[4] & BTN.fire ? 4 : 0), Math.round(w.speed)]);
     if (laid.ribbon.closed ? was > laid.ribbon.length * 0.8 && s < laid.ribbon.length * 0.2 : s > end) { finish(true); if (!laid.ribbon.closed) wait = 1.6; } was = s;
   };
   function frame(now: number) {
-    if (!going) return; requestAnimationFrame(frame); const dt = Math.min(0.1, (now - last) / 1000); last = now; pads.poll(); if (pads.pad.using) hands = "controller"; if (pads.hit("pause")) { stop(); return; } const p = sampleInput(), keep = (q: Packed): Packed => [q[0], 0, q[2], q[3], q[4] & BTN.bank]; if (!pads.pad.using && !thumbs.size && (p[0] || p[4])) hands = "keys";
+    if (!going) return; requestAnimationFrame(frame); const dt = Math.min(0.1, (now - last) / 1000); last = now; pads.poll(); if (pads.pad.using) hands = "controller"; if (pads.hit("pause")) { stop(); return; } const p = sampleInput(), keep = (q: Packed): Packed => [q[0], 0, q[2], q[3], q[4] & (BTN.bank | BTN.fire)]; if (!pads.pad.using && (p[0] || p[2] || p[4])) hands = "keys";
     if (wait > 0) { wait -= dt; if (wait <= 0) start(); } else { acc += dt; let n = 0; while (acc >= DT && n++ < 30 && wait <= 0) { acc -= DT; one(keep(p)); } if (n >= 30) acc = 0; }
     draw(wait > 0 ? 1 : acc / DT);
   }

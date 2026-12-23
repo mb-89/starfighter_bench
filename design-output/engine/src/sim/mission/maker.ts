@@ -30,7 +30,7 @@ export function hardness(way: Stretch[]): number[] {
   return l.bends.map((b, i) => { const n = l.bends.length, p = (i + n - 1) % n, a = l.bends[p], gap = b.from - a.tail + (i ? 0 : l.ribbon.length); return strain(least(C[i]), n > 1 ? loadOf(b.turn, C[i].tier, C[i].late, gap, a.turn, C[p].tier) : 0); });
 }
 /** What the catalogue (bends.ts, made by tools/bends.ts) was worked out for: other handling, and it does not count. */
-export const handling = () => ["turn", "fast", "quick", "lean", "hold", "edge", "slide", "full", "cruise", "brake", "push", "cost", "stop", "air"].map((q) => params.get(`glide.${q}`)).join();
+export const handling = () => ["turn", "fast", "quick", "lean", "hold", "edge", "drift", "keep", "kick", "boost", "full", "cruise", "brake", "push", "cost", "stop", "air"].map((q) => params.get(`glide.${q}`)).join();
 /** All that `part` may ask for on a road that wide. */
 export const asks = (w: number): [Stretch, number, Free][] => [...BLUE.map((deg): [Stretch, number, Free] => [{ deg, w }, 0, "R"]), ...[1, 2, 3].flatMap((tool) => (tool === 1 ? RED : BLACK).map((R): [Stretch, number, Free] => [{ R, w }, tool, "deg"])), ...SLIM.flatMap((R) => SLIMDEG.flatMap((deg) => [0, 1].map((tool): [Stretch, number, Free] => [{ R, deg }, tool, "w"])))];
 const BLUE = [50, 70, 90], RED = [70, 90, 110, 130], BLACK = [40, 50, 60], SLIM = [240, 300], SLIMDEG = [35, 50];

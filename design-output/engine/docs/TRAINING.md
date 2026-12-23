@@ -34,6 +34,8 @@ How it is made: `src/sim/mission/terrain.ts` holds the heights and everything so
 
 ## The corridors: the canyon run and the test stand
 
+Since 2026-12-23 the canyon has no field (`way.canyon` 0): it is flown freely. What is said about its field below holds when that is switched on. The ducts keep theirs.
+
 **The field** (`corridor()` in `src/sim/mission/flight.ts`, settings group "Free flight", `way.*`). In a corridor the ship flies by the very same forces as in the open. The corridor only adds some, and all of them fade in and out, so that you come in and leave as through a funnel:
 
 - **The view looks into a bend before you are in it** (a good half second ahead). The nose counts from the way the corridor leads where you are: let go, and you fly along it, but you slide to the outside. A quarter of a bend is flown for you (`way.carry`), the rest is yours. Steer in early and you cut the corner, which is shorter.
@@ -74,13 +76,14 @@ The gates' holes and the walls go by the reactor's rules (`hole` in `room.ts`; `
 
 `npm run test:ways` flies all of it (`tools/ways.ts`, hands in `tools/hands.ts`). `node tools/spot.mjs name:x,y,z,look° --out=dir` takes a picture anywhere on the training ground and says what it costs to draw.
 
-## The glider and the track
+## Surface mode and the track
 
 Over the road, **D-pad down** (F) attaches the ship to it: it hangs three metres over the surface and runs like an F-Zero glider (`src/sim/mission/glide.ts`). **D-pad up** (R) lets go again, but only outside, between the two gates. Outside it also lets go by itself as soon as you leave the road. It works on the road only, not on open desert.
 
-- You are always pushed on: 125 m/s, with all power in the drives 180, on the trigger 1.3 times that. The brake goes down to 75 (`glide.brake`).
-- It goes exactly where the nose points; how tight it turns depends on its speed. Leaning (A) turns twice as hard (`glide.lean`) and costs a little speed: at full power the stick alone goes round in about 160 m, with A in about 80. Braking makes a bend tighter only because you are slower.
-- There is no sliding for now (`glide.loose` 0). It comes back with the double tap, when that is decided.
+- The owner calls it **surface mode**. The boost trigger is the pedal: held, you go 150 m/s, with all power in the drives 180, and it costs no boost. Off it the ship slows down and stands still. The brake goes down to 75 (`glide.brake`).
+- **B boosts**, in bursts as in F-Zero: hard and at once (`glide.boost` 1.45 times the speed, `glide.kick`, `glide.burst` 1.2 s), and that costs boost. Nothing shoots in surface mode.
+- So far it works on the paved roads. Next: the base's strip and yards, later the hangar floor; whatever looks like a street should take the ship.
+- With the stick alone it goes where the nose points; how tight depends on the speed. **A drifts**: the nose turns in, the ship slides on, and the drives push where the nose points. Standing still, it turns on the spot.
 - The rails throw you back **into the middle third** of the road, straight along it, and take little speed (`glide.throw`): you never hang on the wall. A bump costs **boost** (a light one 4 %, a hard one 30 %; `glide.bump`), never the ship: with none left you drive on without it, and it fills again slowly. The bar under the speed shows it; white is what a bump has just taken. Nothing on the track kills. Off a crest it flies, and falls.
 - All of it is in the settings group "Glider". Where the model comes from: the handling of F-Zero X.
 

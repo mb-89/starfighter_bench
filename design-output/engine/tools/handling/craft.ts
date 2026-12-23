@@ -2,7 +2,7 @@
 // a machine with a stick (x right, y up), buttons, and what one can see of it: where its nose points, where it goes, where you look.
 import { step } from "../../src/sim/step.ts";
 import type { World } from "../../src/sim/world.ts";
-import { BTN } from "../../src/core/input.ts";
+import { BTN, surfaceHands } from "../../src/core/input.ts";
 import { put } from "../../src/sim/mission/driver.ts";
 import { lay } from "../../src/sim/mission/draft.ts";
 import { nearest, spot, type Line } from "../../src/sim/mission/line.ts";
@@ -27,7 +27,7 @@ export function craft(w: World, ground: boolean): Craft {
     w, dir: was.p,
     act(h) {
       m.boost = 1; m.dry = 0; m.shield = 1; m.inv = 0; m.mt = 2; m.e = []; /* nobody there to aim at: the nose goes only where the stick says */ const X = Math.max(-1, Math.min(1, h.x)), Y = Math.max(-1, Math.min(1, h.y));
-      step(w, [Math.round(X * 127), Math.round(-Y * 127), h.boost ? 255 : 0, h.brake ? 255 : 0, h.lean ? BTN.bank : 0]);
+      step(w, ground ? surfaceHands(X, { drift: h.lean, boost: h.boost, brake: +!!h.brake }) : [Math.round(X * 127), Math.round(-Y * 127), h.boost ? 255 : 0, h.brake ? 255 : 0, h.lean ? BTN.bank : 0]);
       const q = now(); for (const k of ["n", "p", "v"] as const) { sum[k] += wrap(q[k] - was[k]); was[k] = q[k]; }
     },
     see() {
@@ -58,6 +58,7 @@ export const canyon = (from: number, v = P.get("fly.cruise")) => ({ course: line
 export const duct = (i: number) => ({ course: lined(DUCTS[i].line), long: DUCTS[i].line.long, make: () => { const q = spot(DUCTS[i].line, 0), w = ship(q.x, q.y, q.z - 70, 0, 60); return craft(w, false); }, bare<T>(f: () => T): T { const g = DUCTS[i].gates.splice(0); try { return f(); } finally { DUCTS[i].gates.push(...g); } } });
 /** On the way into them from the open plain, not quite straight: the canyon, or a duct (0 … 3). */
 export const intoCanyon = () => ({ course: lined(RUN), from: -200, c: craft(ship(0, 6, 330, 0.05, 78), false) });
-export const intoDuct = (i: number) => { const p = DUCTS[i].line.at[0]; return { course: lined(DUCTS[i].line), from: -330, c: craft(ship(p.x + 14, 14, p.z - 330, 0, 78), false), bare: duct(i).bare }; };
+/** (from above: a ridge lies before the fourth one, and these hands do not look) */
+export const intoDuct = (i: number) => { const p = DUCTS[i].line.at[0]; return { course: lined(DUCTS[i].line), from: -330, c: craft(ship(p.x + 14, p.y + 22, p.z - 330, 0, 78), false), bare: duct(i).bare }; };
 /** High over the desert, nothing near. */
 export function sky(v = P.get("fly.cruise")): Craft { const w = ship(-300, 420, -900, 0, v), c = craft(w, false); for (let i = 0; i < 90; i++) c.act({ x: 0, y: 0 }); return craft(w, false); }

@@ -3,6 +3,7 @@
 // A View is a pure function of (world, alpha, variants), so a paused frame
 // always looks the same, and the frame tool can render any frame headless.
 
+import { cruise } from "../sim/mission/flight.ts";
 import { GATE, groundAt } from "../sim/mission/terrain.ts";
 import { inDuct } from "../sim/mission/course.ts";
 import { TRAIN } from "../sim/mission/ground.ts";
@@ -138,7 +139,7 @@ function levelView(v: View, w: World, a: number): View {
   A[0] -= m.arena ? w.speed * m.wy : w.speed * w.speed * (headingAt(d + 4) - headingAt(d - 4)) / 8; // where the way turns, something has to push it round
   if (m.mode !== 1 && m.mode !== 4) v.level!.push = { move: toShip([A[0], A[1], m.br * (m.mode === 5 ? 0 : 60)], lie), turn: spin(A[2], A[3], A[4], lie) };
   const gun = m.mode === 5 ? clamp((m.shape[2] - 0.75) / 0.25) : 0; // a turret: everything else is off
-  const boost = m.mode === 5 ? 0 : m.gl ? clamp((w.speed - 150) / 80) * 0.4 : clamp((w.speed - 66) / 60); // (on the ground you look over the ship at the road: less fire before your eyes)
+  const boost = m.mode === 5 ? 0 : m.gl ? clamp((w.speed - 165) / 70) * 0.5 : m.train ? clamp((w.speed - 1.04 * cruise(m)) / (0.35 * cruise(m))) : clamp((w.speed - 66) / 60); // (on the ground you look over the ship at the road: less fire before your eyes)
   v.burn = m.mode === 1 ? 0 : boost;
   v.throttle = (0.75 + 0.25 * boost) * (1 - 0.92 * gun);
   { const q = drift(w), c = Math.cos(look), n = Math.sin(look), V = Math.max(20, Math.hypot(q[0], q[2])); v.wake = [-(q[0] * c + q[2] * n) / V, -q[1] / V, -(q[0] * n - q[2] * c) / V]; }
@@ -146,12 +147,12 @@ function levelView(v: View, w: World, a: number): View {
   // shake: from hits, blasts, the ship coming apart round you
   const k = m.shake * 0.62;
   v.cam.pos = [v.cam.pos[0] + wobble(T * 1.3, 1) * k * 0.6, v.cam.pos[1] + wobble(T * 1.3, 2) * k * 0.6, v.cam.pos[2]];
-  v.cam.target = [v.cam.target[0] + wobble(T * 1.3, 4) * k * 2.2 + lerp(m.aim.pcx, m.aim.cx, a) * 5, v.cam.target[1] + wobble(T * 1.3, 5) * k * 2.2 + lerp(m.aim.pcy, m.aim.cy, a) * camUp(m), v.cam.target[2]];
-  v.cam.roll = -(s.roll - (s.rolling ? s.rollDir * turned(s.rollT) * Math.PI * 2 : 0)) * (m.arena ? P.get("fly.horizon") : 0.05) + wobble(T, 3) * k * 0.05;
+  v.cam.target = [v.cam.target[0] + wobble(T * 1.3, 4) * k * 2.2 + (m.eye ? lerp(m.eye[5], m.eye[4], a) : lerp(m.aim.pcx, m.aim.cx, a)) * 5, v.cam.target[1] + wobble(T * 1.3, 5) * k * 2.2 + (m.eye ? lerp(m.eye[8], m.eye[7], a) : lerp(m.aim.pcy, m.aim.cy, a)) * camUp(m), v.cam.target[2]];
+  v.cam.roll = -(m.eye ? lerp(m.eye[2], m.eye[1], a) : s.roll - (s.rolling ? s.rollDir * turned(s.rollT) * Math.PI * 2 : 0)) * (m.arena ? P.get("fly.horizon") : 0.05) + wobble(T, 3) * k * 0.05;
   if (m.arena) { const q = lerp(m.psway, m.sway, a); v.cam.pos[0] -= q; v.cam.target[0] -= q * 0.8; } // in a turn the ship goes ahead of the camera
   if (m.arena) { // speeding up, the ship draws away; climbing, you look up with it
     const rest = chaseRest(0, Y, true).pos[1], lead = clamp((Math.asin(clamp(s.vy / Math.max(1, w.speed), -1, 1)) - m.tilt) * P.get("fly.sway"), -0.6, 1.4); v.cam.pos[1] = rest - lead + wobble(T * 1.3, 2) * k * 0.6; v.cam.target[1] -= lead * 0.8;
-    v.cam.pos[2] += P.get("fly.far") * (clamp((w.speed - 80) / 80, 0, 1.2) * 2.4 - clamp((74 - w.speed) / 42) * m.br * 0.4) + clamp(lerp(m.psurge, m.surge, a) * P.get("fly.surge"), -0.6, 2.6);
+    v.cam.pos[2] += P.get("fly.far") * (clamp((w.speed / cruise(m) - 1), 0, 1.2) * 2.4 - clamp((74 - w.speed) / 42) * m.br * 0.4) + clamp(lerp(m.psurge, m.surge, a) * P.get("fly.surge"), -0.6, 2.6);
     const t = lerp(m.ptilt, m.tilt, a), S = v.ship.pos, c = Math.cos(t), n = Math.sin(t); for (const q of [v.cam.pos, v.cam.target]) { const y = q[1] - S[1], z = q[2] - S[2]; q[1] = S[1] + y * c - z * n; q[2] = S[2] + y * n + z * c; }
   }
   const hq = m.train ? lerp(m.phug, m.hug, a) : 0, hug = hq * hq * (3 - 2 * hq), fast = clamp((w.speed - 60) / 180);
@@ -163,7 +164,7 @@ function levelView(v: View, w: World, a: number): View {
     const c = Math.cos(look), n = Math.sin(look), C = v.cam.pos, up = groundAt(X + (C[0] - v.ship.pos[0]) * c + C[2] * n, d - TRAIN.d + (C[0] - v.ship.pos[0]) * n - C[2] * c) + 2.6; if (C[1] < up) { v.cam.target[1] += (up - C[1]) * 0.5; C[1] = up; }
     if (m.co && m.co.duct >= 0) { const Z = d - TRAIN.d, dx = C[0] - v.ship.pos[0], q = inDuct(m, X + dx * c + C[2] * n, C[1], Z + dx * n - C[2] * c), x = q[0] - X, z = q[2] - Z; C[0] = v.ship.pos[0] + x * c + z * n; C[2] = x * n - z * c; v.cam.target[1] += (q[1] - C[1]) * 0.5; C[1] = q[1]; } // (and within the walls of a duct)
   }
-  if (m.mode !== 5) v.cam.fov += lerp(clamp((w.speed - 115) / 70) * 14, fast * P.get("glide.wide"), hug);
+  if (m.mode !== 5) v.cam.fov += lerp(m.train ? fast * P.get("glide.wide") : clamp((w.speed - 115) / 70) * 14, fast * P.get("glide.wide"), hug);
   if (m.mode === 5) {
     // it flies on down, and you look back over it: from just above its nose, so that it lies low in the picture, always in the middle
     v.ship.back = -look; const k = v.ship.swung = swung(m, a), S = v.ship.pos, C = v.cam.pos, near = (i: 0 | 1, o: number) => S[i] + o + (C[i] - S[i] - (i ? P.get("cam.height") : 0)) * 0.2;

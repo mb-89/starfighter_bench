@@ -65,7 +65,7 @@ export class Lines {
 }
 
 /** Sprite shapes. */
-export const SP = { fire: 0, flash: 1, ring: 2, glow: 3, smoke: 4, orb: 5, hex: 6, diamond: 7, star: 8 } as const;
+export const SP = { fire: 0, flash: 1, ring: 2, glow: 3, smoke: 4, orb: 5, hex: 6, diamond: 7, star: 8, mist: 9 } as const;
 
 export class Sprites {
   mesh: THREE.Mesh;
@@ -125,6 +125,8 @@ export class Sprites {
           } else if (k == 7) { // the same with corners
             float m = abs(vUv.x) + abs(vUv.y), w = fwidth(m), core = 1. - smoothstep(.3 - w, .3 + w, m), rim = 1. - smoothstep(.06, .06 + w, abs(m - .6)), g = pow(max(0., 1. - r), 2.4);
             gl_FragColor = vec4(vC.rgb*(rim*1.4 + g*.9) + vec3(1.6)*core, 0.);
+          } else if (k == 9) { // a wisp of cloud: soft, torn at its edge
+            float g = smoothstep(1., .15, r) * smoothstep(.28, .72, fb(vec3(vUv*1.5, vQ.z*13. + a*1.4)) + .22*(1. - r)), al = g * vC.a; gl_FragColor = vec4(vC.rgb*al, al);
           } else { float g = pow(max(0., 1. - r), 1.5); gl_FragColor = vec4(vC.rgb*g*vC.a, 0.); }
         }`,
       transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide,

@@ -2,7 +2,7 @@
 // They look at the curve drawn ahead (foresee, glide.ts) and take the stick that keeps it nearest to their line and off the rails.
 import { step, worldAt } from "../step.ts";
 import type { World } from "../world.ts";
-import { BTN } from "../../core/input.ts";
+import { surfaceHands } from "../../core/input.ts";
 import * as params from "../../core/params.ts";
 import { newTraining } from "./index.ts";
 import { TRAIN } from "./ground.ts";
@@ -42,7 +42,7 @@ export function through(B: Turn[], tier: number[], k: Skill, seed = 1, wide = 0.
     const awake = blind < -90 || S - B[0].from > blind * v; if (i % 24 === 0) { off = gauss() * k.err; late = k.delay * (1 + 0.3 * gauss() * Math.sign(k.err)); }
     if (i % 6 === 0 && awake) { // it decides for the moment when that will take effect (what it has decided already is on its way: it reckons with that)
       let M = m, X0 = s.x, Z0 = m.d - TRAIN.d;
-      if (k.delay) { const c = JSON.parse(JSON.stringify(w)) as World; let px = x, h = now, n = 0; for (let t = 1; t <= k.delay * 120; t++) { while (n < queue.length && queue[n].t <= i + t) h = queue[n++]; px += Math.max(-go, Math.min(go, h.x - px)); step(c, [Math.round(px * 127), 0, h.br ? 0 : wants * 255, h.br * 255, h.air || (h.lean && Math.abs(px) > 0.05) ? BTN.bank : 0]); } M = c.m!; X0 = c.ship.x; Z0 = M.d - TRAIN.d; }
+      if (k.delay) { const c = JSON.parse(JSON.stringify(w)) as World; let px = x, h = now, n = 0; for (let t = 1; t <= k.delay * 120; t++) { while (n < queue.length && queue[n].t <= i + t) h = queue[n++]; px += Math.max(-go, Math.min(go, h.x - px)); step(c, surfaceHands(px, { boost: !h.br && wants > 0, brake: h.br, drift: !!h.air || (!!h.lean && Math.abs(px) > 0.05) })); } M = c.m!; X0 = c.ship.x; Z0 = M.d - TRAIN.d; }
       const near = B.find((o) => M.hs < o.tail) ?? q, n = B.indexOf(near), last = B[n - 1], T = Math.min(3, tier[n]) | (last && M.hs < last.tail + 60 ? Math.min(3, tier[n - 1]) & 1 : 0); const va = arrive(1, boost), air = T === 1 && va < 174 + 60 * wants && v > va + 2 && M.hs > near.from - (v * v - va * va) / 114 - 20 && M.hs < near.from ? 1 : 0; let best = 1e18, c0 = { x: 0, lean: 0, air: 0 };
       /** What a stretch of the way costs: how far off the line; and a rail, the sooner the worse. */
       const cost = (o: ReturnType<typeof foresee>, t0: number) => { let c = 0; for (let h = 2; h < o.way.length; h += 6) { const p = bit(o.way[h][2]); c += ((o.way[h][0] - p.x) * p.fz - (o.way[h][1] - p.z) * p.fx - line(o.way[h][2]) * Math.min(SWING, p.w - 5.4)) ** 2; } return c / 11 + (o.hit ? 2.4e5 / Math.max(1, t0 + o.way.length) : 0); };
@@ -53,7 +53,7 @@ export function through(B: Turn[], tier: number[], k: Skill, seed = 1, wide = 0.
     }
     while (queue.length && queue[0].t <= i) to = now = queue.shift()!;
     const aim = Math.max(-1, Math.min(1, now.x + (awake ? off * (0.35 + Math.abs(now.x)) : 0))); x += Math.max(-go, Math.min(go, aim - x)); if (hold >= 0) { if (S < B[0].to) { kept += (x - kept) / 30; keptLean += (now.lean - keptLean) / 30; freeAt = i + hold * 120; } else if (i < freeAt) { x = kept; now = { x, lean: keptLean > 0.5 ? 1 : 0, air: 0, br: 0 }; } }
-    const shake = m.shake; step(w, [Math.round(x * 127), 0, now.br ? 0 : wants * 255, now.br * 255, now.air || (now.lean && Math.abs(x) > 0.05) ? BTN.bank : 0]); if (m.shake > shake + 0.01) hit[whose(B, S)] = true;
+    const shake = m.shake; step(w, surfaceHands(x, { boost: !now.br && wants > 0, brake: now.br, drift: !!now.air || (!!now.lean && Math.abs(x) > 0.05) })); if (m.shake > shake + 0.01) hit[whose(B, S)] = true;
   } return { hit, at };
 }
 

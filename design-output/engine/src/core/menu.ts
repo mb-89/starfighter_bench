@@ -34,13 +34,13 @@ export function createMenu(o: { resume(): void; quit(): void; restart(): void; t
     el.innerHTML = `<div class="box" role="dialog" aria-label="Paused">
       <table>
         ${line("Steer, aim", change("stick:", pads.stickLabel()), key(0, "up", "left", "down", "right"), key(1, "up", "left", "down", "right"))}
-        ${row("Fire", "fire")}
-        ${row("Boost", "boost")}
-        ${row("Bank: hold and steer, the ship goes on its side and turns faster", "bank")}
+        ${row("Fire; on a road: boost", "fire")}
+        ${row("Boost; on a road: the pedal, let go and you stop", "boost")}
+        ${row("Drift: hold and steer, the nose turns in and the ship slides on", "bank")}
         ${line("Push: press it twice, up, down or to a side (a barrel roll)", `${text(pads.label("bank"))} ×2`, `${text(keyOf("bank"))} ×2`, "")}
         ${row("Brake: slower, and in open space much tighter turns", "brake")}
-        ${row("Down onto the road (training ground)", "lock")}
-        ${row("Up off it again", "lift")}
+        ${row("Surface mode: down onto the road", "lock")}
+        ${row("Up off the road again", "lift")}
         ${row("Another way to handle, while you fly", "feel")}
         ${row("Shield: tap turns its colour, hold loads the railgun", "shield")}
         ${row("Missiles: hold and sweep to lock, press again to fire", "missile")}

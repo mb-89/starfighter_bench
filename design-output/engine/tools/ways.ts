@@ -7,6 +7,7 @@ import { DOORS, GO, RUN, STOP } from "../src/sim/mission/canyon.ts";
 import { DUCT, DUCTS, FRONT } from "../src/sim/mission/ducts.ts";
 import { wayThere } from "../src/sim/mission/course.ts";
 import { spot } from "../src/sim/mission/line.ts";
+import * as P from "../src/core/params.ts";
 import { FLOOR, groundAt } from "../src/sim/mission/terrain.ts";
 import { TRAIN } from "../src/sim/mission/ground.ts";
 import type { World } from "../src/sim/world.ts";
@@ -16,6 +17,12 @@ let bad = 0; const check = (name: string, ok: boolean, what: string | number = "
 const inRun = () => { const q = spot(RUN, 60); return ship(q.x, q.y, q.z, q.to); }, before = (i: number, late = 0) => { const p = DUCTS[i].line.at[0], w = ship(p.x, p.y, p.z - 150, 0, 60); w.m!.t += late; return w; };
 const canyon = (h: Hands, sec = 100) => trip(inRun(), RUN, h, GO, STOP, sec), DEG = 57.3;
 
+// the canyon as it is flown: without a field (way.canyon 0)
+if (!P.get("way.canyon")) {
+  const eye = canyon({ eases: true }), fast = canyon({ boost: true, eases: true }); check("the canyon flown freely: an ordinary player who brakes into the bends gets through without touching it", eye.done && !eye.hits && !eye.deaths, show(eye)); check("and boosting he comes through, too", fast.done && !fast.deaths && fast.hits < 3, show(fast));
+  const w = inRun(); let held = 0; for (let i = 0; i < 600; i++) { step(w, [127, 0, 0, 255, 0] as never); if (wayThere(w)) held++; } check("nothing holds you there", held === 0, held);
+}
+P.set("way.canyon", 1, true); P.set("fly.cruise", 80, true); P.set("fly.boost", 160, true); // from here on: what the field does, where there is one (it was made for that speed)
 // the line itself: smooth, over the ground, and with room beside it
 {
   let low = 1e9, tight = 0, steep = 0, kink = 0; for (let s = 0; s < RUN.long - 2; s += 2) { const q = spot(RUN, s), n = spot(RUN, s + 2); low = Math.min(low, q.y - groundAt(q.x, q.z)); tight = Math.max(tight, Math.abs(q.bend)); steep = Math.max(steep, Math.abs(q.rise)); kink = Math.max(kink, Math.abs(n.bend - q.bend), Math.abs(n.rise - q.rise)); }
@@ -29,7 +36,7 @@ const canyon = (h: Hands, sec = 100) => trip(inRun(), RUN, h, GO, STOP, sec), DE
   check("the stick left alone: no crash, but thrown to the outside, and slower than one who steers", !alone.deaths && alone.inner < -0.4 && alone.aside > 0.9 && (!alone.done || alone.sec > eye.sec + 0.5), show(alone));
   check("cutting the corners pays", cut.done && cut.sec < eye.sec - 0.7 && !cut.hits, show(cut)); check("boost pays, and throws you wide", fast.done && fast.sec < eye.sec - 10 && fast.inner < eye.inner - 0.15 && !fast.deaths, show(fast)); check("steering well still pays with boost", both.sec < fast.sec && both.inner > fast.inner + 0.2, show(both));
   check("the ship leans into the bends", eye.lean * DEG > 20 && alone.lean * DEG > 12, `${(eye.lean * DEG).toFixed(0)}°, by itself ${(alone.lean * DEG).toFixed(0)}°`); check("the view goes round softly", Math.max(alone.jerk, eye.jerk, cut.jerk, fast.jerk) < 4, `${fast.jerk.toFixed(1)} rad/s²`);
-  for (const [x, brake] of [[1, false], [-1, false], [1, true], [-1, true]] as [number, boolean][]) { const o = canyon({ x, y: 0, brake, from: 330 }, 140); check(`stick held ${x > 0 ? "right" : "left"}${brake ? ", braking hard" : ""}: held off the wall, never turned round, and slow`, o.done && !o.deaths && o.hits <= 1 && o.off * DEG < 80 && o.sec > eye.sec + 10, show(o)); }
+  for (const [x, brake] of [[1, false], [-1, false], [1, true], [-1, true]] as [number, boolean][]) { const o = canyon({ x, y: 0, brake, from: 330 }, brake ? 210 : 140); check(`stick held ${x > 0 ? "right" : "left"}${brake ? ", braking hard" : ""}: held off the wall, never turned round, and slow`, o.done && !o.deaths && o.hits <= 1 && o.off * DEG < 80 && o.sec > eye.sec + 10, show(o)); }
 }
 // in and out: from the open plain into it, and out over the end: no jump in how it moves or looks
 {

@@ -231,6 +231,13 @@ export function createHud(parent: HTMLElement): Hud {
     for (let k = 0; k < 3; k++) { const q = (t * 0.9 + k / 3) % 1, w = s * (0.5 - 0.1 * q), o = up ? -1 : 1, yy = y + o * s * (0.68 + 0.72 * q); g.globalAlpha = al * Math.sin(q * Math.PI); line([x - w, yy - o * w * 0.32], [x, yy], c, s * 0.055); line([x, yy], [x + w, yy - o * w * 0.32], c, s * 0.055); }
     g.restore();
   }
+  /** Standing on the road: the pedal makes it go. The button, and arrows that run ahead. */
+  let stand = 0;
+  function goHere(x: number, y: number, s: number, t: number, al: number) {
+    const n = name("ShiftLeft"), r = s * 0.42, w = Math.max(r * 1.5, n.length * r * 0.62); g.save(); g.globalAlpha = al; g.shadowColor = "rgba(0,0,0,.8)"; g.shadowBlur = s * 0.12; g.lineJoin = "round"; g.lineCap = "round"; g.beginPath(); g.roundRect(x - w / 2, y - r * 0.75, w, r * 1.5, r * 0.3); g.fillStyle = "rgba(5,8,11,.62)"; g.fill(); g.strokeStyle = INK; g.lineWidth = s * 0.03; g.stroke(); g.fillStyle = INK; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `600 ${r * 0.95}px Saira, system-ui, sans-serif`; g.fillText(n, x, y + r * 0.06);
+    for (let k = 0; k < 3; k++) { const q = (t * 0.9 + k / 3) % 1, b = s * (0.3 + 0.12 * (1 - q)), yy = y - s * (0.62 + 0.6 * q); g.globalAlpha = al * Math.sin(q * Math.PI); line([x - b, yy + b * 0.45], [x, yy], "#ffc93c", s * 0.055); line([x, yy], [x + b, yy + b * 0.45], "#ffc93c", s * 0.055); }
+    g.restore();
+  }
   const clock = (n: number) => { const s = n / 120, k = Math.floor(s / 60); return `${k}:${(s - k * 60).toFixed(2).padStart(5, "0")}`; };
   /** On the ground: how fast, and on the track the clock. */
   function dash(w: World, m: Mission, u: number) {
@@ -325,7 +332,7 @@ export function createHud(parent: HTMLElement): Hud {
       // ── the glider: the way down onto the track, and its instruments ──
       if (m.hint === 8) { const D = v.level?.d ?? m.d, r = APPROACH, o = r.id * RIBBON, b = bit(o + clamp(along(w.ship.x, D - TRAIN.d, undefined, r).s - o + 170, 0, r.length)), p = on(cam, b.x, b.y + 58, D - (TRAIN.d + b.z)); if (p) downHere(p[0], clamp(p[1] / H, 0.12, 0.17) * H, 84 * u, t, clamp(m.hintT / 14)); }
       if (m.hint === 9) downHere(W * 0.5, H * 0.24, 50 * u, t, 0.85 * clamp(m.hintT / 14), true); // a lap is done: this takes you off the ground again
-      if (m.gl) dash(w, m, u);
+      if (m.gl) { dash(w, m, u); stand = w.speed < 40 && !(m.hand[4] > 0.1) ? stand + dt : 0; if (stand > 0.7) goHere(W * 0.5, H * 0.24, 50 * u, t, clamp((stand - 0.7) / 0.25)); } else stand = 0;
       if (m.train) drawCourse(w, { g, W, H, u, t, name, on: (x, y, d) => on(cam, x, y, (v.level?.d ?? m.d) - d) });
 
       // ── flying freely: where the next thing is that you want, when it is not in the picture ──

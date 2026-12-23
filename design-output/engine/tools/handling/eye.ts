@@ -1,0 +1,13 @@
+// eye.ts — what the picture does when the stick is flicked: how far and how often it swings. npx esbuild … (npm run handling:eye); HANDLING, SET as in bench.ts.
+// For every flick: how far the picture turns and rolls, how often it turns back again after the stick is let go (a wobble), and how hard it is jerked.
+import * as P from "../../src/core/params.ts"; import { handle } from "../../src/sim/mission/handling.ts"; import { viewOf } from "../../src/render/view.ts"; import { sky, DT } from "./craft.ts";
+handle(process.env.HANDLING ?? "jet"); for (const q of (process.env.SET ?? "").split(",").filter(Boolean)) { const [k, v] = q.split("="); P.set(k, +v, true); }
+const FLICKS: [string, [number, number, number][]][] = [["right, left", [[0.18, 1, 0], [0.18, -1, 0]]], ["right, left, held", [[0.5, 1, 0], [0.5, -1, 0]]], ["right, let go", [[0.6, 1, 0]]], ["up, down", [[0.18, 0, 1], [0.18, 0, -1]]], ["up, down, held", [[0.5, 0, 1], [0.5, 0, -1]]], ["tap right", [[0.1, 1, 0]]]], G = 180 / Math.PI;
+/** What the eye sees of it: turned to the side, up and down, rolled (degrees). */
+export function look(c: ReturnType<typeof sky>) { const w = c.w!, v = viewOf(w, 1, ""), p = v.cam.pos, t = v.cam.target; return [(-w.m!.look + Math.atan2(t[0] - p[0], p[2] - t[2])) * G, Math.atan2(t[1] - p[1], Math.hypot(t[0] - p[0], p[2] - t[2])) * G, v.cam.roll * G, (v.ship.pos[0] - p[0]), (v.ship.pos[1] - p[1])]; }
+const back = (q: number[], least: number) => { let n = 0, top = q[0], dir = 0; for (const v of q) { if (dir >= 0 && v > top) { top = v; dir = 1; } else if (dir <= 0 && v < top) { top = v; dir = -1; } else if (Math.abs(v - top) > least) { n++; dir = v > top ? 1 : -1; top = v; } } return n; };
+for (const [name, acts] of FLICKS) {
+  const c = sky(), S: number[][] = []; for (let i = 0; i < 60; i++) { c.act({ x: 0, y: 0 }); } S.push(look(c)); for (const [sec, x, y] of acts) for (let i = 0; i < sec / DT; i++) { c.act({ x, y }); S.push(look(c)); } const off = S.length; for (let i = 0; i < 240; i++) { c.act({ x: 0, y: 0 }); S.push(look(c)); }
+  const out = ["aside", "up", "roll", "ship aside", "ship up"].map((n, k) => { const q = S.map((v) => v[k]), least = k < 3 ? 0.35 : 0.05, wide = Math.max(...q) - Math.min(...q); if (wide < least) return ""; const r = q.slice(1).map((v, i) => (v - q[i]) / DT), a = r.slice(3).map((v, i) => Math.abs(v - r[i]) / (3 * DT)); return `${n} ${wide.toFixed(1)}, back ${back(q.slice(off), least)}×, ${Math.max(...r.map(Math.abs)).toFixed(0)}/s, jerk ${Math.max(...a).toFixed(0)}`; }).filter(Boolean);
+  console.log(`${name.padEnd(18)} ${out.join(" | ")}`); if (process.env.TRACE === name) S.forEach((v, i) => i % 6 === 0 && console.log((i * DT).toFixed(2), v.map((q) => q.toFixed(2)).join("  ")));
+}

@@ -24,6 +24,8 @@ export const BTN = {
   lift: 1 << 29, // edge: up off it again
   split: 2048, // held: the split is set directly (the controller's free stick); its shares are in the bits above
 } as const;
+/** On the ground (surface mode) the same buttons do something else: the trigger is the pedal, and what fires boosts, as nothing shoots there. What banks in the air drifts here too. For hands that are not a person's. */
+export const surfaceHands = (x: number, o: { drift?: boolean; boost?: boolean; brake?: number; gas?: number; btn?: number } = {}): Packed => [Math.round(x * 127), 0, Math.round((o.gas ?? 1) * 255), Math.round((o.brake ?? 0) * 255), (o.btn ?? 0) | (o.drift ? BTN.bank : 0) | (o.boost ? BTN.fire : 0)];
 const EDGES = BTN.dash | BTN.start | BTN.back | BTN.game | BTN.quit | BTN.toggle | BTN.training | BTN.lock | BTN.lift;
 
 /** The shares of drives and shields (weapons get the rest), six bits each, above the buttons. */

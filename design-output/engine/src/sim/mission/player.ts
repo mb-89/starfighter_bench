@@ -4,7 +4,7 @@ import { TRAIN } from "./ground.ts";
 import { hands } from "./training.ts";
 import { attach, race, release } from "./glide.ts";
 import { room } from "./terrain.ts";
-import { fly, leaning, torque, within } from "./flight.ts";
+import { fly, leaning, steady, torque, within } from "./flight.ts";
 import { through } from "../camera.ts";
 import { astern, boresight, heavy, JOINT, JOINT_BACK, muzzle, turned, wring } from "./attitude.ts";
 import type { World } from "../world.ts";
@@ -160,9 +160,11 @@ export function flyShip(w: World, p: Packed) {
 
   // ── brake, boost and rail speed ──
   m.br += ((alive && !m.auto ? brake(p) : 0) - m.br) * (1 - Math.exp(-DT * 9)); if (m.br < 0.002) m.br = 0; if (m.br > 0.9) m.used |= USED.brake;
-  const tip = tipped(m), want = alive && p[2] > 0 && own > 0.5 && !pow.chord && m.br < 0.3;
+  const tip = tipped(m), surf = m.gl > 0, want = alive && (surf ? has(p, BTN.fire) : p[2] > 0) && own > 0.5 && !pow.chord && m.br < 0.3;
   if (m.dry && m.boost > 0.16) m.dry = 0;
   let boosting = want && ((tip === 0 && !m.gl) || (m.boost > 0 && !m.dry)) && tip !== 1 && tip !== 2;
+  // in surface mode it comes in bursts: a press is one, held it is one after the other
+  if (surf) { if (!(m.jet! > 0) && boosting) { m.jet = params.get("glide.burst"); m.shake = Math.max(m.shake, 0.12); } boosting = m.jet! > 0 && alive && m.boost > 0 && m.br < 0.3; m.jet = boosting ? m.jet! - DT : 0; }
   if (boosting && (tip !== 0 || m.gl)) {
     m.boost = Math.max(0, m.boost - (E.boostUse * DT) / Math.max(0.05, m.pw[0]) * (over(m, 0) ? 0.8 : 0.55));
     if (m.boost <= 0) { m.dry = 1; emit(m, F.empty, s.x, s.y, m.d); }
@@ -198,7 +200,7 @@ export function flyShip(w: World, p: Packed) {
   const bank = m.side, side = bank ? params.get("bank.side") : 1;
   m.plook = m.look;
   if (m.train && alive) { if (!m.gl && has(p, BTN.lock)) attach(w); else if (m.gl && has(p, BTN.lift)) release(w); }
-  if (m.gl) race(w, a.sx, has(p, BTN.bank) && Math.abs(ix) > 0.1, boosting, tip === 0, has(p, BTN.bank));
+  if (m.gl) race(w, a.sx, has(p, BTN.bank) && Math.abs(ix) > 0.1, boosting, tip === 0, has(p, BTN.bank), p[2] / 255);
   else if (free && !m.auto) fly(w, boosting, tip === 2);
   else {
     if (!down) s.vx += ix * acc * side * DT;
@@ -214,10 +216,10 @@ export function flyShip(w: World, p: Packed) {
       if (!free) { const [hw, lo, hi] = roomAt(m.d); const W = wide(m, hw); if (W - hw > 1 || m.deck <= 0) edge(s, "x", "vx", -W, W); else { edge(s, "x", "vx", -hw, hw, 0.55); } if (!m.on) edge(s, "y", "vy", m.deck > 0 && !m.route ? lo - 24 * m.deck : lo, hi, m.deck > 0 ? 0.45 : 9); }
     }
   }
-  if (!s.rolling) [s.roll, m.nose.wr] = heavy(s.roll, m.nose.wr, down ? dive.lean(w) : bank ? s.roll + Math.max(-1.8, Math.min(1.8, (bank * TAU) / 4 - s.roll)) : m.gl ? m.lean - m.cant : free && !m.auto ? leaning(w) : -(s.vx / 52) * params.get("bank.lean"), bank ? params.get("bank.turn") * 1.7 : free && !m.auto ? params.get("fly.rolls") : params.get("bank.turn") * 0.8, DT);
+  if (!s.rolling) [s.roll, m.nose.wr] = heavy(s.roll, m.nose.wr, down ? dive.lean(w) : bank ? s.roll + Math.max(-1.8, Math.min(1.8, bank * (TAU / 4 - 0.37 * Math.min(1, (m.sl ?? 0) * 1.5)) - s.roll)) : m.gl ? m.lean - m.cant : free && !m.auto ? leaning(w) : -(s.vx / 52) * params.get("bank.lean"), bank ? params.get("bank.turn") * 1.7 : free && !m.auto ? params.get("fly.rolls") : params.get("bank.turn") * 0.8, DT);
   if (s.rollCd > 0) s.rollCd -= DT;
   // ── the push: up, down, or to a side, and then it is a barrel roll; without the stick to the side it lies on ──
-  if (alive && !gunner && !m.auto && !s.rolling && s.rollCd <= 0 && has(p, BTN.dash)) {
+  if (alive && !gunner && !m.auto && !s.rolling && s.rollCd <= 0 && !m.gl && has(p, BTN.dash)) {
     const L = Math.hypot(ix, iy), x = L > 0.25 ? ix / L : bank ? -bank : s.vx < 0 ? -1 : 1, y = L > 0.25 ? iy / L : 0, V = (free ? 84 : 50) * nim;
     m.push = [x * V, y * V]; emit(m, F.roll, s.x, s.y, m.d);
     if (Math.abs(x) >= 0.5) { s.rolling = true; s.rollT = 0; s.rollDir = x < 0 ? 1 : -1; } else s.rollCd = 0.55;
@@ -250,7 +252,7 @@ export function flyShip(w: World, p: Packed) {
     const drag = params.get("thr.drag"), now = [(s.vx - v0x) / DT + drag * s.vx + m.push[0] * 5, (s.vy - v0y) / DT + drag * s.vy + m.push[1] * 5, (N.wy - n0.wy) / DT, (N.wp - n0.wp) / DT, (N.wr - n0.wr) / DT], kv = 1 - Math.exp(-DT / 0.03);
     m.pacc = m.acc; m.acc = m.acc.map((v, i) => v + (now[i] - v) * kv);
   }
-  const fire = alive && m.mode !== 4 && has(p, BTN.fire) && !pow.chord && tip !== 0 && (tip !== 1 || free) && m.arms >= 1; // (only guns that are out can fire)
+  const fire = alive && !m.gl && m.mode !== 4 && has(p, BTN.fire) && !pow.chord && tip !== 0 && (tip !== 1 || free) && m.arms >= 1; // (only guns that are out can fire)
   const shooting = fire && !(down && !dive.armed(m));
   if (!shooting) m.gun = 1; // the first round is ready
   else {
@@ -270,7 +272,7 @@ export function flyShip(w: World, p: Packed) {
   }
 
   // ── shield button: tap flips the polarity, hold loads the rail ──
-  const sh = alive && !down && m.mode !== 4 && has(p, BTN.shield) && !pow.chord;
+  const sh = alive && !m.gl && !down && m.mode !== 4 && has(p, BTN.shield) && !pow.chord;
   if (sh) {
     m.rail++;
     if (m.rail > G.tap * 120) {
@@ -288,8 +290,9 @@ export function flyShip(w: World, p: Packed) {
   if (pow.chord) { m.rail = 0; m.dwell = 0; }
   m.polT++;
 
-  missiles(w, alive && !(down && !dive.armed(m)) && m.mode !== 4 && !pow.chord && has(p, BTN.missile));
+  missiles(w, alive && !(down && !dive.armed(m)) && m.mode !== 4 && !m.gl && !pow.chord && has(p, BTN.missile));
   recharge(m, shooting, boosting);
+  steady(w);
   if (m.inv > 0) m.inv--;
   if (m.red > 0) m.red--;
   m.shake *= Math.exp(-DT * 4.5);

@@ -17,7 +17,7 @@ export const wrap = (q: number) => Math.atan2(Math.sin(q), Math.cos(q)), clamp =
 export function ship(x: number, y: number, z: number, look: number, V = 78): World {
   const w = worldAt("level", 0); newTraining(w); const m = w.m!, s = w.ship; m.t = 600; s.x = s.px = x; s.y = s.py = y; m.d = m.pd = TRAIN.d + z; m.look = m.plook = look; m.gv = [-Math.sin(look) * V, Math.cos(look) * V]; w.speed = V; m.auth = 1; s.vy = 0; return w;
 }
-export interface Hands { /** stick, −1 … 1, right and up, if it is not steered by eye */ x?: number; y?: number; /** how far to the inside of the bends it goes, as a share of the room there */ cut?: number; boost?: boolean; brake?: boolean; btn?: number;
+export interface Hands { /** stick, −1 … 1, right and up, if it is not steered by eye */ x?: number; y?: number; /** how far to the inside of the bends it goes, as a share of the room there */ cut?: number; boost?: boolean; brake?: boolean; /** brakes for what lies aside: as one has to where nothing carries it round */ eases?: boolean; btn?: number;
   /** the stick only from here on, by eye before that (s) */ from?: number; /** how late (ticks), how unsteady, how far ahead it looks (s) */ late?: number; shake?: number; ahead?: number; /** what else it does, by its place */ also?: (w: World, s: number) => { u?: number; v?: number; btn?: number; brake?: boolean } }
 /** What they sent last: stick right, down, boost, brake, buttons. */
 export let sent: number[] = [];
@@ -30,8 +30,8 @@ export function hands(h: Hands, l: Line) {
       const far = Math.max(16, w.speed * (h.ahead ?? 0.8)), a = spot(l, q.s + far), b = spot(l, q.s + far * 1.3), u = more.u ?? (h.cut ? -Math.sign(b.bend) * Math.min(1, Math.abs(b.bend) * 120) * a.lim * h.cut : 0), P = seen(w, a.x + Math.cos(a.to) * u, a.y + (more.v ?? 0), TRAIN.d + a.z + Math.sin(a.to) * u), L = Math.hypot(P[0], P[2]) || 1;
       late.push([clamp(P[2] > 0 ? P[0] / P[2] : Math.sign(P[0]) * 9, -3, 3), clamp(P[1] / L, -1, 1)]); const g = late.length > lag ? late.shift()! : [0, 0]; [X, Y] = stickFor(w, g[0] + Math.sin(w.tick / 31) * (h.shake ?? 0.05), g[1]);
     }
-    if (more.btn && more.btn & BTN.bank && !m.side && Math.abs(X) < 0.4) X = 0.4 * (Math.sign(X) || 1);
-    sent = [Math.round(X * 127), Math.round(-Y * 127), h.boost ? 255 : 0, (h.brake && q.s >= (h.from ?? -1e9)) || more.brake ? 255 : 0, (h.btn ?? 0) | (more.btn ?? 0)]; step(w, sent as never);
+    if (more.btn && more.btn & BTN.bank && !m.side && Math.abs(X) < 0.4) X = 0.4 * (Math.sign(X) || 1); const slow = h.eases && Math.abs(late[late.length - 1]?.[0] ?? 0) > 0.3 && w.speed > 60;
+    sent = [Math.round(X * 127), Math.round(-Y * 127), h.boost ? 255 : 0, (h.brake && q.s >= (h.from ?? -1e9)) || more.brake || slow ? 255 : 0, (h.btn ?? 0) | (more.btn ?? 0)]; step(w, sent as never);
   };
 }
 /** Through the gates of a duct: to the hole, on its side for the upright ones, on the brake while it is not in front of one or that is shut. */

@@ -39,18 +39,18 @@ export function wayThere(w: World): Way | null {
   // on your way into one of the ducts: ahead of you, not far beside it, and you fly at it
   if (z > 560 && z < DUCTS[0].line.at[0].z + 4 && x > 330 && x < 1090 && gz > 0.5) for (const { line: l } of DUCTS) {
     const p = l.at[0], before = p.z - z, off = x - p.x, offy = s.y - p.y, wide = 8 + before * 0.3; if (before < -2 || Math.abs(off) > wide || Math.abs(offy) > wide ) continue;
-    const c = smooth(190, 40, before) * smooth(wide, wide * 0.55, Math.abs(off)) * smooth(wide, wide * 0.55, Math.abs(offy)) * smooth(0.5, 0.8, gz) * smooth(44 + before * 0.1, 16 + before * 0.1, Math.abs(off + (gx / gz) * before)); if (c <= 0) continue;
+    const far = P.get("way.catch") * Math.min(1.9, Math.max(1, v / P.get("fly.room"))) /* (counted in time: who comes faster is taken hold of from further off) */, c = smooth(far, far * 0.2, before) * smooth(wide, wide * 0.55, Math.abs(off)) * smooth(wide, wide * 0.55, Math.abs(offy)) * smooth(0.5, 0.8, gz) * smooth(44 + before * 0.1, 16 + before * 0.1, Math.abs(off + (gx / gz) * before)); if (c <= 0) continue;
     const [bw, bh] = bell(before), more = Math.max(0, before - BELL.long) * 0.35; return { c, to: 0, bend: 0, off, offy, lim: bw - 2 + more, limy: bh - 0.8 + more, see: 0, rise: 0, climb: 0, speed: SLOW };
   }
   // straight out of one: it lets go of you softly
   if (z > 690 && z < 830 && gz < -0.6) for (const { line: l } of DUCTS) { const p = l.at[l.at.length - 1], past = p.z - z, off = p.x - x, offy = s.y - p.y; if (past < 0 || past > 90 || Math.abs(off) > 20 || Math.abs(offy) > 20) continue; const c = smooth(90, 0, past) * smooth(20, 9, Math.abs(off)) * smooth(20, 9, Math.abs(offy)); if (c > 0) return { c, to: Math.PI, bend: 0, off, offy, lim: DUCT.w + past * 0.4, limy: DUCT.h + past * 0.4, see: Math.PI, rise: 0, climb: 0, speed: SLOW }; }
   // the canyon
-  if (z < 340 || x < -400 || x > 1400) return null;
+  if (!P.get("way.canyon") || z < 340 || x < -400 || x > 1400) return null;
   const q = nearest(RUN, x, z), L = RUN.long; if (q.s < -200 || q.s > L + 160) return null;
   const p = spot(RUN, q.s), offy = s.y - p.y, f = -gx * Math.sin(p.to) + gz * Math.cos(p.to), dir = f < 0 ? -1 : 1, ends = smooth(-180, GO - 20, q.s) * smooth(L + 140, STOP + 20, q.s), deep = ends * smooth(OPEN[1], OPEN[0], offy);
   // where the field is weak you have to fly along it to be taken along; deep in it, it holds you whichever way your nose points
   const c = deep * (deep + (1 - deep) * smooth(0.3, 0.75, Math.abs(f))) * smooth(p.lim + 60, p.lim + 10, Math.abs(q.off)); if (c <= 0) return null;
-  const o = follow(RUN, q.s, q.off, offy, dir, c, v); o.lim = p.lim + (1 - ends) * 60; o.limy = 1e3; o.floor = UNDER; o.speed = P.get("fly.cruise"); return o;
+  const o = follow(RUN, q.s, q.off, offy, dir, c, v); o.lim = p.lim + (1 - ends) * 60; o.limy = 1e3; o.floor = UNDER; o.speed = P.get("fly.room"); return o;
 }
 
 /** You, in a duct: its walls, its gates, and out at its end. After you have moved. Everything as in the reactor (room.ts, confine). */

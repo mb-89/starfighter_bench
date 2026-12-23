@@ -76,7 +76,7 @@ export function touchGround(w: World, knock: (hard: number) => void) {
 export function again(w: World) {
   const m = w.m!, s = w.ship, b = m.back, k = Math.max(0, b.length - 12), there = afresh(w), V = there ? there[4] : 60, at = there ?? (b.length ? b.slice(k, k + 4) : [0, 0, GATE.z + 120, 0]);
   Object.assign(s, { x: at[0], px: at[0], y: at[1], py: at[1], vx: 0, vy: 0, roll: 0, proll: 0, pitch: 0, ppitch: 0, rolling: false, rollT: 0, rollCd: 0 });
-  m.mode = 6; m.mt = 2; m.d = m.pd = TRAIN.d + at[2]; m.look = m.plook = at[3]; m.wy = 0; m.wall = 0; m.tilt = m.ptilt = 0; m.thr = 30; m.surge = m.psurge = 0; m.stun = 0; m.gl = 0; m.run = 0; m.auth = 0.6; Object.assign(m.nose, { yaw: 0, pitch: 0, pyaw: 0, ppitch: 0, wy: 0, wp: 0, wr: 0 }); m.side = 0; m.sway = m.psway = 0; m.push = [0, 0]; w.speed = V; m.gv = [-Math.sin(at[3]) * V, Math.cos(at[3]) * V];
+  m.mode = 6; m.mt = 2; m.d = m.pd = TRAIN.d + at[2]; m.look = m.plook = at[3]; m.wy = 0; m.wall = 0; m.sl = m.sb = 0; m.tilt = m.ptilt = 0; m.thr = 30; m.surge = m.psurge = 0; m.stun = 0; m.gl = 0; m.run = 0; m.auth = 0.6; Object.assign(m.nose, { yaw: 0, pitch: 0, pyaw: 0, ppitch: 0, wy: 0, wp: 0, wr: 0 }); m.side = 0; m.sway = m.psway = 0; m.push = [0, 0]; w.speed = V; m.gv = [-Math.sin(at[3]) * V, Math.cos(at[3]) * V];
   Object.assign(m.aim, { x: 0, y: 0, px: 0, py: 0, sx: 0, sy: 0, cx: 0, cy: 0, pcx: 0, pcy: 0 }); m.hull = 1; m.inv = 60; m.shield = 1; m.heat = 0; m.jam = 0; m.shake = 0; m.red = 0; m.back = b.slice(0, k + 4); m.p = []; m.b = [];
   const c = w.cam; c.x = c.px = 0; c.y = c.py = s.y + (c.y - c.py) * 0; emit(m, F.respawn, s.x, s.y, m.d);
 }

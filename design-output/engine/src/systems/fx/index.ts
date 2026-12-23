@@ -20,7 +20,7 @@ import { cadence } from "../../sim/mission/energy.ts";
 import { createSheets } from "./sheets.ts";
 import { fade } from "../air/haze.ts";
 import { fires, leaver, LEAVING, onHalf } from "../level/fall.ts";
-import { astern, muzzle } from "../../sim/mission/attitude.ts";
+import { astern, muzzle, toWorld } from "../../sim/mission/attitude.ts";
 import { CRUISERS, CRUISER_DRIVES, onCruiser } from "../../sim/mission/fleet.ts";
 import { DOCK, ablaze } from "../../sim/mission/saucer.ts";
 import { SAUCER } from "../../sim/mission/spurs.ts";
@@ -307,7 +307,6 @@ export function createFx(): FxSystem {
       }
       // the ping's echoes: where each thing has been, for as long as a wave has just gone over it (sim/mission/ping.ts)
       if (m.pg.length && m.mode !== 1 && m.mode !== 4) {
-        const t0 = (m.t - 1 + a - m.pg[m.pg.length - 4]) / 120; if (t0 < 0.7) { const q = t0 / 0.7; sprites.add(SP.ring, sx, sy, -q * 300, 4 + q * 190, 0.75 + q * 0.24, 2, 0, [0.4, 0.9, 1], 1.8); }
         for (const e of m.e) {
           if (e.k === K.core || e.k === K.hatch || e.k === K.vital || e.tr.length < 6 || Math.abs(e.d - m.d) > PING.far) continue;
           const own = m.locks.includes(e.id), c: RGB = own ? [1, 0.35, 0.25] : [0.4, 0.95, 1.1], p = e.tr, n = p.length, big = e.k === K.wasp ? 1.7 : 1; let px0 = 0, py0 = 0, pz0 = 0, g0 = 0;
@@ -328,6 +327,15 @@ export function createFx(): FxSystem {
         }
       }
       // loading the rail: light gathers at the lance
+      // ── drifting, the air condenses over the wings and hangs behind their tips ──
+      { const slide = m.gl ? (m.hand[1] > 0 ? Math.abs(Math.sin(m.head - Math.atan2(-m.gv[0], m.gv[1]))) / 0.42 : 0) : (m.sl ?? 0) * Math.abs(m.sb ?? 0) / 0.7, wet = clamp(slide) * (m.mode === 1 ? 0 : 1);
+        if (m.arena && wet > 0.05) plain(() => {
+          const lie = { yaw: v.ship.yaw, pitch: -v.ship.pitch, roll: v.ship.roll }, [bx, by, bz] = v.wake, W: RGB = v.inside ? [0.5, 0.55, 0.6] : [0.95, 0.97, 1];
+          for (const e of [-1, 1]) {
+            const tip = toWorld([e * 1.5, 0.05, 0.75], lie), L = 15 * wet; for (let i = 0; i < 6; i++) { const u = i / 6, n = (i + 1) / 6, at = (q: number) => [px + tip[0] + bx * L * q, py + tip[1] + by * L * q, pz + tip[2] + bz * L * q], A = at(u), B = at(n); lines.add(A[0], A[1], A[2], B[0], B[1], B[2], 0.035 + u * 0.09, 0.035 + n * 0.09, W, 0.4 * wet * (1 - u) ** 2, 0.4 * wet * (1 - n) ** 2); }
+            for (let i = 0; i < 26; i++) { const q = sec * 3.4 + i / 26, n = Math.floor(q), u = q - n, r = rng(i * 53 + n * 911 + (e > 0 ? 7 : 0)), o = toWorld([e * (0.45 + r() * 1.05), 0.12 + r() * 0.2, -0.35 + r() * 1.1], lie), l = u * u * 7; sprites.add(SP.mist, px + o[0] + bx * l, py + o[1] + by * l, pz + o[2] + bz * l, 0.32 + 0.95 * u, u, r(), r() * 6.28, W, 1, 0.55 * wet * Math.sin(Math.PI * Math.min(1, u * 1.15 + 0.12)) ** 1.2); }
+          }
+        }); }
       if (m.dwell > 0) plain(() => { const sx = px, sy = py, c = polHue(m.pol), k = clamp(m.dwell / 0.4), r = rng(9); sprites.add(SP.orb, sx, sy - 0.35, -3.2, 0.5 + 1.5 * k + 0.1 * Math.sin(sec * 60), 0, 0, 0, c, 1.4 + k); for (let i = 0; i < 12; i++) { const q = r() * 6.28, u = 1 - ((sec * (1.3 + r()) + r()) % 1), R = u * 4.2; lines.add(sx + Math.cos(q) * R, sy - 0.35 + Math.sin(q) * R, -3.2 + u, sx + Math.cos(q) * R * 0.8, sy - 0.35 + Math.sin(q) * R * 0.8, -3.2 + u * 0.8, 0.02, 0.05, c, 0, 1.6 * (1 - u), 0.3); } });
       // low hull: it smokes and spits
 
