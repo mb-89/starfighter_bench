@@ -186,7 +186,7 @@ export function flyShip(w: World, p: Packed) {
   const bank = m.side, side = bank ? params.get("bank.side") : 1;
   m.plook = m.look;
   if (m.train && alive) { if (!m.gl && has(p, BTN.lock)) attach(w); else if (m.gl && has(p, BTN.lift)) release(w); }
-  if (m.gl) race(w, a.sx, has(p, BTN.bank) && Math.abs(ix) > 0.1, boosting, tip === 0);
+  if (m.gl) race(w, a.sx, has(p, BTN.bank) && Math.abs(ix) > 0.1, boosting, tip === 0, has(p, BTN.bank));
   else if (free && !m.auto) fly(w, boosting, tip === 2);
   else {
     if (!down) s.vx += ix * acc * side * DT;

@@ -1,5 +1,5 @@
 // maker.ts — bends and tracks made to order (docs/TRACKS.md): what the player is to do, and how hard, is fixed; the shape follows from it.
-import * as params from "../../core/params.ts"; import { BENDS, FOR } from "./bends.ts"; import { close, crossing, isBend, lay, type Stretch } from "./draft.ts"; import { BUSY, inputs } from "./driver.ts"; import { allowed, colour, feel, least, leaves, LIMIT, loadOf, type Mood, moods, strain } from "./metric.ts";
+import * as params from "../../core/params.ts"; import { BENDS } from "./bends.ts"; import { close, crossing, isBend, lay, type Stretch } from "./draft.ts"; import { BUSY, inputs } from "./driver.ts"; import { allowed, colour, feel, least, leaves, LIMIT, loadOf, type Mood, moods, strain } from "./metric.ts";
 
 export type Free = "R" | "deg" | "w";
 /** From easy to hard. */
@@ -30,11 +30,13 @@ export function hardness(way: Stretch[]): number[] {
   return l.bends.map((b, i) => { const n = l.bends.length, p = (i + n - 1) % n, a = l.bends[p], gap = b.from - a.tail + (i ? 0 : l.ribbon.length); return strain(least(C[i]), n > 1 ? loadOf(b.turn, C[i].tier, C[i].late, gap, a.turn, C[p].tier) : 0); });
 }
 /** What the catalogue (bends.ts, made by tools/bends.ts) was worked out for: other handling, and it does not count. */
-export const handling = () => ["turn", "fast", "quick", "lean", "hold", "edge", "slide", "full", "cruise", "brake", "push", "cost", "stop"].map((q) => params.get(`glide.${q}`)).join();
+export const handling = () => ["turn", "fast", "quick", "lean", "hold", "edge", "slide", "full", "cruise", "brake", "push", "cost", "stop", "air"].map((q) => params.get(`glide.${q}`)).join();
 /** All that `part` may ask for on a road that wide. */
 export const asks = (w: number): [Stretch, number, Free][] => [...BLUE.map((deg): [Stretch, number, Free] => [{ deg, w }, 0, "R"]), ...[1, 2, 3].flatMap((tool) => (tool === 1 ? RED : BLACK).map((R): [Stretch, number, Free] => [{ R, w }, tool, "deg"])), ...SLIM.flatMap((R) => SLIMDEG.flatMap((deg) => [0, 1].map((tool): [Stretch, number, Free] => [{ R, deg }, tool, "w"])))];
 const BLUE = [50, 70, 90], RED = [70, 90, 110, 130], BLACK = [40, 50, 60], SLIM = [240, 300], SLIMDEG = [35, 50];
 const made = new Map<string, Made | null>();
+/** The ship handles in another way now: what was worked out no longer holds. */
+export function forget() { made.clear(); seen.clear(); }
 /** The part of it that is made to order; about a sixth of the time is left for the way home. */
 function part(o: Wish): Stretch[] {
   let r = (o.seed * 7919 + 17) % 2147483647; const rnd = () => (r = (r * 48271) % 2147483647) / 2147483647, pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)], way: Stretch[] = [{ len: 300, w: o.w }]; let t = 300 / 170, feels: Mood = { strain: 0, boredom: 0 }, turn0 = 0, tier0 = 0, tries = 0, stuck = 0, resting = false; const steps: { n: number; turn: number; tier: number; feels: Mood }[] = [];
@@ -43,7 +45,7 @@ function part(o: Wish): Stretch[] {
   const round = pick([1, -1]), T = o.sec * 0.86, rho = (o.sec * 170 * 0.72) / (2 * Math.PI), end = (more: Stretch[]) => { let x = 0, z = 0, d = 0; for (const q of [...way, ...more]) { if (isBend(q)) { const e = Math.sign(q.deg!), k = d + (q.deg! * Math.PI) / 180; x += q.R! * e * (Math.sin(k) - Math.sin(d)); z -= q.R! * e * (Math.cos(k) - Math.cos(d)); d = k; } else { x += Math.cos(d) * q.len!; z += Math.sin(d) * q.len!; } } return [x, z, d]; };
   const away = (more: Stretch[]) => { const [x, z, d] = end([...more, { len: 150 }]), p = Math.min(0.97, (t + more.reduce((v, q) => v + long(q) / 170, 0) + 0.9) / o.sec) * 2 * Math.PI, gx = rho * Math.sin(p), gz = round * rho * (1 - Math.cos(p)); return Math.hypot(x - gx, z - gz) / 260 + Math.abs(d - round * p) / 1.1; };
   const first = (make: (e: number) => Stretch[]) => { const A = [1, -1].map((e) => ({ e, more: make(e) })).sort((a, b) => away(a.more) - away(b.more)); return rnd() < 0.88 ? A : A.reverse(); };
-  const get = (q: Stretch, tool: number, hard: number, free: Free) => { const h = Math.round(hard * 10) / 10, k = JSON.stringify([q, tool, h, free]); if (!made.size && FOR === handling()) for (const [a, b] of Object.entries(BENDS)) made.set(a, b); if (!made.has(k)) made.set(k, order(q, tool, h, free)); return made.get(k)!; };
+  const get = (q: Stretch, tool: number, hard: number, free: Free) => { const h = Math.round(hard * 10) / 10, k = JSON.stringify([q, tool, h, free]); if (!made.size) for (const [a, b] of Object.entries(BENDS[handling()] ?? {})) made.set(a, b); if (!made.has(k)) made.set(k, order(q, tool, h, free)); return made.get(k)!; };
   const fits = (more: Stretch[]) => crossing(lay({ name: "", way: [...way, ...more] }, 3)) === null, put = (more: Stretch[], hard: number) => { stuck = 0; steps.push({ n: more.length, turn: turn0, tier: tier0, feels: { ...feels } }); way.push(...more); for (const q of more) { t += long(q) / 170; feel(feels, isBend(q) ? hard : 0.09, Math.max(0, long(q) + (isBend(q) ? 110 : -110)) / 170); } }; // (one is busy with a bend from 70 m before it to 40 m after)
   while (t < T && tries++ < 400) {
     // nowhere to go: two steps back

@@ -20,7 +20,7 @@ Status: the workshop is built (2026-12-23): draw, rate, drive, with width, ice, 
 
 Asked for by the owner (2026-12-23): difficulty as reaction time and inputs per second; then fix what the player is to do and how hard it is, and let the shape of the track follow. Three measures, `src/sim/mission/metric.ts`, all with the game's own physics (`glide.ts`):
 
-1. **Time** (first time on a track). A bend is two inputs, turning in and letting go. Each has a window: so long may it come too early or too late before a rail is hit whatever one does. A person needs `LIMIT` = 0.24 s. (In three recorded drives the owner lets go 0 to 0.2 s after a bend is over.)
+1. **Time** (first time on a track). A bend is two inputs, turning in and letting go. Each has a window: so long may it come too early or too late before a rail is hit whatever one does, on the way round or on the way out (who comes out too wide meets the outer rail some 70 m after the bend). A person needs `LIMIT` = 0.24 s. (In three recorded drives the owner lets go 0 to 0.2 s after a bend is over.)
 2. **Inputs a second** (always; knowing the track does not help): the stick to the other side is 2, each button that changes is 1, divided by the time from the bend before to the last moment to turn in. `BUSY` = 3 a second. The two places on loop 2 the owner found "basically impossible" ask 2 in 0.6 s and 3 in 0.9 s, 3.3 a second both.
 3. **Stick on the best line** (known by heart): how far it is over from the outer edge over the inner one to the outer one. Low is calm hands, which is the fun of it.
 
@@ -28,18 +28,30 @@ Asked for by the owner (2026-12-23): difficulty as reaction time and inputs per 
 
 **Over the length of a track** two sums rise and fall (the owner's idea; `moods`). *Strain* rises while it is more than 50 % hard and cools down while it is easy; over 1 it was too much for too long. *Boredom* rises while nothing happens and no strain is left to cool down; over 1 it is boring. So a straight after a hard part is a rest, and the same straight after nothing is punished. A ring counts as on the second lap.
 
-**Difficulty of a track**, 0 to 100 (`overall`): 45 parts its hardest bends, 30 the most strain, 25 the strain over all of it. The harder a track is to be, the more strain it may let add up before a rest (`allowed`). Nine tracks made to try it: ordered easy 22 to 29, medium 47 to 54, hard 75 to 94.
+**Difficulty of a track**, 0 to 100 (`overall`): 45 parts its hardest bends, 30 the most strain, 25 the strain over all of it. The harder a track is to be, the more strain it may let add up before a rest (`allowed`). Nine tracks made to try it: ordered easy 22 to 32, medium 43 to 44, hard 70 to 89. Over 100: it asks for something nobody can do.
 
-Colour by width (road in metres; s stick, A, b brake, B both, - too little time whatever one uses):
+**What a track is to be** (the owner's rule, 2026-12-23): "you should be able to have your first run of a track without crashing into every turn, and then you get better, and at the end somebody who's really good at it … should be able to boost a lot and still get through". So a track is looked at in three stages, by test drivers over whole laps: *first run*, how many of its bends an ordinary driver hits (more than a third is too many, `FIRST_RUN`, a guess); *known by heart*, how many a good one hits; *expert*, through how many somebody comes who boosts all the way round (with boost that never runs out: the most there is to gain). A place that has to be learned may be there and is only marked. Wrong is what cannot be driven at all, and more inputs than hands can do, for knowing the track does not help with that. The three to begin with: easy 0 of 12, 0, 12 of 12; medium 2 of 18, 0, 18 of 18; hard 4 of 19, 1, 12 of 19.
+
+Colour by width, with an A that slows (road in metres; s stick, A, b brake, B both, - too little time whatever one uses):
 
 | | 18 | 22 | 26 | 30 | 36 | 42 | 50 | 58 | 66 | 80 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 300 m 40° | b | b | b | s | s | s | s | s | s | s |
-| 200 m 60° | - | b | b | b | b | s | s | s | s | s |
-| 100 m 80° | - | - | b | b | b | b | b | s | s | s |
-| 70 m 90° | - | - | - | B | B | b | b | b | A | s |
+| 300 m 40° | b | b | b | A | s | s | s | s | s | s |
+| 200 m 60° | - | b | b | b | A | A | s | s | s | s |
+| 100 m 80° | - | - | B | b | b | b | A | A | s | s |
+| 120 m 120° | - | - | B | b | b | A | A | A | A | A |
+| 70 m 90° | - | - | - | B | B | b | A | A | A | A |
 
-So a road may be narrow, or its bend hard, but not both. And: **A buys hardly any time.** It turns tighter, but the ship swings on just as long; what buys time is being slower. A blue bend that gets narrower therefore goes black, not red; red is a sharp bend (85° and more at 70 m) on a wide road. How quickly the ship stops turning does not change that (tried 1.5 and 2.5 times as quick).
+So a road may be narrow, or its bend hard, but not both.
+
+## Control models
+
+What the buttons do decides what a person can do, and with that how hard a bend is: a track is built for one control model and has other colours with another. `src/sim/mission/models.ts` lists them, each a few numbers of the glider; a track names its own, and the workshop has a menu for it.
+
+- **A turns harder and slows** (new tracks): pressed, steering or not, A slows the ship from about 180 to 150 m/s (`glide.air` 0.3 of the way to the brake's speed, with 0.6 of its force); with the stick over it turns twice as hard. Why: with an A that only turns harder there was hardly any red. A turned tighter but bought no time, so a blue bend that got narrower went straight to black. What buys time is being slower *before* the bend; slowing only on the way round helped the letting go, not the turning in. Tried: 0.15 changes little, 0.3 gives red a band of its own between blue and black, 0.45 a wider one.
+- **A only turns harder** (the game, until its loops are made anew).
+
+**Diddy Kong Racing** (asked by the owner: air and ground on the same tracks). What can be read: each track allows certain vehicles and has one it is made for, used in the adventure and in trophy races; elsewhere one may choose any the track allows; the choice changes which ways are open. By one summary, not checked track by track, about half of the 20 tracks allow all three (car, hovercraft, plane), and three only the hovercraft. No word by its makers on how the tracks were fitted was found. Sources: [Mario Wiki](https://www.mariowiki.com/Diddy_Kong_Racing), [Wikipedia](https://en.wikipedia.org/wiki/Diddy_Kong_Racing), [Time Extension](https://www.timeextension.com/features/the-making-of-diddy-kong-racing-the-game-that-overtook-mario-kart).
 
 **Assumed**: `LIMIT`, `BUSY`, and how fast strain and boredom rise and fall come from one player and few drives.
 
@@ -54,7 +66,7 @@ So a road may be narrow, or its bend hard, but not both. And: **A buys hardly an
 - **Too little time**: no tool leaves enough time.
 - **Too close / needs A here**: coming out of the bend before, its colour is not enough.
 - **Too much at once**: more than 3 inputs a second.
-- **Unfair / tight**: hit much more often here than by itself.
+- **To learn / tight**: hit much more often here than by itself. Allowed: one gets to know it.
 
 (Corrected earlier: two opposite reds under 0.6 s apart are not physically impossible; the limit is a human one.)
 
@@ -77,6 +89,7 @@ Researched 2026-12-23. N64 (from a recompilation project's port of the code, not
 - **Draw**: bends and straights as a list and as a map; pull the green dot at the end of a stretch; undo; close to a ring. The text below the list is what `split()` in `track.ts` takes (width and ground are not yet known there).
 - **Rate**: colours and how hard first, then the drivers, in the background; the lines of strain and boredom.
 - **To order**: a bend ("Make it to order") or a whole track ("Make a track to order").
+- **Change a loop**: what you change stays as you set it; two straights elsewhere, or another bend, give way so that it still comes round.
 - **Drive**: the same ship, physics, camera and controls, the curve ahead.
 - **Ground**: ice (half the grip), gravel (slow), boost: numbers in `SOILS`, `track.ts`, first guesses.
 

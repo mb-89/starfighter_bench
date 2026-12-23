@@ -912,4 +912,12 @@ Researched and first numbers: docs/TRACKS.md.
 
 "And then I guess the maximum strain and the overall strain, they also go into the overall rating for how difficult the track is, right? And when we increase the difficulty of tracks, then we can also allow for more strain, right?"
 
-(Built in the workshop: docs/TRACKS.md, "The metric" and "Made to order". The game's loops wait for it.)
+"Try A slowing a little"
+
+"Okay, so the idea would be we could have different control models that overlap, that we can exchange, right? But then I guess the control model gives us the actions that we can take, and I guess the difficulty depends on the actions. So we probably built the track for a given control model. I mean, Diddy Kong Racing also, right? It had air control and it had ground control, and it worked. So, any idea how they did it? I'm going to try it out though."
+
+"I guess I'm going to wait for the next version because there are still a lot of tracks that are not loops, right?"
+
+"And so the idea is it doesn't have to be perfect. Like we can add in stuff that is unfair. Like we can add in parts that you can only reasonably understand if you know the track, right? That's how it, like you can only drive a track well if you understand it. But if your first run is crashing all the time everywhere, then that's not interesting, right? I guess the idea is you should be able to have your first run of a track without crashing into every turn, and then you get better, and at the end somebody who's really good at it and is able and knows everything should be able to boost a lot and still get through the track, right?"
+
+(Built in the workshop: docs/TRACKS.md, "The metric", "Control models" and "Made to order". The game's loops wait for it.)

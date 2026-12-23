@@ -24,6 +24,7 @@
   </section>
   <aside>
     <div id="verdict" role="status"></div>
+    <div id="controls"><label>Controls<select id="model"></select></label><p id="modelsay"></p></div>
     <details id="make"><summary>Make a track to order</summary><div class="wish">
       <label>Seconds a lap<input type="number" id="mSec" min="15" max="45" step="5" value="40"></label><label>Hard at first, %<input type="number" id="mFrom" min="20" max="100" step="10" value="40"></label><label>Hard at the end, %<input type="number" id="mTo" min="20" max="100" step="10" value="80"></label><label>Width, m<input type="number" id="mW" min="16" max="100" step="2" value="66"></label><label>Player uses<select id="mTools"><option value="0">the stick</option><option value="1" selected>stick and A</option><option value="3">brake too</option></select></label><label class="tick"><input type="checkbox" id="mNarrow" checked>Narrow places</label></div><p>It gets a rest where strain has added up, and as little boredom as can be.</p><button id="mGo">Make it</button><p id="mSay" role="status"></p></details>
     <div id="edit"></div>

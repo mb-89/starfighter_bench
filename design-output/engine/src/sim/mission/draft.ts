@@ -31,10 +31,12 @@ export function lay(d: Draft, id = 1): Laid {
 export const alone = (q: Stretch, id = 2) => lay({ name: "alone", way: [{ len: 450, w: q.w }, q, { len: 420, w: q.w }] }, id);
 
 /** Two of the straights get the length that brings it back to where it began; the shortest way to do that. null: cannot be done with these. */
-function meet(way: Stretch[], keep = 0): Stretch[] | null {
-  const ids = way.map((_, i) => i).filter((i) => i >= keep && !isBend(way[i])), p = trace(0, 0, 0, way.map(piece), undefined, undefined, true), [x, z] = p[p.length - 1]; let t = 0, best: Stretch[] | null = null, B = 1e18; const dir = way.map((q) => { const a = (t * Math.PI) / 180; t += q.deg ?? 0; return a; });
-  for (const a of ids) for (const b of ids) { if (a >= b) continue; const A = [Math.cos(dir[a]), Math.sin(dir[a])], C = [Math.cos(dir[b]), Math.sin(dir[b])], k = A[0] * C[1] - A[1] * C[0]; if (Math.abs(k) < 0.15) continue; const p = (-x * C[1] + z * C[0]) / k, q = (-A[0] * z + A[1] * x) / k, la = way[a].len! + p, lb = way[b].len! + q; const min = keep ? 150 : 40; if (la < (a ? min : 200) || lb < min || la > 4000 || lb > 4000) continue; const cost = Math.abs(p) + Math.abs(q) + 0.5 * (p + q); if (cost < B) { B = cost; best = way.map((o, i) => (i === a ? { ...o, len: la } : i === b ? { ...o, len: lb } : o)); } }
-  return best;
+const meet = (way: Stretch[], keep = 0): Stretch[] | null => meets(way, keep)[0]?.way ?? null;
+/** Every way to do that, the least change first. fixed: this one stays as it is. */
+function meets(way: Stretch[], keep = 0, fixed = -1): { way: Stretch[]; cost: number }[] {
+  const ids = way.map((_, i) => i).filter((i) => i >= keep && i !== fixed && !isBend(way[i])), p = trace(0, 0, 0, way.map(piece), undefined, undefined, true), [x, z] = p[p.length - 1]; let t = 0; const out: { way: Stretch[]; cost: number }[] = [], dir = way.map((q) => { const a = (t * Math.PI) / 180; t += q.deg ?? 0; return a; });
+  for (const a of ids) for (const b of ids) { if (a >= b) continue; const A = [Math.cos(dir[a]), Math.sin(dir[a])], C = [Math.cos(dir[b]), Math.sin(dir[b])], k = A[0] * C[1] - A[1] * C[0]; if (Math.abs(k) < 0.15) continue; const p = (-x * C[1] + z * C[0]) / k, q = (-A[0] * z + A[1] * x) / k, la = way[a].len! + p, lb = way[b].len! + q; const min = keep ? 150 : 40; if (la < (a ? min : 200) || lb < min || la > 4000 || lb > 4000) continue; const cost = Math.abs(p) + Math.abs(q) + 0.5 * (p + q) + (fixed < 0 ? 0 : 6 * (Math.max(0, Math.min(way[a].len!, 250) - la) + Math.max(0, Math.min(way[b].len!, 250) - lb))); /* mending: no straight made so short that the bend after it comes too soon */ out.push({ cost, way: way.map((o, i) => (i === a ? { ...o, len: la } : i === b ? { ...o, len: lb } : o)) }); }
+  return out.sort((a, b) => a.cost - b.cost);
 }
 /** The same track as a ring. If it does not come round by itself, bends and straights are added at its end: the shortest way round that does not run over itself. null: there is none. keep: so many stretches at its beginning stay as they are. */
 export function close(d: Draft, keep = 0): Draft | null {
@@ -45,6 +47,12 @@ export function close(d: Draft, keep = 0): Draft | null {
   for (const whole of [360, -360]) { const rest = whole - sum; for (const n of [1, 2, 3, 4]) { if (Math.abs(rest) / n > 170 || Math.abs(rest) / n < 20) continue; for (const f of n === 1 ? [1] : [1, 0.7, 1.3]) for (const R of [180, 240]) for (const L of [100, 300]) {
     const D = Array.from({ length: n }, (_, i) => (i ? (rest - (f * rest) / n) / (n - 1) : (f * rest) / n)); if (D.some((q) => Math.abs(q) > 170)) continue; const m = meet([...way, ...end, ...D.flatMap((deg) => [{ R, deg, ...more }, { len: L, ...more }])], keep); if (!m) continue; const c = long(m); if (c < B && !over(m)) { B = c; best = m; } } } }
   return best ? { ...d, way: best, closed: true } : null;
+}
+/** A ring of which stretch `at` has just been changed: that stays as it is, and the others give way: two straights, and if it was a bend's angle, another bend. The least change that does not run over itself. null: there is none. */
+export function mend(d: Draft, at: number): Draft | null {
+  const sum = d.way.reduce((v, q) => v + (q.deg ?? 0), 0), whole = sum < 0 ? -360 : 360, diff = whole - sum, tries: Stretch[][] = []; if (Math.abs(diff) < 0.5) tries.push(d.way); else d.way.forEach((q, j) => { if (j === at || !isBend(q)) return; const deg = q.deg! + diff; if (Math.sign(deg) === Math.sign(q.deg!) && Math.abs(deg) >= 15 && Math.abs(deg) <= 170) tries.push(d.way.map((o, i) => (i === j ? { ...o, deg } : o))); });
+  const all = tries.flatMap((t) => meets(t, 0, at)).sort((a, b) => a.cost - b.cost), free = all.slice(0, 40).find((o) => crossing(lay({ name: "", way: o.way, closed: true }, 3)) === null) ?? all[0]; // (if every one runs over itself, that is said on the page)
+  return free ? { ...d, way: free.way, closed: true } : null;
 }
 /** How far apart, at the least, the track is from itself (metres between the middles), and where; places that follow each other do not count. */
 export function crossing(l: Laid): number | null {

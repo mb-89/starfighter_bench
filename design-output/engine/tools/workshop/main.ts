@@ -1,8 +1,10 @@
 // main.ts — the track workshop: draw a track, see how hard it is, drive it (docs/TRACKS.md). A page of its own, without the game.
-import { close, crossing, type Draft, isBend, type Laid, lay, type Stretch } from "../../src/sim/mission/draft.ts";
-import type { Free, Made } from "../../src/sim/mission/maker.ts"; import { type Mood, moods, overall } from "../../src/sim/mission/metric.ts";
-import { BUSY, type Grade, hurried, lies, TIERS, verdict } from "../../src/sim/mission/driver.ts";
-import { SOILS, SPLITS } from "../../src/sim/mission/track.ts";
+import { close, mend, crossing, type Draft, isBend, type Laid, lay, type Stretch } from "../../src/sim/mission/draft.ts";
+import type { Free, Made } from "../../src/sim/mission/maker.ts"; import { MODELS, modelOf, use } from "../../src/sim/mission/models.ts";
+import { START } from "./start.ts";
+import { type Mood, moods, overall } from "../../src/sim/mission/metric.ts";
+import { BUSY, FIRST_RUN, type Grade, hits, hurried, lies, TIERS, verdict } from "../../src/sim/mission/driver.ts";
+import { SOILS } from "../../src/sim/mission/track.ts";
 import { createDrive } from "./drive.ts";
 import { COLOR, createMap, type Note } from "./map.ts";
 import { createRating, type Rating } from "./rating.ts";
@@ -12,39 +14,34 @@ const $ = <E extends HTMLElement>(id: string) => document.getElementById(id) as 
 const NEED = ["Blue: the stick is enough", "Red: also needs A", "Black: also needs the brake", "Black: needs brake and A", "Impossible"], MOST = 9000;
 const say = (q: Stretch) => (isBend(q) ? `${q.deg! > 0 ? "Left" : "Right"} bend ${Math.round(q.R!)} m, ${Math.abs(Math.round(q.deg!))}°` : `Straight ${Math.round(q.len!)} m`);
 
-// ── the tracks: the three loops of the game to begin with, then your own ──
-const GAME: Track[] = SPLITS.map((s, i) => ({ id: `loop${i + 1}`, name: `Loop ${i + 1} of the game`, at: 0, way: s.way.map((p): Stretch => (Array.isArray(p) ? { R: p[0], deg: p[1] } : { len: p as number })) }));
-/** Tracks are rings (not the examples, which show one thing each), so that one lap flows into the next; what they are about stays as it is, the way home is added. */
+// ── the tracks: three made to order (start.ts) and three to look at, then your own ──
+/** Tracks are rings, so that one lap flows into the next; what they are about stays as it is, the way home is added. */
 const ring = (t: Track): Track => { const c = close(t, t.way.length - 1); return c ? { ...t, way: c.way, closed: true } : t; };
-const WIDER: Track = { ...GAME[1], id: "loop2x", name: "Loop 2, but 66 m wide", way: GAME[1].way.map((q) => ({ ...q, w: 33 })) };
 /** So many metres of road look as wide as the ship: it floats over the road, near the camera (measured with the game's camera; the hull itself is 4.8 m). */
 const SEEN = 9.4;
-const PAIR: Track = { id: "pair", name: "Two reds too close (example)", at: 0, way: [{ len: 300 }, { R: 70, deg: -67 }, { len: 80 }, { R: 70, deg: 67 }, { len: 350 }, { R: 70, deg: -67 }, { len: 230 }, { R: 70, deg: 67 }, { len: 300 }].map((q) => ({ ...q, w: 33 })) };
-/** A narrow piece may stay where the bend is easy; the sharp bend on it is found. */
-const GATE: Track = { id: "narrow", name: "Narrow: easy and hard bend (example)", at: 0, way: [{ len: 300, w: 33 }, { R: 70, deg: -80, w: 33 }, { len: 300, w: 33 }, { len: 80, w: 12 }, { R: 400, deg: 30, w: 12 }, { len: 80, w: 12 }, { len: 300, w: 33 }, { len: 80, w: 13 }, { R: 70, deg: 67, w: 13 }, { len: 80, w: 13 }, { len: 300, w: 33 }] };
-const START = [ring(WIDER), ...GAME, PAIR, GATE], store = createStore(() => { if (!drive.on) { if (!list().some((t) => t.id === cur.id)) open(list()[0].id); else { const t = store.tracks[cur.id]; if (t && t.at > cur.at) { cur = copy(t); past = []; next = []; fresh(); } } picks(); log(); } });
+const store = createStore(() => { if (!drive.on) { if (!list().some((t) => t.id === cur.id)) open(list()[0].id); else { const t = store.tracks[cur.id]; if (t && t.at > cur.at) { cur = copy(t); past = []; next = []; fresh(); } } picks(); log(); } });
 const list = (): Track[] => [...Object.values(store.tracks).filter((t) => !t.gone && !START.some((s) => s.id === t.id)).sort((a, b) => b.at - a.at), ...START.map((s) => (store.tracks[s.id] && !store.tracks[s.id].gone ? store.tracks[s.id] : s))];
-let cur: Track = copy(list().find((t) => t.id === store.last()) ?? GAME[1]), at = -1, laid: Laid | null = null, wrong = "", rating: Rating | null = null, past: string[] = [], next: string[] = [], timer = 0;
+let cur: Track = copy(list().find((t) => t.id === store.last()) ?? START[0]), at = -1, laid: Laid | null = null, wrong = "", rating: Rating | null = null, past: string[] = [], next: string[] = [], timer = 0;
 
 const map = createMap($<HTMLCanvasElement>("map"), { pick(i) { at = i === at ? -1 : i; paint(); if (at >= 0) $("list").children[at]?.scrollIntoView({ block: "nearest" }); }, change(way, done) { if (!moving) { moving = true; past.push(state()); next = []; } cur.way = way; if (done) { moving = false; settle(); } else { shape(); paint(true); } } }); let moving = false;
 const rater = createRating((r) => { rating = r; paint(true); });
 const drive = createDrive($<HTMLCanvasElement>("road"), {
-  lap(l) { store.drove({ id: `d${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`, track: cur.id, name: cur.name, at: Date.now(), sec: Math.round(l.sec * 100) / 100, whole: l.whole, hands: l.hands, way: text(cur), bends: l.bends.map((b, i) => ({ ...b, tier: rating?.grades[i]?.tier ?? -1 })), rows: l.rows }); log(); },
+  lap(l) { store.drove({ id: `d${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`, track: cur.id, name: cur.name, at: Date.now(), sec: Math.round(l.sec * 100) / 100, whole: l.whole, hands: l.hands, model: modelOf(cur.model).id, way: text(cur), bends: l.bends.map((b, i) => ({ ...b, tier: rating?.grades[i]?.tier ?? -1 })), rows: l.rows }); log(); },
   stop() { document.body.classList.remove("drives"); $("map").hidden = $("mapbar").hidden = false; $("road").hidden = $("hud").hidden = true; paint(); map.fit(); $("drive").focus(); },
   say(t) { $("msg").textContent = t; clearTimeout(told); told = window.setTimeout(() => ($("msg").textContent = ""), 4000); }, speed(v, t) { const s = `${Math.round(v * 3.6)} km/h${t ? "  " + t : ""}`; if ($("kmh").textContent !== s) $("kmh").textContent = s; },
 }); let told = 0;
 
 // ── changing it ──
-const state = () => JSON.stringify({ way: cur.way, closed: cur.closed, name: cur.name });
+const state = () => JSON.stringify({ way: cur.way, closed: cur.closed, name: cur.name, model: cur.model });
 const draft = (): Draft => ({ name: cur.name, way: cur.way, closed: cur.closed });
 function shape() { wrong = ""; const sum = cur.way.reduce((v, q) => v + (isBend(q) ? (q.R! * Math.abs(q.deg!) * Math.PI) / 180 : q.len!), 0); if (!cur.way.length || sum < 60) { laid = null; wrong = "Add a straight or a bend."; return; } if (sum > MOST) { wrong = `Too long: at most ${MOST / 1000} km.`; laid = null; return; } laid = lay(draft()); }
 /** Everything anew after a change: laid, kept, rated a moment later. */
-function fresh(fit = false) { rater.stop(); shape(); rating = null; at = Math.min(at, cur.way.length - 1); clearTimeout(timer); timer = window.setTimeout(() => { if (laid) void rater.rate(copy(draft())); }, 250); paint(); if (fit) map.fit(); }
-function settle() { if (cur.closed) { const r = close({ ...draft(), closed: false }); if (r) cur.way = r.way; else { cur.closed = false; ringed = "It does not come round any more, so it is open now."; } } store.save(copy(cur)); cur.at = store.tracks[cur.id].at; picks(); fresh(); }
+function fresh(fit = false) { rater.stop(); use(cur.model); $<HTMLSelectElement>("model").value = modelOf(cur.model).id; $("modelsay").textContent = modelOf(cur.model).say; shape(); rating = null; at = Math.min(at, cur.way.length - 1); clearTimeout(timer); timer = window.setTimeout(() => { if (laid) void rater.rate(copy(draft()), modelOf(cur.model).id); }, 250); paint(); if (fit) map.fit(); }
+function settle() { if (cur.closed) { const d = { ...draft(), closed: false }, r = (at < 0 ? null : mend(d, at)) ?? close(d); if (r) cur.way = r.way; else { cur.closed = false; ringed = "It does not come round any more, so it is open now."; } } store.save(copy(cur)); cur.at = store.tracks[cur.id].at; picks(); fresh(); }
 let ringed = "";
 function change(f: () => void) { past.push(state()); if (past.length > 200) past.shift(); next = []; ringed = ""; f(); settle(); }
-function step(a: string[], b: string[]) { const s = a.pop(); if (!s) return; b.push(state()); Object.assign(cur, { closed: undefined }, JSON.parse(s)); store.save(copy(cur)); cur.at = store.tracks[cur.id].at; picks(); fresh(); }
-function open(id: string) { cur = copy(list().find((t) => t.id === id) ?? GAME[1]); past = []; next = []; at = -1; ringed = ""; store.last(cur.id); picks(); fresh(true); }
+function step(a: string[], b: string[]) { const s = a.pop(); if (!s) return; b.push(state()); Object.assign(cur, { closed: undefined, model: undefined }, JSON.parse(s)); store.save(copy(cur)); cur.at = store.tracks[cur.id].at; picks(); fresh(); }
+function open(id: string) { cur = copy(list().find((t) => t.id === id) ?? START[0]); past = []; next = []; at = -1; ringed = ""; store.last(cur.id); picks(); fresh(true); }
 function picks() { const s = $<HTMLSelectElement>("track"); s.innerHTML = list().map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join(""); s.value = cur.id; }
 const add = (t: Omit<Track, "at" | "id">) => { const q: Track = { ...t, id: `t${Date.now().toString(36)}`, at: 0 }; store.save(q); open(q.id); };
 
@@ -57,7 +54,7 @@ function why(g: Grade, i: number): { short: string; long: string } | null {
   if (v === "broken") return near ? { short: `too close: ${time}`, long: `Impossible here, though the bend by itself is not: only ${time} from the last bend to the last moment to act. A longer straight before it helps.` } : { short: "impossible here", long: "By itself it can be done, but not coming out of the bend before. Give it more room or a larger radius." };
   if (lies(g)) return { short: near ? `too close: ${time}` : g.tier > 1 ? "needs the brake here" : "needs A here", long: `By itself this is ${g.own ? "a red" : "a blue"} bend. Here ${g.own ? "A" : "the stick"} is not enough, even without human limits: it takes ${g.tier > 2 ? "brake and A" : g.tier > 1 ? "the brake" : "A"}. ${near ? `There are only ${time} to act after the bend before.` : "The way out of the bend before puts you in the wrong place."}` };
   if (hurried(g)) return { short: `too much at once: ${g.load.toFixed(1)} inputs/s`, long: `There are only ${time} for ${Math.round((g.load * Math.max(50, g.ms)) / 1000)} inputs (stick, A, brake), which makes ${g.load.toFixed(1)} a second. Knowing the track does not help with that; about ${BUSY} a second is the limit. A longer straight before it helps, or a bend that needs the same buttons as the one before.` };
-  if (v === "unfair") return { short: near ? `very tight: ${time}` : "unfair", long: `${g.machine >= 0.5 ? "Only a perfect line gets through. " : ""}A good driver hits the rail here in ${pc(g.good)} of 100 tries; the same bend by itself in ${pc(g.alone)}. ${near ? `There are only ${time} to act after the bend before.` : "The way out of the bend before puts you in the wrong place."}` };
+  if (v === "unfair") return { short: "to learn", long: `One has to know this place. ${g.machine >= 0.5 ? "Only a perfect line gets through. " : ""}A good driver hits the rail here in ${pc(g.good)} of 100 tries; the same bend by itself in ${pc(g.alone)}. ${near ? `There are only ${time} to act after the bend before.` : "The way out of the bend before puts you in the wrong place."}` };
   return { short: "tight", long: g.alone >= 0.5 ? `Even by itself a good driver hits the rail in ${pc(g.alone)} of 100 tries.` : `A good driver hits the rail here in ${pc(g.good)} of 100 tries, by itself in ${pc(g.alone)}.` };
 }
 function text(t: Track) { return `[${t.way.map((q, i) => { const g = rating && t.id === cur.id ? rating.grades[index()[i]] : null, more = q.w && q.w !== 16 || q.soil ? `, ${JSON.stringify({ ...(q.w && q.w !== 16 ? { w: q.w } : {}), ...(q.soil ? { soil: SOILS[q.soil].name } : {}) })}` : "", n = (v: number) => +v.toFixed(1); return isBend(q) ? `[[${n(q.R!)}, ${n(q.deg!)}]${g && g.tier < 4 ? `, "${TIERS[g.tier]}"` : ""}${more}]` : `[${n(q.len!)}${more}]`; }).join(", ")}]`; }
@@ -66,18 +63,22 @@ function parse(s: string): Stretch[] {
     if (Array.isArray(q) && Number.isFinite(q[0]) && Number.isFinite(q[1]) && q[1]) return { R: Math.max(20, Math.min(900, Math.abs(q[0]))), deg: Math.max(-200, Math.min(200, q[1])), ...more }; if (typeof q === "number" && Number.isFinite(q) && q >= 0) return { len: Math.min(3000, q), ...more }; throw new Error(`I do not understand number ${i + 1}: ${JSON.stringify(e)}`); });
 }
 
-/** The track in three numbers: seen for the first time, once you know it, and how calm the hands are then. */
-function three(G?: Grade[]) {
-  const all = (f: (g: Grade) => number) => (G ?? []).map(f).filter((v) => !Number.isNaN(v)), go = all((g) => g.window), load = all((g) => g.load), stick = all((g) => g.stick); if (!go.length || !stick.length) return "";
-  return `<dl id="three"><dt>First time: least time for an input</dt><dd>${Math.min(...go).toFixed(2)} s</dd><dt>Always: most inputs a second</dt><dd>${Math.max(...load).toFixed(1)}</dd><dt>Known by heart: stick in the bends</dt><dd>${pc(stick.reduce((a, b) => a + b, 0) / stick.length)} % over</dd></dl>`;
+/** A track as somebody learns it (the owner's rule): the first run gets through without a crash in every bend; known by heart it is clean, with places one has to know; an expert boosts through most of it. */
+function stages(G?: Grade[]) {
+  if (!G?.length) return ""; const all = (f: (g: Grade) => number) => G.map(f).filter((v) => !Number.isNaN(v)), n = G.length, h = hits(G), stick = all((g) => g.stick), fast = all((g) => g.fast), load = all((g) => g.load), go = all((g) => g.window), some = (v: number) => (Number.isNaN(v) ? "…" : `hits about ${Math.round(v)} of ${n}`); if (go.length < n) return "";
+  return `<dl id="three"><dt>First run: an ordinary driver</dt><dd class="${h.first > n * FIRST_RUN ? "bad" : ""}">${some(h.first)}</dd><dt>Known by heart: a good driver</dt><dd>${some(h.known)}</dd><dt>Expert: boosts through</dt><dd>${fast.length ? `${fast.filter((v) => v > 0.6).length} of ${n}` : "…"}</dd></dl><details id="more"${more ? " open" : ""}><summary>The numbers behind it</summary><dl><dt>Least time for an input</dt><dd>${Math.min(...go).toFixed(2)} s</dd><dt>Most inputs a second</dt><dd>${Math.max(...load).toFixed(1)}</dd><dt>Stick on the best line</dt><dd>${stick.length ? `${pc(stick.reduce((a, b) => a + b, 0) / stick.length)} % over` : "…"}</dd></dl></details>`;
 }
+let more = false; $("verdict").addEventListener("toggle", (e) => { more = (e.target as HTMLDetailsElement).open; }, true);
+/** Not every hard place is wrong: one that has to be learned may be there. Wrong is what cannot be driven at all, or asks for more inputs than hands can do: knowing the track does not help with that. */
+const wrongly = (g: Grade) => verdict(g) === "broken" || hurried(g);
 
 // ── the page ──
 function paint(live = false) {
-  const nr = index(), G = rating?.grades, notes: Note[] = []; cur.way.forEach((q, i) => { if (!isBend(q) || !G?.[nr[i]]) return; const y = why(G[nr[i]], i); if (y) notes.push({ i, text: y.short, bad: ["broken", "unfair"].includes(verdict(G[nr[i]])) }); });
+  const nr = index(), G = rating?.grades, notes: Note[] = []; cur.way.forEach((q, i) => { if (!isBend(q) || !G?.[nr[i]]) return; const y = why(G[nr[i]], i); if (y) notes.push({ i, text: y.short, bad: wrongly(G[nr[i]]) }); });
   const tier = cur.way.map((q, i) => (isBend(q) && G?.[nr[i]] && !Number.isNaN(G[nr[i]].own) ? G[nr[i]].own : -1)); if (!drive.on) map.show({ laid, way: laid ? cur.way : [], tier, notes, at });
   const busy = !!laid && (!rating || rating.done < rating.all), bad = notes.filter((n) => n.bad), len = laid ? laid.ribbon.length : 0, x = laid && !live ? (cross = crossing(laid)) : cross, count = (f: (t: number) => boolean) => tier.filter(f).length;
-  feelings(nr); $("verdict").innerHTML = wrong ? `<b class="bad">${esc(wrong)}</b>` : `<b class="${bad.length ? "bad" : ""}">${felt.length ? `<span id="overall">Difficulty ${overall(G!.map((g) => g.hard), felt)}</span>` : ""}${busy && !bad.length ? "Test drivers are on the track" : bad.length ? `${bad.length} ${bad.length > 1 ? "bends are" : "bend is"} not right yet` : "Can be driven, and is fair"}</b><p>${(len / 1000).toFixed(1)} km, about ${Math.round(len / 160)} s. ${count((t) => t === 0)} blue, ${count((t) => t === 1)} red, ${count((t) => t === 2 || t === 3)} black.${x !== null ? ' <span class="bad">The track runs over itself.</span>' : ""}${ringed ? ` <span class="bad">${ringed}</span>` : ""}${mood()}</p>${three(G)}${busy ? `<progress max="${rating?.all ?? 1}" value="${rating?.done ?? 0}"></progress>` : ""}`;
+  const h = hits(G ?? []), learn = (G ?? []).filter((g) => verdict(g) === "unfair" && !wrongly(g)).length;
+  feelings(nr); $("verdict").innerHTML = wrong ? `<b class="bad">${esc(wrong)}</b>` : `<b class="${bad.length || (!busy && h.first > (G?.length ?? 0) * FIRST_RUN) ? "bad" : ""}">${felt.length ? `<span id="overall">Difficulty ${overall(G!.map((g) => g.hard), felt)}</span>` : ""}${busy && !bad.length ? "Test drivers are on the track" : bad.length ? `${bad.length} ${bad.length > 1 ? "bends are" : "bend is"} not right yet` : h.first > G!.length * FIRST_RUN ? "Too many crashes on a first run" : learn ? `Good, with ${learn} ${learn > 1 ? "places" : "place"} to learn` : "Good"}</b><p>${(len / 1000).toFixed(1)} km, about ${Math.round(len / 160)} s. ${count((t) => t === 0)} blue, ${count((t) => t === 1)} red, ${count((t) => t === 2 || t === 3)} black.${x !== null ? ' <span class="bad">The track runs over itself.</span>' : ""}${ringed ? ` <span class="bad">${ringed}</span>` : ""}${mood()}</p>${stages(G)}${busy ? `<progress max="${rating?.all ?? 1}" value="${rating?.done ?? 0}"></progress>` : ""}`;
   html("list", cur.way.map((q, i) => { const n = notes.find((o) => o.i === i), g = G?.[nr[i]]; return `<li><button data-i="${i}" class="${i === at ? "on" : ""}"><span class="dot ${tier[i] >= 0 ? `c${tier[i]}` : ""}" style="${isBend(q) ? "" : "visibility:hidden"}"></span><span>${say(q)}${q.soil ? `, ${SOILS[q.soil].name}` : ""}</span><span class="${n?.bad ? "bad" : ""}">${n ? esc(n.text) : isBend(q) && g && !Number.isNaN(g.ms) ? `${(Math.max(0, g.ms) / 1000).toFixed(1)} s` : ""}</span></button></li>`; }).join(""));
   bars(nr, tier); if (!live || at !== shown) edit(); else facts(); if (document.activeElement !== $("text")) $<HTMLTextAreaElement>("text").value = text(cur);
   $<HTMLButtonElement>("undo").disabled = !past.length; $<HTMLButtonElement>("redo").disabled = !next.length; $<HTMLButtonElement>("drive").disabled = !laid; $("ring").textContent = cur.closed ? "Open the ring" : "Close to a ring"; const game = START.some((s) => s.id === cur.id); $("drop").textContent = game ? "Back to the original" : "Delete"; $<HTMLButtonElement>("drop").disabled = game && !store.tracks[cur.id]; $("hint").textContent = at < 0 ? "Tap a stretch to change it. Drag to move the map, scroll or pinch to zoom." : isBend(cur.way[at] ?? {}) ? "Pull the green dot to where the bend should end. Drag the bend to move it along." : "Pull the green dot to make it longer or shorter.";
@@ -97,13 +98,13 @@ function edit() {
 const wish = { tool: 1, hard: 80, free: "deg" as Free };
 /** The chosen bend, to order: one of its numbers follows from what the player is to do and how hard that is to be. */
 async function order() {
-  const i = at, id = cur.id, was = state(), q = cur.way[i]; $("wSay").textContent = "Working it out …"; const o = (await rater.make({ kind: "order", q: { R: q.R, deg: q.deg, w: q.w ?? 16, ...(q.soil ? { soil: q.soil } : {}) }, tool: wish.tool, hard: wish.hard / 100, free: wish.free })) as { made: Made | null } | null; if (cur.id !== id || at !== i || state() !== was) return; const out = $("wSay"); if (!out) return;
+  const i = at, id = cur.id, was = state(), q = cur.way[i]; $("wSay").textContent = "Working it out …"; const o = (await rater.make({ kind: "order", q: { R: q.R, deg: q.deg, w: q.w ?? 16, ...(q.soil ? { soil: q.soil } : {}) }, tool: wish.tool, hard: wish.hard / 100, free: wish.free }, modelOf(cur.model).id)) as { made: Made | null } | null; if (cur.id !== id || at !== i || state() !== was) return; const out = $("wSay"); if (!out) return;
   if (!o?.made) { out.textContent = `There is no such bend, whatever its ${{ R: "radius", deg: "angle", w: "width" }[wish.free]}. Try to change something else.`; return; } const m = o.made; change(() => { cur.way[i] = { ...q, ...m.q, w: m.q.w }; }); const h = Math.round(m.hard * 100), t = $("wSay"); if (t) t.textContent = `${say(m.q)}, ${m.q.w! * 2} m wide: ${h} % hard.${Math.abs(h - wish.hard) > 8 ? " Nearer to what you asked for it does not get this way." : ""}`;
 }
 /** A whole track to order. */
 async function build() {
   const v = (id: string) => +$<HTMLInputElement>(id).value, b = $<HTMLButtonElement>("mGo"), pc = (n: number) => Math.max(0.2, Math.min(1, n / 100)); b.disabled = true; $("mSay").textContent = "Building, up to half a minute …";
-  const o = (await rater.make({ kind: "course", wish: { sec: Math.max(15, Math.min(45, v("mSec") || 40)), from: pc(v("mFrom")), to: pc(v("mTo")), w: Math.max(8, Math.min(50, v("mW") / 2 || 33)), tools: v("mTools"), narrow: $<HTMLInputElement>("mNarrow").checked, seed: Date.now() % 100000 } })) as { way: Stretch[] } | null; b.disabled = false; if (!o) { $("mSay").textContent = "That did not work. Please try again."; return; } $("mSay").textContent = ""; add({ name: `Made ${Object.values(store.tracks).filter((t) => /^Made/.test(t.name)).length + 1}`, way: o.way, closed: true });
+  const model = modelOf(cur.model).id, o = (await rater.make({ kind: "course", wish: { sec: Math.max(15, Math.min(45, v("mSec") || 40)), from: pc(v("mFrom")), to: pc(v("mTo")), w: Math.max(8, Math.min(50, v("mW") / 2 || 33)), tools: v("mTools"), narrow: $<HTMLInputElement>("mNarrow").checked, seed: Date.now() % 100000 } }, model)) as { way: Stretch[] } | null; b.disabled = false; if (!o) { $("mSay").textContent = "That did not work. Please try again."; return; } $("mSay").textContent = ""; add({ name: `Made ${Object.values(store.tracks).filter((t) => /^Made/.test(t.name)).length + 1}`, way: o.way, closed: true, model });
 }
 /** Nothing chosen: what holds for all of it. */
 function whole(el: HTMLElement) {
@@ -113,7 +114,7 @@ function whole(el: HTMLElement) {
 }
 function facts() {
   const el = $("facts"), q = cur.way[at]; if (!el || !q || !isBend(q)) return; const g = rating?.grades[index()[at]], n = (v: number, f: (v: number) => string) => (Number.isNaN(v) ? "…" : f(v)); if (!g) { el.innerHTML = ""; return; } const y = why(g, at);
-  el.innerHTML = `${y ? `<p class="${["broken", "unfair"].includes(verdict(g)) ? "bad" : ""}" style="${["broken", "unfair"].includes(verdict(g)) ? "color:var(--bad)" : ""}">${esc(y.long)}</p>` : ""}<dl><dt>What it needs${g.tier > g.own ? " here" : ""}</dt><dd>${n(g.tier, (v) => NEED[v])}</dd><dt>Inputs before it</dt><dd>${n(g.load, (v) => `${v.toFixed(1)} a second`)}</dd><dt>Once you know it</dt><dd>${n(g.stick, (v) => `${["the stick", "A", "the brake", "brake and A"][g.tool]}, stick ${pc(v)} % over`)}</dd><dt>Time to act</dt><dd>${n(g.ms, (v) => `${(Math.max(0, v) / 1000).toFixed(1)} s`)}</dd><dt>Time to turn in or let go</dt><dd>${n(g.window, (v) => `${v.toFixed(2)} s`)}</dd><dt>Good driver hits the rail</dt><dd>${n(g.good, (v) => `${pc(v)} %`)}</dd><dt>The bend by itself</dt><dd>${n(g.alone, (v) => `${pc(v)} %`)}</dd><dt>Ordinary driver hits it</dt><dd>${n(g.ordinary, (v) => `${pc(v)} %`)}</dd></dl>`;
+  el.innerHTML = `${y ? `<p class="${wrongly(g) ? "bad" : ""}" style="${wrongly(g) ? "color:var(--bad)" : ""}">${esc(y.long)}</p>` : ""}<dl><dt>What it needs${g.tier > g.own ? " here" : ""}</dt><dd>${n(g.tier, (v) => NEED[v])}</dd><dt>Inputs before it</dt><dd>${n(g.load, (v) => `${v.toFixed(1)} a second`)}</dd><dt>Once you know it</dt><dd>${n(g.stick, (v) => `${["the stick", "A", "the brake", "brake and A"][g.tool]}, stick ${pc(v)} % over`)}</dd><dt>Time to act</dt><dd>${n(g.ms, (v) => `${(Math.max(0, v) / 1000).toFixed(1)} s`)}</dd><dt>Time to turn in or let go</dt><dd>${n(g.window, (v) => `${v.toFixed(2)} s`)}</dd><dt>Good driver hits the rail</dt><dd>${n(g.good, (v) => `${pc(v)} %`)}</dd><dt>The bend by itself</dt><dd>${n(g.alone, (v) => `${pc(v)} %`)}</dd><dt>Ordinary driver hits it</dt><dd>${n(g.ordinary, (v) => `${pc(v)} %`)}</dd></dl>`;
 }
 /** Over the length of the track: how hard each bend is, and two lines: strain that adds up and cools down, and boredom. */
 const LINE = { strain: "#ffffff", boredom: "#d58bff" };
@@ -132,14 +133,15 @@ function log() { const D = store.drives.filter((d) => d.track === cur.id); $("lo
 
 // ── buttons ──
 $("track").onchange = (e) => open((e.target as HTMLSelectElement).value);
-$("new").onclick = () => add(ring({ id: "", at: 0, name: `Track ${Object.values(store.tracks).filter((t) => /^t/.test(t.id)).length + 1}`, way: [{ len: 250 }, { R: 200, deg: 80 }, { len: 220 }, { R: 80, deg: -110 }, { len: 250 }].map((q) => ({ ...q, w: 33 })) }));
-$("copy").onclick = () => add({ name: `${cur.name} (copy)`, way: copy(cur.way), closed: cur.closed });
+$("new").onclick = () => add(ring({ id: "", at: 0, model: MODELS[0].id, name: `Track ${Object.values(store.tracks).filter((t) => /^t/.test(t.id)).length + 1}`, way: [{ len: 250 }, { R: 200, deg: 80 }, { len: 220 }, { R: 80, deg: -110 }, { len: 250 }].map((q) => ({ ...q, w: 33 })) }));
+$("copy").onclick = () => add({ name: `${cur.name} (copy)`, way: copy(cur.way), closed: cur.closed, model: cur.model });
 let sure = 0; $("drop").onclick = () => { const b = $("drop"); if (Date.now() - sure > 3000) { sure = Date.now(); b.textContent = "Sure?"; setTimeout(() => paint(true), 3000); return; } sure = 0; const id = cur.id; store.save({ ...cur, gone: true }); open(START.some((s) => s.id === id) ? id : list()[0].id); };
 $("undo").onclick = () => step(past, next); $("redo").onclick = () => step(next, past); $("fit").onclick = () => map.fit();
 $("list").onclick = (e) => { const b = (e.target as HTMLElement).closest("button"); if (b) { const i = +b.dataset.i!; at = at === i ? -1 : i; paint(); $("list").querySelectorAll("button")[i]?.focus(); if (at >= 0) $("edit").scrollIntoView({ block: "nearest" }); } };
 $("edit").onclick = (e) => { const w = (e.target as HTMLElement).dataset?.do, A = cur.way; if (!w) return; if (w === "order") { order(); return; } change(() => { if (w === "flip") A[at].deg = -A[at].deg!; else if (w === "cut") { A.splice(at, 1); at = Math.min(at, A.length - 1); } else { const j = at + (w === "up" ? -1 : 1); [A[at], A[j]] = [A[j], A[at]]; at = j; } }); };
 const put = (q: Stretch) => change(() => { const i = at < 0 ? cur.way.length : at + 1, w = cur.way[i - 1]?.w; if (w) q.w = w; cur.way.splice(i, 0, q); at = i; }); $("addS").onclick = () => put({ len: 200 }); $("addL").onclick = () => put({ R: 100, deg: 75 }); $("addR").onclick = () => put({ R: 100, deg: -75 });
 $("mGo").onclick = build;
+$("model").innerHTML = MODELS.map((m) => `<option value="${m.id}">${m.name}</option>`).join(""); $("model").onchange = (e) => { const v = (e.target as HTMLSelectElement).value; change(() => { cur.model = v; }); };
 $("ring").onclick = () => { if (cur.closed) return change(() => { cur.closed = false; }); const r = close(draft()); if (!r) { ringed = "With these straights it cannot come round. Add a straight in another direction."; paint(); return; } change(() => { cur.way = r.way; cur.closed = true; }); map.fit(); };
 $("take").onclick = () => { try { const w = parse($<HTMLTextAreaElement>("text").value); $("text").blur(); change(() => { cur.way = w; cur.closed = false; at = -1; }); map.fit(); $("textmsg").textContent = "Done."; } catch (e) { $("textmsg").textContent = `That did not work: ${(e as Error).message}`; } };
 $("clip").onclick = () => { const t = $<HTMLTextAreaElement>("text"); navigator.clipboard?.writeText(t.value).then(() => ($("textmsg").textContent = "Copied."), () => { t.select(); $("textmsg").textContent = "Please copy the marked text."; }); };
@@ -147,4 +149,4 @@ $("drive").onclick = () => { if (!laid) return; const tier = rating?.grades.map(
 $("stop").onclick = () => drive.stop();
 addEventListener("keydown", (e) => { const f = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement).tagName); if (drive.on) { if (e.key === "Escape") drive.stop(); return; } if (f) return; if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) step(next, past); else step(past, next); } else if (e.key === "Delete" && at >= 0) change(() => { cur.way.splice(at, 1); at = Math.min(at, cur.way.length - 1); }); else if (e.key === "Escape") { at = -1; paint(); } });
 picks(); fresh(true); log(); addEventListener("resize", () => paint(true));
-Object.assign(window, { __workshop: { map, drive, rating: () => rating, track: () => cur, text: () => text(cur), at: () => at, store } });
+Object.assign(window, { __workshop: { start: START, map, drive, rating: () => rating, track: () => cur, text: () => text(cur), at: () => at, store } });

@@ -5,7 +5,7 @@
 //   inputs  how many a second between one bend and the next. Knowing the track does not help there.
 //   stick   how far it is over on the best line: how calm the hands of somebody are who knows the track by heart.
 // No test drivers here: it is quick enough to search with (bends made to order: maker.ts); test drivers (driver.ts) check what comes out.
-import { alone, isBend, type Laid, type Stretch, WIDE } from "./draft.ts"; import { BUSY, inputs, letGo, put } from "./driver.ts"; import { foresee } from "./glide.ts"; import { bit } from "./track.ts"; import * as params from "../../core/params.ts";
+import { alone, isBend, type Laid, type Stretch, WIDE } from "./draft.ts"; import { arrive, BUSY, inputs, letGo, put } from "./driver.ts"; import { foresee } from "./glide.ts"; import { bit } from "./track.ts"; import * as params from "../../core/params.ts";
 
 /** What a person needs (s): about as long as it takes to react to something seen. The owner lets go up to 0.2 s after a bend is over. */
 export const LIMIT = 0.24;
@@ -14,8 +14,10 @@ const LEVELS = [1, 0.85, 0.7, 0.55, 0.42, 0.3], GRID = 1 / 60, MOST = 1.2;
 export interface Windows { in: number; out: number; late: number }
 /** Turning in: the ship comes in the middle, the stick goes over once and stays, as far as suits best, for a second or to the bend's end. enough: no need to look further. */
 export function turnIn(q: Stretch, tier: number, enough = MOST): { in: number; late: number } {
-  const { bends: [b] } = alone(q), v = tier & 2 ? params.get("glide.brake") + 4 : 175, e = -Math.sign(b.turn), lean = tier & 1, w = put(b.from - 200, v), m = w.m!, p = bit(b.from - 200), far = Math.min(1, (b.to - b.from) / v + 0.1), x0 = w.ship.x, z0 = p.z; let best = 0, late = -1.2;
-  const ok = (x: number, t: number) => { const d = 200 + v * t, X = x0 + p.fx * d, Z = z0 + p.fz * d; m.hs = b.from + v * t; const a = bit(m.hs), u = (X - a.x) * a.fz - (Z - a.z) * a.fx; if (Math.abs(u) > a.w - 4.2) return false; m.hand = [e * x, lean, 0, 1]; return !foresee(m, X, far + Math.max(0, -t), Z).hit; };
+  const { bends: [b] } = alone(q), v = arrive(tier), e = -Math.sign(b.turn), lean = tier & 1, w = put(b.from - 200, v), m = w.m!, p = bit(b.from - 200), far = Math.min(1, (b.to - b.from) / v + 0.1), x0 = w.ship.x, z0 = p.z; let best = 0, late = -1.2;
+  const ok = (x: number, t: number) => { const d = 200 + v * t, X = x0 + p.fx * d, Z = z0 + p.fz * d; m.hs = b.from + v * t; const a = bit(m.hs), u = (X - a.x) * a.fz - (Z - a.z) * a.fx; if (Math.abs(u) > a.w - 4.2) return false; m.hand = [e * x, lean, 0, 1]; const o = foresee(m, X, far + Math.max(0, -t), Z); if (o.hit || !o.end) return !o.hit;
+    // and out of it: with the stick right over it must come round before the outer rail
+    const l = o.way[o.way.length - 1], z = foresee({ ...m, ...o.end, hand: [e, lean, 0, 1] } as typeof m, l[0], 0.9, l[1]); if (!z.hit) return true; const y = z.way[z.way.length - 1], c = bit(y[2]); return ((y[0] - c.x) * c.fz - (y[1] - c.z) * c.fx) * e > 0; };
   for (const x of LEVELS) { let run = 0; for (let t = -0.8; t < 0.8; t += GRID) { if (ok(x, t)) { run += GRID; if (run > best) best = run; if (t > late) late = t; if (enough < MOST && best >= enough) break; } else run = 0; } if (best >= enough) break; } return { in: Math.min(MOST, best), late };
 }
 export const windows = (q: Stretch, tier: number): Windows => ({ ...turnIn(q, tier), out: letGo(q, tier) });

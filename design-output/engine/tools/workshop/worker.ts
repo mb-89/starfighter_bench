@@ -2,13 +2,14 @@
 import { known, lap, LINES, SKILL, solo } from "../../src/sim/mission/driver.ts";
 import type { Draft, Stretch } from "../../src/sim/mission/draft.ts";
 import { course, type Free, type Made, order, type Wish } from "../../src/sim/mission/maker.ts";
+import { use } from "../../src/sim/mission/models.ts";
 import { colour, least } from "../../src/sim/mission/metric.ts";
 
 export type Who = keyof typeof SKILL;
 export type Job = { kind: "known"; q: Stretch; tier: number; before: number; after: number } | { kind: "order"; q: Stretch; tool: number; hard: number; free: Free } | { kind: "course"; wish: Wish } | { kind: "colour"; q: Stretch } | { kind: "solo"; q: Stretch; tier: number; who: Who; n: number } | { kind: "lap"; d: Draft; tier: number[]; who: Who; seed: number };
 export type Done = { tool: number; stick: number } | { made: Made | null } | { way: Stretch[] } | { tier: number; late: number; window: number } | { miss: number } | { hit: boolean[] };
-self.onmessage = (e: MessageEvent<{ id: number; job: Job }>) => {
-  const { id, job: j } = e.data; let out: Done;
+self.onmessage = (e: MessageEvent<{ id: number; job: Job; model: string }>) => {
+  const { id, job: j } = e.data; let out: Done; use(e.data.model);
   if (j.kind === "colour") { const c = colour(j.q); out = { tier: c.tier, late: c.late, window: least(c) }; }
   else if (j.kind === "order") out = { made: order(j.q, j.tool, j.hard, j.free) };
   else if (j.kind === "course") out = { way: course(j.wish) };
