@@ -11,6 +11,7 @@ export interface Kind {
   /** what really harms it of a hit: how much, by a round (small), a missile, the rail */ takes?: (w: World, e: Enemy, amt: number, by: "round" | "missile" | "rail") => number;
   /** it was shot: what comes of it, after the bang */ died?: (w: World, e: Enemy) => void;
   /** it cannot be aimed at, locked or hit now */ hidden?: (w: World, e: Enemy) => boolean;
+  /** it is hit like the others, but nothing helps you to aim at it, and no lock */ quiet?: boolean;
   /** its bang, as large as this (else 1) */ bang?: number;
 }
 export const KINDS: Record<number, Kind> = {};

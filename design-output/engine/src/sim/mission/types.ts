@@ -4,14 +4,14 @@
 
 /** Enemy kinds. */
 export const K = { interceptor: 0, swarmer: 1, turret: 2, platform: 3, frigate: 4, emitter: 5, core: 6, rock: 7, gunship: 8, rocket: 9, hunter: 10, plate: 11, node: 12, spine: 13, pod: 14, debris: 15, cell: 16, battery: 17, flakgun: 18, /** an armoured panel on a ship's hull, and what it covers: weak.ts */ hatch: 20, vital: 21, /** a cruiser: only as a wreck; what clasps its reactor, and the reactor itself (standing.ts) */ cruiser: 19, clamp: 22, reactor: 23,
-  /** from here on: what each is and does is entered in kinds.ts. The quick one of the quiet field (wasp.ts); the carrier's relays (saucerplay.ts); 30 … 39 the mine's, 40 … 49 the saucer's */ wasp: 24, relay: 25, /** queen.ts, mineplay.ts */ arm: 31, brood: 32, heart: 33, mite: 34, head: 35, you: 99 } as const;
+  /** from here on: what each is and does is entered in kinds.ts. The quick one of the quiet field (wasp.ts); the carrier's relays (saucerplay.ts); 30 … 39 the mine's, 40 … 49 the saucer's */ wasp: 24, relay: 25, cover: 26, /** queen.ts, mineplay.ts */ arm: 31, brood: 32, heart: 33, mite: 34, head: 35, you: 99 } as const;
 /** Shot kinds: small arms, heavy gun, and the two charged ones (polarity 0 blue, 1 violet). */
 export const S = { small: 0, heavy: 1, blue: 2, violet: 3 } as const;
 /** Effects. The renderer draws them as functions of their age, the sound plays once per id. */
 export const F = {
   boom: 0, bigBoom: 1, spark: 2, flak: 3, shieldHit: 4, hullHit: 5, rail: 6, absorb: 7, crash: 8, breach: 9, coreDeath: 10, giant: 11, deflect: 12, launch: 13, armour: 14,
   // heard, not seen
-  flick: 30, overload: 31, overheat: 32, cooled: 33, lock: 34, ping: 35, polarity: 36, noShield: 37, salvage: 38, tipOpen: 39, dead: 40, respawn: 41, roll: 42, telegraph: 43, win: 44, enemyShot: 45, railCharge: 46, empty: 47, flakWarn: 48,
+  flick: 30, overload: 31, overheat: 32, cooled: 33, lock: 34, ping: 35, polarity: 36, noShield: 37, salvage: 38, tipOpen: 39, dead: 40, respawn: 41, roll: 42, telegraph: 43, win: 44, enemyShot: 45, attach: 49, relay: 50, railCharge: 46, empty: 47, flakWarn: 48,
 } as const;
 
 export interface Enemy {
@@ -56,7 +56,8 @@ export interface Mission {
   /** The trace that leads to the mine: 0 there is none, else 1; and how well you have hold of it, 0 … 1 (ping.ts) */
   trail: number; scent: number; kscent: number[];
   /** The ping's waves under way: for each the tick it left, and from where (x, y, d) */ pg: number[];
-  /** The carrier's relays you have shot, a bit each (saucer.ts) */ rl: number;
+  /** The carrier's relays you have shot, a bit each (saucer.ts) */ rl: number; /** the tick the last one went; and those at which the odd crate and the plate were shot open (relays.ts) */ rt: number; cov: number[];
+  /** Sliding over the hangar's deck (deck.ts): whether, how much (0…1), how long the stick has asked for it */ on: number; deck: number; pdeck: number; press: number;
   /** For the mine and the saucer, theirs alone (mineplay.ts, saucerplay.ts); begun anew at every start */ sp?: Record<string, number>;
   t: number; // mission ticks (deaths included)
   d: number; pd: number;

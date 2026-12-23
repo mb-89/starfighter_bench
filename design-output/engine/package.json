@@ -16,6 +16,7 @@
     "workshop": "vite build --config vite.workshop.ts && mv .cache/workshop/workshop.html .cache/workshop/index.html",
     "explosions": "vite build --config vite.explosions.ts && mv .cache/explosions/explosions.html .cache/explosions/index.html",
     "test:mine": "esbuild tools/mine.ts --bundle --platform=node --format=esm --outfile=.cache/mine.mjs --log-level=warning && node .cache/mine.mjs",
+    "test:relays": "esbuild tools/relays.ts --bundle --platform=node --format=esm --outfile=.cache/relays.mjs --log-level=warning && node .cache/relays.mjs",
     "test:routes": "esbuild tools/routes.ts --bundle --platform=node --format=esm --outfile=.cache/routes.mjs --log-level=warning && node .cache/routes.mjs",
     "test:ways": "esbuild tools/ways.ts --bundle --platform=node --format=esm --outfile=.cache/ways.mjs --log-level=warning && node .cache/ways.mjs",
     "test:fall": "esbuild tools/blast/fall.ts --bundle --platform=node --format=esm --outfile=.cache/fall.mjs --log-level=warning && node .cache/fall.mjs",

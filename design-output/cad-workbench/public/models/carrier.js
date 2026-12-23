@@ -345,11 +345,13 @@ export const model = {
     // the armoured wall at its end: an opening of radius 30, the controllers' room above it
     const HOLE = ngon(8, 30.2 / Math.cos(Math.PI / 8));
     const wallRoom = (z, dir) => turned(moved(cabin(70, 44, -92, 92, 0).map((q) => ({ ...q, shape: q.shape.clone().intersect(span(-10, 40, 0, 200, -120, 120)) })), 0, 0, 0), dir > 0 ? 90 : -90, [0, 0, 0], Y).map((q) => ({ ...q, shape: q.shape.translate(0, 0, z) }));
-    const gate = () => { const o = [], cutHole = (s) => s.cut(along(HOLE, -800, 0));
+    // (low in it, at the end of the right launch slot, a door the size of a loader: the service way, sim/mission/duct.ts)
+    const gate = () => { const o = [], cutHole = (s) => s.cut(along(HOLE, -800, 0)).cut(span(58 - 9.4, 58 + 9.4, B.deck - 0.2, B.deck + 9.4, -720, -650));
       o.push(...P("paint", cutHole(span(-B.w - 6, B.w + 6, B.deck - 8, B.top + 7, -699.5, -674)), cutHole(loftZ([{ z: -675, pts: ngon(8, 70) }, { z: -666, pts: ngon(8, 60) }, { z: -661.4, pts: ngon(8, 56) }]))));
-      for (let i = 0; i < 8; i++) { const a = i * 45; o.push(...turned([...P(i % 2 ? "plate" : "stripe", chamfer(poly([[-13.5, 35], [13.5, 35], [18.5, 49], [-18.5, 49]]).sketchOnPlane("XY", -664).extrude(3.8), 0)), ...P("metal", block(9, 34, 12, 0, 74, -669))], a, [0, 0, 0], Z)); }
+      for (let i = 0; i < 8; i++) { const a = i * 45; o.push(...turned([...P(i % 2 ? "plate" : "stripe", chamfer(poly([[-13.5, 35], [13.5, 35], [18.5, 49], [-18.5, 49]]).sketchOnPlane("XY", -664).extrude(3.8), 0)), ...(i === 5 ? [] : P("metal", block(9, 34, 12, 0, 74, -669)))], a, [0, 0, 0], Z)); }
       // bolts drawn back, armour courses, light along their edges
       for (const s of [-1, 1]) o.push(...P("plate", chamfer(block(92, 58, 10, s * 150, -24, -669), 2), chamfer(block(92, 50, 10, s * 150, 36, -669), 2)), ...P("metal", block(44, 13, 12, s * 82, 5, -667)), ...P("stripe", block(10, 13.6, 12.6, s * 96, 5, -667)), ...P("glow", block(92, 1.6, 2, s * 150, 7.5, -673)));
+      o.push(...P("dark", span(58 - 11, 58 + 11, B.deck, B.deck + 11.4, -675, -672.6).cut(span(58 - 9.4, 58 + 9.4, B.deck - 1, B.deck + 9.4, -720, -650))));
       o.push(...P("glow", ...[-1, 1].map((s) => block(1.6, 116, 2, s * 100, 5, -673))), ...P("metal", ...seq(3, (i) => along(ngon(8, 33.2), -690 + i * 10, -688 + i * 10).cut(along(HOLE, -800, 0)))));
       return [...o, ...wallRoom(-636, 1)]; };
     const plug = () => { const o = [...P("dark", along(ngon(8, 32), -676, -666))];
@@ -398,9 +400,11 @@ export const model = {
         o.push(...mx(t)); }
       return o; };
     const door8 = oct(62.5, 38.5, 17);
-    const cargoEnd = () => { const o = [...P("paint", span(-CARGO.w - 5, CARGO.w + 5, CARGO.deck - 7, CARGO.top + 6, -8.6, -1.4).cut(along(door8, -20, 10)))];
+    // cut: what is missing of it on the right (the service way's door), or on the left (a niche behind a plate): x, y, half sizes
+    const endWall = (x, y, w, h) => () => { const o = [...P("paint", span(-CARGO.w - 5, CARGO.w + 5, CARGO.deck - 7, CARGO.top + 6, -8.6, -1.4).cut(along(door8, -20, 10)))];
       for (const z of [-1, -9]) o.push(...P("plate", along(oct(72, 48, 20), z - 1, z + 1).cut(along(oct(65, 41, 18), -20, 10))), ...P("metal", block(200, 3, 1.6, 0, 60, z)), ...P("plate", ...[-1, 1].flatMap((s) => [block(46, 40, 1.8, s * 108, -18, z), block(46, 28, 1.8, s * 108, 26, z)])), ...P("glow", block(120, 2, 1.9, 0, 53, z)), ...P("stripe", ...[-1, 1].flatMap((s) => [-22, 0, 22].map((y) => block(5, 9, 1.9, s * 68.4, y, z)))));
-      return [...o, ...P("metal", along(oct(66, 42, 18), -10, 0).cut(along(door8, -20, 10)))]; };
+      const hole = span(x - w, x + w, y - h, y + h, -30, 10);
+      return [...o, ...P("metal", along(oct(66, 42, 18), -10, 0).cut(along(door8, -20, 10)))].map((q) => ({ ...q, shape: q.shape.cut(hole) })); };
     // the crane's bridge across the hall, and the container that travels along it
     const bridge = () => [...P("paint", block(200, 7, 5, 0, 87, -8), block(200, 7, 5, 0, 87, 8)), ...P("metal", block(200, 1.6, 2, 0, 83, -8), block(200, 1.6, 2, 0, 83, 8), ...seq(5, (i) => block(3, 4, 12, -80 + i * 40, 88, 0))), ...P("stripe", ...[-1, 1].flatMap((s) => [block(16, 9, 26, s * 92, 87, 0)])), ...P("glow", block(150, 1, 1, 0, 87, -10.7), block(150, 1, 1, 0, 87, 10.7))];
     const container = () => { const o = [...P("plate", block(24.6, 12.8, 32.6))], q = (sx, sy, sz) => [sx * 12, sy * 6, sz * 16];
@@ -508,7 +512,7 @@ export const model = {
         { id: "hull", label: "Outer hull", make: hull }, { id: "drives", label: "Main drives", make: drives },
         { id: "hangar", label: "Entry bay", make: hangar }, { id: "gate", label: "Hangar's inner wall", make: gate }, { id: "plug", label: "Blast door in it", make: plug },
         { id: "bend", label: "Corridor, quarter turn left", make: bend },
-        { id: "cargoA", label: "Cargo hall: racks", make: () => cargo(0) }, { id: "cargoB", label: "Cargo hall: tanks and cabin", make: () => cargo(1) }, { id: "cargoEnd", label: "Cargo hall: end wall", make: cargoEnd },
+        { id: "cargoA", label: "Cargo hall: racks", make: () => cargo(0) }, { id: "cargoB", label: "Cargo hall: tanks and cabin", make: () => cargo(1) }, { id: "cargoEnd", label: "Cargo hall: wall you come through", make: endWall(85, CARGO.deck + 4.6, 9.4, 4.8) }, { id: "cargoOut", label: "Cargo hall: wall you leave by", make: endWall(-78.6, -18, 6.2, 6.2) },
         { id: "bridge", label: "Crane bridge", make: bridge }, { id: "container", label: "Container on its trolley", make: container },
         { id: "engineA", label: "Machinery: turbines", make: () => engineMod(0) }, { id: "engineB", label: "Machinery: heat exchangers", make: () => engineMod(1) },
         { id: "exitbay", label: "Exit bay", make: exitbay },
