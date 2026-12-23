@@ -7,6 +7,7 @@ import { type Mission, type Enemy, K, S, F } from "./types.ts";
 import { DT, clamp, emit, rnd } from "./util.ts";
 import { foe } from "./foes.ts";
 import { MOUNTS } from "./mounts.ts";
+import { DIVE, fit } from "./weak.ts";
 import { damage, hurt } from "./player.ts";
 import { tipped } from "./energy.ts";
 import { headingAt, frameAt, lookBack, HOME } from "./rail.ts";
@@ -73,7 +74,7 @@ function come(w: World, v: Wave) {
   for (const [k, n] of v.n) for (let j = 0; j < n; j++, i++) {
     const side = j % 2 ? 1 : -1, r = k === K.gunship ? 520 : 430 + j * 16, x = side * (20 + rnd(m) * 90), y = 20 + rnd(m) * 60, late = k === K.swarmer ? 60 + j * 38 : j * 22;
     const e = foe(m, k, x, y, m.d - r, { vd: w.speed + 40, t: -late, cd: 200 + i * 80 + Math.floor(rnd(m) * 80), ox: rnd(m) * 6.28, oy: j });
-    if (k === K.gunship) { e.hp = e.max = 70; MOUNTS.gunship.forEach((_, q) => foe(m, K.turret, x, y, m.d - r, { par: e.id, mi: q, cd: 240 + q * 90 })); }
+    if (k === K.gunship) { e.hp = e.max = 70; MOUNTS.gunship.forEach((_, q) => foe(m, K.turret, x, y, m.d - r, { par: e.id, mi: q, cd: 240 + q * 90 })); fit(m, e, DIVE); }
   }
 }
 
