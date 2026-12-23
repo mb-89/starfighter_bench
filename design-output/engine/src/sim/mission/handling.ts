@@ -4,7 +4,10 @@ import * as params from "../../core/params.ts"; import * as variants from "../..
 
 export interface Handling { id: string; name: string; say: string; set: Record<string, number> }
 export const HANDLINGS: Handling[] = [
-  { id: "sharp", name: "New", say: "Tuned by the marks of npm run handling: it stops turning when you let go, and flies where the nose points.", set: {} },
+  { id: "sharp", name: "Crosshair", say: "The stick moves the crosshair, the ship turns after it. Tuned by the marks of npm run handling: it stops turning when you let go, and flies where the nose points.", set: {} },
+  { id: "jet", name: "Jet", say: "The stick turns the ship, as far as it is over; it flies where its nose points, leans into turns, and the horizon with it. You aim by turning.", set: {
+    "fly.reach": 0.4, "fly.own": 0.6, "fly.follow": 3, "fly.fine": 2.4, "fly.edge": 1.6, "fly.in": 0.03, "fly.out": 0.2, "fly.cost": 0.03, "fly.hard": 1, "fly.steep": 60, "fly.tilt": 54, "fly.view": 4,
+    "fly.torque": 45, "fly.spin": 5.3, "fly.jets": 80, "fly.wing": 45, "fly.most": 140, "fly.lean": 58, "fly.rolls": 7, "fly.horizon": 0.4, "way.follow": 8 } },
   { id: "before", name: "As before", say: "As it was before the test stand.", set: {
     "glide.soft": 0,
     "way.near": 1,
@@ -50,5 +53,10 @@ export const HANDLINGS: Handling[] = [
 const first = new Map<string, number>(); for (const h of HANDLINGS) for (const k of Object.keys(h.set)) first.set(k, params.def(k)!.def);
 /** own: numbers somebody has moved by hand stay (on the workbench); else they are what the choice says, whatever an older version of the game left in this browser. */
 export function handle(id: string, own = false) { const h = HANDLINGS.find((q) => q.id === id) ?? HANDLINGS[0]; for (const [k, v] of first) { params.rebase(k, h.set[k] ?? v); if (!own) params.set(k, h.set[k] ?? v, true); } }
-/** For the game: the choice in the menu. */
-export function choose(own: boolean, picked?: string) { variants.register("handling", "Handling", HANDLINGS.map((h) => ({ id: h.id, label: h.name, note: h.say }))); if (picked) variants.set("handling", picked); handle(variants.active("handling"), own); variants.onChange((s, id) => { if (s === "handling") handle(id); }); }
+/** For the game: the choices in the menu. */
+export function choose(own: boolean, picked?: string, climb?: string) {
+  variants.register("handling", "Handling", HANDLINGS.map((h) => ({ id: h.id, label: h.name, note: h.say }))); if (picked) variants.set("handling", picked); handle(variants.active("handling"), own);
+  variants.register("climb", "To climb in open air", [{ id: "up", label: "Stick up", note: "The crosshair goes where the stick goes." }, { id: "back", label: "Stick back", note: "As in an aeroplane." }]); if (climb) variants.set("climb", climb);
+  const flip = (id: string) => params.set("fly.flip", id === "back" ? 1 : 0, true); if (!own) flip(variants.active("climb"));
+  variants.onChange((s, id) => { if (s === "handling") handle(id); if (s === "climb") flip(id); });
+}

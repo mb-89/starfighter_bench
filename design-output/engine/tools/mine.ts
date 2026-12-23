@@ -6,6 +6,7 @@ import { CHECKPOINTS } from "../src/sim/mission/level1.ts";
 import { MINE } from "../src/sim/mission/spurs.ts";
 import { CAVE } from "../src/sim/mission/mine.ts";
 import { createMinePilot } from "./minepilot.ts";
+import { handle } from "../src/sim/mission/handling.ts"; if (process.env.HANDLING) handle(process.env.HANDLING); // jet, before: with another way to handle (docs/HANDLING.md)
 
 const A = MINE.at, env = (globalThis as unknown as { process: { env: Record<string, string>; exit(n: number): void } }).process, loud = !!env.env.VERBOSE; let bad = 0;
 const say = (ok: boolean, what: string, more = "") => { if (!ok) bad++; console.log(ok ? "ok  " : "FAIL", what, more); }, start = (d: number) => { const w = worldAt("level", 0); jumpTo(w, d, 1); return w; };

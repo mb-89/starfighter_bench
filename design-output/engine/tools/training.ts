@@ -13,6 +13,7 @@ import { foresee } from "../src/sim/mission/glide.ts";
 import { possible, third } from "./ladder.ts";
 import { colour } from "../src/sim/mission/metric.ts"; import { use } from "../src/sim/mission/models.ts";
 import { along, APPROACH, bit, GATE_B, JOIN, LAP, MAIN, outside, railed, RIBBON, ribbonOf, SPLITS, STEP } from "../src/sim/mission/track.ts";
+import { handle } from "../src/sim/mission/handling.ts"; if (process.env.HANDLING) handle(process.env.HANDLING); // jet, before: with another way to handle (docs/HANDLING.md)
 
 let bad = 0; const check = (name: string, ok: boolean, what: string | number = "") => { if (!ok) bad++; console.log(ok ? "ok  " : "FAIL", name, what); };
 function pilot() {

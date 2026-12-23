@@ -59,7 +59,7 @@ const start = (data: Saved) => {
   initInput();
   variants.restore(data.variants);
   params.restore(data.params);
-  choose(devMode, data.variants?.handling);
+  choose(devMode, data.variants?.handling, data.variants?.climb);
   for (const kv of (qs.get("p") ?? "").split(",").filter(Boolean)) {
     const [k, v] = kv.split(":");
     params.set(k, +v);

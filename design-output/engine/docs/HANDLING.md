@@ -53,9 +53,17 @@ An airliner is held to other numbers than a fighter; ours are the fighter's wher
 
 What it cannot do: these are calculated marks. Whether it is *fun* it does not know, nor whether the camera makes you dizzy. Lines marked O are our own guesses. The last word has whoever plays it.
 
-## Two ways to handle
+## The ways to handle
 
-In the pause menu: **Handling: New / As before** (`src/sim/mission/handling.ts`), at any time, also while flying. The numbers in the code are the new ones; "As before" is the list of what was different.
+In the pause menu, at any time, also while flying (`src/sim/mission/handling.ts`):
+
+- **Crosshair**: the stick moves the crosshair, up to the edge of the picture; the ship turns after it, and you see it from the side. Good for shooting. The numbers in the code are these.
+- **Jet**: the stick turns the ship, as far as it is over; the crosshair stays before its nose, ship and horizon lean into the turn. You aim by turning. The owner found the air in training "not what you would expect"; this is the answer to that. It is the same flight model with other numbers: `fly.reach` (how far the stick takes the crosshair), `fly.own` (how much the stick alone says how fast it turns), `fly.horizon`.
+- **As before**: before the test stand.
+
+All three are the same on the track except "As before". Apart from that: **To climb in open air: stick up / stick back** (`fly.flip`).
+
+The marks cannot tell Crosshair from Jet: 1.6 / 2.0 and 1.7 / 2.4 in corridors and open air. Which is right is for hands to say. `node tools/turns.mjs` makes pictures of the same turns with all three.
 
 ## Log
 
