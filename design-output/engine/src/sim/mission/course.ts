@@ -38,8 +38,8 @@ export function wayThere(w: World): Way | null {
   const gx = m.gv[0] / v, gz = m.gv[1] / v;
   // on your way into one of the ducts: ahead of you, not far beside it, and you fly at it
   if (z > 560 && z < DUCTS[0].line.at[0].z + 4 && x > 330 && x < 1090 && gz > 0.5) for (const { line: l } of DUCTS) {
-    const p = l.at[0], before = p.z - z, off = x - p.x, offy = s.y - p.y, wide = 8 + before * 0.3; if (before < -2 || Math.abs(off) > wide || Math.abs(offy) > wide || Math.abs(off + (gx / gz) * before) > 34 + before * 0.1) continue;
-    const c = smooth(190, 40, before) * smooth(wide, wide * 0.55, Math.abs(off)) * smooth(wide, wide * 0.55, Math.abs(offy)) * smooth(0.5, 0.8, gz); if (c <= 0) continue;
+    const p = l.at[0], before = p.z - z, off = x - p.x, offy = s.y - p.y, wide = 8 + before * 0.3; if (before < -2 || Math.abs(off) > wide || Math.abs(offy) > wide ) continue;
+    const c = smooth(190, 40, before) * smooth(wide, wide * 0.55, Math.abs(off)) * smooth(wide, wide * 0.55, Math.abs(offy)) * smooth(0.5, 0.8, gz) * smooth(44 + before * 0.1, 16 + before * 0.1, Math.abs(off + (gx / gz) * before)); if (c <= 0) continue;
     const [bw, bh] = bell(before), more = Math.max(0, before - BELL.long) * 0.35; return { c, to: 0, bend: 0, off, offy, lim: bw - 2 + more, limy: bh - 0.8 + more, see: 0, rise: 0, climb: 0, speed: SLOW };
   }
   // straight out of one: it lets go of you softly
