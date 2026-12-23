@@ -115,7 +115,7 @@ function zones(w: World) {
   if (m.mode === 0 && !m.broke && m.d > BREACH_ZONE[0] && m.d < BREACH_ZONE[1]) z = 1;
   else if (m.mode === 0 && m.broke && m.zone === 1 && m.d < BREACH_ZONE[1]) z = 1;
   else if (m.mode === 2 && m.boss.phase < 4 && m.arm < 0) z = 3; // the reactor: both, and you change between them; in its arms you fly
-  else if (m.route === 1 && m.arena && m.sp?.ph === 3 && m.mode === 0) z = 3; // and the last part of the mine's boss
+  else if (m.route === 1 && m.sp?.full && m.mode === 0) z = 3; // and the last part of the mine's two
   else if (m.mode === 3 || (m.train && fullHere(m))) z = 0;
   else if (m.mode === 5) z = 2;
   if (z !== m.zone) {
@@ -272,6 +272,9 @@ export const PLACES = [
   { label: "Quiet field", note: "one quick enemy, only to be had with the ping", d: QUIET.at },
   { label: "Trace", note: "the same, empty: the trace to the mine", d: QUIET.at + 1 },
   { label: "Mine", note: "the second way out: the station in the asteroid", d: MINE.at },
+  { label: "Mine, its engine", note: "who guards the deep shaft", d: CHECKPOINTS[14] },
+  { label: "Mine, the deep", note: "past the plug", d: CHECKPOINTS[15] },
+  { label: "Mine, its bottom", note: "what they dug out", d: CHECKPOINTS[18] },
   { label: "Carrier", note: "out of the asteroids: the fleet, and the carrier ahead", d: CHECKPOINTS[2] },
   { label: "Flank", note: "along the carrier's side to the hangar's mouth", d: CHECKPOINTS[4] },
   { label: "Reactor", note: "the first boss", d: CHECKPOINTS[7] },

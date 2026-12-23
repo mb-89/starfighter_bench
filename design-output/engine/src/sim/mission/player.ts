@@ -521,7 +521,7 @@ export function bolts(w: World) {
     let gone = false;
     for (const e of foes) {
       if (e.hp <= 0 || Math.abs(e.d - b.d) > 100) continue;
-      if (weak(e) && !shown(w, e)) continue;
+      if ((weak(e) && !shown(w, e)) || KINDS[e.k]?.hidden?.(w, e)) continue;
       if (HULL[e.k]) { if (!inHull(e, b.x, b.y, b.d, 1) || (carries(e.k) && passes(m, b, e)) || flysOn(m, e, b, SIZE[K.hatch])) continue; }
       else if (pass(b, x0, y0, d0, e) > SIZE[e.k] + (b.hv === 2 && e.k !== K.core ? 3 : 0) || (e.k === K.platform && flysOn(m, e, b, SIZE[K.hatch]))) continue;
       if (b.hv === 2) burst(w, b, e);

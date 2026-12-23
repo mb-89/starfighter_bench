@@ -1,5 +1,6 @@
 // mineplay.ts — the mine as it is played: what is special there (fences of light, curtains of charge, slits to lie on your side for),
-// the quick ones along the way, its boss (queen.ts), the flight out before the fire, and the end. Numbers: mine.ts.
+// the quick ones along the way, the engine that guards the deep shaft (digger.ts), that shaft (deepplay.ts), who lies at its bottom (queen.ts),
+// the flight out before the fire, and the end. Numbers: mine.ts, deep.ts.
 import type { World } from "../world.ts";
 import { MINE } from "./spurs.ts";
 import { type Mission, K, F } from "./types.ts";
@@ -11,7 +12,10 @@ import { loose } from "./boss.ts";
 import { mark } from "./index.ts";
 import { insideAt } from "./level1.ts";
 import { CURTAINS, FENCES, PLACE, SLITS, WASPS, beamAt, tubeAt } from "./mine.ts";
-import { queenStep, runOut, wake } from "./queen.ts";
+import { diggerStep, runOut, wake } from "./digger.ts";
+import { deepStep, inDeep } from "./deepplay.ts";
+import { drawnIn, queenStep, wakeQueen } from "./queen.ts";
+import { DEEP, NEST } from "./deep.ts";
 
 const A = MINE.at;
 /** The machine on the wall that a fence's beams come from: where, beside the first of them. */
@@ -23,28 +27,38 @@ export const burns = (m: Mission, i: number) => m.e.some((e) => e.k === K.head &
 /** You are there, or there again: `cp` is the checkpoint. (All else is as after any new start.) */
 export function mineBegin(w: World, cp: number): void {
   const m = w.m!, was = m.sp;
-  if (cp === 14) { wake(m, clamp(was?.ph ?? m.boss.phase, 1, 3), was?.arms ?? 15); Object.assign(m.boss, { phase: 0, t: 0, cells: 0 }); return; } // (the part it was at is kept, and which arms it had)
-  m.sp = {}; if (cp >= 15) flee(w);
+  // (the part a boss was at is kept, and which arms or limbs it had)
+  if (cp === 14) { const own = was && was.who !== 2 ? was : null; wake(m, clamp(own?.ph ?? m.boss.phase, 1, 2), own?.arms ?? 15); Object.assign(m.boss, { phase: 0, t: 0, cells: 0 }); return; }
+  if (cp === 18) { const own = was?.who === 2 ? was : null; wakeQueen(m, clamp(own ? (own.ph || own.from) : m.boss.phase, 1, 3), own?.left ?? 0); Object.assign(m.boss, { phase: 0, t: 0, cells: 0 }); return; }
+  m.sp = {}; if (cp >= 19) flee(w);
 }
 /** Before the fire, with all power in the drives. */
 function flee(w: World) { const m = w.m!; m.mode = 3; m.mt = 0; m.zone = 0; m.e = []; m.b = []; m.auto = 0; m.inv = 60; m.fire = m.d - 420; m.look = m.plook = 0; }
+/** What came after the plug is gone: the shaft begins. */
+function down(w: World) { const m = w.m!; m.auto = 0; m.inv = 90; m.e = []; m.b = []; m.sp = {}; mark(m, 15); }
 
 /** Every tick on this way, whatever the mode. At its end: win(). */
 export function mineStep(w: World, win: () => void): void {
   const m = w.m!, q = (m.sp ??= {}), s = w.ship, at = m.d - A, was = m.pd - A, live = m.mode === 0 || m.mode === 3;
-  if (q.ph === undefined && at > PLACE.neck - 6 && at < PLACE.out && m.mode === 0) { wake(m, 1, 15); return; }
+  if (q.ph === undefined && at > PLACE.neck - 6 && at < PLACE.out && m.cp < 15 && m.mode === 0) { wake(m, 1, 15); return; }
+  if (q.ph === undefined && at > DEEP.nest + 60 && at < NEST.to && m.mode === 0) { wakeQueen(m, 1, 0); return; }
+  if (q.who === 2) {
+    queenStep(w); if (!drawnIn(q)) return;
+    m.d = m.pd = A + PLACE.shaft + 10; m.auto = 0; s.x = s.y = s.px = s.py = 0; m.sp = {}; m.fx = []; mark(m, 19); flee(w); w.speed = 120; return;
+  }
   if (q.ph !== undefined) {
-    queenStep(w);
-    if (q.ph === 4 && m.arena && m.mode === 0 && runOut(w)) { s.x = Math.abs(s.x) < 3 ? s.x : 0; loose(w, false); mark(m, 15); flee(w); m.fire = m.d - 300; }
+    diggerStep(w);
+    if (q.ph === 3 && m.arena && m.mode === 0 && runOut(w)) { s.x = Math.abs(s.x) < 3 ? s.x : 0; loose(w, false); down(w); return; }
     if (m.arena || m.mode === 1) return;
   }
+  if (inDeep(at)) deepStep(w, at, was);
   // the machines are there as soon as you could see them
   q.nf ??= Math.max(0, FENCES.findIndex((F) => F.s + F.n * F.step > at)); while (q.nf < FENCES.length && FENCES[q.nf].s < at + 760) { const [x, y] = headAt(q.nf); foe(m, K.head, x, y, A + FENCES[q.nf].s, { mi: q.nf }); q.nf++; }
   q.nw ??= WASPS.findIndex((v) => v > at - 200) + 1 || 99; while (q.nw <= WASPS.length && WASPS[q.nw - 1] < at) { foe(m, K.wasp, rnd(m) < 0.5 ? -40 : 40, 20, m.d + 500, { vd: w.speed, cd: 200 }); q.nw++; }
   const [hw] = tubeAt(at), roof = insideAt(m.d) > 0.5;
   for (const e of m.e) if (e.k === K.wasp) { // where there is a roof it stays under it; and it does not follow you for ever
     if (roof) { e.ox = clamp(e.ox, -hw * 0.8, hw * 0.8); e.oy = clamp(e.oy, -10, 10); }
-    if (e.t > 120 * 16 || (at > PLACE.mouth - 420 && at < PLACE.mouth)) { e.mi = 999; e.ax = (e.ax ?? 200) + 3.2; if (e.d - m.d > 1100) e.hp = 0; }
+    if (e.t > 120 * 16 || (at > PLACE.mouth - 420 && at < PLACE.mouth) || at > DEEP.nest - 500) { e.mi = 999; e.ax = (e.ax ?? 200) + 3.2; if (e.d - m.d > 1100) e.hp = 0; }
   }
   if (!live) return;
   if (m.inv <= 0) {

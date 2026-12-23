@@ -1,232 +1,162 @@
-// queen.ts — the boss of the mine: the machine that dug it. A mining engine as large as a frigate, that the quick ones (wasp.ts) come
-// from and go back to; it holds on to the station in the middle of the cavern and goes round it, always with its front to you. You fly
-// freely round both, as in the reactor (flight.ts; the cavern's walls: mine.ts, CAVE).
-//   1  four arms, each with a cutter. What an arm does shows on it before, and while it works its joint lies open: that is where to hit
-//      it. All four gone, it lets go
-//   2  the lamps are out. It hangs somewhere on the wall, and moves when it is hit. A ping shows it for a few seconds, and only then can
-//      it be aimed at and locked; or when it opens its eye to shoot, which is seen in the dark
-//   3  back on the station, its front torn off, and its heart in the open: shut in its cage while it fights, open when it has to cool
-//   4  it comes apart, and what it held on to with it; the ship runs to the way out by itself (as after the reactor)
-// Its attacks, all of them announced: a cutting beam that sweeps (over, under, or the big shield), bursts of small ones (a roll), charges
-// of one colour (the shield of that colour), its young (shoot them), rings with a way through, and lances, straight at where you were.
+// queen.ts — what lies at the bottom of the mine. It is alive, it is not from here, and they had half dug it out when it woke. It is a queen:
+// the young in the deep shaft are hers, and so are the quick ones. She hangs in a great tear at the end of the hall and is only partly here;
+// what is still in there cannot be hurt. When you come near she folds the hall: it runs past you and past you, and she stays before you.
+//   1  she reaches through: a small tear opens in the wall ahead, then a limb comes out of it across your way. Fly round it, or shoot it
+//      where it is soft. So many limbs lost, and she comes out herself
+//   2  it is dark, and she goes along the walls before you. A ping shows her for a few seconds; or her eyes do, when she shoots
+//   3  back in her tear, wide open. She is hardly here now, shots go through her. But the room is folded round her: of two small tears before
+//      her one comes out inside her, the one with the light in it. The other gives you your shots back. And when she reaches for you she is
+//      here, all of her, for some seconds
+//   4  her own tear shuts on her, and draws in all that is there, you as well; and lets you out in another shaft of the mine
 //
-// All of it lives in m.sp, numbers only:
-//   ph the part, T ticks in it; a, r, y where it is round the middle, f which way it faces (a, f: 0 is on along the way, to the right);
-//   arms: the ones left (bits); at the attack, u ticks in it, n how many so far, w ticks until the next; op what lies open (bits);
-//   bs, be, bd the beam: its middle, how steep, which way it sweeps; k its colour; seen: ticks it is still shown; dk how dark it is;
-//   ga, ta: from where to where it moves on the wall, mv ticks left of that; hot: ticks its heart stays open; went: tick of its death
+// All of it lives in m.sp, numbers only (who: 2 says that it is hers, and not the engine's, digger.ts):
+//   ph the part, T ticks in it; x, y, z where she is, z ahead of you; at the attack, u ticks in it, n how many so far, w ticks until the next;
+//   left limbs still to lose; a the angle on the wall in the dark, ga, ta, mv, mt from where to where she goes, z0, z1; seen ticks she still
+//   shows, felt what she took since she last moved, dk how dark it is; in: how far she is here (0 … 1), hot ticks that lasts; k a colour;
+//   fr which of the two tears is right (0 left, 1 right), ff ticks until they change, fl ticks since the ping showed it; fo how far they are open;
+//   ws, wx, wy, wr, vs, vx, vy, vr two folds running at you (0: none); bs, be a lance's line; lw, ln ticks until the next limb, how many came; went the tick she lost; gave shots not yet given back
 // What starts with p is the tick before, for the picture.
 import type { World } from "../world.ts";
-import { type Enemy, type Mission, K, S, F } from "./types.ts";
+import { MINE } from "./spurs.ts";
+import { type Mission, K, S, F } from "./types.ts";
 import { DT, clamp, emit, rnd, rs } from "./util.ts";
 import { KINDS } from "./kinds.ts";
 import { foe, shootAt } from "./foes.ts";
-import { bump, hurt } from "./player.ts";
-import { over } from "./energy.ts";
-import { loose } from "./boss.ts";
-import { drift } from "./see.ts";
+import { hurt } from "./player.ts";
 import { lit } from "./ping.ts";
-import { CAVE, past } from "./mine.ts";
+import { hatch, meet, shift, waveAt } from "./deepplay.ts";
+import { BEAT, NEST } from "./deep.ts";
 
 export type Sp = Record<string, number>;
-type V = [number, number, number];
-/** arm, brood, heart: what each takes; perch: how far from the middle it sits on the station, wall: and in the dark. */
-export const Q = { arm: 50, brood: 60, heart: 250, perch: 80, wall: 510, body: 34, show: 4.2 * 120, tell: 120, sweep: 270, beam: 3.6 };
-/** Its places, in its own frame: right, up, out of its front. Shoulders, where the cutters are at rest, eye, heart, where the young come from. */
-export const AT = {
-  joint: [[-17, 14, 12], [17, 14, 12], [-19, -9, 12], [19, -9, 12]] as V[], tip: [[-50, 36, 34], [50, 36, 34], [-52, -26, 38], [52, -26, 38]] as V[],
-  eye: [0, 22, 25] as V, heart: [0, 2, 21] as V, jaw: [[-13, 13, 40], [13, 13, 40]] as V[], nest: [[-11, -26, 8], [11, -26, 8]] as V[],
-};
-const TAU = Math.PI * 2, wrap = (q: number) => Math.atan2(Math.sin(q), Math.cos(q)), soft = (t: number) => { const u = clamp(t, 0, 1); return u * u * (3 - 2 * u); };
-/** Where its middle is: x, y, d. */
-export const mid = (q: Sp): V => [Math.sin(q.a) * q.r, q.y, CAVE.d + Math.cos(q.a) * q.r];
-/** A place of its own frame, in the cavern. */
-export function on(q: Sp, p: V): V { const [x, y, d] = mid(q), c = Math.cos(q.f), s = Math.sin(q.f); return [x + p[0] * c + p[2] * s, y + p[1], d - p[0] * s + p[2] * c]; }
+const A = MINE.at, TAU = Math.PI * 2, wrap = (q: number) => Math.atan2(Math.sin(q), Math.cos(q));
+export const soft = (t: number) => { const u = clamp(t, 0, 1); return u * u * (3 - 2 * u); };
+/** limbs: how many she can lose; limb, dark, last: what a limb takes, she in the dark, she at the end; most, once: what she takes at one place in the dark, and in
+ *  one opening at the end, before she is gone from there; gap: how far before you she stays; fold: how far
+ *  before you the two tears are, wide: beside the middle, hole: how large; show: how long a ping shows her; here: how long she is all here */
+export const Q = { limbs: 12, limb: 8, dark: 160, last: 270, most: 20, once: 30, gap: 235, fold: 118, wide: 27, hole: 8.4, show: 4.2 * 120, here: 5.5 * 120, reach: 470 };
+/** Her places, from her middle: right, up, towards you. The light in her; her eyes. */
+export const AT = { heart: [0, -3, 10], eyes: [0, 17, 20], nest: [0, -24, 14] } as const;
+/** The way her great tear shuts, in ticks: she is drawn in; you are; it is black; and you are out. */
+export const END = { drawn: 250, you: 420, out: 540 } as const;
 
-// ── how it lies: also for the picture ──
-/** Which arms an attack takes: bits. */
-const works = (q: Sp) => (q.at === 1 || q.at === 7 ? 1 << q.k : q.at === 2 ? (q.arms & 5 && q.arms & 10 ? q.arms & (q.n & 1 ? 3 : 12) || q.arms : q.arms) : 0);
-/** Where cutter i is, in its frame: at rest it sways; an arm that works reaches out towards you. */
-export function tipOf(q: Sp, i: number, t: number): V {
-  const T = AT.tip[i], w = q.at && works(q) >> i & 1 ? soft(q.u / 60) * (q.at === 2 ? soft((190 - q.u) / 50) : soft((Q.tell + Q.sweep + 50 - q.u) / 50)) : 0, s = Math.sin(t / 120 * 1.1 + i * 1.7), c = Math.cos(t / 120 * 0.8 + i * 2.3);
-  return [T[0] * (1 - 0.42 * w) + 3 * s, T[1] * (1 - 0.35 * w) + 3 * c, T[2] + 26 * w + 2 * s];
+/** How she lies in the hall in the dark: on the wall, at this angle. */
+const wall = (a: number): [number, number] => [Math.cos(a) * 47, 3 + Math.sin(a) * 30];
+/** How far her eyes are open: she shoots from there. */
+export const eyes = (q: Sp) => (q.at === 2 || q.at === 3 ? soft(q.u / 50) * soft((210 - q.u) / 40) : q.at === 6 ? 0.8 : 0);
+/** The limb of e: from its tear in the wall [x, y], which way it reaches, how long it is, how thick; how far it is out (0 … 1), and how far its tear is open. */
+export function limbOf(e: { ax?: number; t: number; ox: number; oy: number; s: number }, t = e.t): { x: number; y: number; a: number; l: number; out: number; open: number } {
+  const turn = e.s ? e.s * 0.5 * Math.sin(Math.max(0, t - 190) / 75) : 0; return { x: e.ox, y: e.oy, a: (e.ax ?? 0) + turn, l: 96, out: soft((t - 110) / 55), open: soft(t / 80) };
 }
-/** The beams of this moment: from where, which way (to the right of on, and up), and whether it burns (0: only its thin line shows). */
-export function beams(q: Sp, t: number): { o: V; a: number; e: number; hot: number }[] {
-  if (q.at !== 1 && q.at !== 7 && q.at !== 8) return [];
-  const u = q.u - Q.tell, k = clamp(u / Q.sweep, 0, 1); if (q.u < 30 || u > Q.sweep) return []; const hot = u > 0 ? 1 : 0, by = 1.0 * (2 * k - 1) * q.bd, z: { o: V; a: number; e: number; hot: number }[] = [];
-  const from = (i: number): V => (q.ph === 1 ? on(q, tipOf(q, i, t)) : on(q, AT.jaw[i & 1]));
-  if (q.at !== 7) z.push({ o: from(q.k), a: q.bs + by, e: q.be, hot });
-  if (q.at !== 1) z.push({ o: from(q.at === 8 ? q.k ^ 1 : q.k), a: q.at === 8 ? q.b2 : q.bs, e: (q.at === 8 ? q.be : 0) + 0.75 * (1 - 2 * k), hot });
-  return z;
-}
-/** How open its heart's cage is, 0 … 1. */
-export const cage = (q: Sp) => (q.ph === 3 ? soft(Math.min(q.hot / 40, (Q3.cool - q.hot) / 40)) : q.ph === 4 ? 1 : 0);
-const Q3 = { cool: 480 };
-/** How far its eye is open. */
-export const eye = (q: Sp) => (q.at === 2 || q.at === 3 ? soft(q.u / 50) * soft((210 - q.u) / 40) : 0);
+export const LIMB = { thick: 4.4, soft: 34 };
 
-// ── its parts ──
-const only = (m: Mission, k: number) => m.e.find((e) => e.k === k);
-const sp = (w: World) => w.m!.sp!;
-KINDS[K.arm] = { hp: Q.arm, size: 9, points: 4, bang: 2.2, move: () => {}, takes: (w, e, amt) => amt * (sp(w).op >> e.mi & 1 ? 1 : 0.5), died: (w, e) => {
-  const m = w.m!, q = sp(w); q.arms &= ~(1 << e.mi); q["f" + e.mi] = m.t; if (q.at === 1 && q.k === e.mi) { q.at = 0; q.w = 110; } emit(m, F.breach, e.x, e.y, e.d, { s: 1 });
+const sp = (w: World) => w.m!.sp!, own = (m: Mission) => m.e.find((e) => e.k === K.queen);
+KINDS[K.limb] = { hp: Q.limb, size: 7.5, points: 4, bang: 1.3, hidden: (_w, e) => e.t < 120, move: (w, e) => { if (e.d < w.m!.d - 40) return false; const L = limbOf(e), l = LIMB.soft * L.out; e.x = L.x + Math.cos(L.a) * l; e.y = L.y + Math.sin(L.a) * l; }, died: (w, e) => {
+  const q = sp(w); if (q.ph === 1) q.left--; emit(w.m!, F.breach, e.x, e.y, e.d, { s: 0.5 });
 } };
-KINDS[K.brood] = { hp: Q.brood, size: 15, points: 8, bang: 2.4, move: () => {}, hidden: (w) => sp(w).seen <= 0 && eye(sp(w)) < 0.5, takes: (w, _e, amt, by) => { const q = sp(w), a = by === "round" ? amt * (eye(q) > 0.5 ? 1 : 0.35) : by === "rail" ? Math.min(38, amt * 0.5) : amt; q.felt = (q.felt ?? 0) + a; return a; } };
-KINDS[K.heart] = { hp: Q.heart, size: 11, points: 20, bang: 3.4, move: () => {}, takes: (w, _e, amt) => amt * (cage(sp(w)) > 0.3 ? 1 : 0.12) };
-/** Its young: they come for you, and burst on you. One or two rounds each; a roll throws them off. */
-KINDS[K.mite] = { hp: 0.06, size: 3.4, points: 1, bang: 0.8, move: (w, e, live) => {
-  const m = w.m!, s = w.ship; if (e.t > 120 * 13) { emit(m, F.boom, e.x, e.y, e.d, { s: 0.6, a: K.swarmer }); return false; }
-  const X = s.x - e.x, Y = s.y - e.y, D = m.d - e.d, L = Math.hypot(X, Y, D) || 1, go = soft((e.t - 40) / 60), v = 34 + 72 * go, sway = Math.sin(e.t / 17 + e.id * 2.4) * 0.35 * clamp(L / 90, 0, 1), k = 1 - Math.exp(-DT * (L < 40 ? 0.6 : 2.6) * go); // (too close to turn: a dodge works)
-  e.vx += ((X / L + (D / L) * sway) * v - e.vx) * k; e.vy += ((Y / L + Math.cos(e.t / 21 + e.id) * 0.2) * v - e.vy) * k; e.vd += ((D / L - (X / L) * sway) * v - e.vd) * k;
-  for (const o of m.e) if (o.k === K.mite && o.id < e.id) { const x = e.x - o.x, y = e.y - o.y, d = e.d - o.d, l = Math.hypot(x, y, d) || 1; if (l < 12) { const p = (12 - l) * 5 * DT / l; e.vx += x * p; e.vy += y * p; e.vd += d * p; } }
-  e.x += e.vx * DT; e.y += e.vy * DT; e.d += e.vd * DT; e.yaw = Math.atan2(-e.vx, e.vd);
-  if (live && m.mode !== 1 && L < 3.8) { hurt(m, 0.08, s.rolling ? "small" : "heavy", -1, e, s); emit(m, F.boom, e.x, e.y, e.d, { s: 0.8, a: K.swarmer }); return false; }
+KINDS[K.queen] = { hp: Q.dark, size: 15, points: 12, bang: 3.2, move: () => {}, hidden: (w) => { const q = sp(w); return q.ph === 2 ? q.seen <= 0 && eyes(q) < 0.5 : q.ph === 3 ? q.in < 0.5 : true; }, takes: (w, _e, amt, by) => {
+  const q = sp(w), a = by === "rail" ? Math.min(34, amt * 0.6) : by === "missile" ? amt * 0.8 : q.ph === 2 && eyes(q) < 0.5 ? amt * 0.5 : amt; const left = Math.max(0, (q.ph === 2 ? Q.most : Q.once) - q.felt), b = Math.min(a, left); q.felt += b; if (q.ph === 3 && left <= b && q.hot > 40) q.hot = 40; return b;
+} };
+/** The tear that comes out in her. What goes in there, she takes; it takes nothing itself. The other one is not here at all, to aim at (strayed). */
+KINDS[K.fold] = { hp: 1, size: Q.hole, move: () => {}, hidden: (w, e) => { const q = sp(w); return e.mi !== q.fr || q.fo < 0.6 || q.in > 0.3; }, takes: (w, _e, amt) => {
+  const m = w.m!, q = sp(w), e = own(m); if (e) { const a = Math.min(amt * 0.75, Math.max(0, Q.once - q.felt)); e.hp -= a; e.hit = m.t; q.felt += a; if (q.felt >= Q.once && q.ff > 70) q.ff = 69; } return 0.03 * 0;
 } };
 
-/** It begins: at part `from` (1 … 3), with the arms it still had. */
-export function wake(m: Mission, from: number, arms: number) {
-  m.sp = { ph: 0, from, arms: from > 1 ? 0 : arms || 15, T: 0, a: Math.PI, pa: Math.PI, r: Q.perch, pr: Q.perch, y: 6, py: 6, f: Math.PI, pf: Math.PI, at: 0, u: 0, n: 0, w: 200, op: 0, bs: 0, be: 0, b2: 0, bd: 1, k: 0, seen: 0, dk: 0, pdk: 0, ga: 0, ta: 0, mv: 0, hot: 0, went: 0, felt: 0 };
+/** She wakes: at part `from` (1 … 3), with the limbs she had left. */
+export function wakeQueen(m: Mission, from: number, left: number) {
+  m.sp = { who: 2, ph: 0, from, left: from > 1 ? 0 : left || Q.limbs, T: 0, x: 0, px: 0, y: 4, py: 4, z: NEST.lies + A - m.d, pz: NEST.lies + A - m.d, at: 0, u: 0, n: 0, w: 160, a: 1.57, ga: 0, ta: 0, mv: 0, mt: 1, z0: 0, z1: 0, seen: 0, felt: 0, dk: 0, pdk: 0, in: 0, pin: 0, hot: 0, k: 0, fr: 0, ff: 0, fl: 0, fo: 0, ws: 0, wx: 0, wy: 0, wr: 0, vs: 0, vx: 0, vy: 0, vr: 0, bs: 0, be: 0, went: 0, gave: 0, full: 0, free: 0, lw: 40, ln: 0 };
 }
 function part(w: World, ph: number) {
-  const m = w.m!, q = m.sp!; q.ph = ph; q.T = 0; q.at = 0; q.u = 0; q.n = 0; q.w = ph === 1 ? 150 : 240; q.op = 0; q.hot = 0; m.b = [];
-  m.e = m.e.filter((e) => e.k === K.mite || e.k < K.wasp);
-  if (ph === 1) for (let i = 0; i < 4; i++) if (q.arms >> i & 1) foe(m, K.arm, ...on(q, AT.joint[i]), { mi: i });
-  if (ph === 2) { foe(m, K.brood, ...on(q, AT.heart)); leap(w, 170); emit(m, F.tipOpen, 0, 0, m.d, { a: 1 }); }
-  if (ph === 3) { foe(m, K.heart, ...on(q, AT.heart)); q.ga = q.a; q.ta = q.a; q.mv = 0; }
+  const m = w.m!, q = m.sp!; Object.assign(q, { ph, T: 0, at: 0, u: 0, n: 0, w: ph === 1 ? 60 : 210, felt: 0, in: 0, hot: 0, ws: 0, vs: 0, full: ph === 3 ? 1 : 0 }); m.b = [];
+  m.e = m.e.filter((e) => e.k === K.brood || (e.k === K.limb && ph === 1));
+  if (ph === 2) { const e = foe(m, K.queen, q.x, q.y, m.d + q.z); e.hp = e.max = Q.dark; q.z0 = q.z; q.a = 1.57; leap(w, 200); emit(m, F.tipOpen, 0, 0, m.d, { a: 1 }); }
+  if (ph === 3) { const e = foe(m, K.queen, q.x, q.y, m.d + q.z); e.hp = e.max = Q.last; q.fr = rnd(m) < 0.5 ? 0 : 1; q.ff = 1100; q.fo = 0; for (const i of [0, 1]) foe(m, K.fold, 0, 0, m.d + Q.fold, { mi: i }); }
 }
-/** To another place on the wall: ahead of you, somewhere to the side. */
+/** To another place on the walls. */
 function leap(w: World, ticks: number) {
-  const m = w.m!, q = m.sp!, to = Math.atan2(w.ship.x + -Math.sin(m.look) * 330, m.d - CAVE.d + Math.cos(m.look) * 330), side = rnd(m) < 0.5 ? -1 : 1;
-  q.ga = q.a; let a = to + side * (0.35 + rnd(m) * 0.75); if (Math.abs(wrap(a - q.a)) < 0.6) a = to - side * 0.9; q.ta = q.a + wrap(a - q.a); q.mv = q.mt = ticks; q.y0 = q.y; q.y1 = -40 + rnd(m) * 105; q.r0 = q.r; q.felt = 0;
+  const m = w.m!, q = m.sp!; q.ga = q.a; let by = (rnd(m) < 0.5 ? -1 : 1) * (0.9 + rnd(m) * 1.6); if (Math.sin(q.a + by) < -0.55) by = -by; q.ta = q.a + by; q.mv = q.mt = ticks; q.z0 = q.z; q.z1 = 130 + rnd(m) * 105; q.felt = 0;
 }
-/** Its young, n of them. */
-function young(w: World, n: number) {
-  const m = w.m!, q = m.sp!; n = Math.min(n, 9 - m.e.filter((e) => e.k === K.mite).length);
-  for (let i = 0; i < n; i++) { const [x, y, d] = on(q, AT.nest[i & 1]), o = on(q, [AT.nest[i & 1][0] * 4 + rs(m) * 12, -40 + rs(m) * 14, 42]); foe(m, K.mite, x, y, d, { vx: o[0] - x, vy: o[1] - y, vd: o[2] - d, t: -i * 9 }); }
-  if (n > 0) emit(m, F.launch, ...on(q, AT.nest[0]), { a: 1 });
-}
+/** Where the two tears are, beside the way. */
+export const foldAt = (q: Sp, i: number, t: number): [number, number] => { const a = t / 120 * 0.42; return [(i ? 1 : -1) * Q.wide + 5 * Math.sin(a * 1.7 + i * 2), 4 + 11 * Math.sin(a + i * Math.PI)]; };
 
-/** One tick of it. */
+/** One tick of her. */
 export function queenStep(w: World) {
-  const m = w.m!, q = m.sp!, s = w.ship; if (q.ph === undefined) return;
-  q.pa = q.a; q.pr = q.r; q.py = q.y; q.pf = q.f; q.pdk = q.dk; q.T++;
-  const live = m.mode === 0, z = m.d - CAVE.d;
-  if (q.ph === 0) { if (!m.arena && live && z > -CAVE.fly + 4) loose(w, true); if (m.arena && q.T > 1 && !q.on) { q.on = 1; q.T = 0; } if (q.on && q.T === 60) emit(m, F.telegraph, ...on(q, AT.eye), { a: -1, s: 3 }); if (q.on && q.T > 210) part(w, q.from); }
-  if (m.arena && !m.auto) cavern(w);
-  // ── where it is ──
-  const you = Math.atan2(s.x, z);
+  const m = w.m!, q = m.sp!, live = m.mode === 0; let at = m.d - A;
+  q.px = q.x; q.py = q.y; q.pz = q.z; q.pdk = q.dk; q.pin = q.in; q.T++;
+  if (q.ph === 0) { q.z = NEST.lies + A - m.d; q.x += (0 - q.x) * DT; if (q.z < NEST.near && live) { q.free = m.t; m.shake = 0.9; emit(m, F.telegraph, 0, q.y, m.d + q.z, { a: -1, s: 3 }); emit(m, F.breach, 0, -10, m.d + q.z - 20, { s: 1.4 }); part(w, q.from); } else return; }
+  // the hall runs past, again and again
+  if (at > NEST.to && q.ph < 4) { shift(w, -NEST.loop); at -= NEST.loop; if (q.ws) q.ws -= NEST.loop; if (q.vs) q.vs -= NEST.loop; }
+  // ── where she is ──
+  const T = q.T / 120;
   if (q.ph === 2) {
-    if (q.mv > 0) { q.mv--; const k = soft(1 - q.mv / q.mt); q.a = q.ga + (q.ta - q.ga) * k; q.r = q.r0 + (Q.wall - q.r0) * k - 46 * Math.sin(Math.PI * k); q.y = q.y0 + (q.y1 - q.y0) * k; const f = q.a + Math.PI; q.f += wrap(f - q.f) * (1 - Math.exp(-DT * 3)); if (q.mv === 0) emit(m, F.crash, ...mid(q)); }
-    else q.f += wrap(q.a + Math.PI - q.f) * (1 - Math.exp(-DT * 4));
-  } else if (q.ph !== 4) {
-    // round the station, after you: a little slower than you can be
-    const most = q.ph === 3 ? 0.36 : q.ph === 1 ? 0.24 : 0.1, busy = q.at === 1 || q.at >= 6 ? 0.25 : 1, by = clamp(wrap(you - q.a) * 1.4, -most, most) * busy; q.av = (q.av ?? 0) + (by - (q.av ?? 0)) * (1 - Math.exp(-DT * 2.5)); q.a = wrap(q.a + q.av * DT); if (Math.abs(q.a - q.pa) > 3) q.pa += Math.sign(q.a - q.pa) * TAU;
-    q.f = q.pf + wrap(q.a - q.pf) * (1 - Math.exp(-DT * (q.ph === 3 && q.T < 200 ? 3 : 12))); q.r += (Q.perch - q.r) * (1 - Math.exp(-DT * 2.2));
-    const Y = q.ph === 0 ? 6 : clamp(s.y * 0.5, -42, 50); q.y += clamp((Y - q.y) * 0.9, -11, 11) * DT;
+    if (q.mv > 0) { q.mv--; const k = soft(1 - q.mv / q.mt); q.a = q.ga + (q.ta - q.ga) * k; q.z = q.z0 + (q.z1 - q.z0) * k; if (q.mv === 0) emit(m, F.crash, q.x, q.y, m.d + q.z); }
+    const [X, Y] = wall(q.a), k = 1 - Math.exp(-DT * 4); q.x += (X - q.x) * k; q.y += (Y - q.y) * k;
+  } else if (q.ph < 4) {
+    const near = q.ph === 3 && q.hot > 0 ? 70 * soft(Math.min((Q.here - q.hot) / 90, q.hot / 90)) : 0, k = 1 - Math.exp(-DT * 1.6);
+    q.x += (9 * Math.sin(T * 0.37) - q.x) * k; q.y += (5 + 5 * Math.sin(T * 0.51 + 1) - q.y) * k; q.z += (Q.gap - near - q.z) * (1 - Math.exp(-DT * 2.4));
   }
-  q.dk = clamp(q.dk + (q.ph === 2 ? DT / 1.1 : -DT / 0.8), 0, 1);
-  // ── its parts go with it ──
-  if (q.ph < 4) for (const e of m.e) {
-    const p = e.k === K.arm ? AT.joint[e.mi] : e.k === K.brood || e.k === K.heart ? AT.heart : null; if (!p) continue;
-    [e.x, e.y, e.d] = on(q, p); if (e.t > 1) { e.vx = (e.x - e.px) * 120; e.vy = (e.y - e.py) * 120; e.vd = (e.d - e.pd) * 120; } else { e.px = e.x; e.py = e.y; e.pd = e.d; } e.yaw = -q.f;
+  q.dk = clamp(q.dk + (q.ph === 2 ? DT / 1.1 : -DT / 0.9), 0, 1);
+  const e = own(m); if (e && q.ph < 4) { const h = q.ph === 3 ? AT.heart : [0, 4, 6]; e.x = q.x + h[0]; e.y = q.y + h[1]; e.d = m.d + q.z - h[2]; e.vx = (q.x - q.px) * 120; e.vy = (q.y - q.py) * 120; e.vd = w.speed - (q.z - q.pz) * -120; e.yaw = Math.PI; }
+  if (q.seen > 0) q.seen--; if (q.ph === 2 && lit(m, q.x, q.y, m.d + q.z) > 0.08) q.seen = Q.show;
+  if (q.ph === 3) folds(w);
+  if (q.ph === 1) for (const o of m.e) if (o.k === K.limb && o.hp > 0 && m.pd < o.d && m.d >= o.d && m.inv <= 0) { // against a limb
+    const L = limbOf(o), dx = w.ship.x - L.x, dy = w.ship.y - L.y, c = Math.cos(L.a), n = Math.sin(L.a), l = clamp(dx * c + dy * n, 0, L.l * L.out); if (Math.hypot(dx - c * l, dy - n * l) < LIMB.thick + 1) { hurt(m, 0.24, "crash", -1, w.ship, w.ship); m.inv = Math.max(m.inv, 70); m.shake = Math.max(m.shake, 0.8); w.ship.vx = -n * 40; w.ship.vy = c * 40; }
   }
-  if (q.seen > 0) q.seen--;
-  if (q.ph === 2) { const c = mid(q); if (lit(m, ...c) > 0.08 || lit(m, ...on(q, AT.eye)) > 0.08) q.seen = Q.show; }
-  if (live && m.arena && q.ph >= 1 && q.ph <= 3) { attack(w); body(w); }
+  for (const [s, x, y, r] of [["ws", "wx", "wy", "wr"], ["vs", "vx", "vy", "vr"]]) if (q[s] && at >= q[s]) { if (live) meet(w, q[x], q[y], q[r]); q[s] = 0; }
+  if (live && q.ph >= 1 && q.ph <= 3) attack(w, at);
   // ── from part to part ──
-  if (q.ph === 1 && !q.arms) { q.fell = m.t; part(w, 2); m.shake = 1; }
-  else if (q.ph === 2) {
-    if (q.T > 2 && !only(m, K.brood)) { emit(m, F.breach, ...mid(q), { s: 1.8 }); m.shake = 1.1; part(w, 3); q.torn = m.t; }
-    else if (q.mv === 0 && q.T > 200 && (q.felt > 13 || q.u === 0 && q.at === 0 && q.n > 0 && q.n % 3 === 0 && q.w === 60)) { if (q.felt > 13) young(w, 3); q.at = 0; q.w = 190; leap(w, 190); }
-  } else if (q.ph === 3 && q.T > 2 && !only(m, K.heart)) {
-    q.ph = 4; q.T = 0; q.at = 0; q.went = m.t; m.b = []; m.r = []; for (const e of m.e) if (e.k === K.mite) emit(m, F.boom, e.x, e.y, e.d, { s: 0.8, a: K.swarmer }); m.e = [];
-    m.auto = 1; m.wall = 0; m.locks = []; emit(m, F.coreDeath, ...on(q, AT.heart), { s: 1.6 }); m.shake = 1.6; m.inv = 1e5;
+  if (q.ph === 1 && q.left <= 0) { emit(m, F.breach, q.x, q.y, m.d + q.z - 10, { s: 1.4 }); m.shake = 1; part(w, 2); }
+  else if (q.ph === 2 && q.T > 2) {
+    if (!e || e.hp <= 0) { emit(m, F.breach, q.x, q.y, m.d + q.z, { s: 1.6 }); m.shake = 1; part(w, 3); }
+    else if (q.mv === 0 && (q.felt >= Q.most || (q.at === 0 && q.w === 40 && q.n % 2 === 0))) { if (q.felt >= Q.most) { hatch(m, 3, q.x, q.y, m.d + q.z - 10); q.seen = 0; } q.at = 0; q.w = 150; leap(w, 170); }
+  } else if (q.ph === 3 && q.T > 2 && (!e || e.hp <= 0)) {
+    Object.assign(q, { ph: 4, T: 0, at: 0, ws: 0, vs: 0, went: m.t, full: 0 }); m.b = []; m.r = []; for (const o of m.e) if (o.k === K.brood) emit(m, F.boom, o.x, o.y, o.d, { s: 0.6, a: K.brood }); m.e = []; m.auto = 1; m.locks = []; m.inv = 1e5; m.kills += 12;
+    emit(m, F.coreDeath, q.x, q.y, m.d + q.z - 12, { s: 1.4 }); m.shake = 1.6;
   }
-  if (q.ph === 4) { m.shake = Math.max(m.shake, 0.22); if (m.t % 19 === 0 && q.T < 640) { const p = mid(q); emit(m, F.boom, p[0] + rs(m) * 34, p[1] + rs(m) * 38, p[2] + rs(m) * 34, { s: 1.2 + rnd(m) * 1.4, a: K.plate }); } if (q.T === 150) emit(m, F.bigBoom, 0, q.y, CAVE.d, { s: 5 }); if (q.T === 330) emit(m, F.bigBoom, 0, -90, CAVE.d, { s: 7 }); }
+  if (q.ph === 4) { // all of it is drawn in
+    m.shake = Math.max(m.shake, 0.2 + 0.4 * clamp(q.T / END.you, 0, 1)); const s = w.ship, k = 1 - Math.exp(-DT * 1.2); s.x += (q.x - s.x) * k; s.y += (q.y - s.y) * k; s.vx *= 0.95; s.vy *= 0.95;
+    const u = clamp((q.T - 60) / (END.you - 60), 0, 1); q.z = Q.gap * (1 - u * u * u); if (q.T % 23 === 0 && q.T < 220) emit(m, F.boom, q.x + rs(m) * 30, q.y + rs(m) * 30, m.d + q.z + rs(m) * 10, { s: 0.9 + rnd(m), a: K.queen });
+  }
 }
-/** You fly into it: it is steel. */
-function body(w: World) {
-  const m = w.m!, s = w.ship, c = mid(m.sp!), x = s.x - c[0], y = (s.y - c[1]) * 0.8, d = m.d - c[2], R = Math.hypot(x, y, d) || 1; if (R > Q.body + 1.5) return;
-  if (m.inv <= 0) bump(m, 0.27, s, s); const k = (Q.body + 1.5) / R; s.x = c[0] + x * k; m.d = c[2] + d * k; const o = (x * m.gv[0] + d * m.gv[1]) / R; if (o < 0) { m.gv[0] += (x / R) * (22 - o); m.gv[1] += (d / R) * (22 - o); m.stun = Math.max(m.stun, 18); }
+/** She is gone, and you are through: true, and you are to come out again. */
+export const drawnIn = (q: Sp) => q.who === 2 && q.ph === 4 && q.T >= END.out;
+
+function folds(w: World) {
+  const m = w.m!, q = m.sp!; const want = q.hot > 0 || q.T < 170 ? 0 : q.ff < 70 ? 0 : 1; q.fo = clamp(q.fo + (want ? DT / 0.8 : -DT / 0.6), 0, 1);
+  if (--q.ff <= 0) { q.ff = 1000 + Math.floor(rnd(m) * 300); if (rnd(m) < 0.65) q.fr = 1 - q.fr; q.fl = 0; q.felt = 0; }
+  for (const e of m.e) if (e.k === K.fold) { const [x, y] = foldAt(q, e.mi, m.t); e.vx = (x - e.x) * 120; e.vy = (y - e.y) * 120; if (e.t < 3) { e.px = x; e.py = y; e.pd = m.d + Q.fold; e.vx = e.vy = 0; } e.x = x; e.y = y; e.d = m.d + Q.fold; e.vd = w.speed; }
+  if (q.fl > 0) q.fl--; { const [x, y] = foldAt(q, q.fr, m.t); if (lit(m, x, y, m.d + Q.fold) > 0.1) q.fl = 420; }
+  if (q.fo < 0.5) return;
+  // the wrong one: what goes in there comes out again, at you
+  const [x, y] = foldAt(q, 1 - q.fr, m.t), D = m.d + Q.fold; m.p = m.p.filter((b) => { if (b.d < D || b.d - b.vd * DT > D || Math.hypot(b.x - x, b.y - y) > Q.hole) return true; q.gave += b.dmg * 5; return false; });
+  if (q.gave >= 1 && m.t % 9 === 0) { q.gave = Math.min(q.gave - 1, 3); const [X, Y] = foldAt(q, 1 - q.fr, m.t); shootAt(w, { x: X, y: Y, d: D - 2 }, S.small, 0.02, 1); }
 }
 
-const HAND = [[], [1, 2, 3, 4, 2, 7, 3], [2, 3, 2], [8, 5, 6, 3, 4, 8, 6, 5]];
-function attack(w: World) {
-  const m = w.m!, q = m.sp!, s = w.ship, P: V = [s.x, s.y, m.d];
-  if (q.hot > 0) { q.hot--; if (q.hot === 0) q.w = 70; return; }
+const HAND = [[], [2, 3, 4, 2, 5, 3], [2, 4, 3, 6, 2, 3], [5, 6, 10, 4, 5, 3, 10, 6, 5, 10]];
+function attack(w: World, at: number) {
+  const m = w.m!, q = m.sp!, s = w.ship; if (q.hot > 0) { q.hot--; q.in = soft(Math.min((Q.here - q.hot) / 60, q.hot / 40)); if (q.hot === 0) { q.in = 0; q.w = 60; } } else q.in = 0;
+  if (q.ph === 1 && --q.lw <= 0) { // a limb: across the way, from a side; every third one swings. They come whatever else she does
+    q.ln++;
+    const a = [0.2, 2.6, 4.3, 5.6, 1.5, 3.6][(q.ln * 5 + Math.floor(rnd(m) * 2)) % 6] + rs(m) * 0.2, x = Math.cos(a) * 74, y = 3 + Math.sin(a) * 55, tx = s.x * 0.45 + rs(m) * 10, ty = s.y * 0.45 + 3 + rs(m) * 8;
+    foe(m, K.limb, x, y, m.d + Q.reach, { ox: x, oy: y, ax: Math.atan2(ty - y, tx - x), s: q.ln % 3 === 0 ? (rnd(m) < 0.5 ? -1 : 1) : 0, mi: q.ln % 4 }); emit(m, F.telegraph, x, y, m.d + Q.reach, { a: -1, s: 2 }); q.lw = q.left < 9 && q.ln % 2 ? 60 : 330; // (later two at a time)
+  }
   if (!q.at) {
-    if (q.mv > 0 || q.T < 170) return; if (--q.w > 0) return;
-    if (q.ph === 3 && q.n && q.n % 2 === 0 && !q.rest) { q.rest = 1; q.hot = Q3.cool; emit(m, F.cooled, ...on(q, AT.heart)); return; } q.rest = 0;
-    q.at = HAND[q.ph][(q.n + (q.ph === 1 ? 4 - bits(q.arms) : 0)) % HAND[q.ph].length]; q.u = 0; q.n++;
-    if (q.at === 1 || q.at === 7) { const l = [0, 1, 2, 3].filter((i) => q.arms >> i & 1); q.k = l[Math.floor(rnd(m) * l.length)] ?? 0; } else q.k = q.at === 8 ? 0 : Math.floor(rnd(m) * 2);
-    q.bd = rnd(m) < 0.5 ? -1 : 1; if (q.at === 3 || q.at === 2) q.n0 = 0;
-    emit(m, F.telegraph, ...on(q, q.at === 1 || q.at === 7 ? tipOf(q, q.k, m.t) : AT.eye), { a: q.at === 3 ? q.k : -1, s: 2 });
+    if (q.mv > 0 || q.T < (q.ph === 1 ? 50 : 200) || q.hot > 0) return; if (--q.w > 0) return;
+    q.at = HAND[q.ph][q.n % HAND[q.ph].length]; q.u = 0; q.n++; q.k = Math.floor(rnd(m) * 2);
+    emit(m, F.telegraph, q.x + AT.eyes[0], q.y + AT.eyes[1], m.d + q.z - AT.eyes[2], { a: q.at === 3 ? q.k : -1, s: q.at === 10 ? 3 : 2 });
   }
-  q.u++; q.op = q.ph === 1 ? works(q) : 0; const u = q.u, end = (wait: number) => { q.at = 0; q.u = 0; q.op = 0; q.w = wait; };
-  const toYou = (o: V): [number, number] => { const x = P[0] - o[0], y = P[1] - o[1], d = P[2] - o[2]; return [Math.atan2(x, d), Math.atan2(y, Math.hypot(x, d))]; }, near = (o: V) => Math.hypot(P[0] - o[0], P[1] - o[1], P[2] - o[2]) < 105;
-  if (q.at === 1 || q.at === 7 || q.at === 8) {
-    // the beam's line follows you, thin; for its last third of a second it stays where it is; then it burns, and goes across
-    if (u < Q.tell - 40) { const [a, e] = toYou(q.ph === 1 ? on(q, tipOf(q, q.k, m.t)) : on(q, AT.jaw[q.k & 1])), v = drift(w), L = Math.hypot(P[0], P[2] - CAVE.d) || 1, turn = (v[0] * (P[2] - CAVE.d) - v[2] * P[0]) / (L * L); q.bs = a + turn * 1.2; q.b2 = q.bs + turn * 0.5; q.be = e; }
-    if (u === Q.tell) emit(m, F.enemyShot, ...on(q, AT.eye), { a: S.heavy, s: 2 });
-    if (m.inv <= 0) for (const b of beams(q, m.t)) if (b.hot) {
-      const c = Math.cos(b.e), n: V = [Math.sin(b.a) * c, Math.sin(b.e), Math.cos(b.a) * c], x = P[0] - b.o[0], y = P[1] - b.o[1], d = P[2] - b.o[2], l = x * n[0] + y * n[1] + d * n[2]; if (l < 0) continue;
-      if (Math.hypot(x - n[0] * l, y - n[1] * l, d - n[2] * l) < Q.beam && past(b.o, P) >= 1) { hurt(m, 0.4, "ray", -1, s, s); m.inv = Math.max(m.inv, 70); }
-    }
-    if (u > Q.tell + Q.sweep + 50) end(q.ph === 3 ? 50 : 110);
-  } else if (q.at === 2) {
-    // bursts: from the cutters; in the dark from its eye
-    const from = q.ph === 1 ? [0, 1, 2, 3].filter((i) => q.op >> i & 1).map((i) => on(q, tipOf(q, i, m.t))) : [on(q, AT.eye)];
-    if (u >= 66 && u < 150 && (u - 66) % 12 === 0 && from.length) { const o = from[((u - 66) / 12) % from.length]; if (!near(o)) shootAt(w, { x: o[0], y: o[1], d: o[2] }, S.small, 0.016, 1.15); }
-    if (u > 200) end(q.ph === 2 ? 60 : 100);
-  } else if (q.at === 3) {
-    // four charges of one colour, and then one of the other
-    const o = on(q, AT.eye), i = [70, 92, 114, 136, 176].indexOf(u); if (i >= 0 && !near(o)) shootAt(w, { x: o[0], y: o[1], d: o[2] }, S.blue + (i < 4 ? q.k : 1 - q.k), 0.004, 1.1); if (i === 3) emit(m, F.telegraph, ...o, { a: 1 - q.k, s: 1.4 });
-    if (u > 214) end(q.ph === 2 ? 60 : 90);
-  } else if (q.at === 4) { if (u === 40) young(w, q.ph === 3 ? 6 : 5); if (u > 90) end(120); }
-  else if (q.at === 5) {
-    // two rings, one after the other: through the middle, or round them
-    const o = on(q, AT.heart), D = Math.hypot(P[0] - o[0], P[1] - o[1], P[2] - o[2]);
-    if ((u === 80 || u === 150) && D > 120) {
-      const n = 12, off = rnd(m) * TAU, v = drift(w), t = D / 165, x = P[0] - o[0] + v[0] * t * 0.6, y = P[1] - o[1], d = P[2] - o[2] + v[2] * t * 0.6, L = Math.hypot(x, d) || 1, side = [d / L, -x / L];
-      for (let i = 0; i < n; i++) { const a = off + (i / n) * TAU, r = i % 2 ? 26 : 17, c = Math.cos(a), h = Math.sin(a); m.b.push({ x: o[0] + side[0] * c * 9, y: o[1] + h * 9, d: o[2] + side[1] * c * 9, vx: (x + side[0] * c * (r - 9)) / t, vy: (y + h * (r - 9)) / t, vd: (d + side[1] * c * (r - 9)) / t, k: S.heavy, t: 0, id: ++m.ids }); }
-      emit(m, F.enemyShot, ...o, { a: S.heavy, s: 2 });
-    }
-    if (u > 190) end(60);
-  } else if (q.at === 6) {
-    // lances: a line to where you will be, a moment, and it comes along it
-    const k = u % 84, o = on(q, AT.jaw[Math.floor(u / 84) & 1]);
-    if (k < 48) { const v = drift(w), t = 0.5, [a, e] = toYou([o[0] - v[0] * t, o[1] - v[1] * t, o[2] - v[2] * t]); q.bs = a; q.be = e; }
-    if (k === 1) emit(m, F.telegraph, ...o, { a: -1, s: 1.5 });
-    if (k === 74 && !near(o)) { const c = Math.cos(q.be), v = 470; m.b.push({ x: o[0], y: o[1], d: o[2], vx: Math.sin(q.bs) * c * v, vy: Math.sin(q.be) * v, vd: Math.cos(q.bs) * c * v, k: S.heavy, t: 0, id: ++m.ids }); emit(m, F.enemyShot, ...o, { a: S.heavy, s: 1.6 }); }
-    if (u >= 84 * 4) end(70);
-  } else end(60);
+  q.u++; const u = q.u, end = (wait: number) => { q.at = 0; q.u = 0; q.w = wait; }, eye = { x: q.x + AT.eyes[0], y: q.y + AT.eyes[1] * (q.ph === 2 ? 0.3 : 1), d: m.d + q.z - AT.eyes[2] }, off = q.dk > 0.5 ? 60 : 70;
+  if (q.at === 2) { if (u >= 66 && u < 162 && (u - 66) % 12 === 0) shootAt(w, eye, S.small, 0.016, 1.1); if (u > 200) end(off); }
+  else if (q.at === 3) { const i = [70, 92, 114, 136, 176].indexOf(u); if (i >= 0) shootAt(w, eye, S.blue + (i < 4 ? q.k : 1 - q.k), 0.004, 1.05); if (i === 3) emit(m, F.telegraph, eye.x, eye.y, eye.d, { a: 1 - q.k, s: 1.4 }); if (u > 214) end(off); }
+  else if (q.at === 4) { if (u === 40) hatch(m, q.ph === 1 ? 5 : 6, q.x + AT.nest[0], q.y + AT.nest[1], m.d + q.z - AT.nest[2]); if (u > 90) end(120); }
+  else if (q.at === 5) { // two folds of the hall, as in the shaft
+    if (u === 30 || u === 120) { const a = rnd(m) * TAU, S = at + BEAT.see, x = clamp(s.x * 0.5 + Math.cos(a) * 26, -40, 40), y = clamp(s.y * 0.5 + 2 + Math.sin(a) * 18, -24, 30), r = 10; if (u === 30) { q.ws = S; q.wx = x; q.wy = y; q.wr = r; } else { q.vs = S; q.vx = clamp(q.wx + Math.cos(a) * 24, -40, 40); q.vy = clamp(q.wy + Math.sin(a) * 18, -24, 30); q.vr = r; } emit(m, F.telegraph, x, y, A + waveAt(S, at), { a: -1, s: 1.6 }); }
+    if (u > 480) end(40);
+  } else if (q.at === 6) { // lances: a line to where you will be, a moment, and it comes along it
+    const k = u % 84, X = s.x + s.vx * 0.5, Y = s.y + s.vy * 0.5; if (k < 48) { q.bs = X; q.be = Y; } if (k === 1) emit(m, F.telegraph, eye.x, eye.y, eye.d, { a: -1, s: 1.5 });
+    if (k === 74) { const v = 430, t = (eye.d - m.d) / v; m.b.push({ x: eye.x, y: eye.y, d: eye.d, vx: (q.bs - eye.x) / t, vy: (q.be - eye.y) / t, vd: w.speed - v, k: S.heavy, t: 0, id: ++m.ids }); emit(m, F.enemyShot, eye.x, eye.y, eye.d, { a: S.heavy, s: 1.6 }); }
+    if (u >= 84 * 4) end(60);
+  } else if (q.at === 10) { if (u === 1) { q.hot = Q.here; q.felt = 0; } if (u === 200 || u === 420) hatch(m, 3, q.x, q.y + AT.nest[1], m.d + q.z - 14); if (u > 60 && q.hot <= 0) end(40); }
+  else end(60);
 }
-/** Where a lance is about to go: from where, which way; null: none. */
-export const lance = (q: Sp): { o: V; a: number; e: number; near: number } | null => (q.at === 6 && q.u % 84 > 4 && q.u % 84 < 75 && q.u < 336 ? { o: on(q, AT.jaw[Math.floor(q.u / 84) & 1]), a: q.bs, e: q.be, near: (q.u % 84) / 74 } : null);
-const bits = (n: number) => { let c = 0; for (; n; n >>= 1) c += n & 1; return c; };
-
-/** The cavern holds you: its wall, and the station in the middle. You slide along both. */
-function cavern(w: World) {
-  const m = w.m!, s = w.ship, z = m.d - CAVE.d, R = Math.hypot(s.x, z) || 1, ox = s.x / R, oz = z / R;
-  const lim = R > CAVE.fly ? CAVE.fly : R < CAVE.near ? CAVE.near : 0; if (!lim) return; const sign = R > CAVE.fly ? 1 : -1;
-  s.x = ox * lim; m.d = CAVE.d + oz * lim; const v = (m.gv[0] * ox + m.gv[1] * oz) * sign; if (v > 0) { m.gv[0] -= ox * v * sign; m.gv[1] -= oz * v * sign; } if (v > 40 && m.t % 6 === 0) { emit(m, F.crash, s.x, s.y, m.d); m.shake = Math.max(m.shake, 0.3); }
-}
-const WATCH = 2.7, RUN = 4.6;
-/** It is gone, and the station goes: you see it, pushed back; then round it, faster and faster, to the way out. True: you are there. */
-export function runOut(w: World): boolean {
-  const m = w.m!, s = w.ship, q = m.sp!, z = m.d - CAVE.d, R = Math.hypot(s.x, z) || 1, T = q.T / 120 - WATCH;
-  if (T < 0) {
-    const out = R < CAVE.fly - 50 ? 24 + 60 * clamp((230 - R) / 100, 0, 1) : 0, k = 1 - Math.exp(-DT * 2.5); m.gv[0] += ((s.x / R) * out - m.gv[0]) * k; m.gv[1] += ((z / R) * out - m.gv[1]) * k; s.x += m.gv[0] * DT; m.d += m.gv[1] * DT; s.y += (q.y * 0.5 - s.y) * (1 - Math.exp(-DT)); s.vy *= 0.97;
-    const c = mid(q), l = Math.atan2(s.x - c[0], c[2] - m.d) - m.look; m.look += wrap(l) * (1 - Math.exp(-DT * 5)); m.tilt = 0; w.speed += (Math.hypot(m.gv[0], m.gv[1]) - w.speed) * k; return false;
-  }
-  const a = wrap(Math.atan2(s.x, z)), left = clamp(T / RUN, 0, 1), k = Math.min(1, ((30 * left * left * (1 - left) * (1 - left)) / Math.max(1e-4, 1 - left ** 3 * (left * (left * 6 - 15) + 10))) * (DT / RUN));
-  const a2 = a * (1 - k), R2 = R + ((left < 0.5 ? 330 : CAVE.fly - 6) - R) * (1 - Math.exp(-DT * (left < 0.5 ? 1.4 : 2.4))), x = Math.sin(a2) * R2, d = CAVE.d + Math.cos(a2) * R2, vx = (x - s.x) / DT, vd = (d - m.d) / DT, v = Math.hypot(vx, vd);
-  s.x = x; m.d = d; s.y += (0 - s.y) * (1 - Math.exp(-DT * 1.5)); s.vy *= 0.97; m.gv = [vx, vd];
-  const to = v > 25 && left < 0.72 ? Math.atan2(-vx, vd) : 0; m.look += wrap(to - m.look) * (1 - Math.exp(-DT * (left < 0.72 ? 5 : 7)));
-  w.speed += (clamp(v, 40, 190) - w.speed) * (1 - Math.exp(-DT * 6)); return T >= RUN;
-}
-/** A beam is on its way to you: for the hint, that the big shield would do. */
-export const beamNear = (m: Mission) => { const q = m.sp; return !!q && (q.at === 1 || q.at === 7 || q.at === 8) && q.u > 30 && q.u < Q.tell + Q.sweep; };
-void over;
-export type { Enemy };
+/** Where a lance is about to go: from where to where (beside the way), and how soon (0 … 1); null: none. */
+export const lance = (q: Sp): { x: number; y: number; near: number } | null => (q.at === 6 && q.u % 84 > 4 && q.u % 84 < 75 && q.u < 336 ? { x: q.bs, y: q.be, near: (q.u % 84) / 74 } : null);

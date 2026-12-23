@@ -1,5 +1,5 @@
 // mine.ts — the second way out of the level: following a trace, deeper into the asteroids, to a station inside one of them.
-// This file is only numbers (level1.ts reads it before anything else is there); what happens: mineplay.ts, and its boss queen.ts.
+// This file is only numbers (level1.ts reads it before anything else is there); what happens: mineplay.ts, deepplay.ts.
 // All of it on a way of its own (spurs.ts, MINE); places here are metres from where that way begins.
 //
 //      0   among tight rocks, after the trace: the quick ones (wasp.ts) and swarms
@@ -9,15 +9,17 @@
 //   3600   three crushers in a row, one beat apart: whoever finds the beat of the first is in time for the others
 //   3900   the ore hall: a gunship, guns, skips
 //   4590   the tight shaft: slits to lie on your side for, and between them curtains of charge that want the shield of their colour
-//   5160   the cavern with the station in its middle, and the queen on it (queen.ts). You fly freely there
-//   6450   out, fast, before the fire (the drives' tip)   8210 out of the rock: the planet ahead, and the carrier, which was quicker
+//   5160   the cavern with the station in its middle, and the engine that dug all this on it (digger.ts). You fly freely there
+//   6450   the deep shaft, which they had plugged up: deep.ts. At its bottom is what they found (queen.ts)
+//  21400   out, fast, before the fire (the drives' tip)   23160 out of the rock: the planet ahead, and the carrier, which was quicker
 import type { Ev } from "./level1.ts";
 import { rngOf, type Solid } from "./solids.ts";
 import { MINE } from "./spurs.ts";
+import * as deep from "./deep.ts";
 
 const A = MINE.at;
 /** Places on it, in metres from its beginning. */
-export const PLACE = { mouth: 2000, gallery: [2570, 2930], drills: 2960, crush: 3590, hall: [3910, 4560], tight: 4590, neck: 5150, in: 5306, out: 6414, shaft: 6450, exit: 8210, end: 9510 } as const;
+export const PLACE = { mouth: 2000, gallery: [2570, 2930], drills: 2960, crush: 3590, hall: [3910, 4560], tight: 4590, neck: 5150, in: 5306, out: 6414, shaft: 21400, exit: 23160, end: 24460 } as const;
 /** The cavern. d: its middle on the way; r: its wall; fly: how close to it you get; lo, hi: how low and high; floor, top: where they are;
  *  spire: how thick the station in the middle is, near: how close to that you get. */
 export const CAVE = { d: A + 5860, r: 560, fly: 514, lo: -100, hi: 128, floor: -165, top: 215, spire: 40, near: 62 };
@@ -26,10 +28,11 @@ export const CAVE = { d: A + 5860, r: 560, fly: 514, lo: -100, hi: 128, floor: -
 const OPEN = [66, -34, 44] as const, BORE = [25, -16, 18] as const, WIDE = [46, -24, 32] as const, HALL = [60, -32, 44] as const, TIGHT = [20, -14, 16] as const, NECK = [15, -11, 12] as const, FAST = [31, -20, 23] as const;
 export const room: [number, number, number, number][] = ([
   [0, ...OPEN], [1700, ...OPEN], [1960, 30, -18, 22], [2020, ...BORE], [2550, ...BORE], [2610, ...WIDE], [2890, ...WIDE], [2960, ...BORE], [3880, ...BORE], [3950, ...HALL], [4510, ...HALL], [4590, ...TIGHT], [5130, ...TIGHT], [5170, ...NECK], [5306, ...NECK],
-  [6414, ...NECK], [6490, ...NECK], [6560, ...FAST], [8160, ...FAST], [8260, ...OPEN],
+  [6414, ...NECK], ...deep.room,
+  [21360, ...FAST], [23110, ...FAST], [23210, ...OPEN],
 ] as [number, number, number, number][]).map(([s, w, lo, hi]) => [A + s, w, lo, hi]);
 /** How fast it goes: [d, metres a second at cruise]. */
-export const speeds: [number, number][] = [[A, 64], [A + 1900, 66], [A + 3560, 62], [A + 4600, 58], [A + 5100, 56], [A + 5300, 72], [A + 8210, 72], [A + 8560, 118]];
+export const speeds: [number, number][] = [[A, 64], [A + 1900, 66], [A + 3560, 62], [A + 4600, 58], [A + 5100, 56], [A + 5300, 72], [A + 6420, 70], ...deep.speeds.map(([s, v]): [number, number] => [A + s, v]), [A + PLACE.shaft, 72], [A + PLACE.exit, 72], [A + PLACE.exit + 350, 118]];
 /** Where there is a roof: [from, to] in d. */
 export const inside: [number, number][] = [[A + PLACE.mouth + 10, A + PLACE.exit]];
 /** How far of it runs among the rocks, in the open: they leave it room (systems/level/field.ts). */
@@ -86,7 +89,7 @@ export const SKIPS: [number, number, number, number, number, number][] = [
   [4060, 0, 18, 50, 0.6, 0], [4180, 0, -10, 52, 0.65, 1.4], [4180, 0, -10, 52, 0.65, 4.5], [4330, 0, 6, 50, 0.7, 2.2], [4420, 0, -18, 50, 0.7, 0], [4420, 0, 24, 50, 0.7, 2],
 ];
 /** What has come down in the way out: [s, "b" a girder across, "x" / "y" a gate stuck half shut, where its gap is] */
-const FALL: [number, "b" | "x" | "y", number][] = [[6740, "b", 12], [6920, "b", -9], [7060, "x", -9], [7250, "b", 9], [7270, "b", -16], [7450, "y", 6], [7620, "x", 11], [7760, "b", 0], [7920, "y", -5], [8050, "b", 13]];
+const FALL: [number, "b" | "x" | "y", number][] = ([[290, "b", 12], [470, "b", -9], [610, "x", -9], [800, "b", 9], [820, "b", -16], [1000, "y", 6], [1170, "x", 11], [1310, "b", 0], [1470, "y", -5], [1600, "b", 13]] as [number, "b" | "x" | "y", number][]).map(([s, k, g]) => [PLACE.shaft + s, k, g]);
 
 /** A line that is free of rocks, from the beginning to the mouth: nobody shows it to you, but it is there. */
 export const line = (s: number): [number, number] => { const k = Math.min(1, s / 260) * Math.min(1, Math.max(0, (1760 - s) / 160)); return [26 * Math.sin(s / 150) * k, 12 * Math.sin(s / 118 + 1) * k]; };
@@ -109,8 +112,11 @@ export const solids: Solid[] = (() => {
   for (const [s, x] of [[2755, 22], [4140, -20], [4245, 26], [4380, -8]]) o.push({ t: "box", mine: "strut", d: A + s, hd: 3, x, y: 4, hw: 3, hh: 60 });
   // the slits: a wall of steel to the left of each, and one to the right
   for (const q of SLITS) { const [w, lo, hi] = tubeAt(q.s), L = -w - 14, R = w + 14, cy = (lo + hi) / 2; for (const [a, b] of [[L, q.x - q.half], [q.x + q.half, R]]) o.push({ t: "box", mine: "slit", d: A + q.s, hd: q.len / 2, x: (a + b) / 2, y: cy, hw: (b - a) / 2, hh: (hi - lo) / 2 + 14 }); }
+  // the deep shaft: props, girders that came down, a gate; and what hangs in the dark
+  for (const [s, x] of deep.PROPS) o.push({ t: "box", mine: "strut", d: A + s, hd: 1.6, x, y: 1, hw: 1.6, hh: 34 });
+  deep.rubble(rngOf(815)).forEach(([s, x, y, R]) => rock(s, x, y, R));
   // the way out
-  for (const [s, k, g] of FALL) {
+  for (const [s, k, g] of [...deep.GIRDERS.map(([s, y]): [number, "b" | "x" | "y", number] => [s, "b", y]), [deep.GATE[0], "y", deep.GATE[1]] as [number, "y", number], ...FALL]) {
     const [w, lo, hi] = tubeAt(s), W = w + 14, T = hi + 14, B = lo - 14, h = k === "x" ? 11 : 9.5;
     if (k === "b") o.push({ t: "beam", mine: "fallen", d: A + s, hd: 3, x: 0, y: g, hw: W, hh: 3.2 });
     else if (k === "y") o.push({ t: "door", mine: "gate", d: A + s, hd: 3, x: 0, y: (g + h + T) / 2, hw: W, hh: (T - g - h) / 2, rot: 2 }, { t: "door", mine: "gate", d: A + s, hd: 3, x: 0, y: (B + g - h) / 2, hw: W, hh: (g - h - B) / 2, rot: 0 });
@@ -141,11 +147,13 @@ export const script: Ev[] = ([
   { at: 4030, wave: "swarmer", n: 16, path: 7, gap: 0.12, dx: 4.6, x: -34, y: 6 },
   { at: 4240, wave: "interceptor", n: 7, path: 0, gap: 0.29, dy: 4.6 },
   { at: PLACE.neck - 6, cp: 14 },
+  // the deep
+  { at: deep.DEEP.dark, cp: 16 }, { at: deep.DEEP.grown, cp: 17 }, { at: deep.DEEP.nest + 60, cp: 18 },
   ...GUNS.map(([s, x, up, pol]) => ({ at: s - 430, turret: true as const, x, y: gunY(s, up), d: A + s, up, pol })),
 ] as Ev[]).map((q) => ({ ...q, at: q.at + A }));
 
-/** Where you start again: checkpoints 11, 12, … (at most 19). 15, the way out, is reached by what happens, not by the script. */
-export const checkpoints: number[] = [0, PLACE.mouth - 130, PLACE.hall[0] - 30, PLACE.neck - 6, PLACE.shaft + 10].map((s) => A + s);
+/** Where you start again: checkpoints 11, 12, … 19. 15, the deep shaft, and 19, the way out, are reached by what happens, not by the script. */
+export const checkpoints: number[] = [0, PLACE.mouth - 130, PLACE.hall[0] - 30, PLACE.neck - 6, deep.DEEP.at + 40, deep.DEEP.dark, deep.DEEP.grown, deep.DEEP.nest + 60, PLACE.shaft + 10].map((s) => A + s);
 
 /** Is there rock, or the station, at a place in the cavern (x, y, d)? For shots. The two shafts are open. */
 export function rockAt(x: number, y: number, d: number): boolean {
