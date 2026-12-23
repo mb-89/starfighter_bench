@@ -1,16 +1,18 @@
 // parked.ts — what stands in the hangar: more of the big hunters asleep in their clamps on both sides (one of the bays is
 // that of the one that will come after you: hunter.ts), fighters in rows on the deck, a gunship on the lift. Some bays
-// and some places are empty: those ships are outside.
+// and some places are empty: those ships are outside. The fighters and the gunship can be shot (sim/mission/standing.ts);
+// the hunters cannot: their armour is a boss's.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Fleet } from "../fleet/models.ts";
 import { hullMaterial } from "../fleet/hull.ts";
 import { inWorld } from "../../render/bend.ts";
-import { rng } from "../../core/math.ts";
+import { PARKED, PARKED_GUNSHIP } from "../../sim/mission/fleet.ts";
+import { Nr } from "../../sim/mission/standing.ts";
+import { markAll } from "./mark.ts";
 
 /** side, z, in its bay. (Left at −336 is the one that wakes up.) */
 const BAYS: [number, number, boolean][] = [[-1, -122, true], [-1, -230, false], [-1, -442, true], [-1, -556, true], [1, -122, false], [1, -230, true], [1, -336, true], [1, -442, false], [1, -556, true]];
-const DECK = -58;
 
 export function createParked(f: Fleet, root: THREE.Object3D) {
   const g = new THREE.Group(); root.add(g);
@@ -24,9 +26,10 @@ export function createParked(f: Fleet, root: THREE.Object3D) {
   // (mirrored by its yaw: on the right they look the other way, into the hall as well)
   const bay = ([s, z]: [number, number, boolean]) => at(s * 106, 13, z, s < 0 ? N.dock.yaw : Math.PI * 2 - N.dock.yaw), hm = mat(H.wear);
   put(whole, hm, BAYS.filter((b) => b[2]).map(bay)); put(H.parts.find((p) => p.id === "cradle")!.geo, hm, BAYS.map(bay));
-  const r = rng(77), I = f.interceptor, row: THREE.Matrix4[] = [];
-  for (const s of [-1, 1]) for (const x of [82, 99]) for (let i = 0; i < 15; i++) { const z = -96 - i * 37 - (x > 90 ? 12 : 0); if (r() < 0.24) continue; row.push(at(s * x, DECK + 3.4, z, s * (0.55 + (r() - 0.5) * 0.08), I.scale * 1.55)); }
-  const im = mat(I.wear); for (const p of I.parts) put(p.geo, im, row);
-  const gm = mat(f.gunship.wear); for (const p of f.gunship.parts) put(p.geo, gm, [at(0, DECK + 9.5, -500, 0.5, 0.8)]);
-  return { g, update(on: boolean) { g.visible = on; if (on) inWorld(g); } };
+  const live = (geo: THREE.BufferGeometry, m: THREE.Material, all: THREE.Matrix4[]) => { put(geo, m, all); const q = g.children[g.children.length - 1] as THREE.InstancedMesh, rim = markAll(q, g); rim.follow(); return { q, all }; };
+  const I = f.interceptor, im = mat(I.wear), fighters = I.parts.map((p) => live(p.geo, im, PARKED.map(([x, y, z, yaw]) => at(x, y, z, yaw, I.scale * 1.55))));
+  const [X, Y, Z, W] = PARKED_GUNSHIP, gm = mat(f.gunship.wear), lift = f.gunship.parts.map((p) => live(p.geo, gm, [at(X, Y, Z, W, 0.8)])), none = new THREE.Matrix4().makeScale(0, 0, 0); let was = 0;
+  /** What has been shot is not there any more (its pieces are: systems/wreck). */
+  const clear = (gone: Set<number>) => { if (gone.size === was) return; was = gone.size; for (const { q, all } of fighters) { all.forEach((M, i) => q.setMatrixAt(i, gone.has(Nr.parked(i)) ? none : M)); q.instanceMatrix.needsUpdate = true; } for (const { q, all } of lift) { q.setMatrixAt(0, gone.has(Nr.gunship) ? none : all[0]); q.instanceMatrix.needsUpdate = true; } };
+  return { g, update(on: boolean, gone: Set<number>) { g.visible = on; if (on) { inWorld(g); clear(gone); } } };
 }

@@ -12,6 +12,7 @@ import { F, S, K, type Fx, type Mission } from "../../sim/mission/types.ts";
 import { lerp, clamp, rng } from "../../core/math.ts";
 import { atCarrier, rail, mapped, wreck } from "../../render/bend.ts";
 import { TUNNEL_END, CLEAR, CORE, EXIT, MOUTH } from "../../sim/mission/level1.ts";
+import { allDead } from "../../sim/mission/standing.ts";
 import { cadence } from "../../sim/mission/energy.ts";
 import { createSheets } from "./sheets.ts";
 import { fade } from "../air/haze.ts";
@@ -264,7 +265,7 @@ export function createFx(): FxSystem {
         }
       }
 
-      if (m.mode === 0 || (m.mode === 1 && !m.arena && !m.out)) { flak(L.d, sx, sy, sec, lines, sprites, flashes); barrage(L.d, sx, sy, 62, lines, sprites, flashes); for (const e of m.e) if (e.k === K.frigate && e.hp > 0) screen(e, m.e.filter((q) => q.par === e.id && q.k === K.turret && q.hp > 0 && !q.s && !q.n), Z(lerp(e.pd, e.d, a)), sx, sy, sec, lines, sprites, flashes); }
+      if (m.mode === 0 || (m.mode === 1 && !m.arena && !m.out)) { const gone = allDead(m); flak(L.d, sx, sy, sec, lines, sprites, flashes, gone); barrage(L.d, sx, sy, 62, lines, sprites, flashes, gone); for (const e of m.e) if (e.k === K.frigate && e.hp > 0) screen(e, m.e.filter((q) => q.par === e.id && q.k === K.turret && q.hp > 0 && !q.s && !q.n), Z(lerp(e.pd, e.d, a)), sx, sy, sec, lines, sprites, flashes); }
       // the fleet's engines
       if (L.d > CLEAR - 1400 && L.d < MOUTH + 500) {
         const bend = lines.bend; lines.bend = sprites.bend = null;

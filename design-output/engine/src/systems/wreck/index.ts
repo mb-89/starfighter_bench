@@ -36,7 +36,7 @@ export function createLevelWrecks(models: Record<string, FleetModel>, root: THRE
           const p = of(w, s); if (age > lasts(p)) continue;
           const z = d - (w.d + w.vd * age); if ((z > 60 && !m.arena && m.mode !== 5) || Math.abs(z) > 3200) continue; // behind you, or too far to see
           const at = mapped(w.x + w.vx * age, w.y + w.vy * age, z); lie(e, w, w.t / 120); Q.setFromEuler(e); if (!rail.straight(d - z)) Q.premultiply(R.setFromAxisAngle(UP, rail.turn(d - z)));
-          M.compose(P.set(at[0], at[1], at[2]), Q, one); list.push({ plan: p, age, at: M.clone(), seed: w.id });
+          M.compose(P.set(at[0], at[1], at[2]), Q, one.setScalar(w.sc ?? 1)); list.push({ plan: p, age, at: M.clone(), seed: w.id });
         }
         s.it.draw(list, clock / 120); if (list.length) sparks(list, s.it.big, cam, lines, sprites, list.length > 3);
       }

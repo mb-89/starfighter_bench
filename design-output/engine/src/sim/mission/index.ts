@@ -39,7 +39,7 @@ export const END = { all: 12, early: 3.5 };
 
 export function respawn(w: World) {
   const m = w.m!, cp = m.cp, fresh = newMission(1);
-  const keep = { t: m.t, seed: m.seed, ids: m.ids, cp, kills: m.kcp, kcp: m.kcp, deaths: m.deaths, used: m.used, pol: m.pol, fx: m.fx, wr: m.wr, broke: cp >= 6 ? 1 : 0, out: cp >= 9 ? m.out : 0, pw: m.pw, boss: { ...fresh.boss, phase: m.boss.phase, ray: m.boss.ray, pray: m.boss.ray, cells: m.boss.cells }, rk: m.rk };
+  const keep = { t: m.t, seed: m.seed, ids: m.ids, cp, kills: m.kcp, kcp: m.kcp, deaths: m.deaths, used: m.used, pol: m.pol, fx: m.fx, wr: m.wr, broke: cp >= 6 ? 1 : 0, out: cp >= 9 ? m.out : 0, pw: m.pw, boss: { ...fresh.boss, phase: m.boss.phase, ray: m.boss.ray, pray: m.boss.ray, cells: m.boss.cells }, rk: m.rk, ...(m.st ? { st: m.st } : {}) };
   Object.assign(m, fresh, keep);
   closeTip(m);
   m.d = m.pd = CHECKPOINTS[cp]; m.inv = 200;
