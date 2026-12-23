@@ -4,7 +4,7 @@
 // way (corridors, doors, rocks, enemies) stands on it.
 import { mobile } from "../../core/touch.ts";
 import * as THREE from "three";
-import { mark, markU } from "./mark.ts";
+import { mark, markAll, markU } from "./mark.ts";
 import type { View } from "../../render/view.ts";
 import { lerp, clamp, rng } from "../../core/math.ts";
 import { loadFleet, type Fleet, type FleetModel } from "../fleet/models.ts";
@@ -19,18 +19,24 @@ import { solidAt, rockHits } from "../../sim/mission/player.ts";
 import { upOf } from "../../sim/mission/foes.ts";
 import { K, F, type Enemy, type Mission } from "../../sim/mission/types.ts";
 import { createFx } from "../fx/index.ts";
-import { BATTERIES, BATTERY, CRUISERS } from "../../sim/mission/fleet.ts";
+import { allDead, hitAt, lost, Nr, ST_HP } from "../../sim/mission/standing.ts";
+import { createCruisers } from "./cruisers.ts";
+import { BATTERIES, BATTERY, patrolAt } from "../../sim/mission/fleet.ts";
 import { batteryAim, sweep } from "../../render/guns.ts";
 import { createParked } from "./parked.ts";
 import { createHunter } from "./hunter.ts";
 import { ARM, ARMS, MID, global, local, part } from "../../sim/mission/room.ts";
 import { lie } from "./lie.ts";
+import { FLIES, WEAK } from "../../sim/mission/weak.ts";
 import { createLevelWrecks, loadWrecks } from "../wreck/index.ts";
 import { game } from "../blast/game.ts";
 import { lightsOf } from "../blast/index.ts";
 import { createArms } from "./arms.ts";
 import { rockGeometry, rockMaterial } from "./rocks.ts";
 
+/** How a rock lies at this moment, and its size along its own axes. */
+const rockE = new THREE.Euler();
+function rockPose(seed: number, k: number, sec: number, q: THREE.Quaternion, s: THREE.Vector3) { const r = rng(seed), w = (r() - 0.5) * (k > 20 ? 0.05 : 0.5); rockE.set(r() * 6 + sec * w, r() * 6 + sec * w * 0.7, r() * 6); q.setFromEuler(rockE); s.set(k * (0.85 + r() * 0.3), k * (0.8 + r() * 0.3), k * (0.9 + r() * 0.3)); }
 type Hull = ReturnType<typeof hullMaterial>;
 
 /** Copies of one part, laid out again each frame from what is near. */
@@ -84,7 +90,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
 
   let torn: ReturnType<typeof createLevelWrecks> | null = null; // what the killed ones leave
   let fleet: Fleet | null = null, build: ReturnType<typeof assemble> | null = null;
-  Promise.all([loadFleet("./fleet/fleet.json"), loadWrecks().catch((e) => (console.error("wrecks:", e), null))]).then(([f, w]) => { fleet = f; build = assemble(f); if (w) torn = createLevelWrecks(w, root); }).catch((e) => console.error("fleet:", e));
+  Promise.all([loadFleet("./fleet/fleet.json"), loadWrecks().catch((e) => (console.error("wrecks:", e), null))]).then(([f, w]) => { fleet = f; build = assemble(f); if (w) torn = createLevelWrecks(w, root, { shapes: Array.from({ length: 5 }, (_, i) => rockGeometry(i, 5)), mat: build.rock, pose: rockPose }); }).catch((e) => console.error("fleet:", e));
 
   function assemble(f: Fleet) {
     const D = f.carrier, R = f.reactor, geo = (m: FleetModel, id: string) => (m.parts.find((p) => p.id === id))!.geo;
@@ -121,20 +127,21 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
     // rocks
     const rm = rockMaterial(), field = createField(rm); root.add(field.group);
     const rocks = Array.from({ length: 5 }, (_, i) => new Copies(rockGeometry(i, 8), rm, 40, root)), farRocks = rocks.map((_, i) => new Copies(rockGeometry(i, 5), rm, 40, root, false)); // the same shapes, plainer, beyond 450 m
-    const pools = { [K.interceptor]: new Pool(f.interceptor, root), [K.swarmer]: new Pool(f.swarmer, root), [K.turret]: new Pool(f.turret, root), [K.platform]: new Pool(f.platform, root), [K.frigate]: new Pool(f.frigate, root), [K.gunship]: new Pool(f.gunship, root) } as Record<number, Pool>;
+    const only = (m: FleetModel, ...ids: string[]) => ({ ...m, parts: m.parts.filter((p) => ids.includes(p.id)) });
+    const pools = { [K.interceptor]: new Pool(f.interceptor, root), [K.swarmer]: new Pool(f.swarmer, root), [K.turret]: new Pool(f.turret, root), [K.platform]: new Pool(f.platform, root), [K.frigate]: new Pool(f.frigate, root), [K.gunship]: new Pool(f.gunship, root), [K.hatch]: new Pool(only(f.vital, "panel"), root), [K.vital]: new Pool(only(f.vital, "collar", "heart"), root) } as Record<number, Pool>;
     // what the ship flies round on its way down
     const junk = new Copies(rockGeometry(2, 9), rm, 1, root), hunter = createHunter(f.hunter, root), parked = createParked(f, root);
     // the fleet that flies with the carrier, the batteries on its flank, and the patrols between them. They keep station with
     // it, so they stand still in its frame
     const fleet = new THREE.Group(); root.add(fleet);
-    const cruisers = f.cruiser.parts.map((p) => { const q = new THREE.InstancedMesh(p.geo, hullMaterial(f.cruiser.wear), CRUISERS.length); q.frustumCulled = false; q.castShadow = false; q.receiveShadow = true; q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); const M = new THREE.Matrix4(), R = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2), S = new THREE.Vector3(1, 1, 1); fleet.add(q); return { q, at: CRUISERS.map((c) => M.compose(new THREE.Vector3(...c), R, S).clone()) }; });
-    const wall = hullMaterial(f.turret.wear), batteries = BATTERIES.map((q) => { const g = new THREE.Group(), h = new THREE.Group(), [base, head, guns] = ["base", "head", "guns"].map((id) => { const o = new THREE.Mesh(geo(f.turret, id), wall); o.receiveShadow = true; return o; }); g.position.set(...q); g.rotation.x = Math.PI / 2; g.scale.setScalar(BATTERY); h.add(head, guns); g.add(base, h); fleet.add(g); return { h, guns }; });
-    const patrol = f.swarmer.parts.map((p) => new Copies(p.geo, hullMaterial(f.swarmer.wear), 24, fleet, false));
+    const cruisers = createCruisers(f.cruiser, geo(f.turret, "base"), fleet);
+    const batteries = BATTERIES.map((q) => { const mat = hullMaterial(f.turret.wear), rims: THREE.Object3D[] = [], g = new THREE.Group(), h = new THREE.Group(), [base, head, guns] = ["base", "head", "guns"].map((id) => { const o = new THREE.Mesh(geo(f.turret, id), mat); o.receiveShadow = true; mark(o); rims.push(o.children[0]); return o; }); g.position.set(...q); g.rotation.x = Math.PI / 2; g.scale.setScalar(BATTERY); h.add(head, guns); g.add(base, h); fleet.add(g); return { h, guns, mat, rims }; });
+    const patrol = f.swarmer.parts.map((p) => new Copies(p.geo, hullMaterial(f.swarmer.wear), 24, fleet, false)), patrolRims = patrol.map((c) => markAll(c.mesh, fleet));
     // who leaves the carrier when it goes
     const away = [new Copies(f.pod.parts[0].geo, hullMaterial(f.pod.wear), LEAVING, root, false), ...f.interceptor.parts.map((p) => new Copies(p.geo, hullMaterial(f.interceptor.wear), LEAVING, root, false))];
     // compile now, on the title, not when the first one flies in
     for (const p of Object.values(pools)) { p.next(); p.done(); }
-    return { mats, halves, hull, drives, hangar, gateWall, plug, exitbay, bend1, bend2, c, field, cham, arms, core, petals, ring1, ring2, ball, sunU, wrecks, rocks, farRocks, pools, away, junk, hunter, parked, fleet, cruisers, batteries, patrol };
+    return { rock: rm, mats, halves, hull, drives, hangar, gateWall, plug, exitbay, bend1, bend2, c, field, cham, arms, core, petals, ring1, ring2, ball, sunU, wrecks, rocks, farRocks, pools, away, junk, hunter, parked, fleet, cruisers, batteries, patrol, patrolRims };
   }
 
   const O = [0, 0, 0], L1 = new THREE.Matrix4(), T1 = new THREE.Matrix4(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1), E3 = new THREE.Euler();
@@ -152,7 +159,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
   }
 
   function place(v: View, m: Mission, a: number, d: number, cam: THREE.PerspectiveCamera, pix: number) {
-    const b = build!, sec = (m.t - 1 + a) / 120, z = (D: number) => d - D, gone0 = wreck.sec, dead = gone0 > BLOW + 0.35;
+    const b = build!, sec = (m.t - 1 + a) / 120, z = (D: number) => d - D, gone0 = wreck.sec, dead = gone0 > BLOW + 0.35, shot = allDead(m); // shot: what has been shot of what stands there (sim/mission/standing.ts)
     for (const q of Object.values(b.mats)) q.u.uTime.value = sec;
     b.field.update(d); inWorld(b.field.group);
     // ── the carrier ──
@@ -161,18 +168,18 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
     for (const q of b.halves) { q.g.visible = dead; if (!dead) continue; const h = half(q.side, gone0); inWorld(q.g, (q.side > 0 ? 0 : -3300) + h.x + wreck.x, h.y + wreck.y, -1000 + h.z + wreck.z, h.yaw); q.g.rotateZ(h.roll); q.g.rotateX(h.pitch); q.mat.u.uTime.value = sec; q.mat.u.uGlow.value = 0.2; }
     // the second boss: asleep where you come in; and after you on the way down
     if (m.mode === 4 || m.mode === 5) { b.hunter.docked(false, true, sec); b.hunter.fight(m, a, d, sec); } else b.hunter.docked(d > MOUTH - 700 && d < THROAT + 60, false, sec);
-    b.parked.update(d > MOUTH - 700 && d < THROAT + 60 && m.mode < 4);
+    b.parked.update(d > MOUTH - 700 && d < THROAT + 60 && m.mode < 4, shot);
     // the fleet
     b.fleet.visible = m.mode < 4 && d < THROAT && d > CLEAR - 1400; // (the rocks hide it until then)
     if (b.fleet.visible) {
-      inWorld(b.fleet); for (const { q, at } of b.cruisers) {
-        const u = (q.material as Hull).u; u.uTime.value = sec; u.uGlow.value = 1.3; let n = 0, close = false;
-        CRUISERS.forEach((c, i) => { const p = rail.world(c[0], c[1], c[2], O), D = Math.hypot(p[0], p[1], p[2]); if (p[2] > 280 || Math.abs(p[0]) > 260 - p[2] * 1.6 + (p[2] > -260 ? 520 : 0)) return; close ||= D < 330; q.setMatrixAt(n++, at[i]); }); // only those before you
-        q.count = n; q.visible = n > 0; q.castShadow = close; q.instanceMatrix.needsUpdate = true;
-      }
+      inWorld(b.fleet); b.cruisers.update(sec, shot);
       const sx = v.level!.x, sy = v.level!.y;
-      b.batteries.forEach((q, i) => { const w = batteryAim(i, d, sx, sy), x = w[0], y = w[2], z = -w[1]; q.h.rotation.y = Math.atan2(-x, -z); const el = Math.atan2(y, Math.hypot(x, z)); q.guns.rotation.x = el; q.guns.position.set(0, 7.4 - 7.4 * Math.cos(el), -7.4 * Math.sin(el)); });
-      for (let i = 0; i < 24; i++) { const k = Math.floor(i / 4), n = i % 4, u = (sec * (70 + k * 9) + k * 1370) % 6400, f = Math.min(1, u / 300, (6400 - u) / 300), side = k % 2 ? 1 : -1, x = side * (u - 3200) - 1500 - side * Math.abs(n - 1.5) * 26; M.compose(P.set(x, [150, -120, 190, 110, -150, 230][k] + 9 * Math.sin(sec * 0.7 + i), [380, 1240, 1950, 2600, 420, 1500][k] + (n - 1.5) * 34), Q.setFromAxisAngle(UP, (-side * Math.PI) / 2), S1.setScalar(f * PATROL * 1.6)); for (const c of b.patrol) c.add(M); } S1.set(1, 1, 1); for (const c of b.patrol) c.done();
+      b.batteries.forEach((q, i) => {
+        const dead = shot.has(i), at = rail.world(...BATTERIES[i], O); q.h.visible = !dead; for (const r of q.rims) r.visible = !dead && m.mode < 2 && Math.hypot(at[0], at[1], at[2]) < 900;
+        q.mat.u.uFlash.value = dead ? 0 : Math.max(0, 1 - (m.t - 1 + a - hitAt(m, i)) / 9) * 0.9; q.mat.u.uBurn.value = dead ? 1 : (lost(m, i) / ST_HP.battery) * 0.8; q.mat.u.uTime.value = sec; q.mat.u.uGlow.value = dead ? 0.1 : 1; if (dead) return; // its head is gone, its foot burns
+        const w = batteryAim(i, d, sx, sy), x = w[0], y = w[2], z = -w[1]; q.h.rotation.y = Math.atan2(-x, -z); const el = Math.atan2(y, Math.hypot(x, z)); q.guns.rotation.x = el; q.guns.position.set(0, 7.4 - 7.4 * Math.cos(el), -7.4 * Math.sin(el));
+      });
+      for (let i = 0; i < 24; i++) { if (shot.has(Nr.patrol(i))) continue; const q = patrolAt(i, sec); M.compose(P.set(...q.p), Q.setFromAxisAngle(UP, q.yaw), S1.setScalar(q.f * PATROL * 1.6)); for (const c of b.patrol) c.add(M); } S1.set(1, 1, 1); for (const c of b.patrol) c.done(); for (const r of b.patrolRims) r.follow(m.mode < 2);
     }
     // everyone who can gets off it
     if (gone0 > 0 && gone0 < 45) for (let i = 0; i < LEAVING; i++) { const e = leaver(i, gone0); if (!e) continue; const p = atCarrier(e.p[0], e.p[1], e.p[2], O); M.compose(P.set(p[0], p[1], p[2]), Q.setFromEuler(E3.set(Math.asin(clamp(e.v[1] / Math.hypot(...e.v), -1, 1)), Math.atan2(-e.v[0], -e.v[2]) - rail.f.h, e.kind ? 0 : e.t * 0.8 + i, "YXZ")), S1.setScalar(e.kind ? 0.55 : 1.8)); E3.order = "XYZ"; if (e.kind) for (const c of b.away.slice(1)) c.add(M); else b.away[0].add(M); S1.set(1, 1, 1); }
@@ -204,7 +211,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
       if (s.t === "box") b.c.container.add(railMatrix(M, s.d, p.x, p.y));
       else if (s.t === "beam") b.c.beam.add(railMatrix(M, s.d, 0, p.y));
       else if (s.t === "door") { const rot = [0, 1, 2, 3][s.rot!] * (Math.PI / 2), ex = p.x - (s.rot === 1 ? s.hw : s.rot === 3 ? -s.hw : 0), ey = p.y - (s.rot === 2 ? s.hh : s.rot === 0 ? -s.hh : 0); b.c.door.add(railMatrix(M, s.d, ex, ey).multiply(L1.makeRotationZ(rot))); }
-      else if (s.t === "rock") { if (rockHits(m, i) >= 3) continue; const r = rng(s.seed!), k = s.r!, w = (r() - 0.5) * (k > 20 ? 0.05 : 0.5); E3.set(r() * 6 + sec * w, r() * 6 + sec * w * 0.7, r() * 6); (s.d - d > 450 ? b.farRocks : b.rocks)[s.seed! % 5].add(M.compose(P.fromArray(mapped(s.x, s.y, z(s.d))), Q.setFromEuler(E3), S1.set(k * (0.85 + r() * 0.3), k * (0.8 + r() * 0.3), k * (0.9 + r() * 0.3)))); S1.set(1, 1, 1); }
+      else if (s.t === "rock") { if (rockHits(m, i) >= 3) continue; rockPose(s.seed!, s.r!, sec, Q, S1); (s.d - d > 450 ? b.farRocks : b.rocks)[s.seed! % 5].add(M.compose(P.fromArray(mapped(s.x, s.y, z(s.d))), Q, S1)); S1.set(1, 1, 1); }
     }
     for (const w of b.wrecks) { const s = SOLIDS.find((q) => q.t === w.id)!; w.g.visible = near(s.d, 260, 3600); onRail(w.g, s.d, s.x * 1.12, s.y); w.g.quaternion.multiply(Q.setFromAxisAngle(wreckAxis, (w.id === "bow" ? 0.12 : -0.16))); w.g.rotateZ(w.id === "bow" ? 0.7 : -0.5); }
     for (const c of Object.values(b.c)) c.done();
@@ -234,8 +241,8 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
     for (const e of m.e) {
       if (e.k === K.debris) { const D = lerp(e.pd, e.d, a), at = mapped(lerp(e.px, e.x, a), lerp(e.py, e.y, a), d - D); b.junk.add(M.compose(P.set(at[0], at[1], at[2]), Q.setFromEuler(E3.set(sec * 1.3 + e.ox, sec * 0.9, sec * 0.4)), S1.setScalar(6.5))); S1.set(1, 1, 1); continue; }
       const pool = b.pools[e.k]; if (!pool) continue;
-      const zz = d - lerp(e.pd, e.d, a); if (zz < -3200) continue;
-      const u = pool.next(), g = u.g, x = lerp(e.px, e.x, a), y = lerp(e.py, e.y, a);
+      const zz = d - lerp(e.pd, e.d, a) - (e.k === K.hatch && e.n ? (e.vd * (T - e.shot!)) / 120 : 0); if (zz < -3200) continue;
+      const off = e.k === K.hatch && e.n ? (T - e.shot!) / 120 : 0, u = pool.next(), g = u.g, x = lerp(e.px, e.x, a) + e.vx * off, y = lerp(e.py, e.y, a) + e.vy * off; // (a panel that came off flies on by itself)
       u.mat.u.uFlash.value = Math.max(0, 1 - (T - e.hit) / 9) * 0.9; u.mat.u.uBurn.value = e.hp < e.max ? (1 - e.hp / e.max) * 0.8 : 0; u.mat.u.uTime.value = sec; u.mat.u.uSeed.value = 1 + (e.id % 23); u.mat.u.uGlow.value = 1.1;
       unit(e, u, m, sec, sx, sy, zz, x, y);
       const D = d - zz, at = mapped(x, y, zz); g.position.set(at[0], at[1], at[2]); if (!rail.straight(D)) g.quaternion.premultiply(Q.setFromAxisAngle(UP, rail.turn(D))); // where the way has turned, so has what flies on it
@@ -244,12 +251,25 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
     torn?.update(m, T, d, cam.position, pix);
   }
 
+  // a weak point sits on its ship and lies with it: its prongs fore and aft, or up and down where it looks along the ship
+  const wq = new THREE.Quaternion(), we = new THREE.Euler(0, 0, 0, "YXZ"), wm = new THREE.Matrix4(), X3 = new THREE.Vector3(), Y3 = new THREE.Vector3(), Z3 = new THREE.Vector3();
+  function weakPoint(e: Enemy, u: Unit, m: Mission, sec: number) {
+    const p = m.e.find((q) => q.id === e.par), W = p && WEAK[p.k][e.mi], open = e.k === K.vital && !e.s; if (!e.n) { if (!p || !W) { u.g.visible = false; return; }
+      Y3.fromArray(W.n); Z3.set(0, Math.abs(W.n[2]) > 0.7 ? 1 : 0, Math.abs(W.n[2]) > 0.7 ? 0 : 1); X3.crossVectors(Y3, Z3).normalize(); Z3.crossVectors(X3, Y3); wq.setFromRotationMatrix(wm.makeBasis(X3, Y3, Z3));
+      lie(we, { k: p.k, id: p.id, ex: p.vx, ey: p.vy, yaw: p.yaw, ox: p.ox, free: 0 }, sec); u.g.quaternion.setFromEuler(we).multiply(wq); u.g.scale.setScalar(W.r * 0.1);
+    } else { // shot off: it tumbles away
+      const t = (m.t - e.shot!) / 120, r = rng(e.id * 13 + 7); X3.set(r() - 0.5, r() - 0.5, r() - 0.5).normalize(); u.g.quaternion.setFromAxisAngle(X3, r() * 6 + t * (4 + r() * 4)); u.g.scale.setScalar(0.28 * clamp((FLIES - t) / 0.5));
+    }
+    u.mat.u.uGlow.value = e.k === K.hatch ? 1.2 + 0.5 * Math.sin(sec * 4) : open ? 2.6 + 1.5 * Math.sin(sec * 9) : 0.3; if (e.n) u.mat.u.uBurn.value = 0.8;
+  }
+
   function unit(e: Enemy, u: Unit, m: Mission, sec: number, sx: number, sy: number, zz: number, x: number, y: number) {
     const g = u.g;
     if (e.k === K.interceptor || e.k === K.swarmer || e.k === K.gunship || e.k === K.frigate) {
       lie(g.rotation, { k: e.k, id: e.id, ex: e.vx, ey: e.vy, yaw: e.yaw, ox: e.ox, free: e.k === K.interceptor ? (m.arena ? 1 : 0) : m.mode === 5 ? 2 : 0 }, sec);
       if (e.k !== K.frigate) u.mat.u.uGlow.value = e.k === K.interceptor ? 1.2 + (e.s > 0 ? 1.5 : 0) : e.k === K.swarmer ? 1.7 : 1.3;
     }
+    else if (e.k === K.hatch || e.k === K.vital) weakPoint(e, u, m, sec);
     else if (e.k === K.turret) {
       const up = upOf(m, e); g.rotation.set(0, 0, up > 0 ? 0 : Math.PI);
       // the head turns to you, the guns lift

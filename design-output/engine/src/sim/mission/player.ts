@@ -9,12 +9,16 @@ import { through } from "../camera.ts";
 import { astern, boresight, heavy, JOINT, JOINT_BACK, muzzle, turned, wring } from "./attitude.ts";
 import type { World } from "../world.ts";
 import { BTN, brake, has, mx, my, type Packed } from "../../core/input.ts";
+import { MOUNTS } from "./mounts.ts";
 import { type Mission, type Enemy, type Bolt, K, F, USED, WRECKS } from "./types.ts";
 import { DT, along, clamp, emit, rs, rnd } from "./util.ts";
 import { E, cadence, over, pay, powerButton, recharge, tipped } from "./energy.ts";
 import { drift, evenHere, glide, open, picX, seen } from "./see.ts";
 import { lookAt } from "./rail.ts";
+import { upOf } from "./foes.ts";
+import { Nr, ST, standing, target, wear, standsOn } from "./standing.ts";
 import { inSight, MAIN, solid } from "./room.ts";
+import { broken, flysOn, shown, weak } from "./weak.ts";
 import { dive } from "./descent.ts";
 import * as params from "../../core/params.ts";
 import { ROOM, SPEEDS, SOLIDS, CORE, THROAT, EXIT, type Solid } from "./level1.ts";
@@ -41,7 +45,7 @@ export const G = {
   radius: 1.5,
 };
 /** How big each kind is to a bolt. */
-export const SIZE: Record<number, number> = { 0: 4.4, 1: 3.2, 2: 4.6, 3: 9, 4: 11, 5: 8, 6: 34, 8: 10, 16: 7, 9: 2.6, 10: 9, 11: 7, 12: 5, 13: 6, 14: 5.6 };
+export const SIZE: Record<number, number> = { 0: 4.4, 1: 3.2, 2: 4.6, 3: 9, 4: 11, 5: 8, 6: 34, 8: 10, 16: 7, 17: 13, 18: 7.5, 9: 2.6, 10: 9, 11: 7, 12: 5, 13: 6, 14: 5.6, 20: 3.6, 21: 3.2 };
 /** Half the size of the long ones: they are hit wherever the hull is met. */
 export const HULL: Record<number, { hx: number; hy: number; hz: number }> = { 4: { hx: 10, hy: 11, hz: 80 }, 8: { hx: 12, hy: 8, hz: 33 } };
 /** Both carry guns of their own, which go first, and go down with them. */
@@ -97,8 +101,9 @@ export function lead(w: World, e: { x: number; y: number; d: number; vx: number;
 }
 
 /** What cannot be hurt now, or not from here, is not aimed at. */
-function aimable(m: Mission, e: Enemy, r: number) {
-  if (e.hp <= 0 || r < 12) return false;
+function aimable(w: World, e: Enemy, r: number) {
+  const m = w.m!; if (e.hp <= 0 || r < 12) return false;
+  if (weak(e)) return shown(w, e);
   if (e.k === K.core) return m.boss.phase >= 2 && m.boss.phase < 4;
   if (e.k === K.hunter || e.k === K.debris) return false; // (of the hunter, its parts are)
   return true;
@@ -107,12 +112,12 @@ function aimable(m: Mission, e: Enemy, r: number) {
 function pick(w: World, wide: number): Enemy | null {
   const m = w.m!;
   let best: Enemy | null = null, bd = 1;
-  for (const e of m.e) {
+  for (const e of [...m.e, ...standing(m)]) {
     const L = lead(w, e), r = L.r;
-    if (!aimable(m, e, r) || r > 620 || !inSight(w, e)) continue;
-    if (carries(e.k) && m.e.some((q) => q.par === e.id)) continue; // its turrets first
+    if (!aimable(w, e, r) || r > 620 || !inSight(w, e)) continue;
+    if (carries(e.k) && m.e.some((q) => q.par === e.id && (!weak(q) || shown(w, q)))) continue; // its turrets first, and its weak points
     const a = Math.hypot(L.x - m.aim.x, L.y - m.aim.y), lim = wide + (SIZE[e.k] * 0.8) / r;
-    const c = a / lim * (e.id === m.aim.on ? 0.75 : 1) * (e.k === K.core ? 1.3 : 1);
+    const c = a / lim * (e.id === m.aim.on ? 0.75 : 1) * (e.k === K.core ? 1.3 : e.id >= ST ? 1.5 : 1); // (what stands there waits: whoever flies comes first)
     if (c < bd) { bd = c; best = e; }
   }
   return best;
@@ -301,7 +306,7 @@ function rail(w: World, spent: number, target: Enemy | null) {
   const dmg = 10 + 150 * spent, on = (x: number, y: number, d: number, hx: number, hy = hx) => { const P = seen(w, x, y, d); return P[2] > 5 && P[2] < 700 && Math.abs(tx * P[2] - P[0]) < hx && Math.abs(ty * P[2] - P[1]) < hy; };
   emit(m, F.rail, s.x, s.y, m.d + 3, { vx: tx, vy: ty, vd: 1, s: spent, a: m.pol, b: m.look });
   m.shake = Math.max(m.shake, 0.35 + spent * 0.6);
-  for (const e of m.e) {
+  for (const e of [...m.e, ...standing(m)]) {
     if (!inSight(w, e)) continue;
     let hit = on(e.x, e.y, e.d, SIZE[e.k] + 1.5);
     const H = HULL[e.k]; if (H) for (let q = -H.hz; q <= H.hz && !hit; q += 10) hit = on(e.x, e.y, e.d + q, H.hx + 3, H.hy + 3); // a long one: the line may meet it anywhere along its hull
@@ -313,7 +318,7 @@ function rail(w: World, spent: number, target: Enemy | null) {
 
 function missiles(w: World, down: boolean) {
   const m = w.m!, was = (m.pb & BTN.missile) !== 0, s = w.ship;
-  m.locks = m.locks.filter((id) => m.e.some((e) => e.id === id));
+  m.locks = m.locks.filter((id) => target(m, id));
   m.mis = Math.min(G.missiles, m.mis + DT / G.missileTime);
   if (down && !was && m.locks.length) {
     // fire what is locked
@@ -331,14 +336,16 @@ function missiles(w: World, down: boolean) {
     m.ping++; m.lockT = 0;
     if (m.locks.length < Math.floor(m.mis + 1e-6)) {
       let best: Enemy | null = null, bd = 1;
-      for (const e of m.e) {
-        if (e.par >= 0 && m.e.some((q) => q.id === e.par && carries(q.k))) continue; // not its guns: the ship, with all you have
+      for (const e of [...m.e, ...standing(m)]) {
+        if (e.k === K.hatch) continue; // (a panel is for the guns; what it covered can be locked)
+        const on = e.k !== K.vital && e.par >= 0 && m.e.some((q) => q.id === e.par && carries(q.k)); // the ship, with all you have; one of its guns only if you point right at it
         const near = (x: number, y: number, d: number) => { const P = seen(w, x, y, d), q = P[2]; return q < 15 ? 9 : Math.hypot(P[0] / q - m.aim.x, P[1] / q - m.aim.y) / (0.1 + (SIZE[e.k] * 0.6) / q); };
         const P = seen(w, e.x, e.y, e.d), r = Math.hypot(...P);
-        if (P[2] < 15 || r > 640 || (m.locks.includes(e.id) && e.max < 20) || !aimable(m, e, P[2]) || !inSight(w, e) || e.k === K.core || r > m.ping * 9) continue;
+        if (P[2] < 15 || r > 640 || (m.locks.includes(e.id) && e.max < 20) || !aimable(w, e, P[2]) || !inSight(w, e) || e.k === K.core || r > m.ping * 9) continue;
         let a = near(e.x, e.y, e.d);
         const H = HULL[e.k]; if (H) for (let q = -0.75; q <= 0.75; q += 0.25) a = Math.min(a, near(e.x, e.y, e.d + q * H.hz));
         for (let i = 0; i < e.tr.length; i += 3) a = Math.min(a, near(e.tr[i], e.tr[i + 1], e.tr[i + 2]) * 1.25);
+        if (on) { if (P[1] * upOf(m, e) > 14 || Math.hypot(P[0] / P[2] - m.aim.x, P[1] / P[2] - m.aim.y) > 0.012 + (SIZE[e.k] * 0.8) / P[2]) continue; a = 0; } else if (e.id >= ST) a *= 1.4;
         if (a < bd) { bd = a; best = e; }
       }
       if (m.launchT > 0) m.launchT--; // a moment between locks
@@ -352,7 +359,7 @@ function missiles(w: World, down: boolean) {
   for (const r of m.r) {
     r.t++;
     if (r.t <= 0) { r.x = s.x; r.y = s.y - 0.4; r.d = m.d; keep.push(r); continue; }
-    let e = m.e.find((q) => q.id === r.to);
+    let e = target(m, r.to);
     if (!e) { let bd = 260; for (const q of m.e) { if (q.k === K.core || q.hp <= 0 || !inSight(w, q)) continue; const c = Math.hypot(q.x - r.x, q.y - r.y, q.d - r.d); if (c < bd) { bd = c; e = q; } } if (e) r.to = e.id; }
     const sec = r.t / 120, spd = (m.arena || m.mode === 5 ? 0 : w.speed) + 60 + Math.min(1, sec * 1.6) * 330;
     if (sec > 0.12) {
@@ -366,7 +373,7 @@ function missiles(w: World, down: boolean) {
     // a frigate is hit wherever its hull is met
     if (e && (Math.hypot(e.x - r.x, e.y - r.y, e.d - r.d) < SIZE[e.k] + 3.5 || inHull(e, r.x, r.y, r.d, 2))) {
       emit(m, F.boom, r.x, r.y, r.d, { s: 0.8, a: 1 });
-      for (const q of [...m.e]) { const c = Math.hypot(q.x - r.x, q.y - r.y, q.d - r.d) - SIZE[q.k]; if (q === e || c < 9) damage(w, q, q === e ? 15 : 5, r.x, r.y, r.d, false, q === e); }
+      for (const q of [...m.e, ...standing(m)]) { const c = Math.hypot(q.x - r.x, q.y - r.y, q.d - r.d) - SIZE[q.k]; if (q === e || c < 9) damage(w, q, q === e ? 15 : 5, r.x, r.y, r.d, false, q === e); }
       continue;
     }
     if (sec < 4.5) keep.push(r); else emit(m, F.boom, r.x, r.y, r.d, { s: 0.4, a: 1 });
@@ -374,39 +381,54 @@ function missiles(w: World, down: boolean) {
   m.r = keep;
 }
 
-/** Hurt an enemy. What hits a frigate's gun hits the frigate too (but not twice, for what hits both anyway). */
+/** Hurt an enemy. What hits a frigate's gun hits the frigate too (but not twice, for what hits both anyway);
+ *  what a round does to a weak point stays there, a missile's blow is felt by both, and so is
+ *  everything on the way down, where your guns are at their strongest. */
 export function damage(w: World, e: Enemy, amt: number, x: number, y: number, d: number, rail = false, through = true) {
-  const by = through && !rail && e.par >= 0 && e.hp > 0 ? w.m!.e.find((q) => q.id === e.par && carries(q.k)) : null;
+  if (e.id >= ST) { struck(w, e, amt, rail); return; }
+  const by = through && !rail && (!weak(e) || amt >= 5 || w.m!.mode === 5) && e.par >= 0 && e.hp > 0 ? w.m!.e.find((q) => q.id === e.par && carries(q.k)) : null;
   wound(w, e, amt, x, y, d, rail);
   if (by) wound(w, by, amt, x, y, d, false);
 }
+/** Something that keeps station with the carrier (standing.ts): what it has lost is kept, and it stays gone when you start again. */
+function struck(w: World, e: Enemy, amt: number, rail: boolean) {
+  const m = w.m!;
+  if (e.hp <= 0) return; e.hp -= amt; if (!wear(m, e.id - ST, amt)) return;
+  e.hp = 0; m.kills++; m.kcp++; const gun = e.k === K.battery || e.k === K.flakgun;
+  emit(m, e.k === K.battery || e.k === K.gunship ? F.bigBoom : F.boom, e.x, e.y, e.d, { vx: e.vx * 0.5, vy: e.vy * 0.5, vd: e.vd, s: e.k === K.battery ? 2.4 : e.k === K.flakgun ? 1.7 : e.k === K.gunship ? 2 : 1, a: gun ? K.turret : e.k });
+  // a great gun: its head flies off, larger than a turret's; the burnt base is drawn where it stood (systems/level)
+  if (gun) { leave(w, e, rail ? 1 : amt >= 5 ? 2 : e.id % 3); const q = m.wr![m.wr!.length - 1]; q.k = K.battery; q.sc = e.k === K.battery ? 9.4 : 5; q.ey = e.k === K.battery ? 0 : e.y > standsOn(e.id - ST) ? 1 : -1; }
+  else { leave(w, e, rail ? 1 : amt >= 5 ? 2 : e.id % 3); const n = e.id - ST; m.wr![m.wr!.length - 1].sc = n === Nr.gunship ? 0.8 : e.k === K.interceptor ? 1.55 : 1; } // (they are drawn larger there, or smaller)
+}
 /** Its wreck: a railgun breaks it in the middle, a missile blows it apart, rounds do any of the three. */
-function leave(m: Mission, e: Enemy, way: number) {
+function leave(w: World, e: Enemy, way: number) {
+  const m = w.m!, tur = e.k === K.turret, par = tur && e.par >= 0 ? m.e.find((q) => q.id === e.par) : null, up = !tur ? 1 : par ? (par.k === K.platform ? MOUNTS.platform : par.k === K.gunship ? MOUNTS.gunship : MOUNTS.frigate)[e.mi][3] : e.mi === 0 ? 1 : -1;
   const free = e.k === K.interceptor ? (m.arena ? 1 : 0) : m.mode === 5 ? 2 : 0, wr = (m.wr ??= []);
-  wr.push({ id: e.id, k: e.k, x: e.x, y: e.y, d: e.d, vx: (e.x - e.px) * 120, vy: (e.y - e.py) * 120, vd: (e.d - e.pd) * 120, t: m.t, way, ex: e.vx, ey: e.vy, yaw: e.yaw, ox: e.ox, free });
+  wr.push({ id: e.id, k: e.k, x: e.x, y: e.y, d: e.d, vx: (e.x - e.px) * 120, vy: (e.y - e.py) * 120, vd: (e.d - e.pd) * 120, t: m.t, way, ex: e.vx, ey: e.vy, yaw: tur ? Math.atan2(-(w.ship.x - e.x) * up, -(e.d - m.d)) : e.yaw, ox: e.ox, free: tur ? (par?.k === K.gunship ? 1 : 0) : free, ...(tur ? { ey: up } : {}), ...(m.mode === 5 && m.dv.k > 0 ? { air: m.dv.k } : {}) });
   if (wr.length > WRECKS.most) wr.shift();
 }
 /** The kill, its salvage and what goes down with it. */
 function wound(w: World, e: Enemy, amt: number, x: number, y: number, d: number, rail: boolean) {
   const m = w.m!;
-  if (e.hp <= 0) return;
+  if (e.hp <= 0 || (e.k === K.vital && (e.s || e.shot === m.t))) return; // (what is covered cannot be hurt, nor by the shot that bares it)
   if (e.k === K.core) {
     if (m.boss.phase < 2 || m.boss.phase > 3 || rail || tipped(m) !== 2) { if (m.t - e.hit > 8) { emit(m, F.armour, x, y, d); e.hit = m.t - 5; } return; } // only the turret, with all power in the weapons
   }
   e.hp -= amt; e.hit = m.t;
   if (e.hp > 0) return;
   e.hp = 0;
+  if (weak(e)) { const p = broken(m, e); if (p && p.hp > 0) wound(w, p, p.hp + 9, p.x, p.y, p.d, p.k === K.frigate); return; } // the heart takes the ship with it: a frigate breaks in the middle, a gunship flies apart
   if (e.k === K.core || (e.k >= K.hunter && e.k !== K.cell)) return; // boss.ts and hunter.ts take it from here
   if (e.k === K.rocket) { emit(m, F.boom, e.x, e.y, e.d, { vx: e.vx * 0.4, vy: e.vy * 0.4, vd: e.vd, s: 0.6, a: e.k }); return; }
   const big = e.k === K.platform || carries(e.k) || e.k === K.emitter || e.k === K.cell;
   m.kills++;
   emit(m, big ? F.bigBoom : F.boom, e.x, e.y, e.d, { vx: e.vx * 0.5, vy: e.vy * 0.5, vd: e.vd * (e.k <= 1 ? 0.75 : 1), s: e.k === K.frigate ? 2.6 : e.k === K.gunship ? 2 : e.k === K.platform ? 1.7 : e.k === K.swarmer ? 0.75 : 1, a: e.k });
-  if (e.k === K.interceptor || e.k === K.swarmer || e.k === K.gunship || e.k === K.frigate) leave(m, e, rail ? 1 : amt >= 5 ? 2 : e.id % 3);
+  if (e.k === K.interceptor || e.k === K.swarmer || e.k === K.gunship || e.k === K.frigate || e.k === K.turret || e.k === K.platform) leave(w, e, rail ? 1 : amt >= 5 ? 2 : e.id % 3);
   const pd = Math.hypot(e.x - w.ship.x, e.y - w.ship.y, e.d - m.d);
   if (m.mode === 5) return; // nothing to fetch on the way down
   m.shake = Math.max(m.shake, clamp((big ? 60 : 16) / (pd + 20), 0, 0.8));
   if (m.dr.length < 6) m.dr.push({ x: w.ship.x, y: w.ship.y + 0.6, d: m.d, vx: rs(m) * 20, vy: 24, vd: drift(w)[2], t: 0, tx: e.x, ty: e.y, td: e.d, back: 0, pay: [...m.pw], big: big ? 1 : 0 });
-  if (big) for (const q of m.e) if (q.par === e.id && q.hp > 0) { q.hp = 0; m.kills++; emit(m, F.boom, q.x, q.y, q.d, { vd: q.vd, a: q.k, s: 0.9, t: m.t + Math.floor(rnd(m) * 50) }); }
+  if (big) for (const q of m.e) if (q.par === e.id && q.hp > 0 && !weak(q)) { q.hp = 0; m.kills++; emit(m, F.boom, q.x, q.y, q.d, { vd: q.vd, a: q.k, s: 0.9, t: m.t + Math.floor(rnd(m) * 50) }); }
 }
 
 /** The drones fetch what is left of a kill and pay it out by the split you had when they left. */
@@ -436,13 +458,23 @@ export function solidAt(q: Solid, m: { t: number }): { x: number; y: number } {
   return q.mv.ax === "x" ? { x: q.x + o, y: q.y } : { x: q.x, y: q.y + o };
 }
 export const rockHits = (m: Mission, i: number) => { for (let k = 0; k < m.rk.length; k += 2) if (m.rk[k] === i) return m.rk[k + 1]; return 0; };
-const SMALL_ROCK = 9;
+const SMALL_ROCK = 14; // up to this size a rock falls to a short burst (some 25 rounds); the larger ones stand
 
 const inHull = (e: Enemy, x: number, y: number, d: number, more = 0) => { const H = HULL[e.k]; return !!H && Math.abs(x - e.x) < H.hx + more && Math.abs(y - e.y) < H.hy + more && Math.abs(d - e.d) < H.hz + more; };
 /** How near a round came to something on its way through this tick. */
 function pass(b: Bolt, x0: number, y0: number, d0: number, e: { x: number; y: number; d: number }) {
   const ux = b.x - x0, uy = b.y - y0, ud = b.d - d0, t = clamp(((e.x - x0) * ux + (e.y - y0) * uy + (e.d - d0) * ud) / (ux * ux + uy * uy + ud * ud || 1), 0, 1);
   return Math.hypot(x0 + ux * t - e.x, y0 + uy * t - e.y, d0 + ud * t - e.d);
+}
+/** Whether a round in the box round a ship is on its way to one of its turrets, over the deck that carries it: then the
+ *  turret is what it meets. (The box is far wider than the hull is in most places.) */
+function passes(m: Mission, b: Bolt, ship: Enemy): boolean {
+  const V = Math.hypot(b.vx, b.vy, b.vd - ship.vd) || 1, ux = b.vx / V, uy = b.vy / V, ud = (b.vd - ship.vd) / V;
+  for (const e of m.e) {
+    if (e.k !== K.turret || e.par !== ship.id || e.hp <= 0) continue; const x = e.x - b.x, y = e.y - b.y, d = e.d - b.d, l = x * ux + y * uy + d * ud, up = upOf(m, e); if (l < 0 || (b.y - ship.y) * up < 2) continue;
+    if (Math.hypot(x - ux * l, y - uy * l, d - ud * l) < SIZE[e.k]) return true;
+  }
+  return false;
 }
 /** The turret's shells burst by themselves next to anything: ships, rockets, and the shots that come at you. */
 function burst(w: World, b: Bolt, hit: Enemy | null) {
@@ -455,17 +487,18 @@ function burst(w: World, b: Bolt, hit: Enemy | null) {
 export function bolts(w: World) {
   const m = w.m!, near: number[] = [], even = evenHere(w), sparks = m.t % 3 === 0;
   if (!m.arena) for (let i = 0; i < SOLIDS.length; i++) { const q = SOLIDS[i]; if (q.d > m.d - 40 && q.d < m.d + 760) near.push(i); }
-  const out: Bolt[] = [], all = m.p; m.p = [];
+  const out: Bolt[] = [], all = m.p, foes = [...m.e, ...standing(m)]; m.p = [];
   for (const b of all) {
     b.t++;
     const x0 = b.x, y0 = b.y, d0 = b.d;
     glide(b, even);
     if (b.t > G.boltLife * 120) { if (b.hv === 2 && b.g === 0) burst(w, b, null); continue; }
     let gone = false;
-    for (const e of m.e) {
+    for (const e of foes) {
       if (e.hp <= 0 || Math.abs(e.d - b.d) > 100) continue;
-      if (HULL[e.k]) { if (!inHull(e, b.x, b.y, b.d, 1)) continue; }
-      else if (pass(b, x0, y0, d0, e) > SIZE[e.k] + (b.hv === 2 && e.k !== K.core ? 3 : 0)) continue;
+      if (weak(e) && !shown(w, e)) continue;
+      if (HULL[e.k]) { if (!inHull(e, b.x, b.y, b.d, 1) || (carries(e.k) && passes(m, b, e)) || flysOn(m, e, b, SIZE[K.hatch])) continue; }
+      else if (pass(b, x0, y0, d0, e) > SIZE[e.k] + (b.hv === 2 && e.k !== K.core ? 3 : 0) || (e.k === K.platform && flysOn(m, e, b, SIZE[K.hatch]))) continue;
       if (b.hv === 2) burst(w, b, e);
       else {
         const fresh = m.t - e.hit > 3; damage(w, e, b.dmg, b.x, b.y, b.d); // (many rounds hit in a tick: not every one throws sparks)
@@ -480,7 +513,7 @@ export function bolts(w: World) {
       if (q.t === "rock") {
         if (Math.hypot(b.x - q.x, b.y - q.y) > q.r! * 0.95 || rockHits(m, i) >= 3) continue;
         if (sparks) emit(m, F.spark, b.x, b.y, q.d - q.r! * 0.7, { a: 1 });
-        if (q.r! < SMALL_ROCK && rnd(m) < b.dmg * 0.8) { let k = m.rk.indexOf(i); while (k >= 0 && k % 2) k = m.rk.indexOf(i, k + 1); if (k < 0) m.rk.push(i, 1); else if (++m.rk[k + 1] === 3) emit(m, F.boom, q.x, q.y, q.d, { a: K.rock, s: 0.5 + q.r! * 0.1 }); }
+        if (q.r! < SMALL_ROCK && rnd(m) < b.dmg * 3.2) { let k = m.rk.indexOf(i); while (k >= 0 && k % 2) k = m.rk.indexOf(i, k + 1); if (k < 0) m.rk.push(i, 1); else if (++m.rk[k + 1] === 3) { emit(m, F.boom, q.x, q.y, q.d, { a: K.rock, s: 0.5 + q.r! * 0.1 }); (m.wr ??= []).push({ id: 2e6 + i, k: K.rock, x: q.x, y: q.y, d: q.d, vx: 0, vy: 0, vd: 0, t: m.t, way: 2, ex: q.r!, ey: 0, yaw: 0, ox: q.seed!, free: 0 }); } }
         gone = true; break;
       }
       const c = solidAt(q, m);

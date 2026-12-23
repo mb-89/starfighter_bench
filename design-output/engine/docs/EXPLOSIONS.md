@@ -95,17 +95,19 @@ So a whole picture takes 3 to 32 % longer. With the phone setting: 23 % in the f
 
 ### Together with the wrecks
 
-Done as written here, but for the falling. Interceptor, swarmer, gunship and frigate break into
-their own pieces there (`src/systems/wreck/`, `docs/DESTRUCTION-AND-CAD.md`). For these four:
+Done as written here. Interceptor, swarmer, gunship and frigate break into
+their own pieces there (`src/systems/wreck/`, `docs/DESTRUCTION-AND-CAD.md`). Turrets, gun platforms, rocks and your own ship do so too by now. For all of these:
 
 - **One explosion for each break**, not `chain`. A wreck's plan lists its breaks (`Break`: when, where, drift, size, energy, seed). Each becomes one
   `Blast` with the break's place, drift, age and seed, R from its size and energy. Break places are in the wreck's own frame: they go through the same matrix as its pieces.
 - **Do not add `kick`.** The pieces already have their speed from the break, and their middle stays on course. `kick` is only for things that have no such plan
   (turrets, platform, rocks, or something standing near).
 - **No pieces from the explosion:** hand over `parts: []`, or the ship would leave two sets of debris.
-- **Smoke and fire on the pieces:** between two breaks a piece's middle flies nearly straight at constant speed, so each stretch can be one `Piece` with drag 0, drawn with
-  gravity 0; `piece()` there says how hot it is. Their pieces do not slow down or fall in air. That looks wrong next to smoke that does, and is
-  for the two of us to settle before the way down and the training ground use it.
+- **Smoke and fire on the pieces:** between two breaks each stretch of a piece's way is one `Piece`; `piece()` there says how hot it is. The smoke uses the very same sum
+  as the piece, so it stays on it.
+- **How pieces fly** (`wreck/motion.ts`, `Medium`): in space straight on, for ever. In air every body is slowed (0.5/√size a second, so small ones sooner), falls,
+  and on the training ground comes down when its first piece touches, slides a little and lies still. The speed the ship had is lost in air like everything else.
+  The mission notes how deep in the air a ship died (`Dead.air`), so a replay shows the same. `npm run test:fall` checks it (1 s).
 - **One flash, one set of sparks.** Today the wreck, what is left of `boom`, and this system would each draw their own. Keep this system's, and drop the other two.
 - **The pieces must stay visible.** Fire is drawn over solid things by depth, so it hides them at the start. Keep it short there: less fire, less smoke, some `clear`.
 - `boom` there already skips fire and plates when a wreck stands for the ship (`torn`); this system takes over exactly those calls. Everything else in the table above stays.
@@ -117,7 +119,7 @@ their own pieces there (`src/systems/wreck/`, `docs/DESTRUCTION-AND-CAD.md`). Fo
 - Smoke does not feel other explosions or a ship flying through it.
 - Smoke is hidden by a wall it runs into, it does not spread along it (only along the ground).
 - On the test page the carrier vanishes at one moment; in the game it breaks in two halves.
-- Pieces of a broken ship neither slow down nor fall in air, their smoke does.
+- Pieces lie on the bare ground: they fall through buildings and roads, and nothing in the carrier's halls falls.
 - The tunnel case (a plug of fire that fills a pipe) is only on the page; the carrier's halls use free explosions.
 
 ## How explosions behave

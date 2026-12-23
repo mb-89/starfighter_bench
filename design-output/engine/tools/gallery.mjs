@@ -19,7 +19,9 @@ for (const a of args.filter((x) => x.startsWith("ship/"))) {
   await p.evaluate(([i, v, q]) => window.showShip(i, v, q, q.warp ?? 0), [id, VIEWS[view] ?? view.split(",").map(Number), pose]);
   const f = `${out}/${id}-${view}-${poses.replace(/[^a-z0-9]/g, "")}.png`; await p.screenshot({ path: f }); console.log(f);
 }
-for (const a of args.filter((x) => !x.startsWith("--") && !x.startsWith("ship/"))) {
+// weak/frigate:x,y,z,distance,cx,cy,cz:open   a ship with its weak points on, seen from there (world units)
+for (const a of args.filter((x) => x.startsWith("weak/"))) { const [id, view, open] = a.slice(5).split(":"); await p.evaluate(([i, v, o]) => window.showWeak(i, v, o), [id, view.split(",").map(Number), !!open]); const f = `${out}/weak-${id}-${view.replace(/[^0-9]/g, "").slice(0, 8)}${open ? "-open" : ""}.png`; await p.screenshot({ path: f }); console.log(f); }
+for (const a of args.filter((x) => !x.startsWith("--") && !x.startsWith("ship/") && !x.startsWith("weak/"))) {
   const [nm, view = "q", burn = "0", hide = ""] = a.split(":"), [name, only = ""] = nm.split("@");
   const v = VIEWS[view] ?? view.split(",").map(Number);
   await p.evaluate(([n, v, k, h, o]) => window.show(n, v, k, h, o), [name, v, +burn, hide.split(","), only.split(",").filter(Boolean)]);

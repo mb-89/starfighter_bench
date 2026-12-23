@@ -2,6 +2,7 @@
 // planet to +x): the whole formation keeps station with it. You come at it from the side, cut through two rows of
 // cruisers, and then fly along the carrier's flank between the last of them. Pure data and geometry, no state.
 import { rail3 } from "./rail.ts";
+import { rng } from "../../core/math.ts";
 
 type V = [number, number, number];
 /** The cruisers' middles; every nose points to +x. The first eight stand by your way, the rest further out. */
@@ -31,10 +32,23 @@ export const BATTERIES: V[] = [];
 for (const [x, a, b] of [[-1900, 12, 11], [-1600, 12, 11], [-1300, 0, 6], [-1000, 0, 6], [-700, 9, 6], [-400, 0, 6], [300, 11, 6]]) BATTERIES.push([x, 120, a], [x + 90, -110, b]);
 export const BATTERY = 3; // how much larger than the turrets on the ships
 
-/** Out of whose guns a burst at (x, y, z) comes: one of the nearest that see it. k: a dice, 0…1. Gives its muzzle; b: which battery, else −1. */
-export function gunFor(x: number, y: number, z: number, k: number, out: { p: V; b: number }) {
+/** Out of whose guns a burst at (x, y, z) comes: one of the nearest that see it. k: a dice, 0…1. Gives its muzzle; b: which battery, else −1;
+ *  n: its number among all that can be shot (standing.ts). */
+export function gunFor(x: number, y: number, z: number, k: number, out: { p: V; b: number; n: number }) {
   let c = -1, near = 620; for (let i = 0; i < CRUISERS.length; i++) { const q = CRUISERS[i], D = Math.hypot(q[0] - x, q[1] - y, q[2] - z); if (D < near) { near = D; c = i; } }
-  if (c >= 0 && k < 0.55) { const up = y > CRUISERS[c][1] ? 1 : 0; out.p = onCruiser(c, CRUISER_FLAK[up ? Math.floor(k * 10.9) : 6 + Math.floor(k * 3.6)]); out.b = -1; return; }
+  if (c >= 0 && k < 0.55) { const up = y > CRUISERS[c][1] ? 1 : 0, g = up ? Math.floor(k * 10.9) : 6 + Math.floor(k * 3.6); out.p = onCruiser(c, CRUISER_FLAK[g]); out.b = -1; out.n = BATTERIES.length + c * CRUISER_FLAK.length + g; return; }
   const n = Math.floor((k * 97) % 5); let best = 0, bd = 1e9; for (let i = 0; i < BATTERIES.length; i++) { const q = BATTERIES[i], D = Math.abs(q[0] - x) + ((i * 5 + n * 3) % 7) * 130; if (D < bd) { bd = D; best = i; } }
-  out.p = BATTERIES[best]; out.b = best;
+  out.p = BATTERIES[best]; out.b = out.n = best;
 }
+
+/** The patrols between the big ships: six flights of four, there and back for ever. Place, where they head, and how large they
+ *  are drawn (they come out of nothing at the ends). */
+export function patrolAt(i: number, sec: number): { p: V; yaw: number; f: number } {
+  const k = Math.floor(i / 4), n = i % 4, u = (sec * (70 + k * 9) + k * 1370) % 6400, side = k % 2 ? 1 : -1;
+  return { p: [side * (u - 3200) - 1500 - side * Math.abs(n - 1.5) * 26, [150, -120, 190, 110, -150, 230][k] + 9 * Math.sin(sec * 0.7 + i), [380, 1240, 1950, 2600, 420, 1500][k] + (n - 1.5) * 34], yaw: (-side * Math.PI) / 2, f: Math.min(1, u / 300, (6400 - u) / 300) };
+}
+/** What stands on the hangar's deck, asleep: fighters in rows (x, y, z, yaw), some places empty, and a gunship on the lift. */
+const DECK = -58;
+export const PARKED: [number, number, number, number][] = [];
+{ const r = rng(77); for (const s of [-1, 1]) for (const x of [82, 99]) for (let i = 0; i < 15; i++) { const z = -96 - i * 37 - (x > 90 ? 12 : 0); if (r() < 0.24) continue; PARKED.push([s * x, DECK + 3.4, z, s * (0.55 + (r() - 0.5) * 0.08)]); } }
+export const PARKED_GUNSHIP: [number, number, number, number] = [0, DECK + 9.5, -500, 0.5];

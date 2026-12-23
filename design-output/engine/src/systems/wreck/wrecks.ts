@@ -6,7 +6,7 @@ import { hullMaterial } from "../fleet/hull.ts";
 import type { FleetModel } from "../fleet/models.ts";
 import { SP, type Lines, type Sprites } from "../fx/batch.ts";
 import { rng, clamp } from "../../core/math.ts";
-import { BURN, heatAt, pose, type Notes, type Plan, type Q4, type V3 } from "./motion.ts";
+import { BURN, heatAt, pose, slows, way, type Notes, type Plan, type Q4, type V3 } from "./motion.ts";
 
 const CUTS = 5;
 function wreckMaterial(wear: FleetModel["wear"], cuts: Notes["pieces"][0]["cuts"], time: { value: number }, unit: number) {
@@ -66,8 +66,8 @@ export function createWrecks(model: FleetModel, max: number, scene: THREE.Object
           const o = w.plan.open[i], H = (c: number) => heatAt(A - (o[c] ?? Infinity));
           b.heat.setXYZW(k, H(0), H(1), H(2), H(3)); b.state.setXYZW(k, H(4), clamp(1 - left / BURN), 0, 1); drawn++;
         }
-        w.plan.breaks.forEach((e, j) => { const t = A - e.t; if (t < 0 || t > 2.6) return; const r = rng(w.seed * 911 + j * 77 + 3); for (let i = 0; i < CH && nc < max * CH * 5; i++) { const z = r() * 2 - 1, a = r() * 6.283, h = Math.sqrt(1 - z * z), V = (0.6 + r() * 1.9) * e.push, size = (0.05 + r() * r() * 0.3) * Math.pow(big, 0.8) * clamp((2.6 - t) / 0.7), sp = r() * 14 - 7;
-          ax.set(r() - 0.5, r() - 0.5, r() - 0.5).normalize(); M.compose(p.set(e.at[0] + e.v[0] * t + h * Math.cos(a) * V * t, e.at[1] + e.v[1] * t + h * Math.sin(a) * V * t, e.at[2] + e.v[2] * t + z * V * t), Q.setFromAxisAngle(ax, sp * t + a), s.setScalar(size)).premultiply(w.at); chips.setMatrixAt(nc++, M); } });
+        w.plan.breaks.forEach((e, j) => { const t = A - e.t; if (t < 0 || t > 2.6) return; const air = w.plan.air, ka = air ? slows(air.air, 0.3) : 0, f = way(ka, t), y = ka > 1e-4 ? (t - f) / ka : 0, G = air ? air.down : [0, 0, 0], r = rng(w.seed * 911 + j * 77 + 3); for (let i = 0; i < CH && nc < max * CH * 5; i++) { const z = r() * 2 - 1, a = r() * 6.283, h = Math.sqrt(1 - z * z), V = (0.6 + r() * 1.9) * e.push, size = (0.05 + r() * r() * 0.3) * Math.pow(big, 0.8) * clamp((2.6 - t) / 0.7), sp = r() * 14 - 7;
+          ax.set(r() - 0.5, r() - 0.5, r() - 0.5).normalize(); M.compose(p.set(e.at[0] + (e.v[0] + h * Math.cos(a) * V) * f + G[0] * y, e.at[1] + (e.v[1] + h * Math.sin(a) * V) * f + G[1] * y, e.at[2] + (e.v[2] + z * V) * f + G[2] * y), Q.setFromAxisAngle(ax, sp * t + a), s.setScalar(size)).premultiply(w.at); chips.setMatrixAt(nc++, M); } });
       }
       for (const b of set) { b.mesh.count = b.n; b.mesh.visible = b.n > 0; if (b.n) { sent(b.mesh.instanceMatrix, b.n, 16); sent(b.heat, b.n, 4); sent(b.state, b.n, 4); } }
       chips.count = nc; chips.visible = nc > 0; if (nc) sent(chips.instanceMatrix, nc, 16);

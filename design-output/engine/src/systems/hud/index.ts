@@ -6,6 +6,7 @@
 //
 // Reading the whole triangle: the point is the split. From it a line of equal share runs to each
 // side; where it lands is how much that side's bar can hold, and the bar fills up to it.
+import { standing, target } from "../../sim/mission/standing.ts";
 import { BALLOONS, TRAIN } from "../../sim/mission/ground.ts";
 import { ahead, along, APPROACH, bit, GATE_B, RIBBON } from "../../sim/mission/track.ts";
 import { ringAt } from "../../sim/mission/training.ts";
@@ -338,10 +339,10 @@ export function createHud(parent: HTMLElement): Hud {
 
       // ── on the enemies ──
       const Z = (pd: number, d: number) => (v.level?.d ?? m.d) - lerp(pd, d, a);
-      for (const e of m.e) {
-        if (e.hp <= 0 || e.k === K.hunter || (e.k >= K.node && e.s)) continue;
+      for (const e of [...m.e, ...standing(m)]) {
+        if (e.hp <= 0 || e.k === K.hunter || (e.k >= K.node && e.s) || e.k === K.hatch) continue;
         const p = on(cam, lerp(e.px, e.x, a), lerp(e.py, e.y, a), Z(e.pd, e.d)); if (!p) continue;
-        const size = (e.k === K.core ? 40 : e.k === K.platform ? 17 : e.k === K.frigate || e.k === K.gunship ? 24 : e.k === K.plate || e.k === K.node || e.k === K.spine ? 8 : 5) * p[2], big = e.k >= K.platform && e.k !== K.rocket;
+        const size = (e.k === K.core ? 40 : e.k === K.platform ? 17 : e.k === K.frigate || e.k === K.gunship ? 24 : e.k === K.battery ? 14 : e.k === K.flakgun ? 8 : e.k === K.plate || e.k === K.node || e.k === K.spine || e.k === K.vital ? 8 : 5) * p[2], big = e.k >= K.platform && e.k !== K.rocket;
         if (m.ping > 0 && e.k !== K.core && !m.locks.includes(e.id) && p[3] < m.ping * 9) brackets(p[0], p[1], Math.max(9 * u, size), "rgba(140,215,255,.55)", 1);
         if (m.locks.includes(e.id)) { const n = m.locks.filter((q) => q === e.id).length; brackets(p[0], p[1], Math.max(12 * u, size * 1.15), HUES.w[1], 2.2, 0.785); if (n > 1) { g.fillStyle = HUES.w[1]; g.font = `500 ${14 * u}px Saira`; g.textAlign = "left"; g.fillText("×" + n, p[0] + Math.max(14 * u, size), p[1] - 10 * u); } }
         if (e.k === K.core) {
@@ -387,7 +388,7 @@ export function createHud(parent: HTMLElement): Hud {
       }
 
       // ── where you aim: a small mark that moves, and draws to what the guns will hit ──
-      const tg = m.aim.on >= 0 ? m.e.find((e) => e.id === m.aim.on) : null, ax = lerp(m.aim.px, m.aim.x, a), ay = lerp(m.aim.py, m.aim.y, a);
+      const tg = m.aim.on >= 0 ? target(m, m.aim.on) : null, ax = lerp(m.aim.px, m.aim.x, a), ay = lerp(m.aim.py, m.aim.y, a);
       const L = tg ? lead(w, tg) : null; if (m) pose(w);
       const free = on(cam, sx + ax * 260, sy + ay * 260, -260, true), aim = L ? on(cam, L.X, L.Y, L.Z, true) : free;
       if (free && m.zone !== 0 && m.pw[0] < 0.99) {

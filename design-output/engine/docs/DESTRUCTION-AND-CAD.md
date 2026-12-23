@@ -1,12 +1,12 @@
 # Break-ups, and whether 3D Builds should be our CAD
 
-Status (2026-12-23): the owner took the recommendation. Interceptor, swarmer, gunship and frigate now break up in the level, on the branch `claude/3d-builds-cad`; the study that led there is below.
+Status (2026-12-23): the owner took the recommendation. All enemies up to the frigate, turrets, gun platforms, rocks and the ships you fly now break up in the level, on the branch `claude/3d-builds-cad`; the study that led there is below.
 
 ## Recommendation
 
 1. **Do the break-ups, with our own workbench.** It can cut our real models into closed pieces with something inside, by itself, in about ten seconds a model. The proof shows three ways for the interceptor to go.
 2. **Do not move our CAD to 3D Builds.** It is made for things people build. Its rules refuse turrets, guns and missiles as models, it has no way out to the game's format, and it has no break-up feature.
-3. **Done since:** those four ships in the level. **Next:** the owner plays it; then turrets, gun platform and the player's own ship, and rock with random cells.
+3. **Done since:** all of those in the level. **Next:** the owner plays it. Open questions: `QUESTIONS.md`.
 
 - Break-up demo: https://claude.ai/artifact/B3czHpXhH6BQtgrnRq2jHY
 - The interceptor as a 3D Build, without its guns: https://claude.ai/artifact/KhyjfAuVsQra1qQ5qGKJ6t
@@ -25,9 +25,24 @@ Status (2026-12-23): the owner took the recommendation. Interceptor, swarmer, gu
 | Gunship | 9 | 8,256 → 14,558 | 206 KB | 5 to 9 s |
 | Frigate | 8 | 13,342 → 16,702 | 237 KB | 7 to 15 s |
 
-A new ship: write `cad-workbench/tools/breaks/<name>.js` (where to cut, three ways to go), run `node tools/break.mjs <name>` (10 to 20 s), add it to `KINDS` in `systems/wreck/index.ts` and to the list in `player.ts`. Look at it: `npm run breakup` (a page with all four), `node tools/wrecks.mjs` (pictures out of the level).
+| Turret | 4 | 2,760 → 4,918 | 69 KB | 3 to 7 s; its base stays where it is bolted down |
+| Gun platform | 8 | 11,860 → 16,902 | 233 KB | 4 to 9 s |
+| Your ships (seven designs) | 7 | 9,500 to 23,000 → 11,000 to 30,000 | 160 to 410 KB, only the one you fly is loaded | until the picture goes dark |
+
+- **Rocks** (`rubble.ts`): each of the five shapes is cut into seven random cells when the level loads (about a tenth of a second); no file.
+- **Great guns** (the carrier's batteries, the cruisers' flak guns): the turret's pieces, larger and slower.
+- **When the CAD kernel fails:** on complicated hulls it sometimes gives back nothing at all, without an error; the player's ship once lost its whole hull that way. Every cut is now weighed (what comes out must have the volume that went in), tried again with another ragged line, and in the end made on the triangles with a flat cut. The player's ships still have small unclosed spots on thin parts.
+
+A new ship: write `cad-workbench/tools/breaks/<name>.js` (where to cut, three ways to go), run `node tools/break.mjs <name>` (10 to 20 s), add it to `KINDS` in `systems/wreck/index.ts` and to the list in `player.ts` (`wound`). Look at it: `npm run breakup` (a page with all four), `node tools/wrecks.mjs` (pictures out of the level).
 
 Not checked: a real graphics card or a phone; a frigate shot down in play (the test pilot never manages it, so a tool broke one). The second and third break of a wreck make no sound yet.
+
+## What can be shot now
+
+- **Turrets on ships:** the box round the hull used to catch the rounds first (on a frigate 17 of 20 tries failed). A round on its way to a turret now passes; every one falls in under a second.
+- **What was only scenery** (`standing.ts`, state `Mission.st`): the carrier's 14 wall batteries, 104 cruiser flak guns, the patrols, the ships parked in the hangar. A dead gun stops firing and lays no more flak.
+- **Weak points** (`weak.ts`): gunship, frigate and gun platform have armoured panels. Steady fire takes one off; the heart under it glows and can be locked; when it dies the whole ship goes. Railgun and missiles on the hull work as before.
+- Checks: `npm run test:shootable`, `npm run test:weak`.
 
 ## 3D Builds: what it is
 
@@ -121,11 +136,11 @@ The wreck does not feel the explosion: the push is part of the break. If the sim
 | Thing | Worth it? |
 |---|---|
 | Interceptor, swarmer, gunship, frigate | **Done** |
-| Turret, gun platform | Yes, small: the head flies off, a burnt base stays |
+| Turret, gun platform, wall guns | **Done** |
 | Hunter | Has parts already; closed cuts with insides would improve its end |
 | Carrier | Later: one good cross-section at the break |
-| Player's ship | Yes, one or two ways: you always see it when you die |
+| Player's ship | **Done** |
 | Cruisers, escape pods | Cruisers only if they can be shot; pods no |
-| Asteroids | Yes, with random cells: rock has no seams. Cut in code from the rock's own shape |
+| Asteroids | **Done** for the small ones, with random cells: rock has no seams |
 | Bridges, pylons, gates | Only where the player can bring them down |
 | Base, track, cave | No. Nothing there is destroyed; crates or fuel tanks at most |

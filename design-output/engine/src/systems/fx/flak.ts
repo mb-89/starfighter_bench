@@ -18,7 +18,7 @@ import type { Enemy } from "../../sim/mission/types.ts";
 import { mountAt } from "../../sim/mission/foes.ts";
 
 const GOLD: RGB = [1, 0.7, 0.28], HOT: RGB = [2.2, 1.7, 1.05], WARM: RGB = [1, 0.94, 0.8];
-const W = [0, 0, 0], Fr = { x: 0, z: 0, h: 0 }, G = { p: [0, 0, 0] as [number, number, number], b: -1 };
+const W = [0, 0, 0], Fr = { x: 0, z: 0, h: 0 }, G = { p: [0, 0, 0] as [number, number, number], b: -1, n: 0 };
 /** A place beside your way, in the carrier's frame. */
 const onWay = (x: number, y: number, D: number): [number, number, number] => { frameAt(D, Fr); return [Fr.x + x * Math.cos(Fr.h), y, Fr.z - x * Math.sin(Fr.h)]; };
 const SHOTS = 400, SPEED = 1500, PERIOD = 3.3, LIFE = 1.15;
@@ -36,8 +36,8 @@ function burst(o: Out, x: number, y: number, z: number, s: number, q: number, li
   if (!far && q < 0.5) for (let k = 0; k < 7; k++) { const an = r() * 6.283, el = r() * 2 - 1, v = (16 + r() * 34) * s, q0 = Math.max(0, q - 0.05), c = Math.sqrt(1 - el * el); o.lines.add(x + Math.cos(an) * c * v * q0, y + Math.sin(an) * c * v * q0, z + el * v * q0, x + Math.cos(an) * c * v * q, y + Math.sin(an) * c * v * q, z + el * v * q, 0.02, 0.09, GOLD, 0.2, 2.6 * (1 - q / 0.5) * near, 0.5); }
 }
 
-/** The carrier's field. */
-export function flak(d: number, sx: number, sy: number, sec: number, lines: Lines, sprites: Sprites, flashes: Flash[]) {
+/** The carrier's field. gone: the guns that have been shot; they lay none. */
+export function flak(d: number, sx: number, sy: number, sec: number, lines: Lines, sprites: Sprites, flashes: Flash[], gone: Set<number>) {
   if (d > FLAK.to + 30 || d < FLAK.seen) return;
   // the first salvos, then more and more of it
   const o = { sx, sy, lines, sprites, flashes }, end = clamp((FLAK.to + 30 - d) / 60), on = (0.12 + 0.88 * clamp((d - FLAK.seen) / 500)) * lerp(0.55, 1, clamp(1 - (FLAK.at - d - 600) / 1400)) * end;
@@ -48,7 +48,7 @@ export function flak(d: number, sx: number, sy: number, sec: number, lines: Line
     // where it goes off: more at the front edge, which is a wall
     const D = FLAK.at + (FLAK.to - FLAK.at) * r() ** 1.25, bx = (r() * 2 - 1) * FLAK.x, by = (r() * 2 - 1) * FLAK.y, B = mapped(bx, by, d - D), x = B[0], y = B[1], z = B[2];
     if (z > 6) continue;
-    const s = (0.75 + r() * r() * 1.5) * (1 + clamp(-z / 3000) * 2.6), o3 = onWay(bx, by, D); gunFor(o3[0], o3[1], o3[2], (i * 0.618) % 1, G); if (G.b >= 0) G.p = batteryMuzzle(G.b, d, sx, sy); const g0 = rail.world(G.p[0], G.p[1], G.p[2], W), gx = g0[0], gy = g0[1], gz = g0[2];
+    const s = (0.75 + r() * r() * 1.5) * (1 + clamp(-z / 3000) * 2.6), o3 = onWay(bx, by, D); gunFor(o3[0], o3[1], o3[2], (i * 0.618) % 1, G); if (gone.has(G.n)) continue; if (G.b >= 0) G.p = batteryMuzzle(G.b, d, sx, sy); const g0 = rail.world(G.p[0], G.p[1], G.p[2], W), gx = g0[0], gy = g0[1], gz = g0[2];
     const len = Math.hypot(x - gx, y - gy, z - gz), fly = Math.min(PERIOD - LIFE, len / SPEED), wide = 1 + clamp(-gz / 4000) * 3;
     if (t < fly) {
       // the tracer: a short bright streak on its way from the gun
@@ -74,14 +74,14 @@ export function flak(d: number, sx: number, sy: number, sec: number, lines: Line
 
 /** What they fire at you while you pass, all the way in: bursts beside and above your way, never on it. A burst belongs to
  *  its place; how far you have come says how old it is. */
-export function barrage(d: number, sx: number, sy: number, V: number, lines: Lines, sprites: Sprites, flashes: Flash[]) {
+export function barrage(d: number, sx: number, sy: number, V: number, lines: Lines, sprites: Sprites, flashes: Flash[], gone: Set<number>) {
   if (d < FLAK.seen || d > MOUTH - 260) return;
   const o = { sx, sy, lines, sprites, flashes }, bend = lines.bend, step = 11; lines.bend = sprites.bend = null;
   for (let k = Math.floor((d - 60) / step); k * step < d + 620; k++) {
     const D = k * step; if (D < FLAK.seen + 200 || D > MOUTH - 120 || (D > FLAK.at - 60 && D < FLAK.to + 20)) continue;
     const r = rng(k * 613 + 5), t = (d - (D - 240 - r() * 340)) / Math.max(60, V); if (t < 0 || t > 4) continue;
     const top = r() < 0.4, bx = top ? (r() * 2 - 1) * 150 : (r() < 0.5 ? -1 : 1) * (92 + r() * 90), by = top ? (r() < 0.6 ? 1 : -1) * (74 + r() * 60) : (r() * 2 - 1) * 90, o3 = onWay(bx, by, D);
-    gunFor(o3[0], o3[1], o3[2], r(), G); if (G.b >= 0) G.p = batteryMuzzle(G.b, d, sx, sy);
+    gunFor(o3[0], o3[1], o3[2], r(), G); if (gone.has(G.n)) continue; if (G.b >= 0) G.p = batteryMuzzle(G.b, d, sx, sy);
     const g = rail.world(G.p[0], G.p[1], G.p[2], W), gx = g[0], gy = g[1], gz = g[2], B = rail.world(o3[0], o3[1], o3[2], W), x = B[0], y = B[1], z = B[2]; if (gz > 40 && z > -60) continue;
     const len = Math.hypot(x - gx, y - gy, z - gz), fly = len / 900, s = 1.1 + r() * 1.3, wide = 1 + clamp(-gz / 4000) * 3;
     // three rounds to a burst of fire, one behind the other

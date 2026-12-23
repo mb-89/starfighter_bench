@@ -9,12 +9,16 @@ const mat = new THREE.ShaderMaterial({
   vertexShader: /* glsl */ `
     attribute vec3 aOut; uniform vec2 uView; uniform float uWide;
     void main(){
+      #ifdef USE_INSTANCING
+      vec4 p = modelViewMatrix * instanceMatrix * vec4(position, 1.); vec3 n = normalMatrix * mat3(instanceMatrix) * aOut;
+      #else
       vec4 p = modelViewMatrix * vec4(position, 1.); vec3 n = normalMatrix * aOut;
+      #endif
       gl_Position = projectionMatrix * p;
       vec2 q = vec2(projectionMatrix[0][0], projectionMatrix[1][1]) * n.xy * uView; float L = length(q);
       gl_Position.xy += (L > 1e-5 ? q / L : vec2(0.)) * uWide * 2. / uView * gl_Position.w;
       // as deep as something well behind it: no line inside the ship, only round it
-      vec4 far = projectionMatrix * vec4(p.xy, p.z * 1.03 - 30., 1.);
+      vec4 far = projectionMatrix * vec4(p.xy, min(p.z * 1.03 - 30., -1.), 1.); // (a long hull beside you reaches behind the camera: there it must not turn over)
       gl_Position.z = far.z / far.w * gl_Position.w;
     }`,
   fragmentShader: `uniform vec3 uRed; void main(){ gl_FragColor = vec4(uRed, 1.); }`,
@@ -32,4 +36,9 @@ function outward(geo: THREE.BufferGeometry) {
   geo.setAttribute("aOut", new THREE.BufferAttribute(out, 3));
 }
 
+/** The same for many copies of one shape: it uses their places, and shows as many as `of` does (`follow`). */
+export function markAll(of: THREE.InstancedMesh, parent: THREE.Object3D) {
+  outward(of.geometry); const q = new THREE.InstancedMesh(of.geometry, mat, 1); q.instanceMatrix = of.instanceMatrix; q.renderOrder = 1; q.frustumCulled = false; parent.add(q);
+  return { mesh: q, follow(on = true) { q.count = of.count; q.visible = on && of.visible && of.count > 0; } };
+}
 export function mark(of: THREE.Mesh) { outward(of.geometry); const q = new THREE.Mesh(of.geometry, mat); q.renderOrder = 1; of.add(q); }

@@ -12,6 +12,7 @@ import { F, S, K, type Fx, type Mission } from "../../sim/mission/types.ts";
 import { lerp, clamp, rng } from "../../core/math.ts";
 import { atCarrier, rail, mapped, wreck } from "../../render/bend.ts";
 import { TUNNEL_END, CLEAR, CORE, EXIT, MOUTH } from "../../sim/mission/level1.ts";
+import { allDead } from "../../sim/mission/standing.ts";
 import { cadence } from "../../sim/mission/energy.ts";
 import { createSheets } from "./sheets.ts";
 import { fade } from "../air/haze.ts";
@@ -86,12 +87,12 @@ export function createFx(): FxSystem {
 
   const flashes: Flash[] = [];
 
-  const broke = (m: Mission, f: Fx) => !!m.wr?.some((q) => q.t === f.t && q.x === f.x && q.y === f.y);
+  const broke = (m: Mission, f: Fx) => f.a === K.plate || !!m.wr?.some((q) => q.t === f.t && q.x === f.x && q.y === f.y);
   /** A blast: flash, ring, balls of fire that turn to soot, sparks, plates. */
   function boom(f: Fx, t: number, z0: number, big: number, torn = false) { // torn: its own pieces fly off (systems/wreck), so no drawn fire hides them, and no plates stand in for them
     const r = rng(f.id * 7 + 3), s = f.s * (big ? 2.3 : 1), life = big ? 2.6 : 1.15, x = f.x + f.vx * t * 0.7, y = f.y + f.vy * t * 0.7, z = z0 - f.vd * t;
     if (t < 0) return;
-    if (game.on) { if (!torn) game.boom(f, t, z0, big, lines.clear, !lines.bend); return; } // simulated (systems/blast); a wreck brings its own
+    if (game.on) { if (!torn || f.a === K.rock || f.a === K.plate) game.boom(f, t, z0, big, lines.clear, !lines.bend); return; } // simulated (systems/blast); a wreck brings its own
     if (t < 0.28) flashes.push({ x, y, z, g: (1 - t / 0.28) * s * 1.5, c: WHITE });
     if (t < 0.16) sprites.add(SP.flash, x, y, z, 15 * s, t / 0.16, r(), 0, [2.4, 1.9, 1.3]);
     if (t < 0.12) sprites.add(SP.glow, x, y, z, 11 * s, 0, 0, 0, [3, 2.2, 1.4], 1 - t / 0.12);
@@ -273,7 +274,7 @@ export function createFx(): FxSystem {
         }
       }
 
-      if (m.mode === 0 || (m.mode === 1 && !m.arena && !m.out)) { flak(L.d, sx, sy, sec, lines, sprites, flashes); barrage(L.d, sx, sy, 62, lines, sprites, flashes); for (const e of m.e) if (e.k === K.frigate && e.hp > 0) screen(e, m.e.filter((q) => q.par === e.id && q.k === K.turret && q.hp > 0 && !q.s && !q.n), Z(lerp(e.pd, e.d, a)), sx, sy, sec, lines, sprites, flashes); }
+      if (m.mode === 0 || (m.mode === 1 && !m.arena && !m.out)) { const gone = allDead(m); flak(L.d, sx, sy, sec, lines, sprites, flashes, gone); barrage(L.d, sx, sy, 62, lines, sprites, flashes, gone); for (const e of m.e) if (e.k === K.frigate && e.hp > 0) screen(e, m.e.filter((q) => q.par === e.id && q.k === K.turret && q.hp > 0 && !q.s && !q.n), Z(lerp(e.pd, e.d, a)), sx, sy, sec, lines, sprites, flashes); }
       // the fleet's engines
       if (L.d > CLEAR - 1400 && L.d < MOUTH + 500) {
         const bend = lines.bend; lines.bend = sprites.bend = null;
@@ -290,6 +291,7 @@ export function createFx(): FxSystem {
       // guns about to fire glow, with the colour of what is coming
       for (const e of m.e) {
         const x = lerp(e.px, e.x, a), y = lerp(e.py, e.y, a), z = Zi(e.pd, e.d);
+        if (e.k === K.vital && !e.s && e.hp > 0) { const q = 0.7 + 0.3 * Math.sin(sec * 9); sprites.add(SP.glow, x, y, z, 6.5 + 1.5 * q, 0, 0, 0, [1.2, 0.46, 0.12], q); } // a ship's bare heart
         if (e.s > 0 && e.k <= K.turret) { const c = e.pol >= 0 ? polHue(e.pol) : AMBER, k = 1 - e.s / (e.k === K.turret ? 60 : 50); sprites.add(e.pol === 1 ? SP.diamond : SP.orb, x, y, z + 1.5, (e.k === K.node ? 4 : 1.8) * (m.mode === 5 ? 1.5 : 1) * (0.3 + 0.9 * k), 0, 0, sec * 2, c, 0.6 + 1.6 * k); }
       }
       // the ping: a ring that runs out ahead, and where things have been

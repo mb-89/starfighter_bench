@@ -118,5 +118,10 @@
     "file": "hunter",
     "name": "Fleet: hunter (second boss)",
     "rev": 1
+  },
+  {
+    "file": "vital",
+    "name": "Fleet: weak point",
+    "rev": 1
   }
 ]

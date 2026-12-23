@@ -28,10 +28,11 @@ export const game = {
     this.m = L.m; this.air = v.air ? v.air.k : 0; this.train = !!L.m.train; this.sx = L.x; this.sy = L.y; this.d = L.d; this.turn = bent.on ? -rail.f.h : 0;
   },
   /** What is round a place: x, y beside the way, D along it. */
-  round(x: number, y: number, D: number): Surround {
+  round(x: number, y: number, D: number, k0?: number): Surround {
+    const k = k0 ?? this.air;
     if (this.train) { const h = y - groundAt(x, D - TRAIN.d); return { air: 1, g: 9.81, damp: 0.1, dust: SAND, wall: h > -4 && h < 260 ? { n: UP, h: Math.max(0.1, h) } : null }; }
-    if (this.air > 0.02) return { air: clamp(this.air * 1.8), g: 9.81 * clamp(this.air * 1.8), damp: 0.6 * clamp(this.air * 1.5) };
-    return insideAt(D) > 0.5 ? { air: 1, g: 2 } : { air: 0, g: 0 }; // (the carrier's halls are full of air)
+    if (k > 0.02) return { air: clamp(k * 1.8), g: 9.81 * clamp(k * 1.8), damp: 0.6 * clamp(k * 1.5) };
+    return insideAt(D) > 0.5 ? { air: 1, g: 0 } : { air: 0, g: 0 }; // (the carrier's halls are full of air, and nothing falls there: they have no floor for what flies)
   },
   put(b: Blast, t: number, more?: Partial<Going>) { if (t >= 0 && t < lasts(b)) this.going.push({ b, t, ...more }); },
   /** One explosion. x, y beside the way, z as if it ran straight; vz: how fast it comes towards you in the picture. `flat`: the place is one in the picture already. */
@@ -55,11 +56,11 @@ export const game = {
     this.at("flak", id, 3.4 * s, x, y, z, [0, 0, vz], t, { slow: 0.2, fire: 1, heat: 2700, soot: 0.8, bits: z > -420 ? 0.35 : 0, shock: 0.5, last: 1.15, clear: 1 - near }, flat);
   },
   /** A ship comes apart (systems/wreck): each break is an explosion of its own; its pieces are the ship's, not ours. */
-  torn(id: number, size: number, push: number, x: number, y: number, z: number, v: V3, D: number, t: number, first: boolean, parts: Piece[]) {
-    const R = 1.4 * Math.pow(size, 0.87) * (0.6 + 0.4 * Math.min(1.4, push / (5 + size * 0.2))) * (first ? 1 : 0.8), s = { ...this.round(0, 0, D), wall: null }, b = make(size > 15 ? "gunship" : "fighter", id, [x, y, z], s, R / KINDS[size > 15 ? "gunship" : "fighter"].R, v);
+  torn(id: number, size: number, push: number, x: number, y: number, z: number, v: V3, D: number, t: number, first: boolean, parts: Piece[], k: number) {
+    const R = 1.4 * Math.pow(size, 0.87) * (0.6 + 0.4 * Math.min(1.4, push / (5 + size * 0.2))) * (first ? 1 : 0.8), s: Surround = { ...this.round(0, 0, D, k), wall: null }, b = make(size > 15 ? "gunship" : "fighter", id, [x, y, z], s, R / KINDS[size > 15 ? "gunship" : "fighter"].R, v);
     b.turn = this.turn; b.fire *= 0.9; b.soot *= 0.7; b.last = s.air > 0.1 ? 0.9 + 0.36 * Math.sqrt(R) : undefined; if (Math.hypot(x - this.sx, y - this.sy) < 13 + R) b.clear = 0.75 * (1 - clamp((-z - 10 - R) / (45 + R * 2)));
     if (this.train) { const h = y - groundAt(this.sx, D - TRAIN.d); if (h > 0 && h < 120) b.in = { ...s, dust: SAND, wall: { n: UP, h } }; }
-    this.put(b, t, { parts, flat: true });
+    this.put(b, t, { parts });
   },
   /** Something that burns as it flies: a trail of real smoke. x … vz in the picture; sec: how long it has burnt. */
   burning(seed: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, sec: number, size: number, D0?: number) {
