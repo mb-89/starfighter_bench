@@ -92,6 +92,17 @@ function strike(w: World, v: number) {
   else if (m.t % 5 === 0 && v > 5) { emit(m, F.spark, s.x + Math.cos(m.look), s.y - 0.4, m.d + Math.sin(m.look), { a: 1 }); m.shake = Math.max(m.shake, 0.1); }
 }
 
+/** For the camera: a place, moved so that it lies within the duct you are in (x, y, z). */
+export function inDuct(m: Mission, x: number, y: number, z: number): [number, number, number] {
+  const l = DUCTS[m.co!.duct].line, n = nearest(l, x, z), q = spot(l, n.s), more = Math.max(0, -n.s) * 0.5, u = clamp(n.off, -DUCT.w + 1.8 - more, DUCT.w - 1.8 + more); return [x + Math.cos(q.to) * (u - n.off), clamp(y, q.y - DUCT.h + 1.6 - more, q.y + DUCT.h - 1.3 + more), z + Math.sin(q.to) * (u - n.off)];
+}
+/** The gate ahead in the duct you are in, and what it asks for that you have not done yet here ("Bank", "Brake" or ""). */
+export function gateAhead(m: Mission): { duct: number; gate: Stop; ask: string } | null {
+  const co = m.co; if (!co || co.duct < 0 || m.mode === 1) return null; const g = DUCTS[co.duct].gates.find((q) => q.s > co.s + 1); if (!g || g.s - co.s > 110) return null;
+  const l = DUCTS[co.duct].line, seen = Math.abs(wrap(spot(l, g.s).to - spot(l, co.s).to)) < 0.4; // (not through the wall, round a bend)
+  return { duct: co.duct, gate: g, ask: !seen ? "" : g.kind === "slot" && !(m.used & USED.bank) ? "Bank" : g.kind === "shutter" && !(m.used & USED.brake) ? "Brake" : "" };
+}
+
 /** The clock: once a tick. */
 export function courseStep(w: World) {
   const m = w.m!, s = w.ship, co = course(m); if (co.run >= 0) co.t++; if (co.duct >= 0) return;

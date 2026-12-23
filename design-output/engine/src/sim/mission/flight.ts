@@ -15,9 +15,9 @@
 //       leads where you are, so letting go flies you along it, but not round: the field gives only a part of what a bend takes
 //       (way.carry), the rest is yours. Let go, you slide wide; steer in early, and you cut the corner, which is shorter
 //     · a pull to its middle, soft, and softer still while you steer (way.pull)
-//     · a cushion at its sides: the closer you are, the slower you may go towards them (way.side). It holds you off the wall, and
+//     · a cushion at its sides: the closer you are, the slower you may go towards them (way.cushion). It holds you off the wall, and
 //       what it has to hold costs speed (way.rub): whoever leans on it is slow
-//     · there is no turning round: past some 50° off the corridor the nose finds no more hold, braking or not
+//     · there is no turning round: from 40° off the corridor on the nose loses its hold, at 63° it has none, braking or not
 //   All of it fades in and out with c, so that you come in and leave as through a funnel.
 import type { World } from "../world.ts";
 import * as P from "../../core/params.ts";
@@ -56,7 +56,7 @@ P.group("fly", "Free flight", [
   { id: "way.speed", label: "In a corridor: speed", min: 20, max: 100, step: 1, def: 48, unit: "m/s" },
   { id: "way.pull", label: "In a corridor: drawn to the middle", min: 0, max: 5, step: 0.1, def: 1.3, unit: "1/s" },
   { id: "way.hold", label: "In a corridor: how hard, at most", min: 0, max: 60, step: 1, def: 16, unit: "m/s²" },
-  { id: "way.side", label: "In a corridor: the cushion at its sides", min: 1, max: 10, step: 0.1, def: 3, unit: "1/s" },
+  { id: "way.cushion", label: "In a corridor: the cushion at its sides", min: 1, max: 10, step: 0.1, def: 3, unit: "1/s" },
   { id: "way.rub", label: "In a corridor: what leaning on the cushion costs", min: 0, max: 1, step: 0.05, def: 0.6, unit: "×" },
   { id: "way.carry", label: "In a corridor: how much of a bend it flies for you", min: 0, max: 1, step: 0.05, def: 0.25, unit: "×" },
   { id: "way.own", label: "In a corridor: how much of looking into a bend the nose leaves to you", min: 0, max: 1, step: 0.05, def: 1, unit: "×" },
@@ -135,7 +135,7 @@ export function fly(w: World, boosting = false, full = false) {
 /** The field of a corridor: forces across it, on top of those of free flight. */
 function corridor(w: World, way: Way) {
   const m = w.m!, s = w.ship, a = m.aim, c = way.c, R = [Math.cos(way.to), Math.sin(way.to)], r = m.gv[0] * R[0] + m.gv[1] * R[1], f = -m.gv[0] * R[1] + m.gv[1] * R[0], h = s.vy - Math.tan(way.rise ?? 0) * f;
-  const pull = P.get("way.pull"), most = P.get("way.hold"), side = P.get("way.side"), S = 10;
+  const pull = P.get("way.pull"), most = P.get("way.hold"), side = P.get("way.cushion"), S = 10;
   // narrow ones hold harder: there is less room to be late in
   const tight = clamp(14 / (way.lim + 4), 0.6, 1.4), drawn = (off: number, v: number, stick: number) => clamp(4 * (-pull * S * Math.tanh(off / S) - v), -most * tight, most * tight) * (1 - 0.85 * Math.min(1, 1.4 * Math.abs(stick)));
   /** The cushion: how fast it may still go towards a side, and what is needed to keep it to that. */

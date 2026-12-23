@@ -7,7 +7,7 @@ import { laid, nearest, spot, type Line } from "./line.ts";
 /** Half its width and height: the reactor's. */
 export const DUCT = { w: 8, h: 7 };
 /** The front wall: its face (z), how thick; from where to where, how high (y); and the bell before each way in: how long, how much wider and higher at its mouth. */
-export const FRONT = { z: 806, thick: 14, x0: 464, x1: 1068, y0: -14, y1: 46 }, Y0 = 6, BELL = { long: 30, w: 12, h: 11 };
+export const FRONT = { z: 806, thick: 14, x0: 464, x1: 1068, y0: -30, y1: 46 }, Y0 = 6, BELL = { long: 30, w: 12, h: 11 };
 const WALL = 1.6;
 /** kind: as the reactor's gates (room.ts, hole). s: how far in. */
 export interface Stop { s: number; kind: "slot" | "ledge" | "shutter"; at: number }
@@ -27,8 +27,12 @@ export const DUCTS: Duct[] = [
   // the reactor's own duct, built after it: all of it, and up a hill at the end
   back(870, [[150], [84, -90], [60], [84, -90], [70, 0, 24]], [...G("slot", [[52, 0], [472, 3.4]]), ...G("ledge", [[104, -4], [528, 4]]), ...G("shutter", [[264, 1]])].sort((a, b) => a.s - b.s)),
 ];
-/** The high thing you see from afar: a tower over the middle of it. */
-export const TOWER = { x: 804, z: 930, r: 15, top: 160 };
+/** The high thing you see from afar: a great fan on a lattice mast over the middle of it, looking south; and the house at its foot. */
+export const TOWER = { x: 772, z: 920, r: 9, hub: 162, fan: 38, thick: 6, house: 14, roof: 2 };
+/** The housings beside each shutter, that its leaves slide into (half, across and along it). */
+export const HOUSING = { w: 17, h: 8.8, long: 4.6 };
+/** The pillars it all stands on: x, z, and how high they reach. */
+export const LEGS: [number, number, number][] = DUCTS.flatMap(({ line: l }) => { const o: [number, number, number][] = []; for (let s = 30; s < l.long - 24; s += 44) { const q = spot(l, s); o.push([q.x, q.z, q.y - DUCT.h - 1.5]); } return o; });
 
 /** How far it is to a box round (0, 0), so wide and so high (half). */
 const box = (u: number, v: number, w: number, h: number) => { const a = Math.abs(u) - w, b = Math.abs(v) - h; return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(0, Math.max(a, b)); };
@@ -38,10 +42,13 @@ export function inside(i: number, x: number, y: number, z: number): { s: number;
 export const bell = (before: number): [number, number] => { const t = Math.min(1, Math.max(0, before / BELL.long)), k = t * t * 0.45 + t * 0.55; return [DUCT.w + BELL.w * k, DUCT.h + BELL.h * k]; };
 /** How far it is from here to the test stand's walls, from outside or within a duct (about; below 0: in a wall). */
 export function stand(x: number, y: number, z: number): number {
-  if (x < FRONT.x0 - 70 || x > FRONT.x1 + 70 || z < FRONT.z - 110 || z > 1130 || y > TOWER.top + 60) return 1e9;
-  let d = 1e9, hollow = 1e9; { const t = Math.hypot(x - TOWER.x, z - TOWER.z) - TOWER.r; d = Math.max(t, y - TOWER.top); }
+  if (x < FRONT.x0 - 70 || x > FRONT.x1 + 70 || z < FRONT.z - 110 || z > 1130 || y > TOWER.hub + TOWER.fan + 60) return 1e9;
+  let d = 1e9, hollow = 1e9; 
+  { const X = x - TOWER.x, Z = z - TOWER.z; d = Math.max(Math.hypot(X, Z) - TOWER.r, y - TOWER.hub); d = Math.min(d, Math.max(Math.abs(Z) - TOWER.thick, Math.hypot(X, y - TOWER.hub) - TOWER.fan), Math.max(Math.abs(X) - TOWER.house, Math.abs(Z) - TOWER.house, y - TOWER.roof)); }
+  if (y < 32) for (const q of LEGS) if (Math.abs(x - q[0]) < 30 && Math.abs(z - q[1]) < 30) d = Math.min(d, Math.max(Math.hypot(x - q[0], z - q[1]) - 1.8, y - q[2]));
   for (let i = 0; i < DUCTS.length; i++) {
     const { s, u, v } = inside(i, x, y, z), L = DUCTS[i].line.long; if (Math.abs(u) > 90) continue;
+    for (const g of DUCTS[i].gates) if (g.kind === "shutter") d = Math.min(d, Math.max(Math.abs(u) - HOUSING.w, 9 - Math.abs(u), Math.abs(v) - HOUSING.h, Math.abs(s - g.s) - HOUSING.long));
     if (s >= 0 && s <= L) { const c = box(u, v, DUCT.w, DUCT.h), shut = Math.max(Math.abs(s - L + 7) - 1.5, c); d = Math.min(d, Math.max(box(u, v, DUCT.w + WALL, DUCT.h + WALL), -c), shut); hollow = Math.min(hollow, c); } // (its way out is shut from outside)
     else if (s < 0) { const [w, h] = bell(-s), c = box(u, v, w, h); if (s > -BELL.long) { d = Math.min(d, Math.max(box(u, v, w + WALL, h + WALL), -c)); hollow = Math.min(hollow, c); } else d = Math.min(d, Math.hypot(-BELL.long - s, Math.max(0, -c, box(u, v, w + WALL, h + WALL)))); }
     else { const c = Math.max(L - s, box(u, v, DUCT.w, DUCT.h)); hollow = Math.min(hollow, c); }

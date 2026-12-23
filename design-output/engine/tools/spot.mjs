@@ -9,7 +9,7 @@ const T = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", 
 const srv = createServer(async (q, r) => { try { const p = new URL(q.url, "http://x").pathname, f = p === "/" ? "/index.html" : p, b = await readFile(join(root, f)); r.writeHead(200, { "content-type": T[extname(f)] ?? "application/octet-stream" }); r.end(b); } catch { r.writeHead(404); r.end(); } }); await new Promise((r) => srv.listen(0, r));
 const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] }), g = await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 }), errors = new Set();
 g.on("pageerror", (e) => errors.add(String(e))); g.on("console", (m) => { if ((m.type() === "error" && !/404/.test(m.text())) || /THREE|shader/i.test(m.text())) errors.add(m.text().slice(0, 1200)); });
-await g.goto(`http://localhost:${srv.address().port}/index.html?mute&ui=0&lowbake=1&w=${W}&h=${H}&p=res.auto:0${opt.q ? "&" + opt.q : ""}`); await g.waitForFunction(() => window.__engine?.ready, null, { timeout: 60000 }).catch(() => console.log("not ready"));
+await g.goto(`http://localhost:${srv.address().port}/index.html?mute&ui=0&lowbake=1&w=${W}&h=${H}&p=res.auto:0${opt.q ? "&" + opt.q : ""}`); await g.waitForFunction(() => window.__engine?.ready, null, { timeout: 60000 }).catch(() => { console.log("not ready\n" + [...errors].join("\n")); process.exit(1); });
 await g.evaluate(() => window.__engine.jump(-20000, 30));
 const drawn = async () => { const n = await g.evaluate(() => window.__engine.draws); await g.waitForFunction((n) => window.__engine.draws > n + 1, n, { timeout: 60000 }); }; await drawn();
 for (const it of items) {

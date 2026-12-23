@@ -6,6 +6,7 @@
 //
 // Reading the whole triangle: the point is the split. From it a line of equal share runs to each
 // side; where it lands is how much that side's bar can hold, and the bar fills up to it.
+import { drawCourse } from "./course.ts";
 import { standing, target } from "../../sim/mission/standing.ts";
 import { BALLOONS, TRAIN } from "../../sim/mission/ground.ts";
 import { ahead, along, APPROACH, bit, GATE_B, RIBBON } from "../../sim/mission/track.ts";
@@ -358,9 +359,10 @@ export function createHud(parent: HTMLElement): Hud {
       if (m.hint === 8) { const D = v.level?.d ?? m.d, r = APPROACH, o = r.id * RIBBON, b = bit(o + clamp(along(w.ship.x, D - TRAIN.d, undefined, r).s - o + 170, 0, r.length)), p = on(cam, b.x, b.y + 58, D - (TRAIN.d + b.z)); if (p) downHere(p[0], clamp(p[1] / H, 0.12, 0.17) * H, 84 * u, t, clamp(m.hintT / 14)); }
       if (m.hint === 9) downHere(W * 0.5, H * 0.24, 50 * u, t, 0.85 * clamp(m.hintT / 14), true); // a lap is done: this takes you off the ground again
       if (m.gl) dash(w, m, u, !!T);
+      if (m.train) drawCourse(w, { g, W, H, u, touch: !!T, t, name, on: (x, y, d) => on(cam, x, y, (v.level?.d ?? m.d) - d) });
 
       // ── flying freely: where the next thing is that you want, when it is not in the picture ──
-      if (m.arena && m.mode !== 1 && m.arm < 0 && !m.gl) {
+      if (m.arena && m.mode !== 1 && m.arm < 0 && !m.gl && !(m.co && m.co.run >= 0)) {
         const D = v.level?.d ?? m.d, at: [number, number, number][] = m.train ? [((q) => [q[0], q[1], TRAIN.d + q[2]] as [number, number, number])(ringAt(m.ring))] : m.boss.phase === 1 ? [0, 1, 2, 3].filter((i) => (m.boss.cells >> i) & 1).map(mouth) : [[0, 0, CORE]];
         for (const [x, y, d] of at) {
           const w3 = mapped(x, y, D - d); v3.set(w3[0], w3[1], w3[2]).applyMatrix4(cam.matrixWorldInverse); const t0 = Math.tan((cam.fov * Math.PI) / 360), nx = v3.x / (t0 * cam.aspect), ny = v3.y / t0, z = -v3.z;
