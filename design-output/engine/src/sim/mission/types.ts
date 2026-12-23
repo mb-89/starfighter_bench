@@ -69,6 +69,7 @@ export interface Mission {
   auth: number; // how far the ship is in your hands, 0…1 (training.ts, hands)
   sway: number; psway: number; // how far the ship is aside in the picture, flying freely
   train: number; leave: number; gold: number; back: number[]; // 1: on the training ground; 1: through its gate, home; the way you came there (x, y, z, look; the last seconds); gold: the golden balloons you have, a bit each
+  co?: import("./course.ts").Course; // the training ground's canyon run and ducts: where in them you are, and the clock
   ring: number; ringT: number; // the training ground's next ring
   br: number; // how hard you brake, 0…1: the aim gets finer with it
   auto: number; // 1: the ship flies itself for a moment
