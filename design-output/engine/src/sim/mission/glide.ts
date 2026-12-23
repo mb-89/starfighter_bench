@@ -40,6 +40,7 @@ P.group("glide", "Glider (attached to the ground)", [
   { id: "glide.high", label: "Height over the ground", min: 1.5, max: 8, step: 0.1, def: 3.2, unit: "m" },
   { id: "glide.weight", label: "Weight", min: 10, max: 150, step: 5, def: 55, unit: "m/s²" },
   { id: "glide.view", label: "How soon you look where it goes", min: 2, max: 20, step: 0.5, def: 9.5, unit: "1/s" },
+  { id: "glide.soft", label: "… and how hard at most your view is swung round (0: no limit)", min: 0, max: 30, step: 0.5, def: 3.5, unit: "rad/s²" },
   { id: "glide.nose", label: "Look: with the nose (1) or the way it slides (0)", min: 0, max: 1, step: 0.05, def: 0.45 },
   { id: "glide.far", label: "Camera: how far behind", min: 0.4, max: 1.5, step: 0.05, def: 0.85, unit: "×" },
   { id: "glide.up", label: "Camera: higher by", min: -1, max: 5, step: 0.1, def: 1.3, unit: "m" },
@@ -140,7 +141,7 @@ export function race(w: World, x: number, bank: boolean, boosting: boolean, full
   rails(w);
   // ── where you look: between the nose and the way it goes; and how it lies ──
   const v = Math.hypot(g[0], g[1]), go = v > 8 ? Math.atan2(-g[0], g[1]) : m.head, N = P.get("glide.nose"), eye = go + wrap(m.head - go) * N, k = P.get("glide.view");
-  m.wy = clamp(k * wrap(eye - m.look), -4, 4); m.look += m.wy * DT; m.ptilt = m.tilt; m.tilt += (clamp(Math.atan(slope) * 0.8, -0.5, 0.5) - m.tilt) * (1 - Math.exp(-DT * 6)); m.pcant = m.cant; m.cant += (Math.atan(side) - m.cant) * (1 - Math.exp(-DT * 8));
+  const round = clamp(k * wrap(eye - m.look), -4, 4), hard = P.get("glide.soft") * DT; m.wy = hard > 0 ? m.wy + clamp(round - m.wy, -hard, hard) : round; m.look += m.wy * DT; m.ptilt = m.tilt; m.tilt += (clamp(Math.atan(slope) * 0.8, -0.5, 0.5) - m.tilt) * (1 - Math.exp(-DT * 6)); m.pcant = m.cant; m.cant += (Math.atan(side) - m.cant) * (1 - Math.exp(-DT * 8));
   m.lean += (-x * P.get("glide.tip") * G * (bank ? 1.8 : 1) - m.lean) * (1 - Math.exp(-DT * 9));
   m.psurge = m.surge; m.surge += (clamp((v - w.speed) / DT, -90, 130) - m.surge) * (1 - Math.exp(-DT * 5)); w.speed = v; m.psway = m.sway; m.sway += (clamp(-m.wy * 0.9, -1.6, 1.6) - m.sway) * (1 - Math.exp(-DT * 5));
 }

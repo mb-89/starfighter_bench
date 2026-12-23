@@ -1,6 +1,6 @@
 // drive.ts — driving the track that is drawn: the game's own simulation, input and camera; the picture as plain as can be.
 import * as THREE from "three";
-import { BTN, initInput, type Packed, sampleInput, setFingers, setMission } from "../../src/core/input.ts";
+import { BTN, initInput, type Packed, sampleInput, setMission } from "../../src/core/input.ts";
 import * as pads from "../../src/core/pad.ts";
 import { DT } from "../../src/sim/tuning.ts";
 import { viewOf } from "../../src/render/view.ts";
@@ -39,9 +39,6 @@ export function createDrive(canvas: HTMLCanvasElement, on: { lap(l: Lap): void; 
   const size = () => { const r = canvas.getBoundingClientRect(); if (!gl || !r.width) return; gl.setPixelRatio(Math.min(2, devicePixelRatio)); gl.setSize(r.width, r.height, false); cam.aspect = r.width / r.height; setAspect(cam.aspect); };
   const start = () => { w = put(RIBBON + (laid.ribbon.closed ? 4 : 10), 125); w.m!.boost = 1; tick = lap0 = 0; was = 0; wait = 0; rows = []; bends = laid.bends.map(() => ({ hits: 0, u: null, v: null })); };
   const finish = (whole: boolean) => { const sec = (tick - lap0) / 120; if (sec > 4 && rows.length) { const l: Lap = { sec, whole, hands, bends, rows: rows.map((r) => r.join(",")).join(";") }; if (whole) { laps++; best = best ? Math.min(best, sec) : sec; const n = bends.reduce((v, b) => v + +(b.hits > 0), 0); on.say(`${sec.toFixed(2)} s, ${n ? `the rail in ${n} of ${bends.length} bends` : "no rail touched"}`); } on.lap(l); } lap0 = tick; rows = []; bends = laid.bends.map(() => ({ hits: 0, u: null, v: null })); };
-  const thumbs = new Map<number, { x: number; k: "steer" | "bank" | "brake"; v: number }>();
-  canvas.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") return; const r = canvas.getBoundingClientRect(), X = (e.clientX - r.left) / r.width, Y = (e.clientY - r.top) / r.height; thumbs.set(e.pointerId, { x: e.clientX, k: X < 0.5 ? "steer" : Y < 0.5 ? "brake" : "bank", v: 0 }); hands = "touch"; });
-  addEventListener("pointermove", (e) => { const t = thumbs.get(e.pointerId); if (t) t.v = Math.max(-1, Math.min(1, (e.clientX - t.x) / 55)); }); for (const k of ["pointerup", "pointercancel"] as const) addEventListener(k, (e) => thumbs.delete(e.pointerId));
   const one = (p: Packed) => { // one tick
     const m = w.m!, shake = m.shake, b0 = m.hs; step(w, p); tick++; const s = m.hs - RIBBON, b = bit(m.hs), u = (w.ship.x - b.x) * b.fz - (m.d - TRAIN.d - b.z) * b.fx, B = laid.bends;
     let j = B.findIndex((q) => m.hs < q.tail); if (j >= 0) { const q = B[j]; if (b0 < q.from && m.hs >= q.from) { bends[j].u = Math.round(u * 10) / 10; bends[j].v = Math.round(w.speed); } }
@@ -59,12 +56,12 @@ export function createDrive(canvas: HTMLCanvasElement, on: { lap(l: Lap): void; 
     if (!gl) return; const v = viewOf(w, a, ""), L = v.level!, c = Math.cos(L.look), s = Math.sin(L.look), z = L.d - TRAIN.d; root.rotation.y = -L.look; root.position.set(-(L.x * c + z * s) + L.pic, 0, -(L.x * s - z * c)); aim.update(L.m, L.x, z, (L.m.t - 1 + a) / 120);
     ship.position.set(...v.ship.pos); ship.rotation.set(-v.ship.pitch, v.ship.yaw, v.ship.roll); cam.up.copy(up); cam.position.set(...v.cam.pos); cam.lookAt(back.set(...v.cam.target)); cam.rotateZ(v.cam.roll); cam.fov = v.cam.fov; cam.updateProjectionMatrix(); gl.render(scene, cam); on.speed(w.speed, laps ? `${laps} ${laps > 1 ? "laps" : "lap"}, best ${best.toFixed(2)} s` : "");
   }
-  function stop() { if (!going) return; finish(false); going = false; setMission(false); thumbs.clear(); on.stop(); }
+  function stop() { if (!going) return; finish(false); going = false; setMission(false); on.stop(); }
   root.add(aim.mesh); let input = false; addEventListener("resize", size);
   return {
     get on() { return going; }, stop,
     go(d: Draft, tier: number[]) {
-      if (!input) { input = true; initInput(); setFingers(() => { if (!thumbs.size) return null; const o = { x: 0, y: 0, boost: 0, brake: 0, btn: 0 }; for (const t of thumbs.values()) { if (t.k === "steer") o.x = t.v; else if (t.k === "brake") o.brake = 1; else o.btn |= BTN.bank; } return o; }); }
+      if (!input) { input = true; initInput(); }
       if (!gl) gl = new THREE.WebGLRenderer({ canvas, antialias: true }); laid = lay(d); end = laid.ribbon.length - 34; build(tier); size(); laps = 0; best = 0; start(); going = true; setMission(true); acc = 0; last = performance.now(); requestAnimationFrame(frame);
     },
     /** For the tests: so many ticks with these hands, and one picture. */

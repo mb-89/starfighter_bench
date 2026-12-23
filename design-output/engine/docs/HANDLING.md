@@ -88,9 +88,13 @@ Marks: track / open 2D / corridor / open 3D. 1 is best.
 | 13 | it levels out only when the hand is off the stick, sideways too | climbing to a new direction 1.9 → 1.0 × the ideal | kept: before, it sank away under somebody who held it with small corrections |
 | 14 | on its side (A) it turns harder by 1.4 (`fly.edge`) and pays for it | A against without 1.2 → 1.5 × | kept: the hard turn of Ace Combat |
 | 15 | the nose off its way wastes less thrust | nothing | not kept |
+| 16 | turning costs less in a corridor than outside, so that steering well pays more with boost | nothing sure | not kept |
+| 17 | in a narrow corridor the view looks into the bend twice as soon (`way.near`) | corridor 1.7 → 1.55 | there, but off (1): over 11 flights of the level the pilot lost 10 ships with it and 6 without; not sure, but a small gain is not worth that |
+| 18 | on the ground too the view may be swung round only so hard (`glide.soft`, 3.5 rad/s²) | track 1.35 → 1.2 | kept: steering is as before, the view is calmer |
+| – | the judge: "forgiving" is now against the ideal machine; before, it asked for more than that can do | | |
 
 What the search does if one lets it: it makes the ship turn slower (48°/s), because what turns slowly is easy to fly. So `fly.jets` begins at 68 (`tune.ts`): it is a fighter. And `guard.ts` keeps it from flying the canyon for you.
 
-Limits of `test:training` that were changed: "at first it flies straight on" (it may have come half as far after 0.2 s as something without a mass; before 1.7°, which asked for more delay than the marks allow); "let go, it levels out" is looked at after 6.5 s, not 4.5 (it waits on purpose); the ship scrapes along the rail for 16 s, not 12, until its boost is gone (it turns a little less, and so meets the rail less often).
+Limits of `test:training` that were changed: "at first it flies straight on" (it may have come half as far after 0.2 s as something without a mass; before 1.7°, which asked for more delay than the marks allow); "let go, it levels out" is looked at after 6.5 s, not 4.5 (it waits on purpose); the ship scrapes along the rail for 16 s, not 12, until its boost is gone (it turns a little less, and so meets the rail less often; in 12 s there was 0.01 of it left).
 
 Checked after 3 with the older tests, which know nothing of these marks: the level is won (704 s, no ship lost). Still to be mended: the view kicks on the way into a duct (12 to 14 rad/s², at most 8); into the canyon from the plain something hits it hard (the line to follow brushed the left foot of the rock gate; it belongs in the middle); `way.carry` 0.45 flies too much of the canyon for you; two bends of the practice roads can now be driven with one tool less than their colour says.
