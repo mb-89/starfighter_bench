@@ -19,7 +19,7 @@ const up = H > W, gw = up ? H : W, gh = up ? W : H;
 // pointer events as a touch screen sends them, each finger on its own (x, y in the game's own coordinates; turned here when upright)
 const finger = (type, id, x, y) => page.evaluate(([type, id, x, y]) => { const t = document.elementFromPoint(x, y) ?? document.body; t.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: "touch", clientX: x, clientY: y, bubbles: true, cancelable: true })); }, [type, id, ...(up ? [W - y, x] : [x, y])]);
 const last = new Map(), down = (id, x, y) => { last.set(id, [x, y]); return finger("pointerdown", id, x, y); }, move = (id, x, y) => { last.set(id, [x, y]); return finger("pointermove", id, x, y); }, lift = (id) => finger("pointerup", id, ...last.get(id));
-const S = () => page.evaluate(() => { const w = window.__engine.world, m = w.m; return { scene: w.scene, tick: w.tick, x: w.ship.x, y: w.ship.y, roll: w.ship.rolling, pw: m?.pw, pb: m?.pb, shots: m?.shots, menu: !document.getElementById("menu").hidden, boost: m?.boost, pol: m?.pol }; });
+const S = () => page.evaluate(() => { const w = window.__engine.world, m = w.m; return { scene: w.scene, tick: w.tick, x: w.ship.x, y: w.ship.y, roll: w.ship.rolling, lean: Math.abs(w.ship.roll), pw: m?.pw, pb: m?.pb, shots: m?.shots, menu: !document.getElementById("menu").hidden, boost: m?.boost, pol: m?.pol }; });
 const pad = (id) => page.evaluate((id) => { const s = getComputedStyle(document.querySelector(`#touch .${id}`)), g = document.getElementById("touch"); return [g.clientWidth - parseFloat(s.right) - parseFloat(s.width) / 2, g.clientHeight - parseFloat(s.bottom) - parseFloat(s.height) / 2]; }, id);
 const until = async (f, what, ms = 30000) => { const t = Date.now(); for (;;) { const s = await S(); if (f(s)) return ok(true, what), s; if (Date.now() - t > ms) { ok(false, what + " " + JSON.stringify(s)); return s; } await page.waitForTimeout(60); } };
 let bad = 0; const ok = (c, what) => { console.log(c ? "ok  " : "FAIL", what); if (!c) bad++; };
@@ -39,7 +39,7 @@ await down(2, ...f); await until((q) => q.pb & 16, "fire");
 await shot("fire");
 await move(2, (f[0] + b[0]) / 2, (f[1] + b[1]) / 2 + 2); await until((q) => (q.pb & 16) && (q.pb & 1024), "between fire and boost: both"); await lift(2);
 s = await S(); await down(2, ...sh); await page.waitForTimeout(90); await lift(2); await until((q) => q.pol !== s.pol, "shield tap turns its colour");
-await lift(1); const r = await pad("roll"); await down(3, ...r); await until((q) => q.pb & (1 << 24), "bank"); await lift(3);
+const r = await pad("roll"); await down(3, ...r); await until((q) => q.lean > 1.1, "bank: the ship on its side"); await lift(3); await lift(1);
 const T = await page.evaluate(() => { const t = window.__engine.tri(); return [t.x, t.y, t.s]; });
 await down(4, T[0], T[1] - T[2] * 0.8); await lift(4); await until((q) => q.pw[0] > 0.79, "tap the top corner: all to the drives");
 await down(4, T[0] + T[2] * 0.7, T[1] + T[2] * 0.42); await lift(4); await until((q) => q.pw[2] > 0.79, "tap the right corner: all to the weapons");
