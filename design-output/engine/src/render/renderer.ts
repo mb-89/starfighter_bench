@@ -21,6 +21,7 @@ import { setAspect } from "../sim/camera.ts";
 import { createDust } from "../systems/dust/index.ts";
 import { createVoid } from "../systems/warp/void.ts";
 import { createShip } from "../systems/ship/index.ts";
+import { createPing } from "./ping.ts";
 import { makeSheet, type Sheet } from "./silhouette.ts";
 import { createPassTimer, type PassTimer } from "../core/passes.ts";
 import { mobile } from "../core/touch.ts";
@@ -67,7 +68,7 @@ export function createRenderer(parent: HTMLElement): Renderer {
 
   const cam = new THREE.PerspectiveCamera(68, 1, 0.1, 6000);
   const skyCam = new THREE.PerspectiveCamera(68, 1, 1, 20000);
-  const post = createPost(gl);
+  const post = createPost(gl), ping = createPing(); setTimeout(() => ping.warm(gl), 200);
 
   const skyScene = new THREE.Scene();
   let sky: SkyImpl = createSky(variants.active("sky"));
@@ -109,12 +110,13 @@ export function createRenderer(parent: HTMLElement): Renderer {
   let blasts: Blasts | null = null;
   setTimeout(() => { compute().then(async (t) => { const b = createBlasts(gl, t); await b.warm(cam); blasts = b; game.ready = true; }).catch((e) => console.warn("explosions:", e)); }, 300);
   const glows: THREE.Object3D[] = [], sunDir = new THREE.Vector3();
-  /** The ships and the place; then the explosions; then all that shines and has to be seen through them: shots, marks, shield, flames. */
+  /** The ships and the place; then the explosions, and the ping's grid over what is there; then all that shines and has to be seen through them: shots, marks, shield, flames. */
   function solidFirst(v: View) {
     glows.length = 0; const from = v.air ? 17 : 9; ship.scene.traverseVisible((o) => { if ((o as THREE.Mesh).isMesh && o.renderOrder >= from) glows.push(o); }); for (const o of glows) o.layers.set(1);
     post.target.resolveDepthBuffer = true; gl.render(ship.scene, cam); post.target.resolveDepthBuffer = false;
-    passes.begin("explosions"); sunDir.copy(ship.sun.position).sub(ship.sun.target.position).normalize();
-    blasts!.draw(game.going, cam, post.target, game.sky(v, [sunDir.x, sunDir.y, sunDir.z]), mobile ? REDUCED : FULL, undefined, game.loose);
+    if (blasts && game.on && (game.going.length || game.loose.length)) { passes.begin("explosions"); sunDir.copy(ship.sun.position).sub(ship.sun.target.position).normalize();
+    blasts!.draw(game.going, cam, post.target, game.sky(v, [sunDir.x, sunDir.y, sunDir.z]), mobile ? REDUCED : FULL, undefined, game.loose); }
+    if (ping.on(v)) { passes.begin("ping"); ping.draw(gl, v, cam, post.target, gl.domElement.height); }
     passes.begin("shots, marks"); const auto = gl.shadowMap.autoUpdate; gl.shadowMap.autoUpdate = false; cam.layers.set(1); gl.setRenderTarget(post.target); gl.render(ship.scene, cam); cam.layers.set(0); gl.shadowMap.autoUpdate = auto; for (const o of glows) o.layers.set(0);
   }
 
@@ -211,7 +213,7 @@ export function createRenderer(parent: HTMLElement): Renderer {
       gl.render(vd.scene, cam);
       T.begin("ship");
       gl.clearDepth();
-      if (blasts && game.on && inLevel && !part && (game.going.length || game.loose.length)) solidFirst(v); else gl.render(ship.scene, cam);
+      if (inLevel && !part && (ping.on(v) || (blasts && game.on && (game.going.length || game.loose.length)))) solidFirst(v); else gl.render(ship.scene, cam);
       if (part) { level.show(true); desert.show(true); }
       T.begin("post");
       post.finish({ fade: v.fade, hurt: v.hurt, ab: v.ab });

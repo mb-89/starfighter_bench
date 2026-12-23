@@ -11,7 +11,9 @@ import { drift } from "../../sim/mission/see.ts";
 import { F, S, K, type Fx, type Mission } from "../../sim/mission/types.ts";
 import { lerp, clamp, rng } from "../../core/math.ts";
 import { atCarrier, rail, mapped, wreck } from "../../render/bend.ts";
-import { TUNNEL_END, CLEAR, CORE, EXIT, MOUTH } from "../../sim/mission/level1.ts";
+import { PING, TRAIL, lit, litMark } from "../../sim/mission/ping.ts";
+import { MINE } from "../../sim/mission/spurs.ts";
+import { QUIET, TUNNEL_END, CLEAR, CORE, EXIT, MOUTH } from "../../sim/mission/level1.ts";
 import { allDead, Nr, ST, bare, onCruiserSide, standing } from "../../sim/mission/standing.ts";
 import { cadence } from "../../sim/mission/energy.ts";
 import { createSheets } from "./sheets.ts";
@@ -300,10 +302,27 @@ export function createFx(): FxSystem {
         if (e.k === K.vital && !e.s && e.hp > 0) { const q = 0.7 + 0.3 * Math.sin(sec * 9); sprites.add(SP.glow, x, y, z, 6.5 + 1.5 * q, 0, 0, 0, [1.2, 0.46, 0.12], q); } // a ship's bare heart
         if (e.s > 0 && e.k <= K.turret) { const c = e.pol >= 0 ? polHue(e.pol) : AMBER, k = 1 - e.s / (e.k === K.turret ? 60 : 50); sprites.add(e.pol === 1 ? SP.diamond : SP.orb, x, y, z + 1.5, (e.k === K.node ? 4 : 1.8) * (m.mode === 5 ? 1.5 : 1) * (0.3 + 0.9 * k), 0, 0, sec * 2, c, 0.6 + 1.6 * k); }
       }
-      // the ping: a ring that runs out ahead, and where things have been
-      if (m.ping > 0 && m.mode !== 1) {
-        const t = (m.ping + a) / 120, q = (t % 1.3) / 1.3; sprites.add(SP.ring, sx, sy, -q * 420, 6 + q * 220, 0.8 + q * 0.19, 2, 0, [0.5, 0.9, 1], 2.4);
-        for (const e of m.e) { if (e.k > K.turret || Math.abs(e.d - m.d) > m.ping * 9) continue; const p = [...e.tr, e.x, e.y, e.d], c: RGB = m.locks.includes(e.id) ? [1, 0.35, 0.25] : [0.45, 0.85, 1]; for (let i = 0; i + 5 < p.length; i += 3) { const g = (i / p.length) * 0.9; lines.add(p[i], p[i + 1], Z(p[i + 2]), p[i + 3], p[i + 4], Z(p[i + 5]), 0.1, 0.12, c, g, g, 0); } }
+      // the ping's echoes: where each thing has been, for as long as a wave has just gone over it (sim/mission/ping.ts)
+      if (m.pg.length && m.mode !== 1 && m.mode !== 4) {
+        const t0 = (m.t - 1 + a - m.pg[m.pg.length - 4]) / 120; if (t0 < 0.7) { const q = t0 / 0.7; sprites.add(SP.ring, sx, sy, -q * 300, 4 + q * 190, 0.75 + q * 0.24, 2, 0, [0.4, 0.9, 1], 1.8); }
+        for (const e of m.e) {
+          if (e.k === K.core || e.k === K.hatch || e.k === K.vital || e.tr.length < 6 || Math.abs(e.d - m.d) > PING.far) continue;
+          const own = m.locks.includes(e.id), c: RGB = own ? [1, 0.35, 0.25] : [0.4, 0.95, 1.1], p = e.tr, n = p.length, big = e.k === K.wasp ? 1.7 : 1; let px0 = 0, py0 = 0, pz0 = 0, g0 = 0;
+          for (let i = 0; i < n + 3; i += 3) { // the ribbon, and a mark at every place it was
+            const last = i === n, x = last ? lerp(e.px, e.x, a) : p[i], y = last ? lerp(e.py, e.y, a) : p[i + 1], D = last ? lerp(e.pd, e.d, a) : p[i + 2], g = lit(m, x, y, D, a), z = Z(D);
+            if (i && Math.max(g, g0) > 0.05) lines.add(px0, py0, pz0, x, y, z, 0.16 * big, 0.2 * big, c, g0 * 1.1, g * 1.1, 0.25);
+            if (g > 0.05 && !last && i % 6 === 0) sprites.add(SP.diamond, x, y, z, (0.9 + 0.5 * g) * big, 0, 0, sec * 0.6 + i, c, g * 0.8);
+            px0 = x; py0 = y; pz0 = z; g0 = g;
+          }
+        }
+        // and the trace of the one that is gone: it shimmers, wider than an echo of now, and warms as you take hold of it
+        if (m.trail && (m.d < MINE.at + 1700 || (m.d > QUIET.at && m.d < MINE.from))) {
+          const h = m.scent, c: RGB = [0.45 + 0.75 * h, 0.95 - 0.1 * h, 1.1 - 0.85 * h]; let was: number[] | null = null, g0 = 0;
+          TRAIL.forEach((q, i) => {
+            const at = rail.world(q.wx, q.y, q.wz, [0, 0, 0]), g = at[2] < 12 && at[2] > -PING.far ? Math.max(litMark(m, q, a), h >= 1 ? 0.45 : 0) * (0.75 + 0.25 * Math.sin(i * 1.7 + sec * 5)) : 0;
+            plain(() => { if (was && Math.max(g, g0) > 0.04) { lines.add(was[0], was[1], was[2], at[0], at[1], at[2], 0.3, 0.3, c, g0 * 1.3, g * 1.3, 0.3); } if (g > 0.06 && i % 2 === 0) sprites.add(SP.diamond, at[0], at[1], at[2], 1.7 + 0.8 * g, 0, 0, sec + i, c, g); }); was = at; g0 = g;
+          });
+        }
       }
       // loading the rail: light gathers at the lance
       if (m.dwell > 0) plain(() => { const sx = px, sy = py, c = polHue(m.pol), k = clamp(m.dwell / 0.4), r = rng(9); sprites.add(SP.orb, sx, sy - 0.35, -3.2, 0.5 + 1.5 * k + 0.1 * Math.sin(sec * 60), 0, 0, 0, c, 1.4 + k); for (let i = 0; i < 12; i++) { const q = r() * 6.28, u = 1 - ((sec * (1.3 + r()) + r()) % 1), R = u * 4.2; lines.add(sx + Math.cos(q) * R, sy - 0.35 + Math.sin(q) * R, -3.2 + u, sx + Math.cos(q) * R * 0.8, sy - 0.35 + Math.sin(q) * R * 0.8, -3.2 + u * 0.8, 0.02, 0.05, c, 0, 1.6 * (1 - u), 0.3); } });

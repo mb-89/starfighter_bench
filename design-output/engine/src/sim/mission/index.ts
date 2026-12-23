@@ -3,7 +3,7 @@ import type { World } from "../world.ts";
 import { type Packed, BTN } from "../../core/input.ts";
 import { type Mission, K, F, USED, SHIPS, WRECKS } from "./types.ts";
 import { DT, clamp, emit, lifeOf, rnd, rs } from "./util.ts";
-import { SCRIPT, CHECKPOINTS, SOLIDS, THROAT, HOME, TUNNEL_END, BREACH_ZONE, EXIT, type Ev, FLAK } from "./level1.ts";
+import { SCRIPT, CHECKPOINTS, SOLIDS, QUIET, THROAT, HOME, TUNNEL_END, BREACH_ZONE, EXIT, BEND2, type Ev, FLAK } from "./level1.ts";
 import { flyShip, bolts, drones, hurt, solidAt, rockHits, G, FRIGATE, inFlak, bump } from "./player.ts";
 import { batteries, foes, shots, spawn } from "./foes.ts";
 import { bossStep, startBoss, startEscape, rayNear, coreOpen } from "./boss.ts";
@@ -12,13 +12,19 @@ import { TRAIN } from "./ground.ts";
 import { again, startTraining, touchGround, trainingStep } from "./training.ts";
 import { GATE_B, outside } from "./track.ts";
 import { approaching, fullHere } from "./glide.ts";
+import { mineBegin, mineStep } from "./mineplay.ts";
+import { relayStep, saucerBegin, saucerStep } from "./saucerplay.ts";
+import { RELAYS, gateOpen } from "./saucer.ts";
+import { BEGIN, MINE, SAUCER, SPUR, routeOf } from "./spurs.ts";
+import { trailStep } from "./ping.ts";
 import { newHunter } from "./hunter.ts";
 import { lookAt } from "./rail.ts";
 import { CENTRE, E, closeTip, over, tipped, tipOpen } from "./energy.ts";
 
 export function newMission(seed = 1): Mission {
   return {
-    t: 0, d: -70, pd: -70, seed: (seed * 7919 + 17) >>> 0, ids: 0, next: 0, cp: 0, mode: 0, mt: 0, pb: 0,
+    route: 0, veer: 0, tl: [0, 0], ktl: [0, 0], trail: 0, scent: 0, kscent: [0, 0], pg: [], rl: 0,
+    t: 0, d: BEGIN - 70, pd: BEGIN - 70, seed: (seed * 7919 + 17) >>> 0, ids: 0, next: SCRIPT.findIndex((ev) => ev.at >= BEGIN), cp: 0, mode: 0, mt: 0, pb: 0,
     aim: { x: 0, y: 0, px: 0, py: 0, sx: 0, sy: 0, cx: 0, cy: 0, pcx: 0, pcy: 0, on: -1, gx: 0, gy: 0, pgx: 0, pgy: 0 },
     pw: [...CENTRE], last: [0.1, 0.1, 0.8], hold: 0, chord: 0, free: 0, shape: [0, 0, 0, 0], wings: 0, arms: 1,
     nose: { yaw: 0, pitch: 0, pyaw: 0, ppitch: 0, wy: 0, wp: 0, wr: 0 }, acc: [0, 0, 0, 0, 0], pacc: [0, 0, 0, 0, 0], boost: 1, shield: 1, heat: 0, dry: 0, jam: 0, quiet: 999, hull: 1, inv: 0, red: 0, shake: 0,
@@ -39,17 +45,19 @@ export const END = { all: 12, early: 3.5 };
 
 export function respawn(w: World) {
   const m = w.m!, cp = m.cp, fresh = newMission(1);
-  const keep = { t: m.t, seed: m.seed, ids: m.ids, cp, kills: m.kcp, kcp: m.kcp, deaths: m.deaths, used: m.used, pol: m.pol, fx: m.fx, broke: cp >= 6 ? 1 : 0, out: cp >= 9 ? m.out : 0, pw: m.pw, boss: { ...fresh.boss, phase: m.boss.phase, ray: m.boss.ray, pray: m.boss.ray, cells: m.boss.cells }, rk: m.rk, ...(m.st ? { st: m.st } : {}) };
+  const keep = { t: m.t, seed: m.seed, ids: m.ids, cp, kills: m.kcp, kcp: m.kcp, deaths: m.deaths, used: m.used, pol: m.pol, fx: m.fx, broke: cp >= 6 ? 1 : 0, out: cp >= 9 && cp !== 11 ? m.out : 0, pw: m.pw, boss: { ...fresh.boss, phase: m.boss.phase, ray: m.boss.ray, pray: m.boss.ray, cells: m.boss.cells }, rk: m.rk, rl: m.rl, tl: [...m.ktl], ktl: m.ktl, trail: m.kscent[0], scent: m.kscent[1], kscent: m.kscent, ...(m.st ? { st: m.st } : {}) };
   Object.assign(m, fresh, keep);
   closeTip(m);
-  m.d = m.pd = CHECKPOINTS[cp]; m.inv = 200;
+  m.d = m.pd = CHECKPOINTS[cp]; m.inv = 200; m.route = routeOf(m.d);
   m.next = SCRIPT.findIndex((ev) => ev.at >= m.d); if (m.next < 0) m.next = SCRIPT.length;
   const s = w.ship;
   Object.assign(s, { x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, roll: 0, proll: 0, pitch: 0, ppitch: 0, rolling: false, rollT: 0, rollCd: 0 });
   w.speed = 60; m.look = m.plook = lookAt(m.d); { const c = w.cam; c.x = c.px = 0; }
   if (cp === 7) startBoss(w, clamp(m.boss.phase, 1, 3));
   if (cp === 8) startEscape(w);
-  if (cp >= 9) startDescent(w, cp === 10 ? WAVES.length : 0);
+  if (cp === 9 || cp === 10) startDescent(w, cp === 10 ? WAVES.length : 0);
+  if (m.route === 1) mineBegin(w, cp);
+  if (m.route === 2) saucerBegin(w, cp);
   emit(m, F.respawn, 0, 0, m.d);
 }
 
@@ -86,8 +94,8 @@ function crash(w: World) {
     return;
   }
   // the armoured gate: the big shield goes through it, nothing else does
-  if (!m.broke && m.d > THROAT - 2) {
-    if (over(m, 1)) { m.broke = m.t; m.shake = 1.5; m.shield *= 0.35; m.cp = 6; m.kcp = m.kills; emit(m, F.breach, 0, 0, THROAT + 4, { vd: w.speed * 0.9, s: 2 }); }
+  if (!m.broke && !m.route && m.d > THROAT - 2) {
+    if (over(m, 1)) { m.broke = m.t; m.shake = 1.5; m.shield *= 0.35; mark(m, 6); emit(m, F.breach, 0, 0, THROAT + 4, { vd: w.speed * 0.9, s: 2 }); }
     else { m.d = THROAT - 3; m.hull = 0; }
   }
 }
@@ -159,6 +167,23 @@ function hints(w: World) {
   if (h !== m.hint) { m.hint = h; m.hintT = 0; } else m.hintT++;
 }
 
+/** A checkpoint: from here you start again, with what you have now. */
+export function mark(m: Mission, cp: number) { m.cp = cp; m.kcp = m.kills; m.ktl = [...m.tl]; m.kscent = [m.trail, m.scent]; }
+/** The level is over, on whichever way. */
+function win(w: World) { const m = w.m!; if (m.mode === 4 || m.mode === 1) return; m.mode = 4; m.mt = 0; emit(m, F.win, 0, 0, m.d); }
+/** Onto another way: it leaves this one here, and heads as this one does, so only what is counted changes. */
+export function take(w: World, route: 1 | 2) {
+  const m = w.m!, s = SPUR[route]!, by = s.at - (route === 2 ? BEND2 : s.from), old = lookAt(m.d);
+  m.route = route; m.d += by; m.pd += by; m.fire += by;
+  for (const q of [...m.e, ...m.b, ...m.p, ...m.r, ...m.dr, ...m.fx, ...(m.wr ?? [])]) q.d += by;
+  for (const e of m.e) { e.pd += by; if (e.fr) e.fr[2] += by; }
+  for (const e of [...m.e, ...m.r]) for (let i = 2; i < e.tr.length; i += 3) e.tr[i] += by;
+  for (const q of m.dr) q.td += by;
+  for (let i = 3; i < m.pg.length; i += 4) m.pg[i] += by;
+  m.veer += old - lookAt(m.d); m.next = SCRIPT.findIndex((ev) => ev.at >= m.d - 5);
+  if (route === 1) mineBegin(w, 11); else saucerBegin(w, 20);
+}
+
 /** One tick. `live` is false while you drop out of the warp: they fly, nobody shoots. */
 export function missionStep(w: World, p: Packed, live = true) {
   const m = w.m!;
@@ -176,26 +201,32 @@ export function missionStep(w: World, p: Packed, live = true) {
 
   while (m.mode === 0 && m.next < SCRIPT.length && SCRIPT[m.next].at <= m.d) {
     const ev: Ev = SCRIPT[m.next++];
-    if ("cp" in ev) { if (ev.cp > m.cp) { m.cp = ev.cp; m.kcp = m.kills; } } else spawn(w, ev);
+    if ("cp" in ev) { if (ev.cp > m.cp) mark(m, ev.cp); } else spawn(w, ev);
   }
   if (live) zones(w);
   foes(w, live && m.mode !== 4);
   if (m.mode === 2 || (m.mode === 1 && m.arena && !m.train)) bossStep(w);
   if (m.mode === 5) descentStep(w);
   if (m.mode === 6) trainingStep(w);
+  if (live && !m.train) {
+    if (m.route === 1) mineStep(w, () => win(w)); else if (m.route === 2) saucerStep(w, () => win(w)); else { trailStep(w); relayStep(w); }
+  }
   bolts(w);
   shots(w);
   drones(w);
   if (live) crash(w);
 
-  if (m.mode === 0 && m.d > TUNNEL_END - 30) { m.cp = 7; m.kcp = m.kills; startBoss(w, 1); }
+  // where the ways part
+  if (m.route === 0 && m.mode === 0 && m.scent >= 1 && m.pd < MINE.from && m.d >= MINE.from) take(w, 1);
+  if (m.route === 0 && m.mode === 3 && gateOpen(m) && m.pd < BEND2 && m.d >= BEND2) take(w, 2);
+  if (!m.route && m.mode === 0 && m.d > TUNNEL_END - 30) { mark(m, 7); startBoss(w, 1); }
   if (m.mode === 3) {
     // the fire keeps close, and it is a little faster than anything but the tip
     m.fire = Math.max(m.fire + (112 + Math.min(26, m.mt / 60)) * DT, m.d - 430);
     m.shake = Math.max(m.shake, 0.12 + 0.4 * clamp(1 - (m.d - m.fire) / 260, 0, 1));
     if (m.fire > m.d - 9) m.hull = 0;
-    if (m.d > EXIT + 40) { m.kills++; startDescent(w); emit(m, F.bigBoom, 0, 0, EXIT - 40, { s: 11 }); m.shake = 1.3; } // the fire you rode comes out behind you
-  } else if (m.mode === 4 && m.mt === 1) { m.zone = -1; m.pw = [...CENTRE]; m.b = []; m.e = []; m.inv = 1e6; m.look = m.plook = 0; }
+    if (!m.route && m.d > EXIT + 40) { m.kills++; startDescent(w); emit(m, F.bigBoom, 0, 0, EXIT - 40, { s: 11 }); m.shake = 1.3; } // the fire you rode comes out behind you
+  } else if (m.mode === 4 && m.mt === 1 && !m.route) { m.zone = -1; m.pw = [...CENTRE]; m.b = []; m.e = []; m.inv = 1e6; m.look = m.plook = 0; }
   if (m.hull <= 0 && m.mode !== 1 && m.mode !== 4) die(w);
   if (m.mode === 1 && m.train) { if (m.mt > 1.5 * 120) again(w); }
   else if (m.mode === 1 && m.mt > DEAD_FOR * 120 && m.deaths < SHIPS) respawn(w);
@@ -206,29 +237,35 @@ export function missionStep(w: World, p: Packed, live = true) {
 }
 /** The last ship is gone, and the picture is dark. */
 export const lost = (m: Mission) => m.mode === 1 && !m.train && m.deaths >= SHIPS && m.mt > DEAD_FOR * 120;
-export const progress = (m: Mission) => clamp(m.mode === 4 ? 1 : m.d / EXIT, 0, 1);
+export const progress = (m: Mission) => clamp(m.mode === 4 || m.route === 2 ? 1 : m.route ? 0.5 + (m.d - MINE.at) / MINE.len / 2 : (m.d - BEGIN) / (EXIT - BEGIN), 0, 1);
 void K; void rs;
 
 /** Places worth warping to (the workbench's buttons). */
 export const PLACES = [
   { label: "Training ground", note: "the desert: free flight, rings, targets", d: TRAIN.d },
-  { label: "Asteroids", note: "the start: into the asteroid field", d: 0 },
+  { label: "Asteroids", note: "the start: into the asteroid field", d: BEGIN },
+  { label: "Quiet field", note: "one quick enemy, only to be had with the ping", d: QUIET.at },
+  { label: "Trace", note: "the same, empty: the trace to the mine", d: QUIET.at + 1 },
+  { label: "Mine", note: "the second way out: the station in the asteroid", d: MINE.at },
   { label: "Carrier", note: "out of the asteroids: the fleet, and the carrier ahead", d: CHECKPOINTS[2] },
   { label: "Flank", note: "along the carrier's side to the hangar's mouth", d: CHECKPOINTS[4] },
   { label: "Reactor", note: "the first boss", d: CHECKPOINTS[7] },
   { label: "Escape", note: "out of the burning carrier", d: CHECKPOINTS[8] },
+  { label: "Escape, gate open", note: "the same with all the relays shot: the third way out", d: CHECKPOINTS[8] + 1 },
+  { label: "Saucer", note: "after the great saucer", d: SAUCER.at },
   { label: "Chase", note: "guns turned round, towards the planet", d: CHECKPOINTS[9] },
   { label: "Planet", note: "over the clouds, with the hunter behind you", d: CHECKPOINTS[10] },
 ];
 /** Stand somewhere in the level (for looking at it): distance, and the boss's phase if it is there. */
 export function jumpTo(w: World, d: number, phase = 1) {
   if (d === TRAIN.d) { newTraining(w); return; }
-  let cp = 0; CHECKPOINTS.forEach((c, i) => { if (d >= c - 1) cp = i; });
-  if (d < TUNNEL_END - 60) cp = Math.min(cp, 6);
-  if (d < HOME) cp = Math.min(cp, 8);
+  const route = routeOf(d); let cp = route ? 0 : 0; CHECKPOINTS.forEach((c, i) => { if (routeOf(c) === route && d >= c - 1) cp = i; });
+  if (!route) { if (d < TUNNEL_END - 60) cp = Math.min(cp, 6); if (d < HOME) cp = Math.min(cp, 8); }
   w.m = newMission(w.tick + 3); w.m.cp = cp; w.m.boss.phase = phase; w.m.boss.cells = phase > 1 ? 0 : 15; w.m.t = 1200;
   respawn(w); w.m.fx = []; w.m.wr = []; w.m.inv = 0;
-  if (cp >= 9) w.m.out = w.m.t - 40 * 120;
-  if (cp < 7) { w.m.d = w.m.pd = d; const n = SCRIPT.findIndex((ev) => ev.at >= d - 500); w.m.next = n < 0 ? SCRIPT.length : n; }
+  if (cp === 9 || cp === 10 || route === 2) w.m.out = w.m.t - 40 * 120;
+  if (cp < 7 || route) { w.m.d = w.m.pd = d; const n = SCRIPT.findIndex((ev) => ev.at >= (route ? Math.max(d - 500, CHECKPOINTS[cp]) : d - 500)); w.m.next = n < 0 ? SCRIPT.length : n; }
+  if (d === QUIET.at + 1) { w.m.tl = [100, 100]; w.m.ktl = [100, 100]; }
+  if (cp === 8 && d === CHECKPOINTS[8] + 1) w.m.rl = (1 << RELAYS) - 1;
   if (cp === 8) { w.m.d = w.m.pd = d; w.m.fire = d - 300; w.m.zone = 0; w.m.pw = [1, 0, 0]; w.speed = 172; }
 }

@@ -11,7 +11,9 @@ import type { World } from "../world.ts";
 import { BTN, brake, has, mx, my, type Packed } from "../../core/input.ts";
 import { MOUNTS } from "./mounts.ts";
 import { type Mission, type Enemy, type Bolt, K, F, USED, WRECKS } from "./types.ts";
-import { DT, along, clamp, emit, rs, rnd } from "./util.ts";
+import { KINDS } from "./kinds.ts";
+import { PING, lit, send, waves } from "./ping.ts";
+import { DT, clamp, emit, rs, rnd } from "./util.ts";
 import { E, cadence, over, pay, powerButton, recharge, tipped } from "./energy.ts";
 import { drift, evenHere, glide, open, picX, seen } from "./see.ts";
 import { lookAt } from "./rail.ts";
@@ -21,7 +23,7 @@ import { inSight, MAIN, solid } from "./room.ts";
 import { broken, flysOn, shown, weak } from "./weak.ts";
 import { dive } from "./descent.ts";
 import * as params from "../../core/params.ts";
-import { ROOM, SPEEDS, SOLIDS, CORE, THROAT, EXIT, type Solid } from "./level1.ts";
+import { roomAt, paceAt, insideAt, SOLIDS, CORE, THROAT, EXIT, QUIET, type Solid } from "./level1.ts";
 
 const TAU = Math.PI * 2;
 params.group("nose", "Nose (turns after the guns)", [
@@ -104,6 +106,7 @@ export function lead(w: World, e: { x: number; y: number; d: number; vx: number;
 function aimable(w: World, e: Enemy, r: number) {
   const m = w.m!; if (e.hp <= 0 || r < 12) return false;
   if (weak(e)) return shown(w, e);
+  if (KINDS[e.k]?.hidden?.(w, e)) return false;
   if (e.k === K.core) return m.boss.phase >= 2 && m.boss.phase < 4;
   if (e.k === K.hunter || e.k === K.debris) return false; // (of the hunter, its parts are)
   return true;
@@ -166,8 +169,8 @@ export function flyShip(w: World, p: Packed) {
   }
   // a turret: everything else is switched off. In the reactor the ship drifts to a stop, on the way down it flies itself
   const free = m.arena === 1, down = m.mode === 5, gunner = down;
-  let v = along(SPEEDS, m.d)[0];
-  if (m.mode === 4 || down) v = dive.speed(m);
+  let v = paceAt(m.d);
+  if (down || (m.mode === 4 && !m.route)) v = dive.speed(m);
   else if (gunner) v = 5;
   else if (free && !m.auto) v = w.speed; // (its forces say: flight.ts)
   else if (tip === 0) v = boosting ? 188 : 172;
@@ -203,7 +206,7 @@ export function flyShip(w: World, p: Packed) {
     if (down) dive.fly(w, edgeTurn(a.sx));
     else {
       s.x += (s.vx + m.push[0] * (free ? 0 : 1)) * DT; s.y += (s.vy + m.push[1]) * DT;
-      if (!free) { const [hw, lo, hi] = along(ROOM, m.d); edge(s, "x", "vx", -hw, hw); edge(s, "y", "vy", lo, hi); }
+      if (!free) { const [hw, lo, hi] = roomAt(m.d); edge(s, "x", "vx", -hw, hw); edge(s, "y", "vy", lo, hi); }
     }
   }
   if (!s.rolling) [s.roll, m.nose.wr] = heavy(s.roll, m.nose.wr, down ? dive.lean(w) : bank ? s.roll + Math.max(-1.8, Math.min(1.8, (bank * TAU) / 4 - s.roll)) : m.gl ? m.lean - m.cant : free && !m.auto ? leaning(w) : -(s.vx / 52) * params.get("bank.lean"), bank ? params.get("bank.turn") * 1.7 : free && !m.auto ? params.get("fly.rolls") : params.get("bank.turn") * 0.8, DT);
@@ -284,7 +287,7 @@ export function flyShip(w: World, p: Packed) {
   if (m.red > 0) m.red--;
   m.shake *= Math.exp(-DT * 4.5);
   if (!free) m.d += w.speed * DT;
-  if (!free && !down && m.mode !== 4) m.look = lookAt(m.d);
+  if (!free && !down && m.mode !== 4) { if (m.veer) { m.veer *= Math.exp(-DT * 1.3); if (Math.abs(m.veer) < 1e-4) m.veer = 0; } m.look = lookAt(m.d) + m.veer; }
 }
 
 /** Keep the ship inside without a bounce: near the edge the outward speed fades. */
@@ -319,7 +322,7 @@ function rail(w: World, spent: number, target: Enemy | null) {
 function missiles(w: World, down: boolean) {
   const m = w.m!, was = (m.pb & BTN.missile) !== 0, s = w.ship;
   m.locks = m.locks.filter((id) => target(m, id));
-  m.mis = Math.min(G.missiles, m.mis + DT / G.missileTime);
+  m.mis = Math.min(G.missiles, m.mis + DT / G.missileTime); waves(m);
   if (down && !was && m.locks.length) {
     // fire what is locked
     m.locks.forEach((id, i) => {
@@ -332,7 +335,7 @@ function missiles(w: World, down: boolean) {
     });
     m.locks = []; m.ping = -1; m.used |= USED.missile;
   } else if (down && m.ping >= 0) {
-    if (m.ping === 0) emit(m, F.ping, s.x, s.y, m.d);
+    if (m.ping % PING.every === 0) send(w); // a wave, and as long as you hold it another and another
     m.ping++; m.lockT = 0;
     if (m.locks.length < Math.floor(m.mis + 1e-6)) {
       let best: Enemy | null = null, bd = 1;
@@ -341,11 +344,11 @@ function missiles(w: World, down: boolean) {
         const on = e.k !== K.vital && e.par >= 0 && m.e.some((q) => q.id === e.par && carries(q.k)); // the ship, with all you have; one of its guns only if you point right at it
         const near = (x: number, y: number, d: number) => { const P = seen(w, x, y, d), q = P[2]; return q < 15 ? 9 : Math.hypot(P[0] / q - m.aim.x, P[1] / q - m.aim.y) / (0.1 + (SIZE[e.k] * 0.6) / q); };
         const P = seen(w, e.x, e.y, e.d), r = Math.hypot(...P);
-        if (P[2] < 15 || r > 640 || (m.locks.includes(e.id) && e.max < 20) || !aimable(w, e, P[2]) || !inSight(w, e) || e.k === K.core || r > m.ping * 9) continue;
-        let a = near(e.x, e.y, e.d);
-        const H = HULL[e.k]; if (H) for (let q = -0.75; q <= 0.75; q += 0.25) a = Math.min(a, near(e.x, e.y, e.d + q * H.hz));
-        for (let i = 0; i < e.tr.length; i += 3) a = Math.min(a, near(e.tr[i], e.tr[i + 1], e.tr[i + 2]) * 1.25);
-        if (on) { if (P[1] * upOf(m, e) > 14 || Math.hypot(P[0] / P[2] - m.aim.x, P[1] / P[2] - m.aim.y) > 0.012 + (SIZE[e.k] * 0.8) / P[2]) continue; a = 0; } else if (e.id >= ST) a *= 1.4;
+        if (P[2] < 15 || r > 640 || (m.locks.includes(e.id) && e.max < 20) || !aimable(w, e, P[2]) || !inSight(w, e) || e.k === K.core ) continue;
+        const now = lit(m, e.x, e.y, e.d) > 0.08; let a = now ? near(e.x, e.y, e.d) : 9; // (only what a wave has just shown)
+        const H = HULL[e.k]; if (H && now) for (let q = -0.75; q <= 0.75; q += 0.25) a = Math.min(a, near(e.x, e.y, e.d + q * H.hz));
+        for (let i = 0; i < e.tr.length; i += 3) if (lit(m, e.tr[i], e.tr[i + 1], e.tr[i + 2]) > 0.08) a = Math.min(a, near(e.tr[i], e.tr[i + 1], e.tr[i + 2]) * 1.25);
+        if (on) { if (!now || P[1] * upOf(m, e) > 14 || Math.hypot(P[0] / P[2] - m.aim.x, P[1] / P[2] - m.aim.y) > 0.012 + (SIZE[e.k] * 0.8) / P[2]) continue; a = 0; } else if (e.id >= ST) a *= 1.4;
         if (a < bd) { bd = a; best = e; }
       }
       if (m.launchT > 0) m.launchT--; // a moment between locks
@@ -419,6 +422,8 @@ function leave(w: World, e: Enemy, way: number) {
   wr.push({ id: e.id, k: e.k, x: e.x, y: e.y, d: e.d, vx: (e.x - e.px) * 120, vy: (e.y - e.py) * 120, vd: (e.d - e.pd) * 120, t: m.t, way, ex: e.vx, ey: e.vy, yaw: tur ? Math.atan2(-(w.ship.x - e.x) * up, -(e.d - m.d)) : e.yaw, ox: e.ox, free: tur ? (par?.k === K.gunship ? 1 : 0) : free, ...(tur ? { ey: up } : {}), ...(m.mode === 5 && m.dv.k > 0 ? { air: m.dv.k } : {}) });
   if (wr.length > WRECKS.most) wr.shift();
 }
+/** Whether it is one of those the asteroid field is swept of (wasp.ts). */
+export const counts = (m: Mission, k: number) => m.mode === 0 && m.route === 0 && m.d < QUIET.from && (k === K.interceptor || k === K.swarmer || k === K.platform);
 /** The kill, its salvage and what goes down with it. */
 function wound(w: World, e: Enemy, amt: number, x: number, y: number, d: number, rail: boolean) {
   const m = w.m!;
@@ -426,14 +431,16 @@ function wound(w: World, e: Enemy, amt: number, x: number, y: number, d: number,
   if (e.k === K.core) {
     if (m.boss.phase < 2 || m.boss.phase > 3 || rail || tipped(m) !== 2) { if (m.t - e.hit > 8) { emit(m, F.armour, x, y, d); e.hit = m.t - 5; } return; } // only the turret, with all power in the weapons
   }
-  e.hp -= amt; e.hit = m.t;
+  const own = KINDS[e.k]; if (own?.hidden?.(w, e)) return; if (own?.takes) { amt = own.takes(w, e, amt, rail ? "rail" : amt >= 5 ? "missile" : "round"); if (amt < 0.02 && m.t - e.hit > 6) emit(m, F.armour, x, y, d); }
+  if (amt > 0 || m.t - e.hit > 6) e.hit = m.t; e.hp -= amt;
   if (e.hp > 0) return;
   e.hp = 0;
+  if (own) { m.kills += own.points ?? 1; emit(m, (own.bang ?? 1) > 1.5 ? F.bigBoom : F.boom, e.x, e.y, e.d, { vx: e.vx * 0.3, vy: e.vy * 0.3, vd: e.vd, s: own.bang ?? 1, a: e.k }); m.shake = Math.max(m.shake, clamp((own.bang ?? 1) * 12 / (Math.hypot(e.x - w.ship.x, e.y - w.ship.y, e.d - m.d) + 20), 0, 0.8)); own.died?.(w, e); return; }
   if (weak(e)) { const p = broken(m, e); if (p && p.hp > 0) wound(w, p, p.hp + 9, p.x, p.y, p.d, p.k === K.frigate); return; } // the heart takes the ship with it: a frigate breaks in the middle, a gunship flies apart
   if (e.k === K.core || (e.k >= K.hunter && e.k !== K.cell)) return; // boss.ts and hunter.ts take it from here
   if (e.k === K.rocket) { emit(m, F.boom, e.x, e.y, e.d, { vx: e.vx * 0.4, vy: e.vy * 0.4, vd: e.vd, s: 0.6, a: e.k }); return; }
   const big = e.k === K.platform || carries(e.k) || e.k === K.emitter || e.k === K.cell;
-  m.kills++;
+  m.kills++; if (counts(m, e.k)) m.tl[1]++;
   emit(m, big ? F.bigBoom : F.boom, e.x, e.y, e.d, { vx: e.vx * 0.5, vy: e.vy * 0.5, vd: e.vd * (e.k <= 1 ? 0.75 : 1), s: e.k === K.frigate ? 2.6 : e.k === K.gunship ? 2 : e.k === K.platform ? 1.7 : e.k === K.swarmer ? 0.75 : 1, a: e.k });
   if (e.k === K.interceptor || e.k === K.swarmer || e.k === K.gunship || e.k === K.frigate || e.k === K.turret || e.k === K.platform) leave(w, e, rail ? 1 : amt >= 5 ? 2 : e.id % 3);
   const pd = Math.hypot(e.x - w.ship.x, e.y - w.ship.y, e.d - m.d);
@@ -534,7 +541,7 @@ export function bolts(w: World) {
     // the walls: of the chamber, and of the ways through the ship, which turn while a round does not
     if (!gone && m.train && room(b.x, b.y, b.d - TRAIN.d) < 0) { if (sparks) emit(m, F.spark, x0, y0, d0, { a: 1, s: 1.6 }); gone = true; }
     if (!gone && m.arena && !m.train && solid(m, b.x, b.y, b.d - CORE)) { if (sparks) emit(m, F.spark, x0, y0, d0, { a: 1 }); gone = true; }
-    if (!gone && !m.arena && b.d > THROAT && b.d < EXIT) { const [hw, lo, hi] = along(ROOM, b.d); if (Math.abs(b.x) > hw + 14 || b.y < lo - 14 || b.y > hi + 14) { if (sparks) emit(m, F.spark, clamp(b.x, -hw - 13, hw + 13), clamp(b.y, lo - 13, hi + 13), b.d, { a: 1 }); gone = true; } }
+    if (!gone && !m.arena && (m.route ? insideAt(b.d) > 0.6 : b.d > THROAT && b.d < EXIT)) { const [hw, lo, hi] = roomAt(b.d); if (Math.abs(b.x) > hw + 14 || b.y < lo - 14 || b.y > hi + 14) { if (sparks) emit(m, F.spark, clamp(b.x, -hw - 13, hw + 13), clamp(b.y, lo - 13, hi + 13), b.d, { a: 1 }); gone = true; } }
     if (!gone) out.push(b);
   }
   m.p = out;

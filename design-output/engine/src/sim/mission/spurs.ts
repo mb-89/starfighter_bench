@@ -1,0 +1,19 @@
+// spurs.ts — the ways that leave the level's main way, as numbers. Each is a stretch of rail of its own, kept far off from the
+// main one in d, that begins where the main one is at `from`, and heads as it does there: going over (take, index.ts) is only
+// another way of counting, nothing in the picture moves.
+//   d of the mine's way lies before everything (so that all that asks "are you past the gate yet" says no), of the saucer's
+//   way beyond everything.
+/** Where the level begins: the field reaches further out than d = 0. */
+export const BEGIN = -2600;
+/** [from, to, heading there, how], metres from the spur's own beginning; headings as in rail.ts (0 along −z, to the left). */
+export type Turn = [number, number, number, boolean];
+export interface Spur { at: number; from: number; len: number; turns: Turn[] }
+const Q = Math.PI / 2;
+
+/** Into the rocks, away from the carrier, to the mine (mine.ts). It leaves the field in its quiet part. */
+export const MINE: Spur = { at: -60000, from: 1850, len: 9000, turns: [[60, 900, -Q - 1.0, false], [1500, 2300, -Q - 0.5, false]] };
+/** Straight on where the way out of the carrier turns off: into the hangar at its stern, and out after the saucer (saucer.ts); from: BEND2 of rail.ts. */
+export const SAUCER: Spur = { at: 100000, from: 14271.23889803847, len: 14000, turns: [] };
+/** 0 the main way, 1 the mine's, 2 the saucer's. */
+export const routeOf = (d: number) => (d < MINE.at + MINE.len + 3000 && d > MINE.at - 3000 ? 1 : d > SAUCER.at - 3000 ? 2 : 0);
+export const SPUR = [null, MINE, SAUCER] as const;

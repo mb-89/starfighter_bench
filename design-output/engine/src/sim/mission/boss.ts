@@ -167,7 +167,7 @@ function runOut(w: World, T0: number) {
 export function startEscape(w: World) {
   const m = w.m!, s = w.ship;
   s.x = Math.abs(s.x) < 3 ? s.x : 0; loose(w, false);
-  m.mode = 3; m.mt = 0; m.zone = 0; m.cp = 8; m.kcp = m.kills; m.e = []; m.b = []; m.boss.a = m.boss.pa = 0; m.look = m.plook = 0;
+  m.mode = 3; m.mt = 0; m.zone = 0; m.cp = 8; m.kcp = m.kills; m.ktl = [...m.tl]; m.e = []; m.b = []; m.boss.a = m.boss.pa = 0; m.look = m.plook = 0;
   m.fire = m.d - 420;
 }
 export const bossUsed = USED;

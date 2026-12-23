@@ -22,6 +22,8 @@ import { CORE, THROAT, FLAK } from "../../sim/mission/level1.ts";
 import { USED, K, S, F, SHIPS, type Mission } from "../../sim/mission/types.ts";
 import { BTN } from "../../core/input.ts";
 import { settle, tipOpen, CENTRE, E } from "../../sim/mission/energy.ts";
+import { found } from "../../core/ends.ts";
+import { lit } from "../../sim/mission/ping.ts";
 import { lead, G } from "../../sim/mission/player.ts";
 import { register, active } from "../../core/variants.ts";
 import { lerp, clamp } from "../../core/math.ts";
@@ -307,6 +309,17 @@ export function createHud(parent: HTMLElement): Hud {
     g.stroke(); g.restore();
   }
 
+  /** The level's ways, as a line that parts: the one you took is drawn as you flew it, those you have not found end in a question. */
+  function ways(m: Mission, u: number, k: number) {
+    const L = 620 * u, x0 = W / 2 - L / 2, y0 = H * 0.6, up = 46 * u, P: [number, number][][] = [[[0, 0], [1, 0]], [[0, 0], [0.22, 0], [0.34, -1], [0.72, -1]], [[0, 0], [0.7, 0], [0.8, 1], [1, 1]]], names = ["PLANET", "MINE", "HYPERSPACE"];
+    const draw = (p: [number, number][], part: number) => { let left = part * p.slice(1).reduce((s, q, i) => s + Math.hypot((q[0] - p[i][0]) * L, (q[1] - p[i][1]) * up), 0); g.beginPath(); g.moveTo(x0 + p[0][0] * L, y0 + p[0][1] * up); let x = x0 + p[0][0] * L, y = y0 + p[0][1] * up;
+      for (const [a, b] of p.slice(1)) { const X = x0 + a * L, Y = y0 + b * up, l = Math.hypot(X - x, Y - y), t = Math.min(1, left / (l || 1)); x += (X - x) * t; y += (Y - y) * t; g.lineTo(x, y); left -= l; if (left <= 0) break; } g.stroke(); return [x, y]; };
+    g.lineCap = "round"; g.lineJoin = "round"; g.font = `500 ${13 * u}px Saira, sans-serif`; g.textBaseline = "middle"; g.textAlign = "left";
+    for (const i of [0, 1, 2]) { const on = i === m.route, has = found(i) || on, e = P[i][P[i].length - 1], X = x0 + e[0] * L, Y = y0 + e[1] * up; if (on) continue;
+      g.strokeStyle = has ? "rgba(223,230,234,.55)" : "rgba(223,230,234,.26)"; g.lineWidth = 1.6 * u; g.setLineDash(has ? [] : [2 * u, 7 * u]); draw(P[i], 1); g.setLineDash([]); g.beginPath(); g.arc(X, Y, 4 * u, 0, 7); g.stroke(); g.fillStyle = has ? "rgba(223,230,234,.7)" : "rgba(223,230,234,.45)"; g.fillText((has ? names[i] : "?").split("").join("\u200a"), X + 14 * u, Y); }
+    g.strokeStyle = "#ffb347"; g.lineWidth = 3 * u; const [x, y] = draw(P[m.route], k); g.beginPath(); g.arc(x, y, 5.5 * u, 0, 7); g.fillStyle = "#ffd9a0"; g.fill(); if (k >= 1) { g.fillStyle = "#ffd9a0"; g.fillText(names[m.route].split("").join("\u200a"), x + 14 * u, y); }
+    g.textBaseline = "alphabetic";
+  }
   let pop = 0, lastKills = 0, up = 0, stay = 0, was: number[] = [...CENTRE]; const tri = { x: -999, y: 0, s: 1 };
   return {
     touch: null, stick: false, choice: null, off: false, tri,
@@ -324,6 +337,7 @@ export function createHud(parent: HTMLElement): Hud {
         const q = clamp((m.mt / 120 - 2.6) / 0.8) * (1 - clamp((m.mt / 120 - 10.6) / 0.6)); g.globalAlpha = q; g.textAlign = "center"; g.textBaseline = "alphabetic"; g.shadowColor = "rgba(0,0,0,.9)"; g.shadowBlur = 14 * u;
         const secs = Math.round(m.used ? (m.t - m.mt) / 120 : 0), cols = [[String(m.kills), "KILLS"], [`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`, "TIME"], [String(m.deaths), "SHIPS LOST"]];
         cols.forEach(([n, l], i) => { const x = W / 2 + (i - 1) * 250 * u, y = H * 0.8; g.fillStyle = "#eef3f5"; g.font = `300 ${84 * u}px Saira, sans-serif`; g.fillText(n, x, y); g.fillStyle = "rgba(223,230,234,.7)"; g.font = `500 ${15 * u}px Saira, sans-serif`; g.fillText(l.split("").join("\u200a"), x, y + 32 * u); });
+        ways(m, u, clamp((m.mt / 120 - 3.4) / 1.6));
         g.shadowBlur = 0; g.globalAlpha = 1; return;
       }
       const round = !T && active("display") === "ring";
@@ -344,7 +358,7 @@ export function createHud(parent: HTMLElement): Hud {
         if (e.hp <= 0 || e.k === K.hunter || (e.k >= K.node && e.s) || e.k === K.hatch) continue;
         const p = on(cam, lerp(e.px, e.x, a), lerp(e.py, e.y, a), Z(e.pd, e.d)); if (!p) continue;
         const size = (e.k === K.core ? 40 : e.k === K.platform ? 17 : e.k === K.frigate || e.k === K.gunship ? 24 : e.k === K.battery || e.k === K.reactor ? 16 : e.k === K.clamp ? 15 : e.k === K.flakgun ? 8 : e.k === K.plate || e.k === K.node || e.k === K.spine || e.k === K.vital ? 8 : 5) * p[2], big = e.k >= K.platform && e.k !== K.rocket;
-        if (m.ping > 0 && e.k !== K.core && !m.locks.includes(e.id) && p[3] < m.ping * 9) brackets(p[0], p[1], Math.max(9 * u, size), "rgba(140,215,255,.55)", 1);
+        if (m.pg.length && e.k !== K.core && !m.locks.includes(e.id)) { const k = lit(m, e.x, e.y, e.d, a); if (k > 0.08) brackets(p[0], p[1], Math.max(9 * u, size), `rgba(140,215,255,${(0.7 * k).toFixed(2)})`, 1); }
         if (m.locks.includes(e.id)) { const n = m.locks.filter((q) => q === e.id).length; brackets(p[0], p[1], Math.max(12 * u, size * 1.15), HUES.w[1], 2.2, 0.785); if (n > 1) { g.fillStyle = HUES.w[1]; g.font = `500 ${14 * u}px Saira`; g.textAlign = "left"; g.fillText("×" + n, p[0] + Math.max(14 * u, size), p[1] - 10 * u); } }
         if (e.k === K.core) {
           if (m.boss.phase >= 1 && m.boss.phase < 4) { // the one large lock-on, and what is left of it

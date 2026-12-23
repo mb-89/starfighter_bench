@@ -2,6 +2,7 @@
 //   1. how long each looks at you, near enough to be hit, on the ways you really meet the ships
 //   2. with the guns alone a hand with human limits takes off a panel, then the heart, and the ship is gone; how long it takes
 //   3. the old way still works: rounds on the hull, and what is covered cannot be hurt
+import { BEGIN } from "../src/sim/mission/spurs.ts";
 import { step, worldAt } from "../src/sim/step.ts";
 import { jumpTo } from "../src/sim/mission/index.ts";
 import { BTN, splitBits } from "../src/core/input.ts";
@@ -35,7 +36,7 @@ function duel(d: number, k: number, seed: number, o: { shoot: boolean; split?: n
   return { w, sight, first, panel, done, ship: m.e.find((e) => e.id === id) };
 }
 const PLACES: [string, number, number, { split?: number; down?: boolean; secs?: number }][] = [
-  ["platform at 1080", 300, K.platform, { secs: 16 }], ["gunship at 3480", 3300, K.gunship, { secs: 22 }], ["frigates", 4450, K.frigate, { secs: 30 }], ["gunship at 6920", 6900, K.gunship, { secs: 20 }],
+  ["platform at 1080", BEGIN + 300, K.platform, { secs: 16 }], ["gunship at 3480", 3300, K.gunship, { secs: 22 }], ["frigates", 4450, K.frigate, { secs: 30 }], ["gunship at 6920", 6900, K.gunship, { secs: 20 }],
 ];
 for (const [n, d, k, o] of PLACES) { const q = duel(d, k, 1, { ...o, shoot: false }); info(`${n}: in sight and in reach ${[...q.sight].map(([a, s]) => `${a} ${s.toFixed(1)} s`).join(", ") || "never"}`); }
 for (const [n, d, k, o] of PLACES) for (const [how, split] of [["power even", undefined], ["power in the guns", GUNS]] as const) {

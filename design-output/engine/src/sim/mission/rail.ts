@@ -3,6 +3,7 @@
 //
 // World: the middle of the carrier's entry bay is the origin, −z goes into the carrier, +x is its bow and the planet.
 // A heading turns to the left: 0 looks along −z, +90° along −x (the carrier's stern), −90° along +x (the planet).
+import { MINE, SAUCER, routeOf, type Spur } from "./spurs.ts";
 const Q = Math.PI / 2;
 
 // Places along the way. The rooms inside are as long as the carrier's parts are (cad-workbench/public/models/carrier.js).
@@ -30,14 +31,16 @@ const FROM = TURNS.length, LAST = -1.45;
 for (let i = 0; i < 16; i++) { const a = HOME + 2300 + i * 2300; TURNS.push([a, a + 950, LAST + [0.3, -0.27, 0.12, -0.3, 0.28, -0.1][i % 6], false]); }
 export const START = -Q;
 
+const side: (Side | null)[] = [null, null, null];
 export function headingAt(d: number): number {
+  const spur = side[routeOf(d)]; if (spur) return spur.heading(d);
   const far = d > HOME; let h = far ? LAST : START;
   for (let i = far ? FROM : 0; i < TURNS.length; i++) { const [a, b, to, arc] = TURNS[i]; if (d >= b) h = to; else { if (d > a) { const t = (d - a) / (b - a); h += (to - h) * (arc ? t : t * t * (3 - 2 * t)); } break; } }
   return h;
 }
 
 // the curve, worked out once: x, z every STEP, with the mouth at the origin
-const STEP = 10, LO = -3000, N = Math.ceil((HOME + 42000 - LO) / STEP) + 1, X = new Float64Array(N), Z = new Float64Array(N);
+const STEP = 10, LO = -6000, N = Math.ceil((HOME + 42000 - LO) / STEP) + 1, X = new Float64Array(N), Z = new Float64Array(N);
 {
   // (Simpson over each step: the corners close to a millimetre)
   for (let i = 1; i < N; i++) {
@@ -47,13 +50,29 @@ const STEP = 10, LO = -3000, N = Math.ceil((HOME + 42000 - LO) / STEP) + 1, X = 
   const k = (MOUTH - LO) / STEP, x0 = X[k], z0 = Z[k]; for (let i = 0; i < N; i++) { X[i] -= x0; Z[i] -= z0; }
 }
 export interface Frame { x: number; z: number; h: number }
+/** A way of its own (spurs.ts), laid from where it leaves the main one. */
+class Side {
+  private X: Float64Array; private Z: Float64Array; private n: number; private h0: number;
+  constructor(readonly s: Spur) {
+    const f = frameAt(s.from); this.h0 = f.h; this.n = Math.ceil(s.len / STEP) + 1; const X = this.X = new Float64Array(this.n), Z = this.Z = new Float64Array(this.n); X[0] = f.x; Z[0] = f.z;
+    for (let i = 1; i < this.n; i++) { const [a, m, b] = [i - 1, i - 0.5, i].map((q) => this.heading(s.at + q * STEP)); X[i] = X[i - 1] - (STEP / 6) * (Math.sin(a) + 4 * Math.sin(m) + Math.sin(b)); Z[i] = Z[i - 1] - (STEP / 6) * (Math.cos(a) + 4 * Math.cos(m) + Math.cos(b)); }
+  }
+  heading(D: number): number { const d = D - this.s.at; let h = this.h0; for (const [a, b, to, arc] of this.s.turns) { if (d >= b) h = to; else { if (d > a) { const t = (d - a) / (b - a); h += (to - h) * (arc ? t : t * t * (3 - 2 * t)); } break; } } return h; }
+  frame(D: number, o: Frame): Frame {
+    const d = D - this.s.at, q = Math.min(this.n - 1.001, Math.max(0, d / STEP)), i = Math.floor(q), t = q - i; o.h = this.heading(D); o.x = this.X[i] + (this.X[i + 1] - this.X[i]) * t; o.z = this.Z[i] + (this.Z[i + 1] - this.Z[i]) * t;
+    const past = d - q * STEP; if (Math.abs(past) > 0.5) { o.x -= Math.sin(o.h) * past; o.z -= Math.cos(o.h) * past; } return o;
+  }
+}
 /** Where the rail is at d, and where it heads. */
 export function frameAt(d: number, o: Frame = { x: 0, z: 0, h: 0 }): Frame {
+  const spur = side[routeOf(d)]; if (spur) return spur.frame(d, o);
   const q = Math.min(N - 1.001, Math.max(0, (d - LO) / STEP)), i = Math.floor(q), t = q - i;
   o.h = headingAt(d); o.x = X[i] + (X[i + 1] - X[i]) * t; o.z = Z[i] + (Z[i + 1] - Z[i]) * t;
   const past = d - LO - q * STEP; if (Math.abs(past) > 0.5) { o.x -= Math.sin(o.h) * past; o.z -= Math.cos(o.h) * past; }
   return o;
 }
+
+side[1] = new Side(MINE); side[2] = new Side({ ...SAUCER, from: BEND2 });
 
 /** The planet the carrier flies to, in the world: its centre, and its radius. Straight ahead of you at the end. */
 export const PLANET = { x: 47000, y: -4200, z: -9000, r: 20000 };

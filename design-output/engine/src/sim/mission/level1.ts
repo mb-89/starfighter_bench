@@ -4,15 +4,23 @@
 //
 // Small ones come in lines, many at a time, and fall to the first rounds that touch them (foes.ts, HP).
 //
-//   0      the drop: among asteroids and a wreck, a dogfight; the rocks hide what is behind them
+//  −2600   the drop: among asteroids and a wreck, a dogfight; the rocks hide what is behind them
+//   600    the quiet part of the field: one enemy, too quick to be aimed at without the ping (wasp.ts). Whoever has shot down nearly
+//          everything until here meets nobody, and can find its trace: it leads to the mine (mine.ts), another way out
 //   3000   the field ends: the carrier and its fleet, side on, on their way to the planet. They see you, and their flak opens up
 //   4400   between the cruisers of the first row; two frigates in their own flak; under a cruiser of the second row
 //   6260   a field too dense for anything but shields   6900 along the carrier's flank, under its batteries, 9700 into its bay
 //   10400  through the ship: corridor, cargo hall   11831 the reactor (weapons' tip at the end)
-//   13151  out, fast (drives' tip): past the engines, out of the bay on the other side   15443 clear of it, on to the planet
+//   13151  out, fast (drives' tip): past the engines (straight on through a gate, if it is open: saucer.ts, the third way), out of the bay on the other side   15443 clear of it, on to the planet
 import { CLEAR, MOUTH, THROAT, BEND1, HALL0, TUNNEL_END, CORE, OUT, BEND2, BAY2, EXIT, HOME } from "./rail.ts";
-import { rail3 } from "./rail.ts";
+import { frameAt, rail3 } from "./rail.ts";
+import { along } from "./util.ts";
 import { DECK_GUNS, onCruiser } from "./fleet.ts";
+import { doors, rngOf, type Solid } from "./solids.ts";
+import { BEGIN, MINE, SAUCER, routeOf } from "./spurs.ts";
+import * as mine from "./mine.ts";
+import * as saucer from "./saucer.ts";
+export type { Solid } from "./solids.ts";
 export { CLEAR, MOUTH, THROAT, BEND1, HALL0, TUNNEL_END, CORE, OUT, BEND2, BAY2, EXIT, HOME };
 
 /** The flak: where it is, how wide, from where on it burns (when the carrier has seen you), how early you are warned (8 s). */
@@ -40,30 +48,36 @@ export type Ev =
   | { at: number; frigate: true; x: number; y: number; d: number; vd: number; yaw?: number }
   | { at: number; turret: true; x: number; y: number; d: number; up: number; pol?: number; /** which cruiser it stands on */ on?: number }
   | { at: number; flakAt: number; to: number; k: number }
+  | { at: number; wasp: true }
   | { at: number; cp: number };
 
 /** Out of a cruiser: a place in its frame, along your way. */
 const out = (i: number, p: number[]): number[] => { const q = onCruiser(i, p), r = rail3(q[0], q[2], 3000 + (3300 - q[2]) * 1.6); return [r[0], q[1], r[1]]; };
 /** The gun platforms in the asteroid field: d, x, y. The rocks leave them room. */
-export const PLATFORMS: [number, number, number][] = [[1080, 44, -8], [2080, -46, 6], [2620, 40, 12]];
+export const PLATFORMS: [number, number, number][] = [[BEGIN + 1080, 44, -8], [BEGIN + 2080, -46, 6], [BEGIN + 2620, 40, 12]];
+/** The quiet part of the field: hardly a rock, and nobody but one. The mine's way leaves it at its end (spurs.ts). */
+export const QUIET = { at: BEGIN + 3200, from: BEGIN + 3240, to: MINE.from, out: 2850 };
 
 /** Guns on a deck or under a ceiling: [d, x, up (1) or down (−1), charge]. */
 const guns = (y: number, l: [number, number, number, number?][]): Ev[] => l.map(([d, x, up, pol]) => ({ at: d - 420, turret: true, x, y: up > 0 ? -y : y, d, up, pol }));
 
 export const SCRIPT: Ev[] = [
-  { at: 0, cp: 0 },
+  { at: BEGIN, cp: 0 },
   // among the rocks: already a fight
-  { at: 0, wave: "interceptor", n: 6, path: 0, gap: 0.33, dy: 4.3 },
-  { at: 160, wave: "interceptor", n: 6, path: 3, gap: 0.39, dx: 7.4 },
-  { at: 560, wave: "interceptor", n: 7, path: 2, gap: 0.23, dx: 8.7, x: -20 },
-  { at: 900, wave: "swarmer", n: 14, path: 7, gap: 0.14, dx: 5.6, x: -30, y: 6 },
-  { at: 1150, wave: "interceptor", n: 6, path: 1, gap: 0.33, dy: -4.3, pol: 0 },
-  { at: 1300, cp: 1 },
-  { at: 1760, wave: "swarmer", n: 10, path: 7, gap: 0.2, dx: 6.2, x: -25, y: 4 },
-  { at: 2100, wave: "interceptor", n: 6, path: 4, gap: 0.39, dx: -7.4 },
-  { at: 2450, wave: "interceptor", n: 7, path: 5, gap: 0.29 },
+  { at: BEGIN, wave: "interceptor", n: 6, path: 0, gap: 0.33, dy: 4.3 },
+  { at: BEGIN + 160, wave: "interceptor", n: 6, path: 3, gap: 0.39, dx: 7.4 },
+  { at: BEGIN + 560, wave: "interceptor", n: 7, path: 2, gap: 0.23, dx: 8.7, x: -20 },
+  { at: BEGIN + 900, wave: "swarmer", n: 14, path: 7, gap: 0.14, dx: 5.6, x: -30, y: 6 },
+  { at: BEGIN + 1150, wave: "interceptor", n: 6, path: 1, gap: 0.33, dy: -4.3, pol: 0 },
+  { at: BEGIN + 1300, cp: 1 },
+  { at: BEGIN + 1760, wave: "swarmer", n: 10, path: 7, gap: 0.2, dx: 6.2, x: -25, y: 4 },
+  { at: BEGIN + 2100, wave: "interceptor", n: 6, path: 4, gap: 0.39, dx: -7.4 },
+  { at: BEGIN + 2450, wave: "interceptor", n: 7, path: 5, gap: 0.29 },
   // gun platforms, hidden between the rocks
-  ...PLATFORMS.map(([d, x, y]) => ({ at: Math.max(0, d - 760), platform: true as const, x, y, d })),
+  ...PLATFORMS.map(([d, x, y]) => ({ at: Math.max(BEGIN, d - 760), platform: true as const, x, y, d })),
+  // and then nobody. Or one (wasp.ts)
+  { at: QUIET.at, cp: 1.5 },
+  { at: QUIET.from, wasp: true },
   // the field is behind you: they see you. Between the cruisers of the first row, whose fighters drop from their racks
   { at: CLEAR, cp: 2 },
   { at: CLEAR + 260, wave: "interceptor", n: 7, path: 2, gap: 0.23, dx: 9.9, x: -24 },
@@ -98,37 +112,36 @@ export const SCRIPT: Ev[] = [
   ...guns(38, [[CARGO.at + 210, -44, 1], [CARGO.at + 250, 44, 1], [CARGO.at + 480, -46, 1, 1], [CARGO.at + 520, 46, 1, 0], [CARGO.at + 640, 0, 1]]),
   { at: CARGO.at + 90, wave: "interceptor", n: 6, path: 2, gap: 0.33, dx: 8.7, x: -14 },
   { at: CARGO.at + 420, wave: "interceptor", n: 6, path: 8, gap: 0.33, dy: 5 },
+  // the two other ways out
+  ...mine.script, ...saucer.script,
 ].sort((a, b) => a.at - b.at) as Ev[];
 
-/** Where you start again. The boss (7) and the way out (8) are reached by state, not by the script. */
-export const CHECKPOINTS = [0, 1300, CLEAR, 4450, 6900, MOUTH - 330, THROAT + 40, TUNNEL_END - 40, OUT - 100, HOME + 900, HOME + 9000];
+/** Where you start again: 0 … 10 on the main way, 11 … 19 on the mine's, 20 … on the saucer's. The boss (7) and the way out (8)
+ *  are reached by state, not by the script. */
+export const CHECKPOINTS: number[] = [BEGIN, BEGIN + 1300, CLEAR, 4450, 6900, MOUTH - 330, THROAT + 40, TUNNEL_END - 40, OUT - 100, HOME + 900, HOME + 9000];
+mine.checkpoints.forEach((d, i) => (CHECKPOINTS[11 + i] = d)); saucer.checkpoints.forEach((d, i) => (CHECKPOINTS[20 + i] = d)); CHECKPOINTS[1.5] = QUIET.at; // (in between)
 
-/** Things you can hit. `mv`: slides along x or y by amp·sin(w·t + ph), t in seconds of the mission. */
-export interface Solid { t: "box" | "beam" | "door" | "rock" | "bow" | "stern"; d: number; hd: number; x: number; y: number; hw: number; hh: number; r?: number; rot?: number; mv?: { ax: "x" | "y"; amp: number; w: number; ph: number }; seed?: number }
-
-function rngOf(seed: number) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-
-/** A pair of blast door halves leaving a gap (centre g, half height h), across x or y. */
-function doors(d: number, g: number, h: number, across: "x" | "y", mv?: Solid["mv"]): Solid[] {
-  const half = 37, far = g + h + half, low = g - h - half;
-  return across === "y"
-    ? [{ t: "door", d, hd: 5, x: 0, y: far, hw: 61, hh: half, rot: 2, mv }, { t: "door", d, hd: 5, x: 0, y: low, hw: 61, hh: half, rot: 0, mv }]
-    : [{ t: "door", d, hd: 5, x: far, y: 0, hw: half, hh: 61, rot: 1, mv }, { t: "door", d, hd: 5, x: low, y: 0, hw: half, hh: 61, rot: 3, mv }];
-}
-
+const F0 = { x: 0, z: 0, h: 0 };
 function build(): Solid[] {
   const o: Solid[] = [], r = rngOf(11), rock = (d: number, x: number, y: number, R: number) => o.push({ t: "rock", d, hd: R, x, y, hw: R, hh: R, r: R, seed: Math.floor(r() * 1e6) });
   // the field: small ones on your way, big ones beside it; the way in from the warp is free. (What only fills the
   // picture, far out of reach, is laid by systems/level/field.ts)
   for (let i = 0; i < 118; i++) {
-    const d = 330 + r() * (CLEAR - 330), big = r() < 0.2, R = big ? 16 + r() * 20 : 3.5 + r() * 8, a = r() * Math.PI * 2, rad = big ? 88 + r() * 80 : 13 + r() * 90;
+    const d = BEGIN + 330 + r() * (3000 - 330), big = r() < 0.2, R = big ? 16 + r() * 20 : 3.5 + r() * 8, a = r() * Math.PI * 2, rad = big ? 88 + r() * 80 : 13 + r() * 90;
     const x = Math.cos(a) * rad, y = Math.sin(a) * rad * 0.7;
-    if (Math.abs(d - 1545) < 200 && Math.abs(x) < 74 && Math.abs(y) < 62) continue;
+    if (Math.abs(d - BEGIN - 1545) < 200 && Math.abs(x) < 74 && Math.abs(y) < 62) continue;
     if (PLATFORMS.some((p) => Math.hypot(d - p[0], x - p[1], y - p[2]) < R + 30)) continue;
     rock(d, x, y, R);
   }
+  // the quiet part: a few, well aside, and towards its end the field closes in again. None where the mine's way leaves it
+  for (let i = 0; i < 74; i++) {
+    const d = BEGIN + 3000 + r() * (CLEAR - BEGIN - 3000), late = Math.max(0, (d - 2350) / 650), big = r() < 0.35, R = big ? 16 + r() * 22 : 3.5 + r() * 8, a = r() * Math.PI * 2, rad = (big ? 96 : 40 - 24 * late) + r() * 90, x = Math.cos(a) * rad, y = Math.sin(a) * rad * 0.7;
+    if (d > MINE.from - 40) { frameAt(d, F0); const q = rail3(F0.x + x * Math.cos(F0.h), F0.z - x * Math.sin(F0.h), MINE.at + d - MINE.from); if (q[1] < MINE.at + 1500 && Math.hypot(q[0], y) < 78 + R) continue; }
+    rock(d, x, y, R);
+  }
+  o.push(...mine.solids, ...saucer.solids);
   // the wreck: bow to the left, stern to the right and further on, the way between them
-  o.push({ t: "bow", d: 1460, hd: 95, x: -50, y: 2, hw: 22, hh: 24 }, { t: "stern", d: 1630, hd: 90, x: 52, y: -6, hw: 22, hh: 28 });
+  o.push({ t: "bow", d: BEGIN + 1460, hd: 95, x: -50, y: 2, hw: 22, hh: 24 }, { t: "stern", d: BEGIN + 1630, hd: 90, x: 52, y: -6, hw: 22, hh: 28 });
   // the ship: a door before the hall, containers under its cranes, some on their way across, a door behind it
   o.push(...doors(HALL0 + 50, 0, 17, "y"));
   const crates: [number, number, number, number, number][] = [[150, -30, -12, 0, 0], [170, 26, 14, 0, 0], [330, 0, 4, 34, 0.55], [430, -34, 16, 0, 0], [450, 30, -14, 0, 0], [600, 0, -8, 40, 0.7], [650, 14, 20, 0, 0]];
@@ -147,16 +160,20 @@ export const SOLIDS: Solid[] = build();
 /** How far you may fly, along the way: [d, half width, lowest, highest]. */
 const TUBE = [43, -27, 27] as const, OPEN = [66, -34, 44] as const;
 export const ROOM: [number, number, number, number][] = [
-  [0, ...OPEN], [THROAT - 420, ...OPEN], [THROAT - 170, 9, -9, 9], [THROAT + 30, 9, -9, 9], [THROAT + 170, ...TUBE], [CARGO.at - 20, ...TUBE], [CARGO.at + 60, 62, -32, 42], [CARGO.at + CARGO.n * 120 - 60, 62, -32, 42], [CARGO.at + CARGO.n * 120, ...TUBE], [TUNNEL_END - 60, ...TUBE], [TUNNEL_END - 15, 27, -26, 26], [TUNNEL_END + 15, 27, -26, 26], [CORE - 300, 58, -38, 42],
+  [BEGIN, ...OPEN], [THROAT - 420, ...OPEN], [THROAT - 170, 9, -9, 9], [THROAT + 30, 9, -9, 9], [THROAT + 170, ...TUBE], [CARGO.at - 20, ...TUBE], [CARGO.at + 60, 62, -32, 42], [CARGO.at + CARGO.n * 120 - 60, 62, -32, 42], [CARGO.at + CARGO.n * 120, ...TUBE], [TUNNEL_END - 60, ...TUBE], [TUNNEL_END - 15, 27, -26, 26], [TUNNEL_END + 15, 27, -26, 26], [CORE - 300, 58, -38, 42],
   [OUT - 120, 58, -38, 42], [OUT - 15, 27, -26, 26], [OUT + 15, 27, -26, 26], [OUT + 60, ...TUBE], [BAY2, ...TUBE], [BAY2 + 160, ...OPEN], [EXIT, ...OPEN],
 ];
 /** Rail speed at cruise. */
-export const SPEEDS: [number, number][] = [[0, 60], [THROAT - 700, 62], [THROAT - 200, 74], [THROAT + 300, 60], [TUNNEL_END, 60]];
+export const SPEEDS: [number, number][] = [[BEGIN, 60], [THROAT - 700, 62], [THROAT - 200, 74], [THROAT + 300, 60], [TUNNEL_END, 60]];
+/** The same on whichever way you are. */
+export const roomAt = (d: number) => along([ROOM, mine.room, saucer.room][routeOf(d)], d) as [number, number, number];
+export const paceAt = (d: number) => along([SPEEDS, mine.speeds, saucer.speeds][routeOf(d)], d)[0];
 /** Where a tip of the triangle opens (axis 0 drives, 1 shields, 2 weapons); the boss and the escape open theirs by state. */
 export const BREACH_ZONE: [number, number] = [THROAT - 470, THROAT + 60];
 
 /** 0 in the open, 1 with a roof overhead. */
 export function insideAt(d: number): number {
   const s = (a: number, b: number) => { const t = Math.min(1, Math.max(0, (d - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const w = routeOf(d); if (w) { let q = 0; for (const [a, b] of w === 1 ? mine.inside : saucer.inside) q = Math.max(q, s(a - 30, a + 150) * (1 - s(b - 120, b + 30))); return q; }
   return s(MOUTH - 30, MOUTH + 200) * (1 - s(EXIT - 160, EXIT + 30));
 }

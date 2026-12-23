@@ -3,7 +3,8 @@
 // what is ahead of you by r is drawn at z = −r.
 
 /** Enemy kinds. */
-export const K = { interceptor: 0, swarmer: 1, turret: 2, platform: 3, frigate: 4, emitter: 5, core: 6, rock: 7, gunship: 8, rocket: 9, hunter: 10, plate: 11, node: 12, spine: 13, pod: 14, debris: 15, cell: 16, battery: 17, flakgun: 18, /** an armoured panel on a ship's hull, and what it covers: weak.ts */ hatch: 20, vital: 21, /** a cruiser: only as a wreck; what clasps its reactor, and the reactor itself (standing.ts) */ cruiser: 19, clamp: 22, reactor: 23, you: 99 } as const;
+export const K = { interceptor: 0, swarmer: 1, turret: 2, platform: 3, frigate: 4, emitter: 5, core: 6, rock: 7, gunship: 8, rocket: 9, hunter: 10, plate: 11, node: 12, spine: 13, pod: 14, debris: 15, cell: 16, battery: 17, flakgun: 18, /** an armoured panel on a ship's hull, and what it covers: weak.ts */ hatch: 20, vital: 21, /** a cruiser: only as a wreck; what clasps its reactor, and the reactor itself (standing.ts) */ cruiser: 19, clamp: 22, reactor: 23,
+  /** from here on: what each is and does is entered in kinds.ts. The quick one of the quiet field (wasp.ts); the carrier's relays (saucerplay.ts); 30 … 39 the mine's, 40 … 49 the saucer's */ wasp: 24, relay: 25, you: 99 } as const;
 /** Shot kinds: small arms, heavy gun, and the two charged ones (polarity 0 blue, 1 violet). */
 export const S = { small: 0, heavy: 1, blue: 2, violet: 3 } as const;
 /** Effects. The renderer draws them as functions of their age, the sound plays once per id. */
@@ -29,6 +30,7 @@ export interface Enemy {
   hit: number; // mission tick of the last hit (flash)
   path: number; ox: number; oy: number; // which path, and where its formation slot is
   tr: number[]; // where it was: x, y, d … (the ping shows it)
+  ax?: number; // for the later kinds' own use
 }
 export interface Shot { x: number; y: number; d: number; vx: number; vy: number; vd: number; k: number; t: number; id: number }
 export interface Bolt { x: number; y: number; d: number; vx: number; vy: number; vd: number; t: number; dmg: number; g: number; hv: number;
@@ -47,6 +49,15 @@ export interface Fx { id: number; k: number; x: number; y: number; d: number; vx
 export type Split = [number, number, number];
 
 export interface Mission {
+  /** Which way you are on (spurs.ts): 0 the main one, 1 the mine's, 2 the saucer's; what is left of the turn of your eyes from one to the other */
+  route: number; veer: number;
+  /** Of the enemies in the asteroid field: how many came, how many you have shot; and as it was at the checkpoint */
+  tl: [number, number]; ktl: [number, number];
+  /** The trace that leads to the mine: 0 there is none, else 1; and how well you have hold of it, 0 … 1 (ping.ts) */
+  trail: number; scent: number; kscent: number[];
+  /** The ping's waves under way: for each the tick it left, and from where (x, y, d) */ pg: number[];
+  /** The carrier's relays you have shot, a bit each (saucer.ts) */ rl: number;
+  /** For the mine and the saucer, theirs alone (mineplay.ts, saucerplay.ts); begun anew at every start */ sp?: Record<string, number>;
   t: number; // mission ticks (deaths included)
   d: number; pd: number;
   seed: number; ids: number;

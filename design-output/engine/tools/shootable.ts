@@ -1,5 +1,6 @@
 // shootable.ts — whatever moves or fires at you can be shot (npm run test:shootable). The ship is put on the way, the stick
 // aims at one of each kind, the guns fire; then: is it gone, does it stay gone, does it still shoot or lay flak.
+import { BEGIN } from "../src/sim/mission/spurs.ts";
 import { step, worldAt } from "../src/sim/step.ts";
 import { jumpTo, respawn } from "../src/sim/mission/index.ts";
 import { K, S, type Enemy } from "../src/sim/mission/types.ts";
@@ -32,7 +33,7 @@ for (const [kind, d, to, x, y] of [["battery", 7200, 9600, 0, 0], ["gun", 3200, 
   const n = r.id - ST; respawn(r.w); say(dead(m, n) && standing(m).every((e) => e.id !== r.id) && m.kills <= k, `${kind} ${n} from ${d}: gone after ${r.sec.toFixed(1)} s of fire, and still gone after you start again`);
 }
 // a turret on each kind of ship, from the side it stands on; the ship itself must still be there
-for (const [name, k, d, X, Y] of [["frigate", K.frigate, 4450, 20, 34], ["gunship", K.gunship, 3400, 25, 34], ["gunship", K.gunship, 3400, 25, -30], ["platform", K.platform, 700, 0, 16]] as const) {
+for (const [name, k, d, X, Y] of [["frigate", K.frigate, 4450, 20, 34], ["gunship", K.gunship, 3400, 25, 34], ["gunship", K.gunship, 3400, 25, -30], ["platform", K.platform, BEGIN + 700, 0, 16]] as const) {
   const r = shoot(d, d + 2600, (w) => { const m = w.m!, s = m.e.find((e) => e.k === k && e.d - m.d < 420), t = s && m.e.find((e) => e.k === K.turret && e.par === s.id && upOf(m, e) === Math.sign(Y) && lead(w, e).r > 50); if (s && t) m.e = m.e.filter((e) => e === s || e.par === s.id); return t; }, X, Y);
   const s = r.w.m!.e.find((e) => e.k === k); say(r.sec >= 0 && r.sec < 3 && !!s, `a turret on the ${name}, from ${Y > 0 ? "above" : "below"}: ${r.sec.toFixed(1)} s, the ship has ${s ? Math.round((s.hp / s.max) * 100) : 0} % left`);
 }

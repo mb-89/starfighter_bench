@@ -169,7 +169,7 @@ function levelView(v: View, w: World, a: number): View {
     v.cam.pos = [lerp(C[0], near(0, 0), k), lerp(C[1], near(1, 1.9), k), lerp(C[2], 2.5, k)];
     v.cam.target = [lerp(v.cam.target[0], S[0], k), lerp(v.cam.target[1], S[1] + 1.9 + lerp(m.aim.pcy, m.aim.cy, a) * 16, k), -40];
   }
-  if (m.mode === 4 || m.mode === 5) v.air = { k: lerp(m.dv.pk, m.dv.k, a), dist: d - EXIT, back: -look };
+  if (!m.route && (m.mode === 4 || m.mode === 5)) v.air = { k: lerp(m.dv.pk, m.dv.k, a), dist: d - EXIT, back: -look };
   const hit = m.mode !== 4 ? m.red / 42 : 0; // only what went through to the hull
   v.hurt = Math.min(0.9, hit * 0.5) + (m.mode === 1 ? 0.6 : 0) + (m.hull < 0.31 && m.mode !== 4 ? 0.22 + 0.1 * Math.sin(T * 7) : 0);
   v.ab = Math.min(1, Math.max(0, m.shake - 0.25) * 0.5); // only when something really hits: the picture stays sharp

@@ -11,20 +11,24 @@ import { dead, Nr } from "./standing.ts";
 import type { World } from "../world.ts";
 import { type Mission, type Enemy, K, S, F } from "./types.ts";
 import { DT, clamp, emit, rnd, rs } from "./util.ts";
-import { PATHS, MOUTH, FLAK, CORE, type Ev } from "./level1.ts";
+import { PATHS, MOUTH, FLAK, CORE, insideAt, type Ev } from "./level1.ts";
 import { tipped } from "./energy.ts";
-import { bump, carries, hurt, HULL, SIZE, G } from "./player.ts";
+import { bump, carries, counts, hurt, HULL, SIZE, G } from "./player.ts";
 import { drift, evenHere, glide, open, seen } from "./see.ts";
 import { chaser, volley } from "./descent.ts";
 import { launch, rocket } from "./hunter.ts";
 import { MOUNTS } from "./mounts.ts";
+import { KINDS } from "./kinds.ts";
+import { waspComes } from "./wasp.ts";
 import { fit, weakStep } from "./weak.ts";
 
 // the small ones fall to one or two rounds of the guns (0.04 each): the stream passes over a line of them and it is gone
 // (owner). There are many of them; the big ones are for missiles, the rail and staying on them
 const HP: Record<number, number> = { 0: 0.06, 1: 0.04, 2: 0.06, 3: 46, 4: 140, 5: 26, 6: 1500, 8: 60, 9: 0.04, 10: 1e6, 11: 50, 12: 80, 13: 240, 14: 44, 16: 36 };
 export function foe(m: Mission, k: number, x: number, y: number, d: number, o: Partial<Enemy> = {}): Enemy {
-  const e: Enemy = { id: ++m.ids, k, x, y, d, vx: 0, vy: 0, vd: 0, px: x, py: y, pd: d, hp: HP[k], max: HP[k], t: 0, s: 0, par: -1, mi: 0, yaw: 0, pol: -1, cd: 120 + Math.floor(rnd(m) * 160), n: 0, hit: -999, path: -1, ox: 0, oy: 0, tr: [], ...o };
+  const own = KINDS[k]; if (own && !(k in SIZE)) { SIZE[k] = own.size; if (own.hull) HULL[k] = own.hull; }
+  if (counts(m, k)) m.tl[0]++;
+  const e: Enemy = { id: ++m.ids, k, x, y, d, vx: 0, vy: 0, vd: 0, px: x, py: y, pd: d, hp: own?.hp ?? HP[k], max: own?.hp ?? HP[k], t: 0, s: 0, par: -1, mi: 0, yaw: 0, pol: -1, cd: 120 + Math.floor(rnd(m) * 160), n: 0, hit: -999, path: -1, ox: 0, oy: 0, tr: [], ...o };
   m.e.push(e);
   return e;
 }
@@ -56,6 +60,7 @@ export function spawn(w: World, ev: Ev) {
   else if ("frigate" in ev) { const e = foe(m, K.frigate, ev.x, ev.y, ev.d, { yaw: ev.yaw ?? 0, vd: ev.vd }); MOUNTS.frigate.forEach((_, i) => foe(m, K.turret, ev.x, ev.y, ev.d, { par: e.id, mi: i, cd: 90 + i * 37, pol: i % 4 === 1 ? (i >> 2) % 2 : -1 })); fit(m, e); }
   else if ("gunship" in ev) { const P = pathAt(ev.path, 0), e = foe(m, K.gunship, P[0] + (ev.x ?? 0), P[1] + (ev.y ?? 0), m.d + P[2], { path: ev.path, ox: ev.x ?? 0, oy: ev.y ?? 0, vd: w.speed }); MOUNTS.gunship.forEach((_, i) => foe(m, K.turret, e.x, e.y, e.d, { par: e.id, mi: i, cd: 150 + i * 70, pol: i === 1 ? ev.pol ?? -1 : -1 })); fit(m, e); }
   else if ("turret" in ev) { if (ev.on === undefined || !dead(m, Nr.reactor(ev.on))) foe(m, K.turret, ev.x, ev.y + (ev.up > 0 ? -1 : 1), ev.d, { mi: ev.up > 0 ? 0 : 1, pol: ev.pol ?? -1, cd: 60 + Math.floor(rnd(m) * 80), ...(ev.on === undefined ? {} : { on: ev.on }) }); }
+  else if ("wasp" in ev) waspComes(w);
   else if ("flakAt" in ev) { /* read from the script by mission.ts */ }
 }
 
@@ -113,6 +118,7 @@ export function foes(w: World, live: boolean) {
     e.px = e.x; e.py = e.y; e.pd = e.d;
     e.t++;
     const r = e.d - m.d;
+    if (KINDS[e.k]) { if (KINDS[e.k].move?.(w, e, live) === false) gone.add(e.id); trace(e); continue; } // (kinds.ts)
     if (e.k >= K.hunter) continue; // hunter.ts, boss.ts
     if (e.k === K.rocket) { rocket(w, e); continue; }
     if ((m.mode === 5 || (m.mode === 1 && m.out)) && e.k !== K.turret) {
@@ -142,7 +148,7 @@ export function foes(w: World, live: boolean) {
         tx = (e.ox * (1 - go * 0.8) + s.x) + Math.cos(a) * 9 * (1 - go * 0.75); ty = (e.oy * (1 - go * 0.8) + s.y) + Math.sin(a * 1.3) * 7 * (1 - go * 0.75);
         if (r < 34) { tx = e.x + e.vx; ty = e.y + e.vy; } // too close to turn: a dodge works
       }
-      if (m.d > MOUTH - 200) { tx = clamp(tx, -48, 48); ty = clamp(ty, -29, 40); }
+      if (m.route ? insideAt(m.d) > 0.3 : m.d > MOUTH - 200) { tx = clamp(tx, -48, 48); ty = clamp(ty, -29, 40); }
       const Kp = e.k === K.swarmer ? 7 : 8, C = 4.6;
       e.vx += ((tx - e.x) * Kp - e.vx * C) * DT; e.vy += ((ty - e.y) * Kp - e.vy * C) * DT;
       const td = m.d + P[2];
@@ -180,12 +186,12 @@ export function foes(w: World, live: boolean) {
     trace(e);
   }
   if (m.mode === 5) for (const e of m.e) if (e.k === K.turret && e.par >= 0 && !m.e.some((q) => q.id === e.par && q.hp > 0)) gone.add(e.id); // the guns go with their ship
-  m.e = m.e.filter((e) => (e.hp > 0 || e.k === K.core || (e.k >= K.hunter && e.k !== K.cell)) && !gone.has(e.id));
+  m.e = m.e.filter((e) => (e.hp > 0 || e.k === K.core || (e.k >= K.hunter && e.k !== K.cell && !KINDS[e.k])) && !gone.has(e.id));
   weakStep(w);
 }
 
 /** Where it was: the ping shows it. */
-function trace(e: Enemy) { if (e.t % 12 === 0 && e.k <= K.turret) { e.tr.push(Math.round(e.x * 10) / 10, Math.round(e.y * 10) / 10, Math.round(e.d * 10) / 10); if (e.tr.length > 60) e.tr.splice(0, 3); } }
+function trace(e: Enemy) { if (e.t % 12 === 0 && (e.k <= K.turret || KINDS[e.k]?.move)) { e.tr.push(Math.round(e.x * 10) / 10, Math.round(e.y * 10) / 10, Math.round(e.d * 10) / 10); if (e.tr.length > 60) e.tr.splice(0, 3); } }
 
 /** Whatever is shot at you can be dodged: nobody fires from so close that it would arrive sooner than this (s). What
  *  cannot be dodged is flak, and that the full shield holds off completely (player.ts, hurt). */

@@ -13,7 +13,7 @@ await page.goto(`http://localhost:${srv.address().port}/index.html?lowbake=1&mut
 const drawn = (n) => page.evaluate((n) => new Promise((r) => { const e = window.__engine, a = e.draws, f = () => (e.draws > a + n ? r() : requestAnimationFrame(f)); f(); }), n);
 // name, kind, from, how far ahead it should be, where the ship is put beside it (so that it stands in view)
 const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7);
-for (const [name, k, from, lo, hi, dx, dy] of [["platform", 3, 300, 60, 110, -4, 14], ["frigate", 4, 4450, 90, 170, 40, 4], ["gunship", 8, 3300, 40, 135, 4, 2], ["dive", 8, 25000, -260, -120, 0, 0]]) {
+for (const [name, k, from, lo, hi, dx, dy] of [["platform", 3, -2300, 60, 110, -4, 14], ["frigate", 4, 4450, 90, 170, 40, 4], ["gunship", 8, 3300, 40, 135, 4, 2], ["dive", 8, 25000, -260, -120, 0, 0]]) {
   if (only && only !== name) continue;
   const at = await page.evaluate(([k, from, lo, hi]) => { for (let t = 60; t < 5200; t += 60) { window.__engine.jump(from, t, 1); const m = window.__engine.world.m, e = m.e.find((q) => q.k === k && q.t > 300 && q.d - m.d > lo && q.d - m.d < hi); if (e) return t; } return -1; }, [k, from, lo, hi]);
   if (at < 0) { console.log(name, "not met"); continue; }

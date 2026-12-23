@@ -5,11 +5,11 @@ import type { World } from "../world.ts";
 import { type Packed, BTN } from "../../core/input.ts";
 import { K, S, type Enemy } from "./types.ts";
 import { lead, solidAt, rockHits, G, SIZE, stickFor } from "./player.ts";
-import { SOLIDS, ROOM, CORE } from "./level1.ts";
+import { SOLIDS, roomAt, CORE } from "./level1.ts";
 import { over, tipped } from "./energy.ts";
 import { rayNear, coreOpen } from "./boss.ts";
 import { seen } from "./see.ts";
-import { along, clamp } from "./util.ts";
+import { clamp } from "./util.ts";
 import { shown, weak } from "./weak.ts";
 import { ARMS, HEART, alive, armOf, at, find, hole, inSight, part, place } from "./room.ts";
 
@@ -25,7 +25,7 @@ export function createPilot(seed: number, delay = 30) {
     if (n % 60 === 0) { ex = (rnd() * 2 - 1) * 0.03; ey = (rnd() * 2 - 1) * 0.03; }
     let btn = 0, boost = 0;
     // ── where to be ──
-    const [hw, lo, hi] = along(ROOM, m.d);
+    const [hw, lo, hi] = roomAt(m.d);
     let tx = 0, ty = 2, urgent = 0;
     let best = null as null | (typeof m.e)[number], bs = 1e9;
     const free = m.arena === 1, down = m.mode === 5;
