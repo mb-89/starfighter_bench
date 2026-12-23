@@ -927,3 +927,7 @@ Researched and first numbers: docs/TRACKS.md.
 "Okay, so I just saw that Anthropic released a new kind of artifact, which is a 3D build. And we have a lot of tokens. So I want you to figure out in a separate session, right? A separate session can do that. How to use 3D builds, and if it would make sense that we use that as our CAD system. And then all of our designs would become these 3D builds. And what we could add was destruction, right? I really don't like that explosions happen and then models just disappear. Like, they should break up. Every 3D asset we have should have 2 or 3 destruction animations, and probably this 3D builder can help us with that, right? And then, yeah, think about where we can use this. We can surely use it for ships and such, but maybe also for other stuff."
 
 (A separate session studies this on the branch `claude/3d-builds-cad`; its findings go to design-output/engine/docs/DESTRUCTION-AND-CAD.md.)
+
+"itself is something different. Explosion simulation is simulating how an explosion looks, right? So we don't have to have assets or these primitive flame overlays, but we can kind of simulate that. It isn't made for game assets. Okay, that's weird. And yeah, we have a reset that I want to use, so we can burn some tokens on this."
+
+(So two things: models that break up, in the separate session; and the look of the explosion itself, simulated, a job of its own.)
