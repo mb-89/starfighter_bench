@@ -4,6 +4,8 @@
 // View, interpolated between the last two ticks. Every live tick goes through
 // the recorder first, so the last minute can be stepped, scrubbed and replayed.
 
+import { note } from "./core/best.ts";
+import { gateAhead } from "./sim/mission/course.ts";
 import { groundAt } from "./sim/mission/terrain.ts";
 import { bit } from "./sim/mission/track.ts";
 import "@fontsource/saira/latin-300.css";
@@ -267,7 +269,8 @@ const start = (data: Saved) => {
     renderer.draw(view, world.tick);
     hud.touch = touch.on ? touch : null; hud.stick = pads.pad.using; hud.choice = menu.open ? null : pads.showing(); hud.off = menu.open;
     hud.draw(view, world, renderer.camera, dt);
-    touch.update({ scene: world.scene, m: world.m, menu: menu.open, tri: hud.tri, dt });
+    if (world.m?.co && rec.live && !pilot) note(world.m);
+    touch.update({ scene: world.scene, m: world.m, menu: menu.open, tri: hud.tri, dt, ask: world.m ? gateAhead(world.m)?.ask : "" });
     audio.update(world, view, dt, menu.open || clock.paused);
     renderer.pace(now - lastDraw); lastDraw = now;
     document.body.classList.toggle("flying", world.scene !== "title" && !clock.paused);

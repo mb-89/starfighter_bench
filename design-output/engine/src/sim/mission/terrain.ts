@@ -7,6 +7,7 @@ import { ARCHES, CELL, clamp, FLOOR, foot, GATE, HALF, N, rise, ROOF, vault } fr
 import { bytes, Coder, patches, surface } from "./pack.ts";
 import { lakeAt } from "./water.ts";
 import { bed } from "./track.ts";
+import { stand } from "./ducts.ts";
 import { GROUND, ROOFTOP, SCREE } from "./data.ts";
 export { alpine, ARCHES, CANYON, CELL, EDGE, FAR, FLOOR, foot, GATE, GORGES, HALF, lane, MOUNT, N, NEEDLES, noise, rise, WATER } from "./shape.ts";
 
@@ -65,9 +66,9 @@ function hanging(x: number, y: number, z: number): number {
   const r = roofAt(x, z); if (!r) return 1e9; const [lo, hi] = r; if (y < lo) return (lo - y) * 0.85; const e = CELL, k = (X: number, Z: number) => roofAt(X, Z)?.[1] ?? lo, a = (k(x + e, z) - k(x - e, z)) / (2 * e), b = (k(x, z + e) - k(x, z - e)) / (2 * e), f = 1 / Math.sqrt(1 + a * a + b * b);
   return y > hi ? (y - hi) * f : -Math.min(y - lo, (hi - y) * f);
 }
-/** How far it is to what stands on it: arches, the gate, the base. */
+/** How far it is to what stands on it: the test stand, arches, the gate, the base. */
 function standing(x: number, y: number, z: number): number {
-  let d = 1e9;
+  let d = stand(x, y, z);
   for (let i = 0; i < ARCHES.length; i++) {
     const a = ARCHES[i];
     const dx = x - a.x, dz = z - a.z; if (Math.abs(dx) > 80 || Math.abs(dz) > 80) continue;

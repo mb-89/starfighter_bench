@@ -69,8 +69,8 @@ const f = { x: 0, z: 0, h: 0 }, world = (x: number, y: number, d: number) => { f
   say(n > 20000 && been > 3000 && out === 0, `wild flying in the reactor: ${out} of ${n} moments in a wall (${Math.round(been / 120)} s of it in the arms)`);
   const through = (bank: boolean) => { const w = arena(1), m = w.m!; put(w, 0, 6); for (let i = 0; i < 300; i++) { m.hull = 1; m.inv = 9; m.e = m.e.filter((e) => e.k !== K.turret); step(w, [bank && i < 30 ? 50 : 0, 0, 0, 0, bank ? BTN.bank : 0] as unknown as Packed); if (m.arm === 0 && m.was[1] > ARMS[0].gates[0].s + 20) return true; } return false; };
   say(!through(false) && through(true), "the upright gap: not flat, but on your side");
-  // into the wall beside the first gap: with the brake a bump, without it the end
-  const into = (br: number) => { const w = arena(1), m = w.m!; put(w, 1, 12); m.hull = 1; w.speed = br ? 13 : 52; m.br = br ? 1 : 0; const was = m.deaths; for (let i = 0; i < 420; i++) { m.inv = 0; m.e = m.e.filter((e) => e.k !== K.turret && e.k !== K.interceptor); if (m.deaths > was) return -1; step(w, [0, 127, 0, br, 0] as unknown as Packed); if (m.mode === 1) return -1; } return m.hull; };
+  // into the wall beside the first gap: with the brake a bump, without it the end (the cushion of the corridor slows whoever leans on it: so by several blows, within four seconds)
+  const into = (br: number) => { const w = arena(1), m = w.m!; put(w, 1, 12); m.hull = 1; w.speed = br ? 13 : 52; m.br = br ? 1 : 0; const was = m.deaths; for (let i = 0; i < 480; i++) { m.inv = 0; m.e = m.e.filter((e) => e.k !== K.turret && e.k !== K.interceptor); if (m.deaths > was) return -1; step(w, [0, 127, 0, br, 0] as unknown as Packed); if (m.mode === 1) return -1; } return m.hull; };
   const fast = into(0), slow = into(255); say(fast < 0 && slow === 1, `flown into a wall: fast ${fast < 0 ? "lost" : fast.toFixed(2)}, braking ${slow < 0 ? "lost" : "nothing happens"}`);
 }
 {

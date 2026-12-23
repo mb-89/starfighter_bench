@@ -1,4 +1,4 @@
-# The training ground (step 1 built, the rest is the plan)
+# The training ground (steps 1 and 2 built, the rest is the plan)
 
 ![map](training-map.png)
 
@@ -9,10 +9,10 @@ Title: **Sortie** (the level) and **Training** (warps you here). A desert of red
 - The ground is what lets you feel speed, height and turning; empty space cannot. So it comes first.
 
 Order:
-1. Title with Sortie and Training; desert, base, gate, edge of the world, ground and rocks you can hit, a course of rings, targets, 16 golden balloons. **Built; now get free flight right here.** (The canyon is there to fly through already, still without corridor physics.)
+1. Title with Sortie and Training; desert, base, gate, edge of the world, ground and rocks you can hit, a course of rings, targets, 16 golden balloons. **Built; now get free flight right here.**
    *1b, an F-Zero track, because free flight does not feel right yet: first the feeling in the plane, then the same in three dimensions.* **Built, to be tuned.**
    Order for the feel: **a) on the track; b) perhaps the same freely over open ground (not decided: what would it be for?); c) in the air.** The mission waits until then; its tests need not be run for changes that touch only the track.
-2. The canyon, then the ducts: the corridor physics (free flight plus a pull to the middle, damped sides). **Get that right here**, then the reactor's ducts and the level's corridors take it over.
+2. The canyon, then the ducts: the corridor physics (free flight plus a pull to the middle, damped sides). **Built, to be tuned** (below). The reactor's ducts fly by the same field; the level's corridors can take it over.
 3. The exercises: rings, needles, range, drones, dogfight, gun alley, frigate.
 4. Looks: layered stone, sand, dust behind you when low, greenery at the base.
 
@@ -31,6 +31,48 @@ How it is made: `src/sim/mission/terrain.ts` holds the heights and everything so
 **The water** in the game (`src/systems/desert/water.ts`, `falls.ts`): 4 draws, 143,000 triangles for all of it. A river's pattern belongs to the drop that carries it, so it is drawn out where the river runs faster. For each fall parcels are followed from the edge down when the desert is built (`falling.ts`): stream, clumps, spray and mist, each braked by the air as its size wants, blown by the wind, thrown back by rock. The graphics card only looks up where a parcel is so many seconds after it left the edge. Parameters: `FALL` (gravity, speeds, wind, splash), `FALL_LOOK`, `WATER_LOOK`. You fly over lakes as over ground (`groundAt`); falls and rivers themselves do not push the ship.
 
 **The base** (`sim/mission/base.ts`, `systems/desert/base.ts`) stands on a flat plain with a flame trench 12 m deep under the rocket. **The warp gate** (`GATE` in `shape.ts`, 60 m in radius) stands in a bay under an overhang of its own mountain, with a trench before it as the way out. Open, it is no picture on a disc but a hole: through it you see the warp itself, by the way you look. It opens when you come near (480 m). There is no bright point in it: that is where you go next, and it comes up with the main menu.
+
+## The corridors: the canyon run and the test stand
+
+**The field** (`corridor()` in `src/sim/mission/flight.ts`, settings group "Free flight", `way.*`). In a corridor the ship flies by the very same forces as in the open. The corridor only adds some, and all of them fade in and out, so that you come in and leave as through a funnel:
+
+- **The view looks into a bend before you are in it** (a good half second ahead). The nose counts from the way the corridor leads where you are: let go, and you fly along it, but you slide to the outside. A quarter of a bend is flown for you (`way.carry`), the rest is yours. Steer in early and you cut the corner, which is shorter.
+- **A soft pull to the middle** (`way.pull`, at most `way.hold`), almost gone while you steer.
+- **A cushion at the sides** (`way.cushion`): the closer you are, the slower you may go towards them. What it has to hold costs speed (`way.rub`), so whoever leans on it is slow.
+- **No turning round**: past some 40° off the corridor the nose loses its hold, at 63° it has none, with the brake or without.
+- The ship leans into the bends by itself; you add to it. Corridors may climb and drop (`rise`, `climb` in `Way`); those that say nothing of it (the reactor's) stay level.
+
+What was wrong before, in numbers (the same canyon and ducts flown by the same hands with the old field and the new one; "aside": how far from the middle, as a share of the room, 9 tenths of the time; "ordinary": a player who sees everything 0.25 s late):
+
+| | before | now |
+|---|---|---|
+| canyon, stick left alone | 53.8 s, aside 0.02: carried through as by a pipe, *faster* than who steers (54.4) | 36.6 s, aside 1.02, thrown to the outside; who steers takes 35.7, who cuts the corners 34.8 |
+| canyon, with boost | 43.2 s, 61 m/s | 22.4 s, 127 m/s, and it throws you wide |
+| canyon, stick held to the side | 55 s: costs next to nothing | 50 to 57 s against 35.7, never more than 32° off the way |
+| canyon, the same, braking | creeps along at 19 m/s | 30 m/s, never more than 40° off the way |
+| lean in the bends, hands off | 0° | 26° in the canyon, 20 to 24° in the ducts |
+| ducts with boost, how suddenly the view starts to turn | 10 to 15 rad/s² | 6 to 7 rad/s² |
+
+(The old field had one speed for all corridors, 48 m/s. The canyon now goes at the speed of free flight, the ducts still at 48.)
+
+**What was taken from others.** *Star Fox 64* (corridor mode): you steer around a fixed way and can neither stop nor turn round; taken: no turning round, a middle you belong to. Not taken: that the way flies you. *Racing games*: a steering aid that adds some of the bend but does not take over, and aims at a point ahead on the line, not at the nearest one; taken: `way.carry`, and the view that looks ahead. *Rogue Squadron's trench* and *Descent*, as far as remembered and not looked up again: the walls themselves are the limit, and in a tube you need the view to lead you; taken: walls stay solid behind the cushion. *Panzer Dragoon* (from memory too): the picture may turn by itself as long as your own aim stays yours; hence the nose is not turned with the view.
+
+**The canyon run** (`canyon.ts`, `course.ts`, picture `rungates.ts`): the great gorge straight north of the base. Lamps on masts lead there from the base, through the stone arch. The clock starts at the **yellow gate** and stops at the **chequered gate** 2.6 km on, where you come out over the test stand. Between them hang 25 doorways of lamps on cables from wall to wall, a light running through them; they hang in the middle of the field. Fly up and out whenever you like: from 48 m over the line the field gets weaker, at 100 m it is gone, and the clock stops. After a crash you are back a little before the place, and the clock runs on. The line was looked for by `tools/terrain/line.ts` in the ground as it is; nothing was cut.
+
+**The test stand** (`ducts.ts`, `course.ts`, picture `stand.ts`): an old place of the base, north-east of it, under a great orange and white fan on a mast. Four ducts begin and end in one long wall. The board over each shows a ship in the hole it will have to pass, and your best time:
+
+| Duct | Looks | Gates | What it trains |
+|---|---|---|---|
+| 1 | square, pale concrete, light from the roof | 5 upright slits | lying on your side |
+| 2 | round steel pipe over hills, warm light | 4 flaps | over and under |
+| 3 | six-sided, rust and red lamps | 4 shutters | the brake |
+| 4 | eight-sided, dark plates, blue light | slits, flaps and a shutter | all of it, as in a cruiser's reactor |
+
+The gates' holes and the walls go by the reactor's rules (`hole` in `room.ts`; `strike` is a copy, because that file keeps it to itself). One thing differs: a gate draws you in only over the last three metres, otherwise the flaps were passed with hands off. A crash puts you back before the way in. The first gate that asks for a button you have not used here shows it, as in the reactor; on a touch screen the button itself lights up.
+
+**Best times** are kept on the device (`src/core/best.ts`), outside the simulation, so that replays do not depend on them.
+
+`npm run test:ways` flies all of it (`tools/ways.ts`, hands in `tools/hands.ts`). `node tools/spot.mjs name:x,y,z,look° --out=dir` takes a picture anywhere on the training ground and says what it costs to draw.
 
 ## The glider and the track
 

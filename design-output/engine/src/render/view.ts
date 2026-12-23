@@ -4,6 +4,7 @@
 // always looks the same, and the frame tool can render any frame headless.
 
 import { GATE, groundAt } from "../sim/mission/terrain.ts";
+import { inDuct } from "../sim/mission/course.ts";
 import { TRAIN } from "../sim/mission/ground.ts";
 import { camUp } from "../sim/mission/player.ts";
 import type { V3 } from "../core/math.ts";
@@ -159,6 +160,7 @@ function levelView(v: View, w: World, a: number): View {
   }
   if (m.train && m.gl !== 2) { // the camera stays out of the ground, too
     const c = Math.cos(look), n = Math.sin(look), C = v.cam.pos, up = groundAt(X + (C[0] - v.ship.pos[0]) * c + C[2] * n, d - TRAIN.d + (C[0] - v.ship.pos[0]) * n - C[2] * c) + 2.6; if (C[1] < up) { v.cam.target[1] += (up - C[1]) * 0.5; C[1] = up; }
+    if (m.co && m.co.duct >= 0) { const Z = d - TRAIN.d, dx = C[0] - v.ship.pos[0], q = inDuct(m, X + dx * c + C[2] * n, C[1], Z + dx * n - C[2] * c), x = q[0] - X, z = q[2] - Z; C[0] = v.ship.pos[0] + x * c + z * n; C[2] = x * n - z * c; v.cam.target[1] += (q[1] - C[1]) * 0.5; C[1] = q[1]; } // (and within the walls of a duct)
   }
   if (m.mode !== 5) v.cam.fov += lerp(clamp((w.speed - 115) / 70) * 14, fast * P.get("glide.wide"), hug);
   if (m.mode === 5) {

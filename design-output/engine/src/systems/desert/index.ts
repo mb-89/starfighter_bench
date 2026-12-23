@@ -14,6 +14,7 @@ import { lakeAt, waterBy } from "../../sim/mission/water.ts";
 import { createWater } from "./water.ts";
 import { kinds, light, LS, SUN, under } from "./light.ts";
 import { bay, ROOF } from "../../sim/mission/shape.ts";
+import { buildRuns, type Runs } from "./runs.ts";
 import { createGate } from "./gate.ts";
 import { buildTrack, type Track } from "./track.ts";
 import { Lamps } from "./trackkit.ts";
@@ -161,7 +162,7 @@ export function createDesert(gl: THREE.WebGLRenderer, ships: THREE.Scene, sun: T
   quad.frustumCulled = false; back.add(quad);
 
   // ── what it is made of: in slices while the title is up, or at once if you are quicker ──
-  let parts: { mid: THREE.Vector3; geo: THREE.BufferGeometry[]; mesh: THREE.Mesh }[] = [], loose: { at: THREE.Vector3; m: THREE.InstancedMesh; far: number }[] = [], base: { group: THREE.Group; update(sec: number): void } | null = null, built = false, warm = false, gold: THREE.InstancedMesh[] = [], gate: ReturnType<typeof createGate> | null = null, track: Track | null = null, cavern: Cavern | null = null, open: THREE.Object3D[] = [], water: { group: THREE.Group; update(sec: number, eye: THREE.Vector3): void } | null = null;
+  let parts: { mid: THREE.Vector3; geo: THREE.BufferGeometry[]; mesh: THREE.Mesh }[] = [], loose: { at: THREE.Vector3; m: THREE.InstancedMesh; far: number }[] = [], base: { group: THREE.Group; update(sec: number): void } | null = null, built = false, warm = false, runs: Runs | null = null, gold: THREE.InstancedMesh[] = [], gate: ReturnType<typeof createGate> | null = null, track: Track | null = null, cavern: Cavern | null = null, open: THREE.Object3D[] = [], water: { group: THREE.Group; update(sec: number, eye: THREE.Vector3): void } | null = null;
   // (heights and light come from a worker; where there is none, or you are quicker, they are worked out here)
   const sent: { g?: Float32Array; l?: Uint8Array; off?: boolean } = {}; let hurry = false;
   import("./worker.ts?worker&inline").then(({ default: W }) => { const w = new W(); w.onmessage = (e: MessageEvent) => { Object.assign(sent, e.data); if (sent.l) w.terminate(); }; w.onerror = () => { sent.off = true; w.terminate(); }; }).catch(() => { sent.off = true; });
@@ -205,6 +206,7 @@ export function createDesert(gl: THREE.WebGLRenderer, ships: THREE.Scene, sun: T
     }
     base = yield* buildBase(); base.group.position.y = FLOOR; root.add(base.group); yield;
     gate = createGate(); gate.group.position.set(0, 0, -GATE.z); root.add(gate.group); yield;
+    runs = yield* buildRuns(); root.add(runs.group); yield;
     open = [...root.children]; // (all of the desert so far: gone from sight under the rock)
     const lights = new Lamps(); cavernLamps(lights); const cave = yield* dug(); yield; track = yield* buildTrack(lights, (x, y, z) => footing(cave, x, y, z)); root.add(track.group); yield;
     cavern = yield* buildCavern(lights, cave); root.add(cavern.group);
@@ -212,7 +214,7 @@ export function createDesert(gl: THREE.WebGLRenderer, ships: THREE.Scene, sun: T
   let work: Generator<void, void> | null = make();
   const push = (ms: number) => { const t = performance.now(); while (work && performance.now() - t < ms) { const waiting = !hurry && !sent.off && (!sent.g || !sent.l); if (work.next().done) { work = null; built = true; } else if (waiting) break; } };
   const amb = ships.children.find((o) => (o as THREE.AmbientLight).isAmbientLight) as THREE.AmbientLight, bounce = ships.children.find((o) => (o as THREE.DirectionalLight).isDirectionalLight && o !== sun) as THREE.DirectionalLight, was = { sun: sun.color.clone(), amb: amb.color.clone(), bounce: bounce.color.clone() };
-  const eye = new THREE.Vector3(), dir = new THREE.Vector3(), q = new THREE.Quaternion(); let mine = false, under0 = false, named = "", near = false, wide = 0, then = 0;
+  const eye = new THREE.Vector3(), dir = new THREE.Vector3(), q = new THREE.Quaternion(); let mine = false, under0 = 0, named = "", near = false, wide = 0, then = 0;
   const M4 = new THREE.Matrix4(), V3 = new THREE.Vector3(), S3 = new THREE.Vector3(), ZED = new THREE.Vector3(0, 0, 1), C1 = new THREE.Color();
   const on = (v: View) => !!v.level?.m.train;
   /** The shaders, built beside the page (KHR_parallel_shader_compile) for the kind of target they will draw into. */
@@ -240,11 +242,11 @@ export function createDesert(gl: THREE.WebGLRenderer, ships: THREE.Scene, sun: T
       const L = v.level!, look = L.look, c = Math.cos(look), s = Math.sin(look), z = L.d - TRAIN.d;
       // the ship is where the picture's middle is; the ground lies round it (three's z looks back)
       root.rotation.y = -look; root.position.set(-(L.x * c - -z * s) + L.pic, 0, -(L.x * s + -z * c)); root.updateMatrixWorld(); turnU.value.setFromMatrix4(root.matrixWorld);
-      eye.copy(cam.position); root.worldToLocal(eye); const dark = deep(eye), down = dark === 1; if (down !== under0) { under0 = down; for (const o of open) o.visible = !down; } cavern!.group.visible = down; if (down) cavern!.update(v.t, eye); su.uT.value = v.t; tick(v.t); water!.update(v.t, eye);
+      eye.copy(cam.position); root.worldToLocal(eye); const dark = deep(eye), down = dark === 1, shut = runs!.shut(L.m), away = down ? 1 : shut ? 2 : 0; if (away !== under0) { under0 = away; for (const o of open) o.visible = !away || (shut && o === runs!.group); } /* (deep in a duct nothing of the desert can be seen either) */ cavern!.group.visible = down; if (down) cavern!.update(v.t, eye); su.uT.value = v.t; tick(v.t); water!.update(v.t, eye);
       for (const p of parts) { const D = p.mid.distanceTo(eye) - 200, k = (mobile ? 0.6 : 1); p.mesh.geometry = p.geo[D < 300 * k ? 0 : D < 900 * k ? 1 : D < 2100 * k ? 2 : 3]; }
       // the warp gate opens as you come near it, and shuts again when you have gone
       { const D = Math.hypot(L.x, z - GATE.z), dt = clamp(L.m.t / 120 - then, 0, 0.5); then = L.m.t / 120; if (v.scene === "warpin") wide = L.m.leave ? 1 : wide; else if (v.scene !== "level") wide = 0; else { if (D < 480) near = true; else if (D > 600) near = false; wide = clamp(wide + (near ? dt / 1.3 : -dt / 1.6)); } }
-      for (const l of loose) l.m.visible = !down && l.at.distanceTo(eye) < l.far * (mobile ? 0.6 : 1); base!.update((L.m.t - 1 + L.a) / 120); gate!.update((L.m.t - 1 + L.a) / 120, wide);
+      for (const l of loose) l.m.visible = !away && l.at.distanceTo(eye) < l.far * (mobile ? 0.6 : 1); base!.update((L.m.t - 1 + L.a) / 120); gate!.update((L.m.t - 1 + L.a) / 120, wide); if (!down) runs!.update(L.m, (L.m.t - 1 + L.a) / 120, eye);
       { const m = L.m; track!.update((m.t - 1 + L.a) / 120, { door: m.door, doorB: m.doorB, mode: m.gl, s: m.hs, lapGlow: m.lapF, light: 1, ship: { m, x: L.x, z: L.d - TRAIN.d } }); }
       BALLOONS.forEach((_, i) => { const p = balloonAt(i), t = v.t * 1.1 + i * 1.7, k = (L.m.gold >> i) & 1 ? 0 : 5.4; M4.compose(V3.set(p[0], p[1] + Math.sin(t) * 1.6, -p[2]), q.setFromAxisAngle(ZED, Math.sin(t * 0.7) * 0.09), S3.setScalar(k)); for (const m of gold) m.setMatrixAt(i, M4); }); for (const m of gold) m.instanceMatrix.needsUpdate = true;
       // its own light

@@ -25,7 +25,7 @@ export interface Touch {
   /** While a finger lifts: the whole screen, where a phone offers it. */
   full(): void;
   /** After each frame: what to show, and which button the level hints at. */
-  update(o: { scene: string; m: Mission | null; menu: boolean; tri: Tri; dt: number }): void;
+  update(o: { scene: string; m: Mission | null; menu: boolean; tri: Tri; dt: number; /** what the gate ahead asks for */ ask?: string }): void;
 }
 
 const ICON: Record<string, string> = {
@@ -156,7 +156,7 @@ export function createTouch(o: { pause(): void }): Touch {
       scene = v.scene; tri = v.tri; const was = live; live = on && scene === "level" && !!v.m && v.m.mode !== 4 && !v.menu;
       if (was !== live) { ui.hidden = !live; held.clear(); queue = []; stick.hidden = true; }
       if (!live) return;
-      const m = v.m!, h = m.hint && m.hintT > (m.hint === 1 ? 0 : 20) ? HINT[m.hint] : "";
+      const m = v.m!, ask = v.ask, h = ask ? (ask === "Bank" ? "roll" : "brake") : m.hint && m.hintT > (m.hint === 1 ? 0 : 20) ? HINT[m.hint] : ""; // (in a duct of the test stand: what its next gate asks)
       pads.lock.hidden = !m.train; pads.lock.classList.toggle("up", !!m.gl);
       for (const id of Object.keys(pads)) pads[id].classList.toggle("call", id === h);
       pads.shield.classList.toggle("violet", !!m.pol); pads.missile.classList.toggle("empty", m.mis < 1 && !m.locks.length); pads.boost.classList.toggle("empty", !!m.dry); pads.fire.classList.toggle("hot", !!m.jam); pads.missile.classList.toggle("locked", m.locks.length > 0);

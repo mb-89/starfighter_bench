@@ -6,6 +6,7 @@ import { type Enemy, type Mission, F, K } from "./types.ts";
 import { DT, clamp, emit } from "./util.ts";
 import { foe } from "./foes.ts";
 import { gate } from "./glide.ts";
+import { afresh, confineThere, courseStep } from "./course.ts";
 import { BALLOONS, RINGS, TRAIN } from "./ground.ts";
 import { GATE, groundAt, outward, room } from "./terrain.ts";
 
@@ -35,7 +36,7 @@ export const balloonAt = (i: number): [number, number, number] => [BALLOONS[i][0
 
 export function trainingStep(w: World) {
   const m = w.m!, s = w.ship, z = m.d - TRAIN.d; m.shield = Math.max(m.shield, 0.4); if (m.hull > 0) m.hull = 1;
-  gate(m);
+  gate(m); courseStep(w);
   // through the next ring?
   const q = ringAt(m.ring); m.ringT++;
   if (Math.hypot(s.x - q[0], s.y - q[1], z - q[2]) < TRAIN.ring) { m.ring++; m.ringT = 0; m.boost = Math.min(1, m.boost + 0.25); emit(m, F.salvage, s.x, s.y, m.d, { a: 0 }); }
@@ -57,7 +58,7 @@ export function hover(e: Enemy) { const vy = Math.cos(e.t / 60 + e.mi * 0.6) * 5
 const HARD = { v: 60, share: 0.82, any: 140 }, SPRING = 0.45, RUB = 0.1;
 /** The ground and all that stands on it. After you have moved. */
 export function touchGround(w: World, knock: (hard: number) => void) {
-  const m = w.m!, s = w.ship, R = m.gl ? 1.6 : 2.4; if (m.gl === 2) return; // (on the track its rails do it)
+  const m = w.m!, s = w.ship, R = m.gl ? 1.6 : 2.4; if (m.gl === 2 || confineThere(w)) return; // (on the track its rails do it; in a duct its walls: course.ts)
   for (let i = 0; i < 2; i++) {
     const z = m.d - TRAIN.d, c = room(s.x, s.y, z) - R; if (c >= 0) return;
     const n = outward(s.x, s.y, z), g = m.gv, into = -(g[0] * n[0] + s.vy * n[1] + g[1] * n[2]), v = Math.hypot(g[0], s.vy, g[1]), k = Math.min(3, -c + 0.02);
@@ -73,9 +74,9 @@ export function touchGround(w: World, knock: (hard: number) => void) {
 }
 /** In the air again, some seconds before it went wrong. */
 export function again(w: World) {
-  const m = w.m!, s = w.ship, b = m.back, k = Math.max(0, b.length - 12), at = b.length ? b.slice(k, k + 4) : [0, 0, GATE.z + 120, 0];
+  const m = w.m!, s = w.ship, b = m.back, k = Math.max(0, b.length - 12), there = afresh(w), V = there ? there[4] : 60, at = there ?? (b.length ? b.slice(k, k + 4) : [0, 0, GATE.z + 120, 0]);
   Object.assign(s, { x: at[0], px: at[0], y: at[1], py: at[1], vx: 0, vy: 0, roll: 0, proll: 0, pitch: 0, ppitch: 0, rolling: false, rollT: 0, rollCd: 0 });
-  m.mode = 6; m.mt = 2; m.d = m.pd = TRAIN.d + at[2]; m.look = m.plook = at[3]; m.wy = 0; m.wall = 0; m.tilt = m.ptilt = 0; m.thr = 30; m.surge = m.psurge = 0; m.stun = 0; m.gl = 0; m.run = 0; m.auth = 0.6; Object.assign(m.nose, { yaw: 0, pitch: 0, pyaw: 0, ppitch: 0, wy: 0, wp: 0, wr: 0 }); m.side = 0; m.sway = m.psway = 0; m.push = [0, 0]; w.speed = 60; m.gv = [-Math.sin(at[3]) * 60, Math.cos(at[3]) * 60];
+  m.mode = 6; m.mt = 2; m.d = m.pd = TRAIN.d + at[2]; m.look = m.plook = at[3]; m.wy = 0; m.wall = 0; m.tilt = m.ptilt = 0; m.thr = 30; m.surge = m.psurge = 0; m.stun = 0; m.gl = 0; m.run = 0; m.auth = 0.6; Object.assign(m.nose, { yaw: 0, pitch: 0, pyaw: 0, ppitch: 0, wy: 0, wp: 0, wr: 0 }); m.side = 0; m.sway = m.psway = 0; m.push = [0, 0]; w.speed = V; m.gv = [-Math.sin(at[3]) * V, Math.cos(at[3]) * V];
   Object.assign(m.aim, { x: 0, y: 0, px: 0, py: 0, sx: 0, sy: 0, cx: 0, cy: 0, pcx: 0, pcy: 0 }); m.hull = 1; m.inv = 60; m.shield = 1; m.heat = 0; m.jam = 0; m.shake = 0; m.red = 0; m.back = b.slice(0, k + 4); m.p = []; m.b = [];
   const c = w.cam; c.x = c.px = 0; c.y = c.py = s.y + (c.y - c.py) * 0; emit(m, F.respawn, s.x, s.y, m.d);
 }
