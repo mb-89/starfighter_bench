@@ -10,5 +10,7 @@ export function lie(r: Euler, e: Lie, sec: number) {
   else if (e.k === K.interceptor) { const c = Math.cos(e.yaw); r.set(clamp(e.ey * 0.012, -0.6, 0.6) * c, e.yaw - clamp(e.ex * 0.006, -0.5, 0.5) * c, clamp(-e.ex * 0.026, -1.35, 1.35) * c); }
   else if (e.k === K.swarmer) { const c = e.free === 2 ? 1 : -1; r.set(clamp(e.ey * 0.02, -0.6, 0.6) * -c, (c > 0 ? 0 : Math.PI) - clamp(e.ex * 0.02, -0.7, 0.7) * c, sec * 5 + e.id); }
   else if (e.k === K.gunship) { const c = Math.cos(e.yaw); r.set(clamp(e.ey * 0.01, -0.4, 0.4) * c, e.yaw - clamp(e.ex * 0.004, -0.4, 0.4) * c, clamp(-e.ex * 0.012, -0.7, 0.7) * c); }
+  else if (e.k === K.turret) r.set(0, e.yaw * e.ey, e.ey > 0 ? 0 : Math.PI);
+  else if (e.k === K.you) r.set(e.ex, e.yaw, e.ox);
   else r.set(0, e.yaw, 0);
 }

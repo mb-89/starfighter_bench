@@ -29,6 +29,9 @@ import { createLevelWrecks, loadWrecks } from "../wreck/index.ts";
 import { createArms } from "./arms.ts";
 import { rockGeometry, rockMaterial } from "./rocks.ts";
 
+/** How a rock lies at this moment, and its size along its own axes. */
+const rockE = new THREE.Euler();
+function rockPose(seed: number, k: number, sec: number, q: THREE.Quaternion, s: THREE.Vector3) { const r = rng(seed), w = (r() - 0.5) * (k > 20 ? 0.05 : 0.5); rockE.set(r() * 6 + sec * w, r() * 6 + sec * w * 0.7, r() * 6); q.setFromEuler(rockE); s.set(k * (0.85 + r() * 0.3), k * (0.8 + r() * 0.3), k * (0.9 + r() * 0.3)); }
 type Hull = ReturnType<typeof hullMaterial>;
 
 /** Copies of one part, laid out again each frame from what is near. */
@@ -82,7 +85,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
 
   let torn: ReturnType<typeof createLevelWrecks> | null = null; // what the killed ones leave
   let fleet: Fleet | null = null, build: ReturnType<typeof assemble> | null = null;
-  Promise.all([loadFleet("./fleet/fleet.json"), loadWrecks().catch((e) => (console.error("wrecks:", e), null))]).then(([f, w]) => { fleet = f; build = assemble(f); if (w) torn = createLevelWrecks(w, root); }).catch((e) => console.error("fleet:", e));
+  Promise.all([loadFleet("./fleet/fleet.json"), loadWrecks().catch((e) => (console.error("wrecks:", e), null))]).then(([f, w]) => { fleet = f; build = assemble(f); if (w) torn = createLevelWrecks(w, root, { shapes: Array.from({ length: 5 }, (_, i) => rockGeometry(i, 5)), mat: build.rock, pose: rockPose }); }).catch((e) => console.error("fleet:", e));
 
   function assemble(f: Fleet) {
     const D = f.carrier, R = f.reactor, geo = (m: FleetModel, id: string) => (m.parts.find((p) => p.id === id))!.geo;
@@ -132,7 +135,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
     const away = [new Copies(f.pod.parts[0].geo, hullMaterial(f.pod.wear), LEAVING, root, false), ...f.interceptor.parts.map((p) => new Copies(p.geo, hullMaterial(f.interceptor.wear), LEAVING, root, false))];
     // compile now, on the title, not when the first one flies in
     for (const p of Object.values(pools)) { p.next(); p.done(); }
-    return { mats, halves, hull, drives, hangar, gateWall, plug, exitbay, bend1, bend2, c, field, cham, arms, core, petals, ring1, ring2, ball, sunU, wrecks, rocks, farRocks, pools, away, junk, hunter, parked, fleet, cruisers, batteries, patrol };
+    return { rock: rm, mats, halves, hull, drives, hangar, gateWall, plug, exitbay, bend1, bend2, c, field, cham, arms, core, petals, ring1, ring2, ball, sunU, wrecks, rocks, farRocks, pools, away, junk, hunter, parked, fleet, cruisers, batteries, patrol };
   }
 
   const O = [0, 0, 0], L1 = new THREE.Matrix4(), T1 = new THREE.Matrix4(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1), E3 = new THREE.Euler();
@@ -202,7 +205,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
       if (s.t === "box") b.c.container.add(railMatrix(M, s.d, p.x, p.y));
       else if (s.t === "beam") b.c.beam.add(railMatrix(M, s.d, 0, p.y));
       else if (s.t === "door") { const rot = [0, 1, 2, 3][s.rot!] * (Math.PI / 2), ex = p.x - (s.rot === 1 ? s.hw : s.rot === 3 ? -s.hw : 0), ey = p.y - (s.rot === 2 ? s.hh : s.rot === 0 ? -s.hh : 0); b.c.door.add(railMatrix(M, s.d, ex, ey).multiply(L1.makeRotationZ(rot))); }
-      else if (s.t === "rock") { if (rockHits(m, i) >= 3) continue; const r = rng(s.seed!), k = s.r!, w = (r() - 0.5) * (k > 20 ? 0.05 : 0.5); E3.set(r() * 6 + sec * w, r() * 6 + sec * w * 0.7, r() * 6); (s.d - d > 450 ? b.farRocks : b.rocks)[s.seed! % 5].add(M.compose(P.fromArray(mapped(s.x, s.y, z(s.d))), Q.setFromEuler(E3), S1.set(k * (0.85 + r() * 0.3), k * (0.8 + r() * 0.3), k * (0.9 + r() * 0.3)))); S1.set(1, 1, 1); }
+      else if (s.t === "rock") { if (rockHits(m, i) >= 3) continue; rockPose(s.seed!, s.r!, sec, Q, S1); (s.d - d > 450 ? b.farRocks : b.rocks)[s.seed! % 5].add(M.compose(P.fromArray(mapped(s.x, s.y, z(s.d))), Q, S1)); S1.set(1, 1, 1); }
     }
     for (const w of b.wrecks) { const s = SOLIDS.find((q) => q.t === w.id)!; w.g.visible = near(s.d, 260, 3600); onRail(w.g, s.d, s.x * 1.12, s.y); w.g.quaternion.multiply(Q.setFromAxisAngle(wreckAxis, (w.id === "bow" ? 0.12 : -0.16))); w.g.rotateZ(w.id === "bow" ? 0.7 : -0.5); }
     for (const c of Object.values(b.c)) c.done();

@@ -9,6 +9,7 @@ import { through } from "../camera.ts";
 import { astern, boresight, heavy, JOINT, JOINT_BACK, muzzle, turned, wring } from "./attitude.ts";
 import type { World } from "../world.ts";
 import { BTN, brake, has, mx, my, type Packed } from "../../core/input.ts";
+import { MOUNTS } from "./mounts.ts";
 import { type Mission, type Enemy, type Bolt, K, F, USED, WRECKS } from "./types.ts";
 import { DT, along, clamp, emit, rs, rnd } from "./util.ts";
 import { E, cadence, over, pay, powerButton, recharge, tipped } from "./energy.ts";
@@ -381,9 +382,10 @@ export function damage(w: World, e: Enemy, amt: number, x: number, y: number, d:
   if (by) wound(w, by, amt, x, y, d, false);
 }
 /** Its wreck: a railgun breaks it in the middle, a missile blows it apart, rounds do any of the three. */
-function leave(m: Mission, e: Enemy, way: number) {
+function leave(w: World, e: Enemy, way: number) {
+  const m = w.m!, tur = e.k === K.turret, par = tur && e.par >= 0 ? m.e.find((q) => q.id === e.par) : null, up = !tur ? 1 : par ? (par.k === K.platform ? MOUNTS.platform : par.k === K.gunship ? MOUNTS.gunship : MOUNTS.frigate)[e.mi][3] : e.mi === 0 ? 1 : -1;
   const free = e.k === K.interceptor ? (m.arena ? 1 : 0) : m.mode === 5 ? 2 : 0, wr = (m.wr ??= []);
-  wr.push({ id: e.id, k: e.k, x: e.x, y: e.y, d: e.d, vx: (e.x - e.px) * 120, vy: (e.y - e.py) * 120, vd: (e.d - e.pd) * 120, t: m.t, way, ex: e.vx, ey: e.vy, yaw: e.yaw, ox: e.ox, free });
+  wr.push({ id: e.id, k: e.k, x: e.x, y: e.y, d: e.d, vx: (e.x - e.px) * 120, vy: (e.y - e.py) * 120, vd: (e.d - e.pd) * 120, t: m.t, way, ex: e.vx, ey: e.vy, yaw: tur ? Math.atan2(-(w.ship.x - e.x) * up, -(e.d - m.d)) : e.yaw, ox: e.ox, free: tur ? (par?.k === K.gunship ? 1 : 0) : free, ...(tur ? { ey: up } : {}) });
   if (wr.length > WRECKS.most) wr.shift();
 }
 /** The kill, its salvage and what goes down with it. */
@@ -401,7 +403,7 @@ function wound(w: World, e: Enemy, amt: number, x: number, y: number, d: number,
   const big = e.k === K.platform || carries(e.k) || e.k === K.emitter || e.k === K.cell;
   m.kills++;
   emit(m, big ? F.bigBoom : F.boom, e.x, e.y, e.d, { vx: e.vx * 0.5, vy: e.vy * 0.5, vd: e.vd * (e.k <= 1 ? 0.75 : 1), s: e.k === K.frigate ? 2.6 : e.k === K.gunship ? 2 : e.k === K.platform ? 1.7 : e.k === K.swarmer ? 0.75 : 1, a: e.k });
-  if (e.k === K.interceptor || e.k === K.swarmer || e.k === K.gunship || e.k === K.frigate) leave(m, e, rail ? 1 : amt >= 5 ? 2 : e.id % 3);
+  if (e.k === K.interceptor || e.k === K.swarmer || e.k === K.gunship || e.k === K.frigate || e.k === K.turret || e.k === K.platform) leave(w, e, rail ? 1 : amt >= 5 ? 2 : e.id % 3);
   const pd = Math.hypot(e.x - w.ship.x, e.y - w.ship.y, e.d - m.d);
   if (m.mode === 5) return; // nothing to fetch on the way down
   m.shake = Math.max(m.shake, clamp((big ? 60 : 16) / (pd + 20), 0, 0.8));
@@ -436,7 +438,7 @@ export function solidAt(q: Solid, m: { t: number }): { x: number; y: number } {
   return q.mv.ax === "x" ? { x: q.x + o, y: q.y } : { x: q.x, y: q.y + o };
 }
 export const rockHits = (m: Mission, i: number) => { for (let k = 0; k < m.rk.length; k += 2) if (m.rk[k] === i) return m.rk[k + 1]; return 0; };
-const SMALL_ROCK = 9;
+const SMALL_ROCK = 14; // up to this size a rock falls to a short burst (some 25 rounds); the larger ones stand
 
 const inHull = (e: Enemy, x: number, y: number, d: number, more = 0) => { const H = HULL[e.k]; return !!H && Math.abs(x - e.x) < H.hx + more && Math.abs(y - e.y) < H.hy + more && Math.abs(d - e.d) < H.hz + more; };
 /** How near a round came to something on its way through this tick. */
@@ -480,7 +482,7 @@ export function bolts(w: World) {
       if (q.t === "rock") {
         if (Math.hypot(b.x - q.x, b.y - q.y) > q.r! * 0.95 || rockHits(m, i) >= 3) continue;
         if (sparks) emit(m, F.spark, b.x, b.y, q.d - q.r! * 0.7, { a: 1 });
-        if (q.r! < SMALL_ROCK && rnd(m) < b.dmg * 0.8) { let k = m.rk.indexOf(i); while (k >= 0 && k % 2) k = m.rk.indexOf(i, k + 1); if (k < 0) m.rk.push(i, 1); else if (++m.rk[k + 1] === 3) emit(m, F.boom, q.x, q.y, q.d, { a: K.rock, s: 0.5 + q.r! * 0.1 }); }
+        if (q.r! < SMALL_ROCK && rnd(m) < b.dmg * 3.2) { let k = m.rk.indexOf(i); while (k >= 0 && k % 2) k = m.rk.indexOf(i, k + 1); if (k < 0) m.rk.push(i, 1); else if (++m.rk[k + 1] === 3) { emit(m, F.boom, q.x, q.y, q.d, { a: K.rock, s: 0.5 + q.r! * 0.1 }); (m.wr ??= []).push({ id: 2e6 + i, k: K.rock, x: q.x, y: q.y, d: q.d, vx: 0, vy: 0, vd: 0, t: m.t, way: 2, ex: q.r!, ey: 0, yaw: 0, ox: q.seed!, free: 0 }); } }
         gone = true; break;
       }
       const c = solidAt(q, m);

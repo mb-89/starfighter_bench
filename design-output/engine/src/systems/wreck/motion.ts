@@ -11,7 +11,7 @@ export type V3 = [number, number, number];
 export type Q4 = [number, number, number, number];
 export interface PieceNote { id: string; mid: V3; mass: number; cuts: { id: number; n: V3; at: number }[] }
 interface Then { t: number; from: V3; push: number; spin: number; into: Into[] | "each" }
-interface Into { set: string[]; push?: number; spin?: number; roll?: V3; then?: Then }
+interface Into { set: string[]; push?: number; spin?: number; roll?: V3; /** bolted to what does not break: it stays there */ hold?: boolean; then?: Then }
 export interface Way { id: string; label: string; all: { then: Then } }
 /** unit: how coarse the ship is (1: a fighter); life: seconds a piece flies on before it burns up, the largest twice as long. */
 export interface Notes { unit: number; life: number; pieces: PieceNote[]; cuts: string[]; ways: Way[] }
@@ -42,13 +42,13 @@ export function plan(N: Notes, way: Way, seed: number, scale: number, v: V3 = [0
     if (!then) return;
     const t = b.t0 + (b.t0 || then.t ? then.t * (0.75 + r() * 0.5) : 0), T = t - b.t0, q = mulQ(spun(b.w, T), b.q), x = add(b.x, b.v, T), from = mir(then.from).map((k) => k * scale) as V3; b.t1 = t;
     const left = new Set(set), parts: { set: number[]; o: Into }[] = then.into === "each" ? set.map((i) => ({ set: [i], o: { set: [] } })) : then.into.map((o) => { const s = o.set[0] === "*" ? [...left] : o.set.map((id) => P.findIndex((p) => p.id === other(id))).filter((i) => left.has(i)); s.forEach((i) => left.delete(i)); return { set: s, o }; }).filter((p) => p.set.length);
-    const m0 = M(set) / parts.length, kids = parts.map(({ set: s, o }) => {
+    const loose = parts.filter((p) => !p.o.hold), m0 = loose.reduce((a, p) => a + M(p.set), 0) / Math.max(1, loose.length), kids = parts.map(({ set: s, o }) => {
       const c = mid(s), m = M(s), arm = turned(q, add(c, b.c, -1)), out = turned(q, add(c, from, -1)), l = len(out) || 1, dir = add(out.map((k) => k / l) as V3, any(), 0.28);
-      const dv = dir.map((k) => k * then.push * (o.push ?? 1) * Math.pow(m0 / m, 0.45) * (0.75 + r() * 0.5)) as V3;
-      const spin = add(add(b.w, any(), then.spin * (o.spin ?? 1) * Math.pow(m0 / m, 0.35) * (0.6 + r() * 0.8)), turned(q, mir(o.roll ?? [0, 0, 0], true)));
+      const dv = dir.map((k) => k * (o.hold ? 0 : 1) * then.push * (o.push ?? 1) * Math.pow(m0 / m, 0.45) * (0.75 + r() * 0.5)) as V3;
+      const spin = o.hold ? b.w : add(add(b.w, any(), then.spin * (o.spin ?? 1) * Math.pow(m0 / m, 0.35) * (0.6 + r() * 0.8)), turned(q, mir(o.roll ?? [0, 0, 0], true)));
       return { s, o, c, m, dv, spin, x: add(x, arm), v: add(b.v, cross(b.w, arm)) };
     });
-    const all = M(set), drift = kids.reduce((a, k) => add(a, k.dv, k.m / all), [0, 0, 0] as V3);
+    const all = m0 * loose.length || 1, drift = kids.length > loose.length ? ([0, 0, 0] as V3) : kids.reduce((a, k) => add(a, k.dv, k.m / all), [0, 0, 0] as V3); // (what is bolted down takes the push away)
     const out = kids.map((k) => { const g = add(k.dv, drift, -1), l = len(g) || 1; return { dir: g.map((c) => c / l) as V3, speed: l, share: k.m / all }; });
     breaks.push({ t, at: add(x, turned(q, add(from, b.c, -1))), v: b.v, push: then.push, size: 2 * Math.cbrt((all * scale ** 3 * 3) / 12.566), energy: out.reduce((a, o) => a + (o.share * all * scale ** 3 * o.speed ** 2) / 2, 0), seed: seed * 16 + breaks.length, out });
     for (const k of kids) fly(k.s, { t0: t, t1: Infinity, x: k.x, v: add(add(k.v, k.dv), drift, -1), q, w: k.spin, c: k.c }, k.o.then);

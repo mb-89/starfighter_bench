@@ -1,5 +1,6 @@
 // main.ts — the break-up demo: a page of its own, not part of the game. npm run breakup builds it into .cache/breakup.
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { loadFleet, type FleetModel } from "../../src/systems/fleet/models.ts";
 import { hullMaterial } from "../../src/systems/fleet/hull.ts";
 import { studioEnv } from "../../src/forge/material.ts";
@@ -16,8 +17,9 @@ const sun = new THREE.DirectionalLight(0xfff1dc, 2.8), back = new THREE.Directio
 
 const one = async (f: string) => Object.values(await loadFleet(`./data/${f}.json`))[0] as FleetModel, cells = createWrecks(await one("cells"), MAX, scene, true);
 // each ship: whole, in pieces, how far it reaches (m), and how the twenty stand
-const FLEET = { interceptor: 5.6, swarmer: 4.6, gunship: 34, frigate: 86 } as Record<string, number>;
-async function load(id: string) { const whole = await one(id), torn = await one(`wrecks/${id}`), ships = new THREE.InstancedMesh(whole.parts[0].geo, hullMaterial(whole.wear), MAX); ships.frustumCulled = false; ships.castShadow = ships.receiveShadow = true; scene.add(ships); return { ships, it: createWrecks(torn, MAX, scene, true), S: whole.scale, R: FLEET[id] }; }
+const FLEET = { interceptor: 5.6, swarmer: 4.6, gunship: 34, frigate: 86, platform: 24, turret: 4.6, draftc: 2.4, heron: 2.4, bulwark2: 2.4 } as Record<string, number>;
+const MINE = { draftc: 1, heron: 1, bulwark2: 1 };
+async function load(id: string) { const torn = await one(`wrecks/${id}`), mine = id in MINE, whole = mine ? torn : await one(id), geo = whole.parts.length === 1 ? whole.parts[0].geo : mergeGeometries(whole.parts.map((p) => p.geo))!, ships = new THREE.InstancedMesh(geo, hullMaterial(whole.wear), MAX); /* yours are shown whole as their pieces, closed up */ ships.frustumCulled = false; ships.castShadow = ships.receiveShadow = true; scene.add(ships); return { ships, it: createWrecks(torn, MAX, scene, true), S: whole.scale, R: FLEET[id] }; }
 type Kind = Awaited<ReturnType<typeof load>>; const loaded = new Map<string, Kind>(); let now: Kind; loaded.set("interceptor", (now = await load("interceptor")));
 const lines = new Lines(4000), sprites = new Sprites(400); scene.add(lines.mesh, sprites.mesh);
 const G = () => now.R / 5.6; // how much larger than a fighter

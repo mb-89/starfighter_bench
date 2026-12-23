@@ -18,6 +18,7 @@ import { wearU, studioEnv } from "../../forge/material.ts";
 import { design, POSE_IDS, PAINT_IDS, DESIGN_LEN } from "./draftA.ts";
 import { loadShip, buildShip, type ShipModel, type Pose } from "./imported.ts";
 import { F } from "../../sim/mission/types.ts";
+import { own } from "../wreck/index.ts";
 
 /** Metres to world units: the same for every ship, so sizes compare (Draft A: 46 m → 5.2). */
 const METRE = 5.2 / 46;
@@ -188,7 +189,7 @@ export function createShip(renderer?: THREE.WebGLRenderer): Ship {
       const useA = !!model, useW = fromCAD() && !!latest;
       g.visible = !useA && !useW;
       a.visible = useA;
-      w.visible = useW;
+      w.visible = useW && !(own.torn && v.level?.m.mode === 1);
       if (useW && latest) {
         w.position.set(...v.ship.pos);
         const turned = latest.swings ? v.ship.back ?? 0 : 0; // (a ship whose guns cannot swing round flies on tail first)

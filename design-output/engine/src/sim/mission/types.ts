@@ -3,7 +3,7 @@
 // what is ahead of you by r is drawn at z = −r.
 
 /** Enemy kinds. */
-export const K = { interceptor: 0, swarmer: 1, turret: 2, platform: 3, frigate: 4, emitter: 5, core: 6, rock: 7, gunship: 8, rocket: 9, hunter: 10, plate: 11, node: 12, spine: 13, pod: 14, debris: 15, cell: 16 } as const;
+export const K = { interceptor: 0, swarmer: 1, turret: 2, platform: 3, frigate: 4, emitter: 5, core: 6, rock: 7, gunship: 8, rocket: 9, hunter: 10, plate: 11, node: 12, spine: 13, pod: 14, debris: 15, cell: 16, you: 99 } as const;
 /** Shot kinds: small arms, heavy gun, and the two charged ones (polarity 0 blue, 1 violet). */
 export const S = { small: 0, heavy: 1, blue: 2, violet: 3 } as const;
 /** Effects. The renderer draws them as functions of their age, the sound plays once per id. */
@@ -35,7 +35,8 @@ export interface Bolt { x: number; y: number; d: number; vx: number; vy: number;
 export interface Rocket { x: number; y: number; d: number; vx: number; vy: number; vd: number; t: number; to: number; cell: number; tr: number[] }
 export interface Salvage { x: number; y: number; d: number; vx: number; vy: number; vd: number; t: number; tx: number; ty: number; td: number; back: number; pay: [number, number, number]; big: number }
 /** What a killed ship leaves: where and when (tick t), its true speed (m/s along x, y, d), which way it breaks (0 something
- *  shot off, 1 in the middle, 2 blown apart), and what says how it lay (systems/level/lie.ts). Only seen, never met. */
+ *  shot off, 1 in the middle, 2 blown apart), and what says how it lay (systems/level/lie.ts). Only seen, never met.
+ *  A turret: yaw where its head pointed, ey up or down, free 1: on something that moves about. A rock: ex its size, ox its seed. You: ex, yaw, ox your pitch, yaw, roll. */
 export interface Dead { id: number; k: number; x: number; y: number; d: number; vx: number; vy: number; vd: number; t: number; way: number; ex: number; ey: number; yaw: number; ox: number; free: 0 | 1 | 2 }
 /** Seconds a wreck is kept, and how many at once. */
 export const WRECKS = { life: 16, most: 32 };

@@ -6,17 +6,21 @@
 // Behind it the hull is hollowed out, down to its skin, and frames, pipes and a hot line stand in the hole, some reaching over
 // into the other half. Then every piece is meshed on its own and written in the fleet's format, each with its cuts, volume
 // and middle. `tools/breaks/<name>.js` says where to cut and how the pieces fly.
+//   --ways      write only how the pieces fly (the cuts stay as they are)
 //   --pattern   cut by a random pattern instead (cells round scattered points), for comparison (→ engine/tools/breakup/data)
 import { writeFile, mkdir } from "node:fs/promises";
 import { loadCAD } from "./occ-node.mjs";
-import { defaults } from "../src/pipeline.js";
+import { defaults, poseT } from "../src/pipeline.js";
 import { compact } from "./compact.mjs";
-import { outline } from "./slice.mjs";
+import { outline, clip } from "./slice.mjs";
 import { kit } from "../public/models/fleetlib.js";
 
 const args = process.argv.slice(2), name = args.find((a) => !a.startsWith("--")) ?? "interceptor", pattern = args.includes("--pattern");
 const outDir = pattern && !args.some((a) => a.startsWith("--out=")) ? "../engine/tools/breakup/data" : (args.find((a) => a.startsWith("--out=")) ?? "--out=../engine/public/fleet/wrecks").slice(6), T0 = Date.now();
-const { model } = await import(`../public/models/${name}.js`), spec = (await import(`./breaks/${name}.js`)).default;
+const { model } = await import(`../public/models/${name}.js`), spec = (await import(`./breaks/${name}.js`).catch(() => import("./breaks/ships.js"))).default; // (the ships you fly share one)
+if (args.includes("--ways")) { // only how the pieces fly has changed
+  const { readFile } = await import("node:fs/promises"), f = `${outDir}/${name}.json`, j = JSON.parse(await readFile(f, "utf8")); Object.assign(j.models[name].notes, { ways: spec.ways, life: spec.life ?? 2.2 }); await writeFile(f, JSON.stringify(j)); console.log(`${f}: ways`); process.exit(0);
+}
 const R = await loadCAD(), K = kit(R), rnd = K.rng(spec.seed * 7919), COARSE = spec.unit ?? 1; // how coarse this ship is: 1 for a fighter's skin, struts and rags
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], add = (a, b, k = 1) => a.map((v, i) => v + b[i] * k), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(...a); return a.map((v) => v / l); };
 
@@ -27,6 +31,21 @@ const bulk = ({ P, I }) => { let v = 0; const c = [0, 0, 0]; for (let t = 0; t <
 /** Open edges of a mesh: 0 when it is closed. */
 const gaps = ({ P, I }) => { const E = new Map(), k = (i) => [0, 1, 2].map((j) => Math.round(P[i * 3 + j] * 1000)).join(); for (let t = 0; t < I.length; t += 3) for (let e = 0; e < 3; e++) { const a = k(I[t + e]), b = k(I[t + ((e + 1) % 3)]); if (a === b) continue; const f = a < b ? a + "|" + b : b + "|" + a; E.set(f, (E.get(f) ?? 0) + (a < b ? 1 : -1)); } return [...E.values()].filter((v) => v !== 0).length; };
 
+const vol = (s) => Math.abs(bulk(s).v);
+/** The part of a closed mesh above (+1) or below (−1) a flat plane, closed again: for a solid the CAD kernel cannot cut. */
+function half(s, n, d, up) {
+  const m = up > 0 ? n.map((v) => -v) : n, D = up > 0 ? -d : d, tri = []; for (const i of s.I) tri.push(s.P[i * 3], s.P[i * 3 + 1], s.P[i * 3 + 2]); const t = clip(tri, m, D), P = t, I = Array.from({ length: t.length / 3 }, (_, i) => i), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; t.forEach((v, i) => { lo[i % 3] = Math.min(lo[i % 3], v); hi[i % 3] = Math.max(hi[i % 3], v); });
+  return { shape: null, finish: s.finish, P, I, lo, hi };
+}
+/** One solid in two, above and below. The kernel sometimes gives back nothing at all and no error: what comes out must weigh what went in. */
+function split(s, c, tool, list) {
+  const want = vol(s);
+  if (s.shape) for (let k = 0; k < 4; k++) {
+    try { const t = k === 0 ? tool : above({ ...c, facets: [] , flat: k === 3 }, boxOf(list)), a = solidOf(s.shape.clone().intersect(t.clone()), s.finish), b = solidOf(s.shape.clone().cut(t.clone()), s.finish); if (Math.abs(vol(a) + vol(b) - want) < 0.02 * want + 1e-4) { if (k) retried++; if (k === 3) c.facets.push([...c.n, c.at]); if (k === 1 || k === 2) c.facets.push(...t.facets); return [a, b]; } } catch { /* the next try */ }
+  }
+  meshed++; c.facets.push([...c.n, c.at]); const a = half(s, c.n, c.at, 1), b = half(s, c.n, c.at, -1); if (Math.abs(vol(a) + vol(b) - want) > 0.03 * want) console.log(`WARN  a part that is not closed: ${c.name}: ${s.finish}: ${want.toFixed(2)} became ${(vol(a) + vol(b)).toFixed(2)}`); return [a, b];
+}
+let retried = 0, meshed = 0;
 const cuts = [], errors = [];
 /** Everything above a ragged plane, as one solid. */
 function above(c, box) {
@@ -38,7 +57,7 @@ function above(c, box) {
   pts.push([-far, up * 0.1]); while (q < S[1]) { pts.push([q, c.flat ? 0 : up * c.rag * (0.35 + rnd() * 0.65)]); up = -up; q += spec.step * (0.5 + rnd()); } pts.push([far, up * 0.1]);
   const at = ([a, b], w) => add(add(add(o, U, a), c.n, b), V, w);
   for (let i = 1; i < pts.length; i++) { const e = add(at(pts[i], 0), at(pts[i - 1], 0), -1), n = unit(cross(e, V)); c.facets.push([...n, dot(n, at(pts[i], 0))]); }
-  const ring = [...pts, [far, far], [-far, far]]; return K.solid([ring.map((p) => at(p, -far)), ring.map((p) => at(p, far))]);
+  const ring = [...pts, [far, far], [-far, far]]; const tool = K.solid([ring.map((p) => at(p, -far)), ring.map((p) => at(p, far))]); tool.facets = c.facets; return tool;
 }
 /** Is this point inside one of these closed solids? (How often a line from it goes through the skin.) */
 const within = (list, p) => list.some(({ P, I, lo, hi }) => { if (p.some((v, k) => v < lo[k] || v > hi[k])) return false; const d = [0.5377, 0.7341, 0.4147]; let k = false; for (let t = 0; t < I.length; t += 3) { const [a, b, c] = [0, 1, 2].map((e) => [P[I[t + e] * 3], P[I[t + e] * 3 + 1], P[I[t + e] * 3 + 2]]), e1 = add(b, a, -1), e2 = add(c, a, -1), h = cross(d, e2), D = dot(e1, h); if (Math.abs(D) < 1e-12) continue; const s = add(p, a, -1), u = dot(s, h) / D; if (u < 0 || u > 1) continue; const q = cross(s, e1), v = dot(d, q) / D; if (v < 0 || u + v > 1) continue; if (dot(e2, q) / D > 0) k = !k; } return k; });
@@ -65,7 +84,7 @@ function insides(c, lo, hi, mid) {
     const hole = prism(inn, -deep, deep);
     const inside = (x, y) => { let k = false; for (let i = 0, j = inn.length - 1; i < inn.length; j = i++) { const a = inn[i], b = inn[j]; if (a[1] > y !== b[1] > y && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) k = !k; } return k; };
     for (const [side, list, sg] of [["lo", lo, -1], ["hi", hi, 1]]) {
-      for (let i = 0; i < list.length; i++) { const s = list[i], r = reach(s, c.n); if (sg < 0 ? r[1] < c.at - deep : r[0] > c.at + deep) continue; try { const q = solidOf(s.shape.clone().cut(hole.clone()), s.finish); if (q.I.length) list[i] = q; else list.splice(i--, 1); } catch (e) { errors.push(`${c.name}: hole: ${e.message ?? e}`); } }
+      for (let i = 0; i < list.length; i++) { const s = list[i], r = reach(s, c.n); if (sg < 0 ? r[1] < c.at - deep : r[0] > c.at + deep) continue; if (!s.shape) continue; try { const q = solidOf(s.shape.clone().cut(hole.clone()), s.finish), was = vol(s), most = vol(solidOf(hole.clone(), s.finish)); if (vol(q) < was - most * 1.02 - 1e-3 || vol(q) > was * 1.01 + 1e-3) continue; if (q.I.length && vol(q) > 1e-6) list[i] = q; else if (was <= most * 1.02) list.splice(i--, 1); } catch (e) { errors.push(`${c.name}: hole: ${e.message ?? e}`); } }
       const X = inn.map((p) => p[0]), Y = inn.map((p) => p[1]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y);
       const rods = Math.max(3, Math.min(5, Math.round((area(inn) / COARSE / COARSE) * 0.6)));
       for (let k = 0, tries = 0; k < rods && tries < 300; tries++) {
@@ -92,13 +111,21 @@ function divide(list, node, mine) {
   const tool = above(c, mid.length ? boxOf(mid) : boxOf(list));
   for (const s of list) {
     if (!mid.includes(s)) { (reach(s, c.n)[0] > c.at ? hi : lo).push(s); continue; }
-    try { const a = solidOf(s.shape.clone().intersect(tool.clone()), s.finish), b = solidOf(s.shape.clone().cut(tool.clone()), s.finish); if (a.I.length) hi.push(a); if (b.I.length) lo.push(b); } catch (e) { errors.push(`${c.name}: ${s.finish}: ${e.message ?? e}`); (reach(s, c.n)[0] > c.at ? hi : lo).push(s); }
+    const [a, b] = split(s, c, tool, mid); if (a.I.length) hi.push(a); if (b.I.length) lo.push(b);
   }
   if (!node.flat) insides(c, lo, hi, mid);
   divide(lo, node.lo, [...mine, c]); divide(hi, node.hi, [...mine, c]);
 }
 
-const whole = model.build(R, defaults(model)).parts.flatMap((p) => p.make()).map((q) => solidOf(q.shape, q.finish)), before = whole.reduce((a, s) => a + s.I.length / 3, 0);
+/** Every solid where it is in battle: a part's own motions, then its parent's. */
+function standing() {
+  const q = defaults(model), all = model.build(R, q).parts, by = new Map(all.map((p) => [p.id, p])), like = { glass: "dark", barrel: "metal", heat: model.game ? "heat" : "metal", ready: "hot", port: "hot", charge: "metal", shield: "metal" };
+  for (const m of model.modes ?? []) if (m.id === "battle") for (const st of m.steps ?? [m.pose]) Object.assign(q, st); Object.assign(q, spec.pose ?? {});
+  const put = (shape, p) => { let s = shape; for (let at = p; at; at = by.get(at.parent)) for (const m of at.motions ?? []) { const t = poseT(m, q); if (m.rotate) { const a = (m.rotate.from ?? 0) + ((m.rotate.to ?? 0) - (m.rotate.from ?? 0)) * t; if (Math.abs(a) > 1e-6) s = s.clone().rotate((a * 180) / Math.PI, m.rotate.pivot ?? [0, 0, 0], m.rotate.axis); } else if (m.move && t) s = s.clone().translate(...m.move.map((v) => v * t)); } return s; };
+  return all.flatMap((p) => (p.pieces ?? p.make?.() ?? p.shapes ?? [p.shape]).map((q) => (q.shape ? q : { shape: q })).map((q) => { const f = q.finish ?? p.finish ?? "paint"; return solidOf(put(q.shape, p), model.palette && !["paint", "plate", "stripe", "metal", "dark", "glow", "hot"].includes(f) ? like[f] ?? f : f); }))
+    .filter((q) => q.I.length && Math.hypot(...q.hi.map((v, k) => v - q.lo[k])) > (spec.least ?? 0)); // what is too small to be seen on a wreck is left out
+}
+const whole = standing(), before = whole.reduce((a, s) => a + s.I.length / 3, 0);
 let spare = null;
 if (!pattern) divide(whole, spec.cuts, []);
 else { // cells round scattered points: each point's cell is what is nearer to it than to any other
@@ -108,7 +135,7 @@ else { // cells round scattered points: each point's cell is what is nearer to i
 }
 
 const parts = [], info = []; let open = 0;
-const S = model.game?.scale ?? 1;
+const S = spec.scale ?? model.game?.scale ?? 1;
 for (const [id, { list, mine }] of Object.entries(pieces)) {
   const P = [], groups = new Map(), hot = new Map(); let vol = 0; const c = [0, 0, 0];
   for (const s of list) {
@@ -131,6 +158,6 @@ const P0 = model.palette(defaults(model)), palette = { ...P0, torn: { h: 0.07, s
 const file = { format: "starfighter/fleet", v: 1, models: { [name]: { name: model.name, scale: S, wear: model.game?.wear ?? {}, palette, mounts: [], notes: { unit: COARSE, life: spec.life ?? 2.2, pieces: info, cuts: cuts.map((c) => c.name), ways: spare ?? spec.ways }, parts } } }, text = JSON.stringify(file);
 await mkdir(outDir, { recursive: true }); const f = `${outDir}/${pattern ? "cells" : name}.json`; await writeFile(f, text);
 const tris = info.reduce((a, p, i) => a + parts[i].groups.reduce((q, g) => q + g.count, 0) / 3, 0);
-console.log(`${name}: ${before} triangles whole → ${tris} in ${parts.length} pieces, ${(text.length / 1024).toFixed(0)} KB, open edges ${open}, ${Date.now() - T0} ms`); for (const e of new Set(errors)) console.log("ERROR", e);
+console.log(`${name}: ${before} triangles whole → ${tris} in ${parts.length} pieces, ${(text.length / 1024).toFixed(0)} KB, open edges ${open}, ${retried} cuts tried again, ${meshed} made on the triangles, ${Date.now() - T0} ms`); for (const e of new Set(errors)) console.log("ERROR", e);
 console.log(f);
 if (errors.length) process.exitCode = 1;

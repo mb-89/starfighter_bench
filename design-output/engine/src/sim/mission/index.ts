@@ -39,7 +39,7 @@ export const END = { all: 12, early: 3.5 };
 
 export function respawn(w: World) {
   const m = w.m!, cp = m.cp, fresh = newMission(1);
-  const keep = { t: m.t, seed: m.seed, ids: m.ids, cp, kills: m.kcp, kcp: m.kcp, deaths: m.deaths, used: m.used, pol: m.pol, fx: m.fx, wr: m.wr, broke: cp >= 6 ? 1 : 0, out: cp >= 9 ? m.out : 0, pw: m.pw, boss: { ...fresh.boss, phase: m.boss.phase, ray: m.boss.ray, pray: m.boss.ray, cells: m.boss.cells }, rk: m.rk };
+  const keep = { t: m.t, seed: m.seed, ids: m.ids, cp, kills: m.kcp, kcp: m.kcp, deaths: m.deaths, used: m.used, pol: m.pol, fx: m.fx, broke: cp >= 6 ? 1 : 0, out: cp >= 9 ? m.out : 0, pw: m.pw, boss: { ...fresh.boss, phase: m.boss.phase, ray: m.boss.ray, pray: m.boss.ray, cells: m.boss.cells }, rk: m.rk };
   Object.assign(m, fresh, keep);
   closeTip(m);
   m.d = m.pd = CHECKPOINTS[cp]; m.inv = 200;
@@ -57,6 +57,7 @@ function die(w: World) {
   const m = w.m!;
   m.mode = 1; m.mt = 0; m.deaths++; m.rail = 0; m.zone = -1; m.shake = 1.4;
   emit(m, F.dead, w.ship.x, w.ship.y, m.d);
+  { const s = w.ship, N = m.nose; (m.wr ??= []).push({ id: 1e6 + m.deaths, k: K.you, x: s.x, y: s.y, d: m.d, vx: (s.x - s.px) * 18, vy: (s.y - s.py) * 18, vd: m.arena ? (m.d - m.pd) * 120 : Math.min(w.speed, 34), t: m.t, way: (m.deaths + m.seed) % 3, ex: N.pitch, ey: 0, yaw: N.yaw - (m.mode === 5 || m.out ? m.look : 0), ox: s.roll, free: 0 }); }
   emit(m, F.bigBoom, w.ship.x, w.ship.y, m.d, { vd: w.speed * 0.4, s: 0.9, a: 99 });
 }
 
