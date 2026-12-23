@@ -23,7 +23,10 @@ P.group("glide", "Glider (attached to the ground)", [
   { id: "glide.stop", label: "Brake", min: 10, max: 200, step: 5, def: 95, unit: "m/s²" },
   { id: "glide.turn", label: "Turning", min: 0.3, max: 3, step: 0.05, def: 1.15, unit: "rad/s" },
   { id: "glide.fast", label: "Fast, it turns less (0: as much as ever)", min: 0, max: 1, step: 0.05, def: 0.15 },
-  { id: "glide.quick", label: "How quickly it starts to turn", min: 2, max: 30, step: 1, def: 13, unit: "1/s" },
+  { id: "glide.quick", label: "How quickly it starts to turn", min: 2, max: 30, step: 1, def: 16, unit: "1/s" },
+  { id: "glide.still", label: "How quickly it stops turning", min: 2, max: 30, step: 1, def: 30, unit: "1/s" },
+  { id: "glide.in", label: "The stick: taken over within", min: 0.01, max: 0.3, step: 0.01, def: 0.02, unit: "s" },
+  { id: "glide.out", label: "The stick, let go: gone within", min: 0.01, max: 0.4, step: 0.01, def: 0.09, unit: "s" },
   { id: "glide.lean", label: "Leaning: turns harder by", min: 1, max: 3, step: 0.05, def: 2, unit: "×" },
   { id: "glide.air", label: "A slows it too, steering or not (share of the brake)", min: 0, max: 0.8, step: 0.05, def: 0.3 },
   { id: "glide.hold", label: "Grip: the most it holds", min: 40, max: 600, step: 10, def: 200, unit: "m/s²" },
@@ -36,8 +39,8 @@ P.group("glide", "Glider (attached to the ground)", [
   { id: "glide.cost", label: "What a bend costs of the thrust", min: 0, max: 1, step: 0.05, def: 0.15 },
   { id: "glide.high", label: "Height over the ground", min: 1.5, max: 8, step: 0.1, def: 3.2, unit: "m" },
   { id: "glide.weight", label: "Weight", min: 10, max: 150, step: 5, def: 55, unit: "m/s²" },
-  { id: "glide.view", label: "How soon you look where it goes", min: 2, max: 20, step: 0.5, def: 7, unit: "1/s" },
-  { id: "glide.nose", label: "Look: with the nose (1) or the way it slides (0)", min: 0, max: 1, step: 0.05, def: 0.25 },
+  { id: "glide.view", label: "How soon you look where it goes", min: 2, max: 20, step: 0.5, def: 9.5, unit: "1/s" },
+  { id: "glide.nose", label: "Look: with the nose (1) or the way it slides (0)", min: 0, max: 1, step: 0.05, def: 0.4 },
   { id: "glide.far", label: "Camera: how far behind", min: 0.4, max: 1.5, step: 0.05, def: 0.85, unit: "×" },
   { id: "glide.up", label: "Camera: higher by", min: -1, max: 5, step: 0.1, def: 1.3, unit: "m" },
   { id: "glide.down", label: "Camera: looks down (share of that)", min: -1, max: 4, step: 0.1, def: 1.2, unit: "×" },
@@ -80,12 +83,14 @@ const EDGE = 4.2;
 
 /** How fast it can turn (rad/s) at a speed. Speed over this is the radius of its bend: that is what the bends of the practice roads are measured by. */
 const turning = (v: number, lean: boolean) => P.get("glide.turn") * (125 / Math.max(60, v)) ** P.get("glide.fast") * (lean ? P.get("glide.lean") : 1) * Math.min(1, v / 25);
+/** How far towards a rate of turning it comes in a time: it may stop quicker than it starts. */
+const comes = (om: number, to: number, dt: number) => (to - om) * (1 - Math.exp(-dt * P.get(om * to >= 0 && Math.abs(to) >= Math.abs(om) ? "glide.quick" : "glide.still")));
 /** Where it will go from here if the hands stay as they are: places on the ground (x, z, s), 1/60 s apart, up to the rail. hit: it ends there. */
 export function foresee(m: Mission, x0: number, sec = 1.7, z0 = m.d - TRAIN.d): { way: [number, number, number][]; hit: boolean ; end: { gv: [number, number]; head: number; om: number; hs: number } | null } {
   const [x, bank, boosting, full] = m.hand, lean = bank > 0, h = 1 / 60, way: [number, number, number][] = []; let X = x0, Z = z0, gx = m.gv[0], gz = m.gv[1], head = m.head, om = m.om, s = m.hs;
   const base = P.get(full ? "glide.full" : "glide.cruise"), push = P.get("glide.push") * (full ? 1.25 : 1); let to = base * (boosting ? P.get("glide.boost") : 1); const air = bank ? P.get("glide.air") : 0, bite = air ? BITE : 0; to += (P.get("glide.brake") - to) * Math.max(m.br, air); const drag = (q: number) => push * (q < base ? (q / base) ** 2 : q / base);
   for (let t = 0; t < sec; t += h) {
-    const v = Math.hypot(gx, gz), soil = soilAt(s), goal = to * soil.speed; om += (-x * turning(v, lean) * soil.turn - om) * (1 - Math.exp(-h * P.get("glide.quick"))); head += om * h;
+    const v = Math.hypot(gx, gz), soil = soilAt(s), goal = to * soil.speed; om += comes(om, -x * turning(v, lean) * soil.turn, h); head += om * h;
     const fx = -Math.sin(head), fz = Math.cos(head); let f = gx * fx + gz * fz, l = -gx * fz + gz * fx; const tired = 1 - P.get("glide.cost") * Math.min(1.5, Math.abs(om)) - (lean ? TIRE * Math.abs(x) : 0);
     f = Math.max(0, f + ((drag(goal) + (f < goal * 0.97 ? push * (boosting ? 0.9 : 0.5) + soil.kick + 60 * clamp(1 - f / (0.8 * base), 0, 1) : 0)) * tired - drag(f) - (f > goal + 2 ? (P.get("glide.stop") * Math.max(m.br, bite) + soil.stop) * Math.min(1, (f - goal) / 10) : 0)) * h);
     const firm = P.get(lean ? "glide.edge" : "glide.hold") * soil.grip * h; l -= clamp(l, -firm, firm); gx = f * fx - l * fz; gz = f * fz + l * fx; X += gx * h; Z += gz * h;
@@ -114,7 +119,7 @@ export function race(w: World, x: number, bank: boolean, boosting: boolean, full
   // ── turning ──
   const soft = m.air > 8 ? 0.4 : 1, off = Math.abs(wrap(m.head - Math.atan2(-g[0], g[1]))), lean = bank && x !== 0;
   const slows = air ? P.get("glide.air") : 0; m.hand = [x, lean ? 1 : air ? -1 : 0, boosting ? 1 : 0, full ? 1 : 0]; const soil = soilAt(q.s), turn = turning(v0, lean) * soil.turn * (m.slip ? P.get("glide.swing") * clamp(1 - off / 0.7, 0, 1) : 1);
-  m.om += (-x * turn * soft - m.om) * (1 - Math.exp(-DT * P.get("glide.quick"))); m.head += m.om * DT;
+  m.om += comes(m.om, -x * turn * soft, DT); m.head += m.om * DT;
   // ── the push, and the slide ──
   const fx = -Math.sin(m.head), fz = Math.cos(m.head); let f = g[0] * fx + g[1] * fz, l = -g[0] * fz + g[1] * fx; // ahead, and to the left
   const base = full ? P.get("glide.full") : P.get("glide.cruise"), push = P.get("glide.push") * (full ? 1.25 : 1); let to = dead ? 0 : base * (boosting ? P.get("glide.boost") : 1); to += (P.get("glide.brake") - to) * Math.max(m.br, slows); to *= soil.speed;

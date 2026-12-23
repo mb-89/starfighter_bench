@@ -975,3 +975,9 @@ Researched and first numbers: docs/TRACKS.md.
 "Okay, so if we are in the mine, then the carrier doesn't burn because nobody destroys it, right? That's the whole point. Like, if we are at the mine, when we leave the mine, we just fly towards the planet, and then we meet the carrier back on the planet. So the next level will change a bit. But yeah, the carrier doesn't get destroyed if we don't do it. So I guess there's not much of a level between the planet and us, but that's okay."
 
 "So just to be clear, if you follow the saucer, you end up somewhere completely different, right? But yeah, the saucer ending, the carrier is destroyed the main way also."
+
+"Okay, I'm gonna run the mission later. What about our F0 tracks? So I wonder if I can't just send you to figure out good handling on the machines. Like if you just run in cycles, I guess the problem is that it's ill-defined what good handling is. Are there any references out there? But the idea would be you just play around with it and tune it and optimize it until you have good handling. We need good handling in 2D. I guess in 2D open spaces, although we don't have a use for that at the moment. In 3D corridors and in 3D open spaces. Can you set up a system where you have an agent that just iterates over that and makes it better? Again, maybe there's somewhere outside that knows how to quantify good handling, and you can use that."
+
+"Okay, I guess you're right. Airspace probably already has that. But then think about, like, we're not a commercial airliner, right? We're more like a fighter jet. But yeah, you do that. You iterate over that."
+
+"I feel like there's also this one game like Ace Pilot. How do they do it? What can we learn from them?" (taken to mean Ace Combat)

@@ -15,6 +15,8 @@
     "test:rules": "esbuild tools/rules.ts --bundle --platform=node --format=esm --outfile=.cache/rules.mjs --log-level=warning && node .cache/rules.mjs && esbuild tools/rules2.ts --bundle --platform=node --format=esm --outfile=.cache/rules2.mjs --log-level=warning && node .cache/rules2.mjs",
     "test:training": "esbuild tools/training.ts --bundle --platform=node --format=esm --outfile=.cache/training.mjs --log-level=warning && node .cache/training.mjs",
     "bends": "sh tools/bends.sh",
+    "handling": "esbuild tools/handling/bench.ts --bundle --platform=node --format=esm --outfile=.cache/handling.mjs --log-level=warning && node .cache/handling.mjs",
+    "handling:tune": "esbuild tools/handling/tune.ts --bundle --platform=node --format=esm --outfile=.cache/handling-tune.mjs --log-level=warning && node .cache/handling-tune.mjs",
     "workshop": "vite build --config vite.workshop.ts && mv .cache/workshop/workshop.html .cache/workshop/index.html",
     "explosions": "vite build --config vite.explosions.ts && mv .cache/explosions/explosions.html .cache/explosions/index.html",
     "test:saucer": "esbuild tools/saucer.ts --bundle --platform=node --format=esm --outfile=.cache/saucer.mjs --log-level=warning && node .cache/saucer.mjs",

@@ -56,6 +56,11 @@ export function set(id: string, v: number, quiet = false) {
   if (!quiet) persist(id, from, v);
 }
 
+/** Another default from now on (another way it handles). Who had not moved it goes along; who had keeps their own. */
+export function rebase(id: string, v: number) {
+  const p = def(id); if (!p) return; const was = defOf(p), had = values.get(id); p.def = v; if (had === undefined || Math.abs(had - was) < p.step * 1e-3) values.set(id, defOf(p));
+}
+
 export function reset(groupId: string) {
   for (const p of groups.get(groupId)?.params ?? []) values.set(p.id, defOf(p));
   persist();

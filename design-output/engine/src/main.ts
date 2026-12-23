@@ -28,6 +28,7 @@ import { type World, type SceneId, SCENES, WORLD_V, newWorld } from "./sim/world
 import { step, worldAt } from "./sim/step.ts";
 import { TRAIN } from "./sim/mission/ground.ts";
 import { jumpTo, newTraining, PLACES, progress } from "./sim/mission/index.ts";
+import { choose } from "./sim/mission/handling.ts";
 import { createPilot } from "./sim/mission/pilot.ts";
 import { createRenderer } from "./render/renderer.ts";
 import { viewOf, type View } from "./render/view.ts";
@@ -58,6 +59,7 @@ const start = (data: Saved) => {
   initInput();
   variants.restore(data.variants);
   params.restore(data.params);
+  choose(devMode, data.variants?.handling);
   for (const kv of (qs.get("p") ?? "").split(",").filter(Boolean)) {
     const [k, v] = kv.split(":");
     params.set(k, +v);

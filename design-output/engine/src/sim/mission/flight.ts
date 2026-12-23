@@ -36,33 +36,39 @@ P.group("fly", "Free flight", [
   { id: "fly.brake", label: "Speed, braking", min: 5, max: 80, step: 1, def: 32, unit: "m/s" },
   { id: "fly.thrust", label: "Thrust: how soon it has its speed back", min: 10, max: 80, step: 1, def: 30, unit: "m/s²" },
   { id: "fly.air", label: "Airbrake", min: 0, max: 120, step: 5, def: 42, unit: "m/s²" },
-  { id: "fly.jets", label: "Turning: what the jets do", min: 10, max: 150, step: 5, def: 45, unit: "m/s²" },
-  { id: "fly.wing", label: "Turning: what the wings do, at cruising speed", min: 0, max: 250, step: 5, def: 85, unit: "m/s²" },
-  { id: "fly.most", label: "Turning: the most it stands", min: 50, max: 400, step: 10, def: 150, unit: "m/s²" },
+  { id: "fly.jets", label: "Turning: what the jets do", min: 10, max: 150, step: 5, def: 55, unit: "m/s²" },
+  { id: "fly.wing", label: "Turning: what the wings do, at cruising speed", min: 0, max: 250, step: 5, def: 40, unit: "m/s²" },
+  { id: "fly.most", label: "Turning: the most it stands", min: 50, max: 400, step: 10, def: 130, unit: "m/s²" },
   { id: "fly.slip", label: "How far it slides (nose off its way, for full lift)", min: 5, max: 60, step: 1, def: 20, unit: "°" },
+  { id: "fly.follow", label: "Its way goes after the nose this quickly, at any speed (0: only as the wings lie)", min: 0, max: 12, step: 0.5, def: 10, unit: "1/s" },
+  { id: "fly.in", label: "The stick: taken over within", min: 0.01, max: 0.3, step: 0.01, def: 0.03, unit: "s" },
+  { id: "fly.out", label: "The stick, let go: gone within", min: 0.01, max: 0.4, step: 0.01, def: 0.14, unit: "s" },
+  { id: "fly.fine", label: "The stick: how much of it is fine (1: even all the way)", min: 1, max: 6, step: 0.1, def: 2.7 },
+  { id: "fly.steep", label: "The steepest it climbs and dives", min: 30, max: 78, step: 1, def: 56, unit: "°" },
   { id: "fly.cost", label: "What turning costs in speed", min: 0, max: 0.4, step: 0.01, def: 0.08, unit: "×" },
   { id: "fly.weight", label: "Weight: climbing slows, diving speeds up", min: 0, max: 40, step: 1, def: 18, unit: "m/s²" },
   { id: "fly.sink", label: "Slow, it sinks: share of its weight", min: 0, max: 1, step: 0.05, def: 0.3, unit: "×" },
-  { id: "fly.torque", label: "Nose: how hard it is turned", min: 3, max: 60, step: 1, def: 16, unit: "rad/s²" },
-  { id: "fly.spin", label: "Nose: how fast at most", min: 0.5, max: 8, step: 0.1, def: 3, unit: "rad/s" },
-  { id: "fly.lean", label: "Rolls into a turn", min: 0, max: 80, step: 1, def: 52, unit: "°" },
+  { id: "fly.torque", label: "Nose: how hard it is turned", min: 3, max: 60, step: 1, def: 34, unit: "rad/s²" },
+  { id: "fly.spin", label: "Nose: how fast at most", min: 0.5, max: 8, step: 0.1, def: 2.4, unit: "rad/s" },
+  { id: "fly.lean", label: "Rolls into a turn", min: 0, max: 80, step: 1, def: 46, unit: "°" },
   { id: "fly.rolls", label: "How quickly it rolls into it", min: 2, max: 20, step: 0.5, def: 9, unit: "1/s" },
-  { id: "fly.view", label: "How soon you look where it flies", min: 1, max: 10, step: 0.1, def: 3.2, unit: "1/s" },
-  { id: "fly.level", label: "Let go, it levels out", min: 0, max: 4, step: 0.1, def: 1.1, unit: "1/s" },
-  { id: "fly.tilt", label: "How steeply you look up and down with it", min: 0, max: 60, step: 1, def: 32, unit: "°" },
+  { id: "fly.view", label: "How soon you look where it flies", min: 1, max: 10, step: 0.1, def: 4.2, unit: "1/s" },
+  { id: "fly.level", label: "Let go, it levels out", min: 0, max: 4, step: 0.1, def: 0.6, unit: "1/s" },
+  { id: "fly.wait", label: "… but only after so long; until then it flies on as you left it", min: 0, max: 3, step: 0.1, def: 0.9, unit: "s" },
+  { id: "fly.tilt", label: "How steeply you look up and down with it", min: 0, max: 60, step: 1, def: 60, unit: "°" },
   { id: "fly.sway", label: "The ship moves aside in the picture", min: 0, max: 5, step: 0.1, def: 1.6, unit: "m" },
   { id: "fly.horizon", label: "The horizon leans with the ship", min: 0, max: 0.6, step: 0.01, def: 0.16, unit: "×" },
   { id: "fly.far", label: "Fast you are further behind it, braking closer", min: 0, max: 3, step: 0.1, def: 1, unit: "×" },
   { id: "fly.surge", label: "Speeding up, it draws away from you", min: 0, max: 0.06, step: 0.002, def: 0.02, unit: "s²" },
   { id: "way.speed", label: "In a corridor: speed", min: 20, max: 100, step: 1, def: 48, unit: "m/s" },
-  { id: "way.pull", label: "In a corridor: drawn to the middle", min: 0, max: 5, step: 0.1, def: 1.3, unit: "1/s" },
+  { id: "way.pull", label: "In a corridor: drawn to the middle", min: 0, max: 5, step: 0.1, def: 2.1, unit: "1/s" },
   { id: "way.hold", label: "In a corridor: how hard, at most", min: 0, max: 60, step: 1, def: 16, unit: "m/s²" },
   { id: "way.cushion", label: "In a corridor: the cushion at its sides", min: 1, max: 10, step: 0.1, def: 3, unit: "1/s" },
   { id: "way.rub", label: "In a corridor: what leaning on the cushion costs", min: 0, max: 1, step: 0.05, def: 0.6, unit: "×" },
-  { id: "way.carry", label: "In a corridor: how much of a bend it flies for you", min: 0, max: 1, step: 0.05, def: 0.25, unit: "×" },
+  { id: "way.carry", label: "In a corridor: how much of a bend it flies for you", min: 0, max: 1, step: 0.05, def: 0.45, unit: "×" },
   { id: "way.own", label: "In a corridor: how much of looking into a bend the nose leaves to you", min: 0, max: 1, step: 0.05, def: 1, unit: "×" },
-  { id: "way.view", label: "In a corridor: how soon you look into a bend", min: 1, max: 12, step: 0.5, def: 5, unit: "1/s" },
-  { id: "way.free", label: "In a corridor: how far the view goes along with you", min: 0, max: 0.8, step: 0.05, def: 0.35, unit: "×" },
+  { id: "way.view", label: "In a corridor: how soon you look into a bend", min: 1, max: 12, step: 0.5, def: 8, unit: "1/s" },
+  { id: "way.free", label: "In a corridor: how far the view goes along with you", min: 0, max: 0.8, step: 0.05, def: 0.3, unit: "×" },
 ]);
 
 /** What a corridor does at a place: c how strongly (0…1), to: where it leads (m.look), bend: how much it turns per metre (to the left);
@@ -108,21 +114,24 @@ export function fly(w: World, boosting = false, full = false) {
   // (in a corridor the view runs ahead of the way: the nose counts mostly from the way itself; less so in a narrow one, where you have no room to be late)
   const see = way ? way.see ?? way.to + clamp(way.bend * v * LEAD.t, -LEAD.most, LEAD.most) : 0, askew = way ? wrap(chi - way.to) : 0, early = way ? c * wrap(see - way.to) * P.get("way.own") * (0.7 + 0.3 * clamp((way.lim - 8) / 16, 0, 1)) : 0, rise = way?.rise ?? 0, climb = way?.climb ?? rise, sooner = c * (climb - rise);
   const bh = wrap((m.wall ? chi + m.wall * 0.9 : m.look - early + N.yaw) - chi) * Math.cos(gam), bv = N.pitch - sooner - gam, b = Math.hypot(bh, bv) || 1e-6;
-  const wing = P.get("fly.wing") * (v / V0) ** 2, lie = Math.sin(s.rolling ? 0 : s.roll) ** 2, jets = P.get("fly.jets"), most = P.get("fly.most"), lift = (Math.tanh(b / (P.get("fly.slip") * G)) / b) * (m.stun > 0 ? 0.25 : 1);
+  const wing = P.get("fly.wing") * (v / V0) ** 2, lie = Math.sin(s.rolling ? 0 : s.roll) ** 2, jets = P.get("fly.jets"), most = P.get("fly.most"), weak = m.stun > 0 ? 0.25 : 1, keen = P.get("fly.follow") * v, lift = (Math.tanh(b / (P.get("fly.slip") * G)) / b) * weak;
+  /** What it does towards the nose, of all it can: as the wings give it; or, with fly.follow, whatever takes its way there in that time. */
+  const pulls = (all: number) => (keen > 0 && !m.wall ? (Math.tanh((keen * b) / all) / b) * weak : lift) * all;
   const hold = way && askew * bh > 0 ? 1 - c * clamp((Math.abs(askew) - ROUND.from) / ROUND.over, 0, 1) : 1; // (nor can you turn round in one)
-  const ah = bh * lift * hold * (m.wall ? 260 : Math.min(most, jets + wing * lie)), g = m.train ? P.get("fly.weight") : 0;
-  const av = bv * lift * Math.min(most, jets + wing * (1 - lie)) - g * P.get("fly.sink") * clamp(1 - (v / (0.75 * V0)) ** 2, 0, 1);
+  const ah = bh * hold * pulls(m.wall ? 260 : Math.min(most, jets + wing * lie)), g = m.train ? P.get("fly.weight") : 0;
+  const av = bv * pulls(Math.min(most, jets + wing * (1 - lie))) - g * P.get("fly.sink") * clamp(1 - (v / (0.75 * V0)) ** 2, 0, 1);
   // ── thrust, drag, weight ──
   const drag = (v: number) => P.get("fly.thrust") * (v < V0 ? (v / V0) ** 2 : v / V0), to = dead ? 26 : pace(w, boosting, full), over = v > to ? Math.max(c * clamp((V0 - (way?.speed ?? P.get("way.speed"))) / 20, 0, 1), m.br, dead ? 1 : 0) : 0;
   m.thr += (drag(to) + (v < 0.9 * to ? 18 * (1 - Math.max(0, Math.sin(gam))) : 0) - m.thr) * (1 - Math.exp(-DT * 7)); // the drives take a moment, and push harder while there is much to make up
   const along = m.thr * Math.cos(Math.min(1.4, b)) - drag(v) - over * P.get("fly.air") * Math.min(1, (v - to) / 12) - RUSH.k * Math.max(0, v - RUSH.v) - P.get("fly.cost") * Math.hypot(ah, av) - g * Math.sin(gam);
-  v = Math.max(12, v + along * DT); chi += clamp(ah / (v * Math.max(0.25, Math.cos(gam))), -SPIN, SPIN) * DT; /* (never quicker than the view can follow, or it goes round on the spot for ever) */ gam = clamp(gam + (av / v) * DT, -1.35, 1.35);
+  v = Math.max(12, v + along * DT); chi += clamp(ah / (v * Math.max(0.25, Math.cos(gam))), -SPIN, SPIN) * DT; /* (never quicker than the view can follow, or it goes round on the spot for ever) */ const steep = Math.max(Math.abs(gam) - 0.001, Math.min(1.35, P.get("fly.steep") * G)); gam = clamp(gam + (av / v) * DT, -steep, steep);
   m.gv[0] = -Math.sin(chi) * Math.cos(gam) * v; m.gv[1] = Math.cos(chi) * Math.cos(gam) * v; s.vy = Math.sin(gam) * v; s.vx = 0;
   // ── where you look: where it flies, a little late; let go, it comes level ──
   const soon = P.get("fly.view"), own = P.get("way.free"); let turn = clamp(soon * wrap(chi - m.look), -3.5, 3.5);
   if (way) turn += c * (clamp(P.get("way.view") * wrap(see + own * askew - m.look), -3, 3) - turn);
   m.wy += (turn - m.wy) * (1 - Math.exp(-DT * 12)); m.look += m.wy * DT;
-  m.ptilt = m.tilt; const far = P.get("fly.tilt") * G; let nod = 0.8 * soon * (gam - m.tilt) - P.get("fly.level") * m.tilt * (1 - Math.min(1, Math.abs(a.sy) * 1.5));
+  m.ptilt = m.tilt; const far = P.get("fly.tilt") * G; const wait = P.get("fly.wait"); m.calm = Math.abs(a.sy) > 0.06 ? 0 : (m.calm ?? 0) + DT;
+  let nod = 0.8 * soon * (gam - m.tilt) - P.get("fly.level") * m.tilt * (1 - Math.min(1, Math.abs(a.sy) * 1.5)) * (wait > 0 ? clamp((m.calm - wait) / 0.8, 0, 1) : 1);
   if (way) nod += c * (P.get("way.view") * (climb + own * (gam - rise) - m.tilt) - nod);
   m.tilt = m.train || way?.rise !== undefined ? clamp(m.tilt + nod * DT, -far, far) : 0;
   bent = way ? c * clamp((way.bend * v * v) / 95, -0.75, 0.75) : 0; if (way) corridor(w, way);

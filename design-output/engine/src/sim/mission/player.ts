@@ -140,7 +140,7 @@ export function aimFor(w: World, x: number, y: number): [number, number, number,
   const fine = 1 - params.get("brake.fine") * m.br, cx = qx * G.aimX * fine, cy = qy * fine * (down ? (y > 0 ? 0.62 : 0.3) : gun ? 0.6 : free ? 0.4 : G.aimY);
   const D = 40 + params.get("cam.dist"), up = params.get("cam.look") - params.get("cam.height");
   const [ex, ey] = through(qx * EDGE, qy * EDGE, down ? 0 : Math.atan2(cx * 5, D), down ? Math.atan2(cy * 16, 42.5) : Math.atan2(up + cy * camUp(m), D), w.cam.fov + (down ? 0 : clamp((w.speed - 115) / 70, 0, 1) * 14));
-  const far = Math.min(1, Math.max(Math.abs(qx), Math.abs(qy))) ** 4;
+  const far = Math.min(1, Math.max(Math.abs(qx), Math.abs(qy))) ** (free ? params.get("fly.fine") : 4);
   if (m.gl) { const c = Math.cos(m.tilt), n = Math.sin(m.tilt), Y = cy * 0.7; return [(cx * 0.6) / Math.max(0.2, c - Y * n), (Y * c + n) / Math.max(0.2, c - Y * n), cx * 0.3, 0]; } // (on the ground the stick steers; the aim goes along a little)
   const X = cx + (ex - cx) * far, Y = cy + (ey - cy) * far, c = Math.cos(m.tilt), n = Math.sin(m.tilt), f = Math.max(0.2, c - Y * n); // (you may look up or down with the ship)
   return [X / f, (Y * c + n) / f, cx, cy];
@@ -187,7 +187,8 @@ export function flyShip(w: World, p: Packed) {
   const a = m.aim;
   a.px = a.x; a.py = a.y;
   // (braking: the same small push of the stick moves the aim a little less far)
-  const ka = (i: number) => 1 - Math.exp(-DT / ((i ? G.aimTau : G.aimBack) * (1 + params.get("brake.slow") * m.br)));
+  const kind = m.gl ? "glide" : free && !m.auto ? "fly" : "", taken = kind ? params.get(`${kind}.in`) : G.aimTau, gone = kind ? params.get(`${kind}.out`) : G.aimBack;
+  const ka = (i: number) => 1 - Math.exp(-DT / ((i ? taken : gone) * (1 + params.get("brake.slow") * m.br)));
   a.sx += (ix - a.sx) * ka(ix); a.sy += (iy - a.sy) * ka(iy); a.pcx = a.cx; a.pcy = a.cy; [a.x, a.y, a.cx, a.cy] = aimFor(w, a.sx, a.sy);
   if (!free && !down && alive) press(w, has(p, BTN.lock), has(p, BTN.lift)); else if (m.on) letGo(m);
   const acc = 235 * nim, top = 52 * nim;
