@@ -25,7 +25,7 @@ export function createVolume(shared: Record<string, THREE.IUniform>) {
         vRm = i4.x; vLo = vec3(i4.x, i4.y, i4.z); float R = i0.w; vec3 c = i0.xyz + e3*(i4.y + i4.z)*.5*R; float rad = length(vec2(i4.x, (i4.z - i4.y)*.5))*R*1.02;
         vec3 d = c - cameraPosition; float L = length(d);
         vO = (cameraPosition - i0.xyz)/R; vO = vec3(dot(vO, e1), dot(vO, e2), dot(vO, e3));
-        float px = rad/max(L, rad)*uPixH; vSteps = clamp(7. + px*.30, 8., uSteps);
+        float px = rad/max(L, rad)*uPixH; vSteps = max(5., clamp(7. + px*.30, 8., i1.w > 2.5 ? uSteps*.6 : uSteps)*i5.y); // (thin gas needs fewer)
         vec3 r = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), u = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), f = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
         if (L < rad*1.08) { gl_Position = vec4(position.xy, 0., 1.); vW = f + r*position.x/projectionMatrix[0][0] + u*position.y/projectionMatrix[1][1]; return; }
         d /= L; vec3 s = normalize(cross(d, u)), t = cross(s, d); float q = rad/sqrt(1. - rad*rad/(L*L));
@@ -52,7 +52,7 @@ export function createVolume(shared: Record<string, THREE.IUniform>) {
         }
         t0 = max(t0, 0.); t1 = min(t1, far); if (t1 <= t0) discard;
         vec3 sun = vec3(dot(uSun, e1), dot(uSun, e2), dot(uSun, e3)), sky = vec3(dot(vec3(0.,1.,0.), e1), dot(vec3(0.,1.,0.), e2), e3.y);
-        float N = ceil(clamp(vSteps*(t1 - t0)/(vRm*1.6), 5., vSteps)), dt = (t1 - t0)/N, t = t0 + dt*(.25 + .5*ign(gl_FragCoord.xy)), tr = 1.; vec3 L = vec3(0.);
+        float N = ceil(clamp(vSteps*(t1 - t0)/(vRm*1.6), 5., vSteps)), dt = (t1 - t0)/N, t = t0 + dt*(space ? .35 + .3*ign(gl_FragCoord.xy) : .25 + .5*ign(gl_FragCoord.xy)), tr = 1.; vec3 L = vec3(0.);
         vec3 seed = vec3(a2.w, fract(a2.w*7.31), fract(a2.w*3.77)); float erode = a2.z;
         if (space) {
           // the gas flies straight out: a clump stays where it is in the picture, and the picture grows. Threads run outwards.

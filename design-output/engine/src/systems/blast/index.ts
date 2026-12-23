@@ -15,8 +15,8 @@ import { createShocks } from "./shock.ts";
 import { clamp } from "../../core/math.ts";
 export * from "./types.ts";
 
-export interface Quality { /** size of the picture the fire is drawn in, 1 = the screen's */ res: number; /** steps along a line of sight, at most */ steps: number; /** share of the sparks and trails */ bits: number }
-export const FULL: Quality = { res: 0.5, steps: 40, bits: 1 }, REDUCED: Quality = { res: 0.34, steps: 20, bits: 0.5 };
+export interface Quality { /** size of the picture the fire is drawn in, 1 = the screen's */ res: number; /** steps along a line of sight, at most */ steps: number; /** share of the sparks and trails */ bits: number; /** how much may be walked through in one picture: steps for every pixel of the small picture, all explosions together. More of them get fewer steps each, so thirty do not cost thirty times one */ load: number }
+export const FULL: Quality = { res: 0.5, steps: 40, bits: 1, load: 16 }, REDUCED: Quality = { res: 0.34, steps: 20, bits: 0.5, load: 8 };
 /** An explosion and how old it is (s). parts: pieces of its model, if it had one to break up; else it throws its own. */
 export interface Going { b: Blast; t: number; parts?: Piece[] }
 export interface Light { x: number; y: number; z: number; /** how far it reaches (m) */ r: number; g: number; c: V3 }
@@ -43,16 +43,17 @@ export function createBlasts(gl: THREE.WebGLRenderer, T: Awaited<ReturnType<type
   // all that goes straight onto the picture is one pass (a target with smooth edges is put together again after every pass): the shock,
   // what flies behind the fire, the fire, what flies before it
   over.add(shocks.mesh, ...trails.meshes, ...sparks.meshes); shocks.mesh.renderOrder = 0; [trails, sparks].forEach((q, k) => { q.meshes[0].renderOrder = 1 + k; q.meshes[1].renderOrder = 4 + k; });
-  // laid over the scene: of the four small pixels round this one, those count that lie at the same depth, so a hull before the smoke keeps its edge
-  const lay = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { tLow: { value: low.texture }, tDepth: U.tDepth, uLow: { value: new THREE.Vector2() }, uNF: U.uNF }, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+  // laid over the scene: of the small pixels round this one, those count that lie at the same depth, so a hull before the smoke keeps its edge
+  const lay = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { tLow: { value: low.texture }, tDepth: U.tDepth, uLow: { value: new THREE.Vector2() }, uSoft: { value: 0 }, uNF: U.uNF }, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }",
-    fragmentShader: /* glsl */ `varying vec2 vUv; uniform sampler2D tLow, tDepth; uniform vec2 uLow, uNF;
+    fragmentShader: /* glsl */ `varying vec2 vUv; uniform sampler2D tLow, tDepth; uniform vec2 uLow, uNF; uniform float uSoft;
       float dep(vec2 q){ float z = texture2D(tDepth, q).r*2. - 1.; return 2.*uNF.x*uNF.y/(uNF.y + uNF.x - z*(uNF.y - uNF.x)); }
-      void main(){ vec4 c0 = texture2D(tLow, vUv); vec2 g = vUv*uLow - .5, i = floor(g), f = g - i; float d = dep(vUv), W = 0.; vec4 s = vec4(0.);
-        for (int k = 0; k < 4; k++) { vec2 o = vec2(float(k & 1), float(k >> 1)), q = (i + o + .5)/uLow; vec4 c = texture2D(tLow, q); float w = mix(1. - f.x, f.x, o.x)*mix(1. - f.y, f.y, o.y)/(.02 + abs(dep(q) - d)/d); s += c*w; W += w; }
+      vec2 wide(vec2 d){ return mix(max(1. - d, 0.), mix(.5*(1.5 - d)*(1.5 - d), .75 - d*d, step(d, vec2(.5))), uSoft); } // sharp for half the size, rounder for less
+      void main(){ vec4 c0 = texture2D(tLow, vUv); if (c0.a < .002 && c0.r < .002) discard; vec2 g = vUv*uLow - .5, m = floor(g + .5); float d = dep(vUv), W = 0.; vec4 s = vec4(0.);
+        for (int k = 0; k < 9; k++) { vec2 i = m + vec2(float(k % 3) - 1., float(k / 3) - 1.), q = (i + .5)/uLow, z = wide(abs(i - g)); float w = z.x*z.y; if (w <= 0.) continue; w /= .12 + abs(dep(q) - d)/d; s += texture2D(tLow, q)*w; W += w; }
         s /= max(W, 1e-6); if (s.a < .002 && s.r < .002) discard; gl_FragColor = s; }` })); lay.frustumCulled = false; lay.renderOrder = 3; over.add(lay);
   const own = new Map<string, Piece[]>(), mid: V3 = [0, 0, 0], v = new THREE.Vector3(), order: { d: number; g: Going }[] = [];
-  const count = { volumes: 0, sparks: 0, trails: 0, shocks: 0 };
+  const count = { volumes: 0, sparks: 0, trails: 0, shocks: 0, /** steps for every pixel of the small picture, before the limit */ load: 0 };
   const partsOf = (g: Going) => { if (g.parts) return g.parts; const key = `${g.b.id} ${g.b.R} ${g.b.x} ${g.b.y} ${g.b.z}`; let p = own.get(key); if (!p) { if (own.size > 200) own.clear(); own.set(key, (p = pieces(g.b, g.b.trails + Math.round(6 * g.b.bits)))); } return p; };
 
   return {
@@ -71,34 +72,37 @@ export function createBlasts(gl: THREE.WebGLRenderer, T: Awaited<ReturnType<type
       order.length = 0; for (const g of list) if (g.t >= 0 && g.t < lasts(g.b)) { middle(g.b, g.t, mid); order.push({ d: v.set(...mid).sub(cam.position).dot(U.uFwd.value), g }); } order.sort((a, b) => b.d - a.d);
       sparks.begin(); trails.begin(); shocks.begin(); let n = 0, row = 0;
       for (const { d, g } of order) {
-        const { b, t } = g, air = airy(b), life = lasts(b), u = t / life; middle(b, t, mid); const far = v.set(...mid).distanceTo(cam.position), seen = b.R / Math.max(far, b.R) * U.uPixH.value / q.res; // how large it is on the screen
+        const { b, t } = g, air = airy(b), life = lasts(b), u = t / life, body = 1 - 0.88 * (b.clear ?? 0); middle(b, t, mid); const far = v.set(...mid).distanceTo(cam.position), seen = b.R / Math.max(far, b.R) * U.uPixH.value / q.res; // how large it is on the screen
         const wall = b.in.wall, up = wall && !air ? wall.n : b.in.pipe && caseOf(b) === PIPE ? b.in.pipe.dir : ([0, 1, 0] as V3);
         if (wall && b.in.dust) U.uDust.value.set(...b.in.dust);
         if (n < MAX) {
           const o = n * VECS * 4, D = vol.data, seed = ((b.id * 0.618034) % 1 + 1) % 1, flash = Math.exp(-t / (0.02 + 0.006 * Math.sqrt(b.R))), many = clamp(1 + 0.3 * Math.log2(b.R / 6), 0.8, 2.6); // a large fire has more billows, not larger ones
           if (!air) {
             const R = gasAt(b, t), thin = (b.R / R) ** 2 * 1.0, keep = 1 - clamp((u - 0.55) / 0.45), K = b.heat * Math.pow(b.R * 0.5 / (R * 0.34 + b.R * 0.3), 0.5) * (1 + 0.9 * flash);
-            const sig = (0.25 + 0.75 * b.soot + b.fire * 0.4) * 34 * thin * keep / (1 + thin * 1.2), gas = b.tint ?? [0.55, 0.57, 0.62];
+            const sig = body * (0.25 + 0.75 * b.soot + b.fire * 0.4) * 34 * thin * keep / (1 + thin * 1.2) * clamp((thin - 0.012) / 0.03), gas = b.tint ?? [0.55, 0.57, 0.62];
             if (sig > 0.02) { D.set([mid[0], mid[1], mid[2], R, up[0], up[1], up[2], 3, 0, t, 0.30 + 0.30 * clamp(u * 1.3), seed, (0.5 + 0.8 * b.fire) * (1 + 5 * flash), sig, K, 1, 1, -1, 1, 0, 0, 0, 0, 0, gas[0], gas[1], gas[2], 0, wall ? wall.h / R : 99, clamp((R / b.R - 1.6) / 2.6), many, 0], o); n++; }
           } else {
             const c = caseOf(b), pipe = c === PIPE, k = momentAt(b, t), i = Math.min(NT - 2, Math.floor(k)), f = k - i, r0 = (c * NT + i) * 8, L = (e: number) => T.reach[r0 + e] * (1 - f) + T.reach[r0 + 8 + e] * f, ts = Math.min(t / pace(b), BOX[c].t);
             const R = pipe ? b.in.pipe!.r : b.R, stretch = pipe ? clamp((b.R / R) ** 3 * 0.35, 0.35, 4) : 1, y = c === GROUND ? mid[1] - wall!.h : mid[1], ph = (ts / PHASE) % 1, w2 = 1 - Math.abs(2 * (((ts + PHASE / 2) / PHASE) % 1) - 1), end = clamp((u - 0.35) / 0.65), black = 0.09 + 0.16 * (1 - b.soot), s = b.tint ?? [black, black * 0.95, black * 0.9];
             const K = b.heat * (1 + 1.1 * flash), fire = (0.25 + 0.75 * b.fire) * (1 + 4 * flash), cool = Math.exp(-(1 - b.fire) * ts * 5), r = Math.max(L(0), 0.2) * 1.28;
-            D.set([mid[0], y, mid[2], R, up[0], up[1], up[2], c, (c * NT + 0.5 + k) / (NT * CASES), ts, end * end * 0.75, seed, fire * cool, (5 + 13 * b.soot) * (1 - 0.6 * end), K, stretch, pipe ? 1 : r, pipe ? -L(2) * stretch : L(1), pipe ? L(2) * stretch : L(2), 0, L(4), 0, w2, Math.min(3, L(3) * 1.6) * cool * b.fire, s[0], s[1], s[2], 0.05 + 0.05 * seed, 99, 2.1 + 0.9 * clamp(Math.log2(seen / 60)), many, pipe ? 1.4 : 2.1], o); n++; void ph;
+            D.set([mid[0], y, mid[2], R, up[0], up[1], up[2], c, (c * NT + 0.5 + k) / (NT * CASES), ts, end * end * 0.75, seed, fire * cool, body * (5 + 13 * b.soot) * (1 - 0.6 * end), K, stretch, pipe ? 1 : r, pipe ? -L(2) * stretch : L(1), pipe ? L(2) * stretch : L(2), 0, L(4), 0, w2, Math.min(3, L(3) * 1.6) * cool * b.fire, s[0], s[1], s[2], 0.05 + 0.05 * seed, 99, 2.1 + 0.9 * clamp(Math.log2(seen / 60)), many, pipe ? 1.4 : 2.1], o); n++; void ph;
           }
         }
-        if (air && show.shock) { const s = shockAt(b, t), P = b.in.pipe && caseOf(b) === PIPE ? b.in.pipe : null, du = b.in.dust ?? [0.5, 0.4, 0.3]; if (s.k > 0.01) shocks.add([mid[0], mid[1], mid[2], s.r, P ? P.dir[0] : 0, P ? P.dir[1] : 0, P ? P.dir[2] : 0, P ? P.r : 0, s.k, 0.035 + 0.05 * b.R / s.r, (b.in.damp ?? 0) * clamp(s.k * 1.5 - 0.15) * 0.55 * clamp(s.r / b.R - 1.2), 0, du[0], du[1], du[2], wall ? 1.1 : 0]); }
+        if (air && show.shock) { const s = shockAt(b, t), P = b.in.pipe && caseOf(b) === PIPE ? b.in.pipe : null, du = b.in.dust ?? [0.5, 0.4, 0.3]; if (s.k > 0.01) shocks.add([mid[0], mid[1], mid[2], s.r, P ? P.dir[0] : 0, P ? P.dir[1] : 0, P ? P.dir[2] : 0, P ? P.r : 0, s.k * body, 0.035 + 0.05 * b.R / s.r, (b.in.damp ?? 0) * body * clamp(s.k * 1.5 - 0.15) * 0.55 * clamp(s.r / b.R - 1.2), 0, du[0], du[1], du[2], wall ? 1.1 : 0]); }
         if (show.bits && row < ROWS) {
           const near = Math.min(1, seen / 26), sp = 24 * Math.sqrt(b.R) * (0.6 + 0.4 * b.shock), life2 = air ? 0.35 + 0.28 * Math.sqrt(b.R) : 0.9 + 0.35 * Math.sqrt(b.R); rows.set([b.x, b.y, b.z, b.R, b.vx, b.vy, b.vz, t, b.in.air, life2, 2050, sp, b.id % 60000, b.in.g, wall ? wall.h : 0, 0.012 * b.R + 0.02, ...(wall ? wall.n : [0, 0, 0]), wall ? 1 : 0, ...(b.in.pipe ? b.in.pipe.dir : [0, 0, 0]), b.in.pipe ? 1 : 0], row * COLS * 4);
-          sparks.add(row++, Math.round(Math.min(900, 130 * b.bits * Math.pow(b.R / 6, 0.35)) * q.bits * near));
-          if (seen > 7) { const col = b.tint ?? [0.11, 0.105, 0.1]; partsOf(g).slice(0, Math.ceil(b.trails * q.bits)).forEach((p) => trails.add(p, b.in, t, col, d, wall ? b.y - wall.h : -1e9, b.R)); }
+          sparks.add(row++, Math.round(Math.min(900, 130 * b.bits * Math.pow(b.R / 6, 0.35)) * q.bits * near * (0.4 + 0.6 * body)));
+          if (seen > 7 && body > 0.4) { const col = b.tint ?? [0.11, 0.105, 0.1]; partsOf(g).slice(0, Math.ceil(b.trails * q.bits)).forEach((p) => trails.add(p, b.in, t, col, d, wall ? b.y - wall.h : -1e9, b.R)); }
         }
       }
+      // the limit
+      { let sum = 0; const D = vol.data, px = U.uPixH.value; for (let i = 0; i < n; i++) { const o = i * VECS * 4, R = D[o + 3], c = D[o + 7], ra = Math.hypot(D[o + 16], c > 2.5 ? 0 : (D[o + 18] - D[o + 17]) / 2) * R, L = Math.max(ra, Math.hypot(D[o] - cam.position.x, D[o + 1] - cam.position.y, D[o + 2] - cam.position.z)), r = (ra / L) * px; sum += Math.min(w * h, 3.14 * r * r * 0.7) * clamp(7 + r * 0.3, 8, c > 2.5 ? q.steps * 0.6 : q.steps) * (c > 2.5 ? 1 : 0.2); } // (smoke ends the walk early, gas does not)
+        const k = Math.min(1, (q.load * w * h) / Math.max(1, sum)); for (let i = 0; i < n; i++) D[i * VECS * 4 + 21] = k; count.load = sum / (w * h); }
       tRow.needsUpdate = true; vol.set(show.volume ? n : 0); count.volumes = n; count.sparks = sparks.end(); count.trails = trails.end(); count.shocks = shocks.end();
       if (!n && !count.sparks && !count.trails && !count.shocks) return;
       const was = gl.autoClear, col = gl.getClearColor(new THREE.Color()), al = gl.getClearAlpha(); gl.autoClear = false;
       if (vol.mesh.visible) { U.uSize.value.set(w, h); gl.setRenderTarget(low); gl.setClearColor(0, 0); gl.clear(); gl.render(clouds, cam); gl.setClearColor(col, al); }
-      U.uSize.value.set(W, H); lay.visible = vol.mesh.visible; (lay.material as THREE.ShaderMaterial).uniforms.uLow.value.set(w, h);
+      U.uSize.value.set(W, H); lay.visible = vol.mesh.visible; (lay.material as THREE.ShaderMaterial).uniforms.uLow.value.set(w, h); (lay.material as THREE.ShaderMaterial).uniforms.uSoft.value = q.res < 0.45 ? 1 : 0;
       gl.setRenderTarget(target); gl.render(over, cam);
       gl.autoClear = was;
     },

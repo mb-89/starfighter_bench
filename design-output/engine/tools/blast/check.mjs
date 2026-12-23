@@ -1,0 +1,14 @@
+// check.mjs — what the explosions promise: every kind in every place draws without an error; the same explosion at the same age is
+// the same picture, whatever was drawn before it; it shows something while it lasts and nothing afterwards. About half a minute.
+import { createRequire } from "node:module";
+import { createServer } from "node:http";
+import { readFileSync } from "node:fs";
+const { chromium } = createRequire(import.meta.url)("playwright"), dir = ".cache/explosions", type = { html: "text/html", js: "text/javascript", css: "text/css", json: "application/json" }, srv = createServer((q, r) => { try { const f = q.url === "/" ? "/index.html" : q.url; r.setHeader("content-type", type[f.split(".").pop()] ?? ""); r.end(readFileSync(dir + f)); } catch { r.statusCode = 404; r.end(); } }).listen(0);
+const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] }), p = await b.newPage({ viewport: { width: 240, height: 150 } }), errs = []; p.on("pageerror", (e) => errs.push(String(e))); p.on("console", (m) => (m.type() === "error" || /INVALID|feedback/i.test(m.text())) && errs.push(m.text().slice(0, 300)));
+await p.goto(`http://localhost:${srv.address().port}/`); await p.addStyleTag({ content: "#panel,header{display:none!important}" }); await p.waitForFunction(() => window.lab?.ready, null, { timeout: 60000 });
+const bad = await p.evaluate(() => { lab.hold(true); lab.resize(240, 150, 1); const c = document.getElementById("c"), g = c.getContext("webgl2"), out = [], read = () => { const a = new Uint8Array(240 * 150 * 4); g.readPixels(0, 0, 240, 150, g.RGBA, g.UNSIGNED_BYTE, a); return a; }, diff = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 6) n++; return n; };
+  const wait = { gunship: 1.05, frigate: 1.5, reactor: 2.05, carrier: 6 };
+  for (const place of ["space", "planet", "ground", "tunnel"]) { lab.shot({ place, kind: "fighter", t: -1, hull: false }); 
+    for (const kind of ["drone", "fighter", "missile", "flak", "rock", "gunship", "frigate", "reactor", "carrier"]) { const t0 = place === "tunnel" ? 0 : wait[kind] ?? 0, s = (t) => { lab.shot({ place, kind, t, hull: false }); return read(); }, none = s(-1), a = s(t0 + 0.12), later = s(t0 + 0.7), again = s(t0 + 0.12), gone = s(200); if (diff(a, again)) out.push(`${place} ${kind}: not the same picture twice (${diff(a, again)} pixels)`); if (diff(a, none) < 12) out.push(`${place} ${kind}: nothing to see (${diff(a, none)})`); if (diff(gone, none) > 2) out.push(`${place} ${kind}: still there after its end (${diff(gone, none)})`); void later; } }
+  if (g.getError()) out.push("WebGL error"); return out; });
+console.log([...errs, ...bad].join("\n") || "explosions: 36 kinds and places drawn, each the same twice, none left behind"); await b.close(); srv.close(); process.exit(errs.length + bad.length ? 1 : 0);

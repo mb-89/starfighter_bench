@@ -4,10 +4,96 @@ A simulation of how an explosion looks, as a system of its own: `src/systems/bla
 
 ## State of the work
 
-- [x] facts gathered (below)
-- [x] fluid simulation (`fluid.ts`; look at it with `tools/blast/table.ts`)
-- [ ] drawing it, sparks, trails, shock
-- [ ] page, measurements, plan for the game
+- [x] facts gathered, fluid simulation, drawing, sparks, trails, shock, page, measuring, plan for the game (all below)
+- [ ] the owner looks at the page and decides
+- [ ] frame time on a real graphics card and on a real phone (the page has a button for it: More → Measure this device)
+- [ ] into the game (plan at the end). The game does not use any of this yet
+
+Commands: `npm run explosions` builds the page into `.cache/explosions` · `npm run test:explosions` (after building: every kind in
+every place, the same picture twice, nothing left behind; 12 s) · `node tools/blast/look.mjs ground:fighter:0.1,0.5,1.5` pictures ·
+`node tools/blast/measure.mjs space fighter 640x360` times · `node tools/blast/ways.mjs` the ways compared.
+
+## How it is done
+
+| File in `src/systems/blast/` | What it does |
+| --- | --- |
+| `types.ts` | What an explosion is: place, velocity, size R, fire, smoke, heat, shock, what is round it (air, ground or wall, tunnel), an id for its dice. `KINDS`: drone … carrier. `chain`: a large ship goes in several explosions. `kick`: the speed the blast gives a piece of a model |
+| `fluid.ts` | The fluid simulation. Runs once in a worker while the game loads and writes a table (2.2 MB for each of three cases: in the air, on the ground, in a tunnel). Every explosion in air reads from it, each at its own size and pace: time goes with √(size), so a carrier is slow |
+| `stuff.ts` | A block of billows, and the colours of hot gas from Planck's law |
+| `volume.ts` | Walks through the table behind every pixel: fire shines by temperature, smoke is lit by sun, sky and fire. In space: gas in threads that flies straight out, by formula |
+| `bits.ts` | Sparks and the smoke of burning pieces, all formulas in the vertex shader |
+| `shock.ts` | Bends the picture behind it, dust on the ground, mist in damp air |
+| `index.ts` | Puts it together: `createBlasts(gl, table).draw(list, camera, target, light, quality)` |
+
+A picture depends only on the list of explosions and their ages. The shock runs at 230 m/s instead of 340, or it would be gone
+after four pictures. Gas in space runs much slower than the real 2 km/s, for the same reason.
+
+## Ways that were tried
+
+One fighter at 0.1, 0.35, 0.9 and 1.8 s: rows from top to bottom 1, 2, 3 (`explosion-ways.jpg`, made before the billows were improved).
+
+![the three ways](explosion-ways.jpg)
+
+| Way | Looks | Costs |
+| --- | --- | --- |
+| 1. Table from a flat fluid simulation, turned round its axis, walked through | rolls, rises, dissolves by itself; **taken** | 3 s in a worker at the start (this machine), then as much as 2 |
+| 2. The same walk through shapes from formulas | good at first, then a lump that only grows; never rolls | as 1, nothing at the start |
+| 3. 180 lit puffs moved by formulas | a heap of balls; one could work on it for long | a little less; more puffs lie over each other when it is close |
+| 4. A fluid in all three dimensions (only timed) | not drawn | about 9 s for one case at 48 × 48 × 80, and 29 MB; for every variation again |
+| 5. Shock as a bend in the picture behind | reads at once as a blast | next to nothing |
+
+Way 2 showed that the billows of way 1 were too large at the start; that is mended.
+
+## Measured
+
+On the container's **software renderer** (SwiftShader, 4 processor cores, no graphics card), 640 × 360, milliseconds a picture on top of
+the empty scene, average over the first 2.5 s. This compares, it does not say what a device needs.
+
+| Fighter | 1 full | 1 reduced | 10 full | 10 reduced | 30 full | 30 reduced | as now: 1 / 10 / 30 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| on the ground (empty: 102) | 51 | 29 | 69 | 43 | 124 | 68 | under 10 at all three |
+| in space (empty: 49) | 13 | 7 | 60 | 26 | 100 | 44 | under 10 at all three |
+
+- So it costs far more than today's explosions, about ten times or more in this renderer.
+- Script time stays at 1 to 2.5 ms a picture even with thirty.
+- A limit holds the work: all explosions together get a fixed number of steps for each pixel. Without it ten in space cost 501 ms here; with it 60.
+- Reduced: fire at a third of the screen's size, half the steps, half the sparks.
+- **Not measured:** any graphics card, any phone, how long the simulation takes on a phone, how it goes together with the whole level.
+
+## Plan for the game
+
+1. **Load.** `compute()` in a worker while the title is up. Until it is done, today's look stays.
+2. **Order in `renderer.ts`.** Give the target in `post.ts` a depth texture. Draw the solid things, then `blasts.draw`, then everything the player has
+   to see (shots, bolts, marks, the shield, warnings). Today all of that is one scene (`ship.scene`), so the bright part of `fx` moves into a scene of its own.
+   This way no explosion ever covers a shot or a warning.
+3. **Place.** The list is made in picture coordinates: x and y as now, z = `Z(f.d)`, through `mapped()`. Velocity is the effect's. Air comes from `v.air`
+   (0 in space, rising on the way down), 1 on the training ground, with the ground's height from `groundAt`; walls and tunnels from the level's numbers (`room.ts`).
+4. **In the way.** What goes off right before the player gets `clear` (see-through), as flak has it now; smoke gets `last` so it never stays over the way.
+5. **Lights.** `blasts.lights()` takes the place of `flashes`.
+
+| Now | Then |
+| --- | --- |
+| `boom` (fighter, drone, rocket, rock) | `make("fighter" / "drone" / "missile" / "rock")`, size from `f.s` |
+| `boom` with small `s` (a shot blown away) | `missile` at 0.3, no trails |
+| `bigBoom` (gunship, frigate, platform) | `chain("gunship" / "frigate")`: small ones along the hull, then the large one |
+| `bigBoom` a = 99 (you) | `fighter`, near, with `clear` so that you see what happened |
+| `flak`, the field, the barrage, the frigates' screen | `flak`; far away only flash and puff. A field has hundreds at once: the far ones stay today's points of light until measured |
+| `crash`, `hullHit`, `spark`, `armour` | only sparks (`bits.ts`) and a short flash, no fire on your own ship |
+| `breach` | `gunship` with a strong shock and little fire |
+| `coreDeath` | `reactor`, with the chamber's walls |
+| `giant` | `chain("carrier")`; the burning wreck on the way down: `chain` with air |
+| escape through the tunnel (balls of fire behind and ahead) | the tunnel case, its age set by how far the fire is |
+| `launch`, `rail`, shield, trails of shots | stay as they are: no explosions |
+
+**Models that break up** (the other session): one `Piece` for each part, its velocity from `kick(blast, place, mass, area)`, handed over as `parts`. Then the
+explosion throws no pieces of its own, and those with `burn` trail the same smoke. A piece that bounces off things needs its way as points instead of a formula; that is not built.
+
+## Weak spots
+
+- In a tunnel the fire's front is still too round and even. Things beside a tunnel's wall are not seen by the blast.
+- Smoke does not feel other explosions or a ship flying through it.
+- Smoke is hidden by a wall it runs into, it does not spread along it (only along the ground).
+- The carrier vanishes at one moment until models break up.
 
 ## How explosions behave
 

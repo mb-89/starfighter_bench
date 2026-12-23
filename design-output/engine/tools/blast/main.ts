@@ -18,7 +18,7 @@ const cam = new THREE.PerspectiveCamera(50, 1, 0.5, 30000), backCam = cam;
 
 interface Shot { b: Blast; born: number; seen: number /** hull it belongs to */ ; hull?: { kind: Kind; at: V3; turn: number } }
 type Saved = { place: PlaceId; kind: Kind; which: string; quality: string; repeat: boolean; hull: boolean; k: Record<string, number>; speed: number };
-let state: Saved = { place: "ground", kind: "fighter", which: "new", quality: matchMedia("(pointer: coarse)").matches ? "reduced" : "full", repeat: true, hull: true, k: { size: 1, fire: 1, soot: 1, shock: 1, last: 1 }, speed: 1 };
+let state: Saved = { place: "ground", kind: "fighter", which: "new", quality: matchMedia("(pointer: coarse)").matches ? "reduced" : "full", repeat: true, hull: true, k: { size: 1, fire: 1, soot: 1, shock: 1, last: 1, clear: 0 }, speed: 1 };
 try { state = { ...state, ...JSON.parse(localStorage.getItem("blast") ?? "{}"), repeat: true }; } catch { /* none kept */ }
 const save = () => { try { localStorage.setItem("blast", JSON.stringify(state)); } catch { /* no room */ } };
 
@@ -60,7 +60,7 @@ function fire(at: V3 | null, n = 1) {
     if (n > 1) { const w = R * 1.4 * Math.sqrt(n), t = state.place === "tunnel"; p = t ? [(dice() - 0.5) * 12, (dice() - 0.5) * 12, (dice() - 0.5) * 20 * n] : [p[0] + (dice() - 0.5) * 2 * w, state.place === "ground" ? R * 0.35 : p[1] + (dice() - 0.5) * w, p[2] + (dice() - 0.5) * 2 * w]; }
     const id = ids++, turn = dice() * 0.8 + 0.9, wait = i * (n > 1 ? 0.09 : 0), dir: V3 = [Math.sin(turn), 0, Math.cos(turn)];
     chain(state.kind, id, p, place.at(p, R), state.k.size, dir).forEach(({ b, wait: w }, j, all) => {
-      const f = state.k; b.fire *= f.fire; b.soot = Math.min(1.4, b.soot * f.soot); b.shock *= f.shock; const L = lasts(b); if (f.last < 1) b.last = L * f.last; dur = Math.max(dur, wait + w + lasts(b));
+      const f = state.k; b.fire *= f.fire; b.soot = Math.min(1.4, b.soot * f.soot); b.shock *= f.shock; b.clear = f.clear ?? 0; const L = lasts(b); if (f.last < 1) b.last = L * f.last; dur = Math.max(dur, wait + w + lasts(b));
       shots.push({ b, born: t0 + wait + w, seen: now, hull: j === all.length - 1 && n === 1 ? { kind: state.kind, at: p, turn } : undefined });
     });
   }
@@ -73,7 +73,7 @@ function look() { const c = Math.cos(eye.pitch); cam.position.set(eye.at.x + Mat
   if (state.place === "tunnel") { const r = Math.hypot(cam.position.x, cam.position.y); if (r > TUBE * 0.8) { const k = (TUBE * 0.8) / r; cam.position.x *= k; cam.position.y *= k; } } else cam.position.y = Math.max(cam.position.y, place.low); cam.lookAt(eye.at); cam.near = Math.max(0.4, eye.dist * 0.004); cam.far = Math.max(30000, eye.dist * 12); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); }
 
 let scale = 1;
-function resize(w = canvas.clientWidth, h = canvas.clientHeight, ratio = Math.min(devicePixelRatio, 2) * scale) { gl.setPixelRatio(ratio); gl.setSize(w, h, false); post.resize(gl.domElement.width, gl.domElement.height); cam.aspect = w / Math.max(1, h); cam.updateProjectionMatrix(); }
+function resize(w = canvas.clientWidth, h = canvas.clientHeight, ratio = Math.min(devicePixelRatio, 2) * scale) { w = Math.max(16, w); h = Math.max(16, h); gl.setPixelRatio(ratio); gl.setSize(w, h, false); post.resize(gl.domElement.width, gl.domElement.height); cam.aspect = w / Math.max(1, h); cam.updateProjectionMatrix(); }
 const show = { volume: true, bits: true, shock: true }; let quality = () => (state.quality === "full" ? FULL : REDUCED);
 /** One picture at the time `now`: nothing else goes into it. */
 function draw() {
@@ -116,7 +116,7 @@ $<HTMLInputElement>("age").oninput = (e) => { playing = false; label(); now = fi
 const sp = $<HTMLSelectElement>("speed"); sp.value = String(state.speed); sp.onchange = () => { state.speed = +sp.value; save(); };
 const q0 = $<HTMLSelectElement>("quality"); q0.value = state.quality; q0.onchange = () => { state.quality = q0.value; save(); };
 $("open").onclick = () => { const e = $("extra"); e.hidden = !e.hidden; $("open").setAttribute("aria-expanded", String(!e.hidden)); $("open").textContent = e.hidden ? "More" : "Less"; };
-for (const k of ["size", "fire", "soot", "shock", "last"]) { const e = $<HTMLInputElement>(k), o = e.nextElementSibling as HTMLOutputElement, put = () => { o.textContent = `${Math.round(+e.value * 100)} %`; }; e.value = String(state.k[k] ?? 1); put(); e.oninput = put; e.onchange = () => { state.k[k] = +e.value; save(); if (k === "size") frameUp(); again(); }; }
+for (const k of ["size", "fire", "soot", "shock", "last", "clear"]) { const e = $<HTMLInputElement>(k), o = e.nextElementSibling as HTMLOutputElement, put = () => { o.textContent = `${Math.round(+e.value * 100)} %`; }; e.value = String(state.k[k] ?? (k === "clear" ? 0 : 1)); put(); e.oninput = put; e.onchange = () => { state.k[k] = +e.value; save(); if (k === "size") frameUp(); again(); }; }
 for (const k of ["repeat", "hull"] as const) { const e = $<HTMLInputElement>(k); e.checked = state[k]; e.onchange = () => { state[k] = e.checked; save(); }; }
 document.querySelectorAll<HTMLButtonElement>("[data-n]").forEach((b) => (b.onclick = () => { shots = []; ids++; eye.dist = sizeOf() * wide(state.kind) * (state.place === "tunnel" ? 1 : 2.1); if (state.place === "tunnel") eye.dist = 100; fire(null, +b.dataset.n!); playing = true; label(); })); $("clear").onclick = () => { shots = []; state.repeat = false; $<HTMLInputElement>("repeat").checked = false; };
 // drag looks round, a tap sets one off, two fingers or the wheel go nearer

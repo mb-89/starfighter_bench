@@ -25,6 +25,7 @@ export interface Blast {
   trails: number; // burning pieces that draw smoke
   tint?: V3; // smoke or gas of another colour
   last?: number; // the smoke is gone after this many seconds (0: as nature has it)
+  /** 0: as it is … 1: hardly there. For what goes off between the player and something they have to see */ clear?: number;
   in: Surround;
 }
 export const G = 9.81;
