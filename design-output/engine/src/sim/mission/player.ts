@@ -403,9 +403,11 @@ function struck(w: World, e: Enemy, amt: number, rail: boolean) {
   if (gun) { leave(w, e, rail ? 1 : amt >= 5 ? 2 : e.id % 3); const q = m.wr![m.wr!.length - 1]; q.k = K.battery; q.sc = e.k === K.battery ? 9.4 : 5; q.ey = e.k === K.battery ? 0 : e.y > standsOn(e.id - ST) ? 1 : -1; }
   else { leave(w, e, rail ? 1 : amt >= 5 ? 2 : e.id % 3); const n = e.id - ST; m.wr![m.wr!.length - 1].sc = n === Nr.gunship ? 0.8 : e.k === K.interceptor ? 1.55 : 1; } // (they are drawn larger there, or smaller)
 }
+/** Points for a cruiser (owner); everything else counts one. */
+export const CRUISER = 10;
 /** A cruiser goes: with everything that stands on it. Its pieces stay in the carrier's frame (systems/wreck), so only which one it was counts. */
 function sink(m: Mission, e: Enemy, way: number) {
-  const c = cruiserOf(e.id - ST); m.kills++; m.kcp++; m.shake = Math.max(m.shake, 0.8);
+  const c = cruiserOf(e.id - ST); m.kills += CRUISER; m.kcp += CRUISER; m.shake = Math.max(m.shake, 0.8);
   emit(m, F.bigBoom, e.x, e.y, e.d, { s: 7, a: K.cruiser });
   (m.wr ??= []).push({ id: 3e6 + c, k: K.cruiser, x: e.x, y: e.y, d: e.d, vx: 0, vy: 0, vd: 0, t: m.t, way, ex: 0, ey: 0, yaw: 0, ox: c, free: 0 });
   for (const q of m.e) if (q.on === c && q.hp > 0) { q.hp = 0; m.kills++; emit(m, F.boom, q.x, q.y, q.d, { a: K.turret, s: 0.9, t: m.t + Math.floor(rnd(m) * 90) }); }
