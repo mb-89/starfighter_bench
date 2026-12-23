@@ -24,4 +24,4 @@ Collected while you were away (2026-12-23). For each: what I assumed, so the gam
 - A dead turret leaves a burnt base; on gunships, which turn and roll, the base flies off too.
 - You cannot collide with wreckage.
 - Drawn flames are gone for everything that breaks into pieces. With the simulated explosions nothing uses them any more, unless you switch back in the pause menu.
-- All of this is in one test copy, not in the main Starfighter page.
+- All of this is in the main Starfighter page now; the owner played it on a phone and found it good.

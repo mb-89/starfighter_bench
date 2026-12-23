@@ -937,3 +937,7 @@ Researched and first numbers: docs/TRACKS.md.
 (A second separate session, branch `claude/explosion-simulation`; its findings go to design-output/engine/docs/EXPLOSIONS.md.)
 
 "Y" (to: join both copies, simulated explosions and break-ups with the new targets, into one game, so there is only one to test. The main game stays as it is until the owner says so.)
+
+"This looks good on the phone. You can go on like this. It's a bit, I guess the screen is too small on the phone, but that's not the fault of the game. That's good. I feel like you can put this into main. Good stuff."
+
+(On the test copy: simulated explosions, break-ups and the new targets. The main Starfighter page now holds the same build.)

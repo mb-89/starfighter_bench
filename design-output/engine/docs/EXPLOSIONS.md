@@ -6,7 +6,7 @@ A simulation of how an explosion looks, as a system of its own: `src/systems/bla
 
 - [x] facts gathered, fluid simulation, drawing, sparks, trails, shock, page, measuring, plan for the game (all below)
 - [x] in the game, together with the ships that break into pieces (branch `claude/3d-builds-cad` is merged into this one)
-- [ ] the owner plays it. Not in the "Starfighter" artifact and not on the main line yet
+- [x] the owner played it on a phone: "looks good". It is in the main "Starfighter" page
 - [ ] frame time on a real graphics card and on a real phone (the page has a button for it: More → Measure this device)
 
 Commands: `npm run explosions` builds the page into `.cache/explosions` · `npm run test:explosions` (after building: every kind in
