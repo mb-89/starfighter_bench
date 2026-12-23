@@ -931,3 +931,7 @@ Researched and first numbers: docs/TRACKS.md.
 "itself is something different. Explosion simulation is simulating how an explosion looks, right? So we don't have to have assets or these primitive flame overlays, but we can kind of simulate that. It isn't made for game assets. Okay, that's weird. And yeah, we have a reset that I want to use, so we can burn some tokens on this."
 
 (So two things: models that break up, in the separate session; and the look of the explosion itself, simulated, a job of its own.)
+
+"I guess you can do that. I guess you can start the simulation, the explosion simulation. They might fit together, but yeah, the idea is we don't need assets for explosions, but they also don't look too bad. Like, make it halfway realistic, right? Shockwaves, usually a blast, there's more of a blast than of fire, right? Think about how they behave in space and how they behave on a planet side, right? And yeah, I'm gonna call in the reset soon, so you can spend tokens on it. That's okay. When we are stopped, I'm gonna call in the reset."
+
+(A second separate session, branch `claude/explosion-simulation`; its findings go to design-output/engine/docs/EXPLOSIONS.md.)
