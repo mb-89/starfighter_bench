@@ -70,3 +70,13 @@ for (let i = 0; i < 6; i++) { const l = new THREE.PointLight(0xffffff, 0, 900, 1
   scene.fog = v.sun ? null : new THREE.Fog(0x05070c, 260, 1500);
   gl.render(scene, cam);
 };
+
+// a ship with its weak points on (tools/gallery.mjs weak/frigate:view:open)
+import { WEAK } from "../../src/sim/mission/weak.ts";
+(window as any).showWeak = (name: string, view: number[], open: boolean) => {
+  scene.remove(root); root = new THREE.Group(); scene.add(root); const m = fleet[name], v = fleet.vital, mat = hullMaterial(m.wear), vm = hullMaterial(v.wear), k = ({ platform: 3, frigate: 4, gunship: 8 } as Record<string, number>)[name]; vm.u.uGlow.value = open ? 2.6 : 1;
+  for (const p of m.parts) { const q = new THREE.Mesh(p.geo, mat); q.scale.setScalar(m.scale); root.add(q); }
+  for (const W of WEAK[k]) { const Y = new THREE.Vector3(...W.n), Z = new THREE.Vector3(0, Math.abs(W.n[2]) > 0.7 ? 1 : 0, Math.abs(W.n[2]) > 0.7 ? 0 : 1), X = new THREE.Vector3().crossVectors(Y, Z).normalize(); Z.crossVectors(X, Y); const g = new THREE.Group(); g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z)); g.position.set(...W.at); g.scale.setScalar(W.r * 0.1); for (const p of v.parts) if (!open || p.id !== "panel") g.add(new THREE.Mesh(p.geo, vm)); root.add(g); }
+  const c = new THREE.Vector3(view[4] ?? 0, view[5] ?? 0, view[6] ?? 0), r = view[3]; cam.near = 0.5; cam.far = 4000; cam.position.copy(c).addScaledVector(new THREE.Vector3(view[0], view[1], view[2]).normalize(), r); cam.lookAt(c); cam.updateProjectionMatrix();
+  sun.castShadow = false; sun.position.set(0.6, 0.7, 0.6).multiplyScalar(300).add(c); sun.target.position.copy(c); gl.render(scene, cam);
+};

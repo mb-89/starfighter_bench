@@ -112,6 +112,7 @@ With the workbench panel open (`` ` ``): P pause · , and . one frame (hold to s
 - **Guns** (`energy.ts`, `cadence`): rounds per barrel and minute, by power and heat; sound (`guns`, `shells` in `kit.ts`)
   is one second of the real burst, looped at the pace they fire. 4,000 to 6,000 a minute, each a short dash, no trails; every
   fifth from a barrel is brighter, or the eye would see the strings stand still (more than one round per picture).
+- **Weak points** (`src/sim/mission/weak.ts`, model `cad-workbench/public/models/vital.js`): gunship, frigate and gun platform carry drums with an armoured panel; rounds take the panel off, then the heart under it is bare, and with it goes the ship. Rail and missiles on the hull work as before. Where they sit: `WEAK`; what they stand: `TOUGH`. `npm run test:weak`, `node tools/weakpics.mjs`, `node tools/gallery.mjs weak/frigate:0.8,0.2,0.7,45,9,0,44:open`.
 - **Wrecks** (`src/systems/wreck/`): killed ships break into pieces cut by the CAD workbench (`public/fleet/wrecks/`), as a function of `Mission.wr` and age: `docs/DESTRUCTION-AND-CAD.md`.
 - **Fleet** (`src/systems/fleet/`): enemy hulls from the CAD workbench (`node
   ../cad-workbench/tools/export-fleet.mjs`) and the material all hulls and ships share: plating in

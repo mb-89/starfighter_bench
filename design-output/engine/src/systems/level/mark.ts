@@ -14,7 +14,7 @@ const mat = new THREE.ShaderMaterial({
       vec2 q = vec2(projectionMatrix[0][0], projectionMatrix[1][1]) * n.xy * uView; float L = length(q);
       gl_Position.xy += (L > 1e-5 ? q / L : vec2(0.)) * uWide * 2. / uView * gl_Position.w;
       // as deep as something well behind it: no line inside the ship, only round it
-      vec4 far = projectionMatrix * vec4(p.xy, p.z * 1.03 - 30., 1.);
+      vec4 far = projectionMatrix * vec4(p.xy, min(p.z * 1.03 - 30., -1.), 1.); // (a long hull beside you reaches behind the camera: there it must not turn over)
       gl_Position.z = far.z / far.w * gl_Position.w;
     }`,
   fragmentShader: `uniform vec3 uRed; void main(){ gl_FragColor = vec4(uRed, 1.); }`,
