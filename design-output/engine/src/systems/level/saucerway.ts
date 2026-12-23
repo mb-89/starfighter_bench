@@ -1,4 +1,131 @@
-// saucerway.ts — the relays, the gate at the end of the burning carrier, the hangar behind it, the saucer and its jump, drawn.
-// Sim: sim/mission/saucer.ts, saucerplay.ts.
+// saucerway.ts — the gate at the end of the burning carrier, the hangar behind it, the saucer and its jump, drawn. The models: saucer.js
+// and dock.js (cad-workbench). Sim: sim/mission/saucer.ts, saucerplay.ts. The light that is no lamp: saucerjump.ts.
+//
+// The dock is one model in two places. While you are in the ship it lies where your way leads, at the height of your way; seen from
+// outside it hangs under the drives, LIFT lower (nobody sees both). And when the carrier breaks it goes with the rear half.
+import * as THREE from "three";
 import type { Kit, Now, Way } from "./ways.ts";
-export function createSaucerWay(_k: Kit): Way { return { update(_n: Now) {} }; }
+import { hullMaterial } from "../fleet/hull.ts";
+import { mark } from "./mark.ts";
+import { inWorld, mapped, onRail, rail, wreck } from "../../render/bend.ts";
+import { ARMS, BERTH, DOCK, FALL, FALLS, LIFT, OPENS, RELAYS, ablaze } from "../../sim/mission/saucer.ts";
+import { DISC, GUNS, JUMP, PH, TURRET, faces, leaving, sheet } from "../../sim/mission/saucerplay.ts";
+import { SAUCER } from "../../sim/mission/spurs.ts";
+import { BEND2, EXIT, THROAT } from "../../sim/mission/level1.ts";
+import { BLOW } from "../../sim/mission/descent.ts";
+import type { Enemy, Mission } from "../../sim/mission/types.ts";
+import { half } from "./fall.ts";
+import { createSheet, createTear, hauled } from "./saucerjump.ts";
+import { game } from "../blast/game.ts";
+import { clamp, lerp } from "../../core/math.ts";
+
+const A = SAUCER.at, Q = Math.PI / 2, ease = (x: number) => { const t = clamp(x); return t * t * (3 - 2 * t); };
+/** When it leaves in the way out everybody knows, seconds after you are out yourself: let go; and when it cuts space open. */
+const AWAY = { go: BLOW - 5.2, cut: BLOW + 3.4 };
+/** Where it is then, seconds after it is let go, in the dock's own metres (x, y, aft): out of the doors, and up and away from the ship. */
+function flown(t: number): [number, number, number] { const p = leaving(t), u = Math.max(0, t - 5); return [0, p[1] - 9 * u * u * 0.6, p[2] + 6 * u * u]; }
+
+export function createSaucerWay(k: Kit): Way {
+  const D = k.fleet.dock, S = k.fleet.saucer, T = k.fleet.turret, g = (m: typeof D, id: string) => k.geo(m, id);
+  const mats = { gate: hullMaterial({ ...D.wear, panel: 13, seed: 31, grime: 0.7 }), hall: hullMaterial({ ...D.wear, panel: 26, seed: 33 }), out: hullMaterial({ ...D.wear, panel: 90, edge: 1.1, relief: 0.45, seed: 35 }), ship: hullMaterial({ ...S.wear, seed: 6 }), ring: hullMaterial({ ...S.wear, panel: 5, seed: 8 }) };
+  const mesh = (geo: THREE.BufferGeometry, mat: THREE.Material, to: THREE.Object3D, shadow = false) => { const q = new THREE.Mesh(geo, mat); q.castShadow = shadow; q.receiveShadow = true; to.add(q); return q; };
+  const many = (geo: THREE.BufferGeometry, mat: THREE.Material, n: number, to: THREE.Object3D) => { const q = new THREE.InstancedMesh(geo, mat, n); q.frustumCulled = false; q.receiveShadow = true; to.add(q); return q; };
+
+  // ── the dock ──
+  const dock = new THREE.Group(), hold = new THREE.Group(); hold.add(dock); k.root.add(hold);
+  const junction = mesh(g(D, "junction"), k.mats.rib, dock), frame = mesh(g(D, "frame"), mats.gate, dock), leaves = [mesh(g(D, "leaf"), mats.gate, dock), mesh(g(D, "leaf"), mats.gate, dock)], bolts = many(g(D, "bolt"), mats.gate, RELAYS, dock), guides = many(g(D, "guide"), mats.gate, RELAYS, dock);
+  const hall = new THREE.Group(); dock.add(hall); const front = mesh(g(D, "front"), mats.hall, hall), bays = many(g(D, "bay"), mats.hall, 6, hall), cradle = mesh(g(D, "cradle"), mats.hall, hall), bridges = many(g(D, "gantry"), mats.gate, FALLS.length, hall), arms = many(g(D, "arm"), mats.gate, ARMS.length, hall);
+  const stern = mesh(g(D, "stern"), mats.hall, dock), doors = [mesh(g(D, "door"), mats.out, dock), mesh(g(D, "door"), mats.out, dock)], pod = mesh(g(D, "pod"), mats.out, dock); void front;
+  const M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), P = new THREE.Vector3(), R = new THREE.Quaternion(), R2 = new THREE.Quaternion(), E = new THREE.Euler(), ONE = new THREE.Vector3(1, 1, 1), C = new THREE.Color(), X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
+  for (let i = 0; i < 6; i++) bays.setMatrixAt(i, M.makeTranslation(0, 0, -(DOCK.from + 105 * (i + 0.5))));
+  cradle.position.set(0, DOCK.lo, -BERTH.s); doors[1].scale.x = -1; leaves[1].rotation.z = Math.PI; stern.position.z = 0;
+  // the five lamps on the gate, one for each relay, in the relays' own colour; and round each the bright inside of its housing
+  const lens = new THREE.InstancedMesh(new THREE.SphereGeometry(12.4, 24, 8, 0, Math.PI * 2, 0, 1.0).rotateX(Q).translate(0, 0, -6.8), new THREE.MeshBasicMaterial(), RELAYS), bowl = new THREE.InstancedMesh(new THREE.RingGeometry(10.2, 13.2, 24), new THREE.MeshBasicMaterial(), RELAYS); lens.frustumCulled = bowl.frustumCulled = false; dock.add(lens, bowl);
+  // (a basic colour is not lit, only shown: over 1 it glows as every lamp here does)
+  const bolt = (i: number) => (i - 2) * 34;
+
+  // ── the saucer ──
+  const ship = new THREE.Group(), body = new THREE.Group(); ship.add(body); k.root.add(ship); const hull = mesh(g(S, "hull"), mats.ship, body, true), ring = mesh(g(S, "ring"), mats.ring, body, true); hull.frustumCulled = ring.frustumCulled = false; void hull;
+  const guns = GUNS.map((v) => { const mat = hullMaterial(T.wear), base = new THREE.Group(), head = new THREE.Group(), parts = ["base", "head", "guns"].map((id) => { const q = mesh(g(T, id), mat, id === "base" ? base : head); mark(q); return q; }); base.add(head); base.position.set(v[0], v[1] > 0 ? 19.6 : -17.6, v[2]); if (v[1] < 0) base.rotation.x = Math.PI; base.scale.setScalar(0.62); body.add(base); return { base, head, barrels: parts[2], mat, rims: parts.map((q) => q.children[0]) }; });
+  const flame = new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uK: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: "varying float vZ; varying vec3 vN, vV; void main(){ vZ = position.z; vec4 p = modelViewMatrix*vec4(position,1.); vN = normalize(normalMatrix*normal); vV = normalize(-p.xyz); gl_Position = projectionMatrix*p; }", fragmentShader: "varying float vZ; varying vec3 vN, vV; uniform float uT, uK; void main(){ float f = pow(abs(dot(normalize(vN), normalize(vV))), 1.6), z = clamp(vZ, 0., 1.), d = .8 + .2*sin(z*34. - uT*50.); gl_FragColor = vec4(mix(vec3(1.6,.95,.5), vec3(1.1,.28,.06), z)*f*(1. - z)*(1. - z)*d*uK, 1.); }" });
+  const cone = new THREE.CylinderGeometry(0.28, 1, 1, 14, 6, true).rotateX(Q).translate(0, 0, 0.5), flames = [-18, 0, 18].map((x) => { const q = new THREE.Mesh(cone, flame); q.position.set(x, 0, 92); q.renderOrder = 12; body.add(q); return q; });
+  const blade = createSheet(); body.add(blade.mesh); const tear = createTear(), tearHold = new THREE.Group(); tearHold.add(tear.group); k.root.add(tearHold);
+  const v3 = new THREE.Vector3();
+
+  /** The dock where it is now, and how much of it is to be seen. in_: you are in the ship; doors: how far they stand open. */
+  function place(n: Now, in_: boolean) {
+    if (in_) { onRail(hold, A); dock.position.set(0, 0, 0); dock.rotation.set(0, 0, 0); return; }
+    const dead = wreck.sec > BLOW + 0.35; if (dead) { const h = half(-1, wreck.sec); inWorld(hold, -3300 + h.x + wreck.x, h.y + wreck.y, -1000 + h.z + wreck.z, h.yaw); hold.rotateZ(h.roll); hold.rotateX(h.pitch); dock.position.set(-400, -LIFT, 0); } else { inWorld(hold, wreck.x, wreck.y, wreck.z); dock.position.set(-3700, -LIFT, -1000); }
+    dock.rotation.set(0, Q, 0); void n;
+  }
+  function gate(m: Mission, a: number) {
+    const t = m.route === 2 ? 99 : m.mode === 3 && m.sp?.gate ? (m.t - 1 + a - m.sp.gate) / 120 : -1, up = 62 * ease((t - OPENS.bolts) / OPENS.leaves), sec = m.t / 120; leaves[0].position.y = up; leaves[1].position.y = -up;
+    for (let i = 0; i < RELAYS; i++) { const gone = (m.rl >> i) & 1, off = up + (gone ? 24 * (t < 0 ? 0.25 : ease(0.25 + t / OPENS.bolts)) : 0); bolts.setMatrixAt(i, M.makeTranslation(bolt(i), off, 0)); guides.setMatrixAt(i, M.makeTranslation(bolt(i), up, 0)); M.makeTranslation(bolt(i), off + 6, -DOCK.gate + 14.6); lens.setMatrixAt(i, M); M.makeTranslation(bolt(i), off + 6, -DOCK.gate + 15.7); bowl.setMatrixAt(i, M);
+      const p = gone ? 0 : 0.88 + 0.12 * Math.sin(sec * 5 + i * 1.3); lens.setColorAt(i, gone ? C.setRGB(0.012, 0.016, 0.02) : C.setRGB(2.5 * p, 0.42 * p, 0.95 * p)); bowl.setColorAt(i, gone ? C.setRGB(0.02, 0.022, 0.026) : C.setRGB(0.75 * p, 0.09 * p, 0.25 * p)); }
+    for (const q of [bolts, guides, lens, bowl]) q.instanceMatrix.needsUpdate = true; lens.instanceColor!.needsUpdate = bowl.instanceColor!.needsUpdate = true;
+  }
+  const slide = (k0: number) => { doors[0].position.x = 172 * k0; doors[1].position.x = -172 * k0; };
+
+  return {
+    update(n) {
+      const { m, a, d, sec } = n, sp = m.sp, on2 = m.route === 2 && !!sp, sD = d - A, s = on2 ? sD : d - BEND2;
+      const inside = on2 ? s < DOCK.to + 260 && wreck.sec < 0 : !m.route && d > BEND2 - 1900 && d < BEND2 + 480 && m.mode !== 5, outside = !inside && (on2 ? s < 9000 : m.route !== 1 && m.route !== 3 && (d < THROAT || d > EXIT - 200)), open = !inside ? false : on2 || !!sp?.gate;
+      hold.visible = inside || outside; for (const q of Object.values(mats)) q.u.uTime.value = sec;
+      const fire = m.mode === 3 || ablaze(m), strobe = Math.sin(sec * 7) > 0 ? 1 : 0; mats.gate.u.uBurn.value = fire ? 0.12 : 0; mats.gate.u.uGlow.value = fire ? 0.9 + 0.7 * strobe : 1; mats.hall.u.uBurn.value = 0.16; mats.hall.u.uGlow.value = 1.2; mats.out.u.uBurn.value = on2 ? 0.45 : wreck.sec > 0 ? clamp(wreck.sec / BLOW) * 0.9 : 0; mats.out.u.uGlow.value = wreck.sec > BLOW ? 0.2 : 1.3;
+      const T0 = wreck.sec - AWAY.go, route0 = !m.route && wreck.sec > 0 && (m.mode === 5 || m.mode === 1) ? T0 : -1, T2 = on2 ? lerp(sp!.T - 1 / 120, sp!.T, a) : 0;
+      if (hold.visible) {
+        place(n, inside); junction.visible = inside && s < 900; frame.visible = inside && s < 1000; for (const q of [...leaves, bolts, guides, lens, bowl]) q.visible = frame.visible; if (inside) gate(m, a);
+        hall.visible = open || route0 > -2; stern.visible = hall.visible || outside; pod.visible = outside || (on2 && s > DOCK.to - 120); doors[0].visible = doors[1].visible = stern.visible;
+        slide(on2 ? ease((T2 - 0.6) / 3.6) : ease((route0 + 1.2) / 3.4));
+        if (hall.visible) {
+          FALLS.forEach((f, i) => { const t = sp?.[`f${i}`] ? (m.t - 1 + a - sp[`f${i}`]) / 120 : -1, u = clamp(t / FALL), q = u * (2 - u) * 0.35 + u * 0.65, jam = t > FALL ? 0.03 * Math.exp(-(t - FALL) * 5) * Math.sin((t - FALL) * 40) : 0; bridges.setMatrixAt(i, M.compose(P.set(0, lerp(f.from, f.to, t < 0 ? 0 : q), -f.s), R.setFromEuler(E.set(0.35 * Math.sin(Math.PI * u) + jam, f.yaw * q, f.tilt * q + 0.12 * Math.sin(Math.PI * u) + jam, "YXZ")), ONE)); });
+          const back = on2 ? ease((T2 - 0.1) / 1.8) : route0 > -1.5 ? ease((route0 + 1.5) / 1.8) : 0; ARMS.forEach((q, i) => arms.setMatrixAt(i, M.compose(P.set(q[0] * 184, q[2], -q[1]), R.setFromAxisAngle(Y, (q[0] > 0 ? 0 : Math.PI) + q[0] * back * (1.1 + 0.2 * (i % 3))), ONE)));
+          bridges.instanceMatrix.needsUpdate = arms.instanceMatrix.needsUpdate = true;
+        }
+      }
+
+      // ── the saucer: where, and how it lies ──
+      let see = false, w = 0, jump = -1, burn = 0, charge = 0; const lost = m.route === 2 && sp ? GUNS.map((_, i) => !m.e.some((e) => e.k === TURRET && e.mi === i && e.hp > 0)) : null; tear.group.visible = false; blade.mesh.visible = false; ship.scale.set(1, 1, 1); let haul: ReturnType<typeof hauled> = null;
+      if (on2) {
+        const q = (key: string) => { const p = sp![`_${key}`] ?? sp![key]; let to = sp![key] - p; if (key === "q" && to < -1) to += Math.PI * 2; return p + to * a; }; see = sp!.ph !== PH.gone; w = q("q");
+        const sd = q("d"), x = q("x"), y = q("y"); onRail(ship, sd, x, y); ship.quaternion.multiply(R.setFromAxisAngle(Z, q("r"))).multiply(R2.setFromAxisAngle(X, q("p"))).multiply(R.setFromAxisAngle(Y, q("a")));
+        burn = 0.05 + lost!.filter(Boolean).length * 0.055; charge = clamp((sp!.w - 1) / 9);
+        if (sp!.jt >= 0) { jump = (m.t - 1 + a - sp!.jt) / 120; onRail(tearHold, sp!.jd, 0, 4); tear.update(jump, true, sec, n.pix); haul = see ? hauled(jump, sd - sp!.jd) : null; if (haul && jump > JUMP.open) onRail(ship, sp!.jd + (haul.stern + haul.bow) / 2, x, y); }
+        blade.update(sp!.ph === PH.fight && sp!.edge && m.mode !== 1 ? (sp!.t - 1 + a) / 120 : -1, sec);
+      } else if (route0 > -3 || (inside && open)) {
+        // the way everybody knows: it goes by itself, whether you look or not
+        const t = Math.max(0, route0), p = flown(t), cut = AWAY.cut - AWAY.go, stop = flown(cut + JUMP.open); see = true; w = sec * 0.9; charge = clamp((t - cut + 2.6) / 2.4); w += charge * charge * 9; jump = route0 > cut ? t - cut : -1;
+        dock.updateWorldMatrix(true, false); const at = (o: THREE.Object3D, q: readonly number[]) => { M.copy(hold.matrixWorld).multiply(M2.compose(dock.position, R.setFromEuler(dock.rotation), ONE)); M.decompose(o.position, o.quaternion, v3); o.position.copy(P.set(q[0], q[1], -q[2]).applyMatrix4(M)); };
+        if (route0 > 5) fix(at, t, n); else at(ship, p);
+        if (jump >= 0) { haul = hauled(jump, stop[2] - flown(cut)[2] - JUMP.ahead); if (!haul) see = false; tear.update(jump, false, sec, n.pix); }
+      }
+      if (haul && jump > JUMP.open) { const L = (haul.bow - haul.stern) / (2 * DISC.r); if (!on2) { ship.position.copy(tearHold.position); ship.quaternion.copy(tearHold.quaternion); ship.translateZ(-(haul.stern + haul.bow) / 2); } ship.scale.set(haul.thin, haul.thin, L); }
+      ship.visible = see; if (!see) return;
+      ring.rotation.y = -w; mats.ship.u.uBurn.value = burn; mats.ship.u.uGlow.value = 1.1 + charge * 0.9; mats.ring.u.uGlow.value = 1 + 2.6 * charge * (0.85 + 0.15 * Math.sin(sec * 31)); flame.uniforms.uT.value = sec; flame.uniforms.uK.value = on2 && sp!.ph === PH.dock ? clamp(sp!.T - 1.6) : route0 >= 0 ? clamp(route0 - 1.6) : inside ? 0 : 1; for (const [i, f] of flames.entries()) f.scale.set(6, 6, 46 + 8 * Math.sin(sec * 23 + i * 2) + 40 * charge);
+      // its guns: they follow you with their barrels; where one was, a stump that burns
+      const u = n.v.level!; body.updateWorldMatrix(true, false); const you = P.set(u.pic, u.y, 0), all = new Map<number, Enemy>(); for (const e of m.e) if (e.k === TURRET) all.set(e.mi, e);
+      guns.forEach((q, i) => {
+        const e = on2 ? all.get(i) : null, dead = on2 && !e; q.head.visible = !dead; q.mat.u.uTime.value = sec; q.mat.u.uBurn.value = dead ? 1 : e && e.hp < e.max ? (1 - e.hp / e.max) * 0.8 : 0; q.mat.u.uFlash.value = e ? Math.max(0, 1 - (m.t - 1 + a - e.hit) / 9) * 0.9 : 0; q.mat.u.uGlow.value = dead ? 0.1 : e && e.s > 0 ? 1.2 + 2.2 * (1 - e.s / 62) : 1.1;
+        const live = !!e && m.mode !== 1 && faces(m2w(m, u), e); for (const r of q.rims) r.visible = live;
+        if (dead) { if (sp!.ph <= PH.flee && i % 2 === 0) { q.base.getWorldPosition(v3); const b = v3; game.burning(7100 + i, b.x, b.y, b.z, 0, 0, -26, 3, 1.5, d - b.z); } return; }
+        if (on2 && sp!.ph === PH.fight) { v3.copy(you); q.base.worldToLocal(v3); q.head.rotation.y = Math.atan2(-v3.x, -v3.z); const el = clamp(Math.atan2(v3.y - 7, Math.hypot(v3.x, v3.z)), -0.05, 1.35); q.barrels.rotation.x = el; q.barrels.position.set(0, 7.4 - 7.4 * Math.cos(el), -7.4 * Math.sin(el)); } else { q.head.rotation.y = 0; q.barrels.rotation.x = 0; q.barrels.position.set(0, 0, 0); }
+      });
+    },
+    light(n, l) {
+      const { m, d, sec } = n, sp = m.sp;
+      // the gate has a floodlight of its own over the hall before it: what it is, and that it is shut, is to be seen from far away
+      if (!m.route && m.mode === 3) { const s = d - BEND2, w = ease((s + 620) / 200) * (1 - ease((s - 330) / 100)); if (w > 0) { const q = rail.world(-3965, 14, -1000, [0, 0, 0]), L = l.lamps[2]; L.position.set(q[0], q[1], q[2]); L.color.setRGB(1, 0.86, 0.68); L.distance = 420; L.intensity = lerp(L.intensity, 3200, w); l.fog.near = lerp(l.fog.near, 600, w); l.fog.far = lerp(l.fog.far, 2200, w); } return; }
+      if (m.route !== 2 || !sp || d - A > DOCK.to + 200) { if (m.route === 2 && sp && sheet(m) === 2) { const q = mapped(sp.x, sp.y, d - sp.d); l.lamps[0].position.set(q[0] * 0.5, q[1] * 0.5, q[2] * 0.4); l.lamps[0].color.setRGB(1, 0.5, 0.2); l.lamps[0].intensity = 9000; l.lamps[0].distance = 500; } return; }
+      const s = d - A, k0 = ease((s - DOCK.gate + 60) / 220) * (1 - ease((s - DOCK.to + 40) / 160)); if (k0 <= 0) return;
+      // the hall: the ship's drive and the light under it, the fire that comes through the gate, and one high over the deck where you are
+      const put = (i: number, x: number, y: number, S: number, c: number, I: number, far: number) => { const q = mapped(x, y, s - S), L = l.lamps[i]; L.position.set(q[0], q[1], q[2]); L.color.setHex(c); L.distance = far; L.intensity = lerp(L.intensity, I, k0); }, f = 0.8 + 0.2 * Math.sin(sec * 17) * Math.sin(sec * 7.3);
+      put(0, 0, sp.y - 50, sp.d - A - 20, 0xffc48a, 12000, 700); put(1, 0, 20, Math.max(DOCK.from - 20, s - 140), 0xff5a1c, 7000 * f, 620); put(2, 0, 120, Math.min(DOCK.to - 60, s + 230), 0xff8a50, 9000, 700); l.head.intensity *= 1 - 0.5 * k0; l.fog.near = lerp(l.fog.near, 420, k0); l.fog.far = lerp(l.fog.far, 2300, k0);
+    },
+  };
+  /** Once it is free of the dock it no longer goes with the wreck: its way is fixed in the carrier's frame, wherever that falls with you. */
+  function fix(at: (o: THREE.Object3D, q: readonly number[]) => void, t: number, n: Now) {
+    void at; void n; const p = flown(t), cut = AWAY.cut - AWAY.go; inWorld(ship, -3700 + wreck.x - p[2], -LIFT + p[1] + wreck.y, -1000 + wreck.z, Q); ship.rotateX(0.12 * ease((t - 5) / 3)); const c = flown(cut); inWorld(tearHold, -3700 + wreck.x - c[2] - JUMP.ahead, -LIFT + c[1] + wreck.y, -1000 + wreck.z, Q);
+  }
+}
+/** (faces() asks a world, and only for these) */
+const m2w = (m: Mission, u: { x: number; y: number }) => ({ m, ship: { x: u.x, y: u.y } }) as unknown as Parameters<typeof faces>[0];

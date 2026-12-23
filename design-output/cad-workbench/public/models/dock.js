@@ -67,7 +67,7 @@ export const model = {
         for (let i = 0; i < 6; i++) { const x = (i - 2.5) * 34; y(x - 2, x + 2, 11, i === 0 || i === 5 ? 44 : 60, 3.4, "metal", 0.4); } }
       return o; };
     /** One bolt, drawn at the seam: the bar, its guide on the upper leaf, and the housing the lamp sits in. */
-    const bolt = () => { const z = -G.at + 11; return [...P("metal", block(9, 42, 6, 0, 2, z, 1)), ...P("paint", block(11, 5, 7.4, 0, -14, z, 0.6), block(11, 5, 7.4, 0, 20, z, 0.6)), ...P("stripe", block(9.4, 3, 6.4, 0, -8, z)), ...P("plate", along(ngon(12, 14.4, 0, 6), z + 2, z + 7).cut(along(ngon(12, 10.6, 0, 6), z + 4.4, z + 9))), ...P("dark", along(ngon(12, 11, 0, 6), z + 3, z + 4.6)), ...P("metal", ...seq(4, (i) => turned([{ shape: block(1.6, 4, 2.4, 0, 6 + 12.6, z + 7.2), finish: "metal" }], 45 + i * 90, [0, 6, 0], Z)[0].shape))]; };
+    const bolt = () => { const z = -G.at + 11; return [...P("metal", block(9, 42, 6, 0, 2, z, 1)), ...P("paint", block(11, 5, 7.4, 0, -14, z, 0.6), block(11, 5, 7.4, 0, 20, z, 0.6)), ...P("stripe", block(9.4, 3, 6.4, 0, -8, z)), ...P("plate", along(ngon(12, 16.6, 0, 6), z + 2, z + 7).cut(along(ngon(12, 13.2, 0, 6), z + 4.4, z + 9))), ...P("dark", along(ngon(12, 13.6, 0, 6), z + 3, z + 4.6)), ...P("metal", ...seq(4, (i) => turned([{ shape: block(1.6, 4, 2.4, 0, 6 + 15, z + 7.2), finish: "metal" }], 45 + i * 90, [0, 6, 0], Z)[0].shape))]; };
     const guide = () => { const z = -G.at + 9; return [...P("dark", block(12.6, 30, 3, 0, 26, z)), ...P("plate", ...[-1, 1].map((s) => block(3, 32, 7, s * 7.6, 26, z + 1, 0.6)))]; };
 
     // ── the hangar: six bays alike ──

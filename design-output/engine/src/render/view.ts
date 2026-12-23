@@ -16,6 +16,7 @@ import { spin, toShip, turned, wring } from "../sim/mission/attitude.ts";
 import { chaseRest, keepIn } from "../sim/camera.ts";
 import { EXIT, insideAt } from "../sim/mission/level1.ts";
 import { END } from "../sim/mission/index.ts";
+import { leaps } from "../sim/mission/saucer.ts";
 import { frameAt, headingAt, lookAt, PLANET, START } from "../sim/mission/rail.ts";
 import { drift } from "../sim/mission/see.ts";
 import { swung } from "../sim/mission/descent.ts";
@@ -173,10 +174,21 @@ function levelView(v: View, w: World, a: number): View {
   const hit = m.mode !== 4 ? m.red / 42 : 0; // only what went through to the hull
   v.hurt = Math.min(0.9, hit * 0.5) + (m.mode === 1 ? 0.6 : 0) + (m.hull < 0.31 && m.mode !== 4 ? 0.22 + 0.1 * Math.sin(T * 7) : 0);
   v.ab = Math.min(1, Math.max(0, m.shake - 0.25) * 0.5); // only when something really hits: the picture stays sharp
-  if (m.mode === 4) v.fade = clamp((m.mt / 120 - END.all + 1.2) / 1);
+  if (leaps(m) && m.sp) after(v, m, a, T);
+  if (m.mode === 4) v.fade = m.route === 2 ? 0 : clamp((m.mt / 120 - END.all + 1.2) / 1);
   else if (m.mode === 1) v.fade = clamp((m.mt / 120 - (m.train ? 1.2 : 1.75)) / (m.train ? 0.3 : 0.45));
   else if (m.deaths > 0 && m.mt < 50 && m.mode !== 4 && m.inv > 0) v.fade = 1 - clamp((m.mt + a) / 45);
   return v;
+}
+/** Through the tear the saucer left. While you fly at it the picture is the level's; once the camera is through, there is nothing but the
+ *  warp round you, and while the result is read it comes round to the title's view, which goes on from there. */
+function after(v: View, m: Mission, a: number, T: number) {
+  const far = m.sp!.jd - v.level!.d, back = v.cam.pos[2]; v.points = { front: 1, behind: 0.3 }; v.voidLight = clamp(1 - (far + back) / 120); v.burn = m.mode === 4 ? 1 - ease(clamp(m.mt / 120 / 1.5)) : 1; v.warp = Math.max(v.warp, 0);
+  if (m.mode !== 4 || far + back > 1.5) return;
+  const t = (m.mt - 1 + a) / 120, k = ease(clamp((t - 1.2) / 4)), q = titleView(base(), 0), C = v.cam, mix = (x: V3, y: V3) => x.map((c, i) => c + (y[i] - c) * k) as V3; void T;
+  v.cam = { pos: mix(C.pos, q.cam.pos), target: mix(C.target, q.cam.target), roll: C.roll + (q.cam.roll - C.roll) * k, fov: C.fov + (q.cam.fov - C.fov) * k };
+  v.ship = { ...v.ship, pos: mix(v.ship.pos, q.ship.pos), pitch: v.ship.pitch * (1 - k), yaw: v.ship.yaw * (1 - k), roll: v.ship.roll * (1 - k), glow: v.ship.glow + (q.ship.glow - v.ship.glow) * k }; v.throttle += (q.throttle - v.throttle) * k; v.speed *= 1 - k;
+  v.cap = { ...q.cap }; v.voidLight = 1; v.level = null; v.inside = 0;
 }
 const ease = (x: number) => x * x * x * (x * (x * 6 - 15) + 10);
 
