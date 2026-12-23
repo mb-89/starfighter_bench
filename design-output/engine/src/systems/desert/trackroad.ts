@@ -7,9 +7,20 @@ const ROADS: Ribbon[] = [MAIN, ...SPLITS.map((q) => q.ribbon)];
 /** What is asked at s: 0 nothing, else as ASK says. */
 export const asks = (s: number): number => { for (const q of SPLITS) if (ribbonOf(s) === q.ribbon) for (const b of q.bends) if (s > b.from - 12 && s < b.to + 12) return ASK[b.ask]; return 0; };
 
+/** Whether another road runs close below this place (an underpass). */
+const over = (b: Ribbon["bits"][number], id: number): boolean => { for (const r of ROADS) { if (r.id === id) continue; for (let i = 0; i < r.bits.length; i += 3) { const q = r.bits[i], h = b.y - q.y; if (h > 7 && h < 60 && Math.hypot(q.x - b.x, q.z - b.z) < q.w * 0.75) return true; } } return false; };
+/** Straights high over the cave's floor that are a grating as well: from, to. */
+const DEEP = [[2456, 2640], [11104, 11328], [13224, 13400], [21616, 21848], [22960, 23104], [32536, 32800], [33328, 33456]];
+let nets: [number, number][] | null = null;
+/** Whether the road is a steel grating at s (F-Zero GX has them: you see through it from above and from below): wherever one road runs over another, and on DEEP. */
+export function grated(s: number): boolean {
+  if (!nets) { nets = DEEP.map(([a, b]) => [a, b]); for (const r of ROADS) { const R = r.id * RIBBON; let a = -1, z = -1; const end = () => { if (a >= 0) nets!.push([a - 24, z + 24]); a = -1; }; for (let t = 0; t < r.length; t += 8) { if (!cave(R + t) && !place(R + t).fork && over(bit(R + t), r.id)) { if (a < 0) a = R + t; z = R + t; } else if (R + t - z > 56) end(); } end(); } }
+  return nets.some(([a, b]) => s >= a && s < b);
+}
+
 // ── the surface ──
 /** uv: metres to the right, metres along; k: half its width, how it bends, which ribbon; colour: whether its left and its right edge are open here (another road goes on), and what is asked (in quarters). All marks fade into an even tone where they get too fine, along the way also by how fast you go: they never flicker. */
-export const road = () => material("road", /* glsl */ `
+export const road = (grate = false) => material("road" + grate, /* glsl */ `
   float u = vU.x, s = vU.y, w = vK.x, be = vK.y, id = floor(vK.z + .5), g = s + id*1e4, au = abs(u), e = w - au, fu = fwidth(u) + .012, fs = fwidth(s) + uV + .015, near = clamp(1.4 - fs*.12, 0., 1.), open = smoothstep(.3, .7, u < 0. ? vC.r : vC.g), shut = 1. - open, ask = floor(pow(max(vC.b, 0.), .4545)*4. + .5);
   // graphite plates, 8 m long, three beside each other; rubbed lighter where everybody drives
   vec3 c = vec3(.044, .048, .057); c *= 1. + (th(vec3(floor(s/8.), floor(u*1.5/w + .5), 1. + id)) - .5)*.55*near; c *= .72 + .55*tn(vec3(u*.55, s*.021, 2.)) + .25*(tn(vec3(u*3.1, s*.05, 5.)) - .5)*near;
@@ -23,12 +34,16 @@ export const road = () => material("road", /* glsl */ `
   float eo = w - outer, ds = abs(mod(s, 24.) - 12.), q = eo + .62*ds, arrow = bend*bar(s - 6.5, 24., 11., fs)*bar(q - .4, 4.4, 2.3, fu + .62*fs)*clamp((q - 4.)/fu, 0., 1.)*clamp((w*.62 - q)/fu, 0., 1.)*step(3., eo)*shut*(1. - jump);
   c = mix(c, pnt*wear, arrow); glow += col*arrow*(.30 + .6*run);
   // where it ends in the air: great arrows to the edge, faster and faster; and the edge itself
-  if (jump > .5) { float a = s - end*0. + au*.9, big = clamp((e - 3.)/fu, 0., 1.)*bar(a, 20., 8., fs + .9*fu); c = mix(c, vec3(.8, .75, .6)*wear, big*.8); glow += hue(id, s)*big*(.25 + 1.5*pow(max(0., 1. - fract(a/60. - uT*2.2)), 4.)); glow += vec3(1., .9, .7)*1.5*line(end - 1.5, .7, fs)*step(3., e); }
+  if (jump > .5) { float a = s - end*0. + au*.9, big = clamp((e - 3.)/fu, 0., 1.)*bar(a, 20., 8., fs + .9*fu); c = mix(c, vec3(.8, .75, .6)*wear, big*.8); glow += hue(id, s)*big*(id > 2.5 ? .35 : 1.)*(.25 + 1.5*pow(max(0., 1. - fract(a/60. - uT*2.2)), 4.)); glow += vec3(1., .9, .7)*1.5*line(end - 1.5, .7, fs)*step(3., e); }
   // and where one comes down from it: a field of bars, framed, in the colour of the road above
   for (int i = 0; i < 3; i++) { vec4 z = LAND[i]; float l = g - z.x, v = u - z.y; if (l < 20. || l > 190. || abs(v) > z.z + 1.) continue; vec3 h = hue(z.w, s); float in1 = clamp((z.z - abs(v))/fu + .5, 0., 1.)*clamp((l - 24.)/fs, 0., 1.)*clamp((186. - l)/fs, 0., 1.), bars = in1*bar(l + abs(v)*.5, 18., 4., fs + .5*fu)*(1. - .8*smoothstep(90., 186., l)), rim = in1*line(z.z - abs(v) - .5, .35, fu); c = mix(c, h*.55*wear, max(bars*.75, rim)); glow += h*(bars*.16 + rim*.7); }
   // lamps set into it: down the middle and beside the edges; they light up one after the other, ahead of you
   float mid = bar(s - 4., 12., 3.4, fs)*line(u, .26, fu)*(1. - jump), sl = bar(s - 10., 12., 2.2, fs)*line(e - 1.9, .16, fu)*shut; vec3 tint = ask < .5 ? CYA : col; glow += CYA*mid*(.55 + 3.6*run) + tint*sl*(.6 + 4.2*run) + (mid + sl + edge)*uFlash*vec3(1., 1.5, 1.8); c *= 1. - .8*max(mid, sl);
-  diffuseColor.rgb = c;`, { pars: `const vec3 LEN = vec3(${SPLITS.map((q) => q.ribbon.length.toFixed(1)).join()}); const vec4 LAND[3] = vec4[3](${SPLITS.map((q) => { const r = q.ribbon, b = r.bits[r.bits.length - 1], m = along(b.x, b.z, q.land); return `vec4(${m.s.toFixed(1)}, ${m.u.toFixed(1)}, 11., ${q.ribbon.id.toFixed(1)})`; }).join()});` });
+  ${grate ? `// a grating: bars both ways, stronger ones at the plates' seams; painted and lit things lie on solid plate. How much of it is steel, evenly: so it turns into a veil far off and at speed
+  float net = 1. - (1. - bar(u + .17, 1.5, .34, fu))*(1. - bar(s + .15, 1.5, .30, fs)), ribs = max(bar(s + .45, 8., .9, fs), line(au - w*.36, .55, fu)), plate = max(clamp((3.1 - e)/fu + .5, 0., 1.), line(u, .75, fu)*(1. - jump));
+  float paint = max(max(arrow, cross1), jump > .5 ? clamp((e - 3.)/fu, 0., 1.)*bar(s + au*.9, 20., 8., fs + .9*fu) : 0.); c = mix(c, vec3(.15, .16, .17), .75*(1. - max(max(paint, plate), dash)));
+  if (!gl_FrontFacing) { c *= .7; glow *= .25; } diffuseColor.a = max(max(net, ribs), max(paint, plate));` : ""}
+  diffuseColor.rgb = c;`, { clear: grate, pars: `const vec3 LEN = vec3(${SPLITS.map((q) => q.ribbon.length.toFixed(1)).join()}); const vec4 LAND[3] = vec4[3](${SPLITS.map((q) => { const r = q.ribbon, b = r.bits[r.bits.length - 1], m = along(b.x, b.z, q.land); return `vec4(${m.s.toFixed(1)}, ${m.u.toFixed(1)}, 11., ${q.ribbon.id.toFixed(1)})`; }).join()});` });
 
 /** Which side of a bend is outside: 1 right, −1 left, 0: no bend worth it. */
 const outer = (b: { bend: number }, least = 1 / 420) => (Math.abs(b.bend) < least ? 0 : Math.sign(b.bend));
@@ -43,18 +58,24 @@ function row(p: St): Row | null {
   return o;
 }
 const RAIL = [[0, -0.05], [0.3, 0.6], [0.3, 1.25], [0.45, 1.62], [1.1, 1.5], [1.2, -0.7]], RL = [CONCRETE, look(0xffffff, K.strip), LIGHT, STEEL, STEEL];
-/** The road, from place to place: its surface goes into `top`; what is under it and the rails into `k`. */
-export function* ribbon(P: St[], top: Kit, k: Kit): Generator<void, void> {
-  if (!P.length) return; const id = ribbonOf(P[0].s).id, R = id * RIBBON; k.ph = R; top.ph = id;
+/** The road, from place to place: its surface goes into `full`, or `net` where it is a grating; what is under it and the rails into `k`. */
+export function* ribbon(P: St[], full: Kit, net: Kit, k: Kit): Generator<void, void> {
+  if (!P.length) return; const id = ribbonOf(P[0].s).id, R = id * RIBBON; k.ph = R; full.ph = net.ph = id; let top = full;
   let was: number[] = [], ask = -1, run: Row[] = [], n = 0;
+  /** Under a grating: a girder along each edge, two between, and a bar across at every seam. */
+  const girders = (Q: Row[]) => {
+    const v = Q.map((r) => r.p.s - R), set = (i: number) => k.by(Q[i].p); for (const e of [-1, 1]) k.rings(Q.map((r) => { const u = e < 0 ? r.a : r.b, o = (e < 0 ? r.la : r.lb) ? 1.15 : 0; return [on(r.p, u + e * o, -0.65), on(r.p, u - e * 0.9, -1.9), on(r.p, u - e * 2.4, -1.9), on(r.p, u - e * 3.1, -0.06)]; }), () => DARK, { mid: Q.map((r) => on(r.p, (e < 0 ? r.a : r.b) - e * 1.2, -0.7)), set, v });
+    Q.forEach(({ p, a, b }, i) => { k.by(p); if (i + 1 < Q.length) for (const e of [-0.36, 0.36]) k.beam(on(p, e * p.b.w, -0.6), on(Q[i + 1].p, e * Q[i + 1].p.b.w, -0.6), 0.42, GRAPHITE); if ((p.s - R) % 8 === 0 && (i || Q.length < 2)) k.beam(on(p, a + 2.4, -0.55), on(p, b - 2.4, -0.55), 0.34, GRAPHITE); });
+  };
   const flush = () => {
     const Q = run; run = []; if (Q.length < 2) return; const v = Q.map((r) => r.p.s - R), set = (i: number) => k.by(Q[i].p);
-    k.rings(Q.map(({ p, a, b, la, lb }) => { const c = (a + b) / 2, h = (b - a) / 2; return [on(p, b + (lb ? 1.15 : 0), -0.65), on(p, c + h * 0.55, -2.3), on(p, c - h * 0.55, -2.3), on(p, a - (la ? 1.15 : 0), -0.65)]; }), (j) => (j === 1 ? GRAPHITE : DARK), { mid: Q.map((r) => on(r.p, (r.a + r.b) / 2, -0.7)), set, v });
+    if (top === net) girders(Q); else k.rings(Q.map(({ p, a, b, la, lb }) => { const c = (a + b) / 2, h = (b - a) / 2; return [on(p, b + (lb ? 1.15 : 0), -0.65), on(p, c + h * 0.55, -2.3), on(p, c - h * 0.55, -2.3), on(p, a - (la ? 1.15 : 0), -0.65)]; }), (j) => (j === 1 ? GRAPHITE : DARK), { mid: Q.map((r) => on(r.p, (r.a + r.b) / 2, -0.7)), set, v });
     for (const s of [-1, 1]) { let A = -1; for (let i = 0; i <= Q.length; i++) { const is = i < Q.length && (s < 0 ? Q[i].la : Q[i].lb); if (is && A < 0) A = i; if (!is && A >= 0) { if (i - A > 1) rail(k, Q.slice(A, i).map((r) => r.p), s); A = -1; } } }
   };
   for (const p of P) {
-    const r = row(p); if (!r) { flush(); was = []; continue; } const q = asks(p.s), c: Look = { c: [r.la ? 0 : 1, r.lb ? 0 : 1, q / 4], k: p.b.w, e: p.b.bend }; top.by(p);
+    const r = row(p); if (!r) { flush(); was = []; continue; } const q = asks(p.s), kind = grated(p.s) ? net : full, turn = kind !== top, c: Look = { c: [r.la ? 0 : 1, r.lb ? 0 : 1, q / 4], k: p.b.w, e: p.b.bend }; full.by(p); net.by(p);
     const put = () => { const o: number[] = []; for (let i = 0; i < 5; i++) { const u = mix(r.a, r.b, i / 4); o.push(top.vert(on(p, u, 0), p.n[0], p.n[1], p.n[2], u, p.s - R, c)); } return o; };
+    if (turn) { if (was.length) { const c1 = c.c[2]; c.c[2] = ask / 4; const a = put(); for (let i = 0; i < 4; i++) { top.tri(was[i], was[i + 1], a[i + 1]); top.tri(was[i], a[i + 1], a[i]); } c.c[2] = c1; run.push(r); } flush(); was = []; top = kind; }
     if (was.length && q !== ask) { const c1 = c.c[2]; c.c[2] = ask / 4; const a = put(); for (let i = 0; i < 4; i++) { top.tri(was[i], was[i + 1], a[i + 1]); top.tri(was[i], a[i + 1], a[i]); } c.c[2] = c1; was = []; }
     const o = put(); if (was.length) for (let i = 0; i < 4; i++) { top.tri(was[i], was[i + 1], o[i + 1]); top.tri(was[i], o[i + 1], o[i]); } was = o; ask = q; run.push(r); if (run.length === 24) { flush(); run.push(r); yield; } if (++n % 60 === 0) yield;
   }
@@ -73,14 +94,12 @@ function busy(x: number, z: number, y: number, deep: number, own: number, s: num
 }
 /** Where the cave's floor is under a place (x, y, z of the world), or null: none found. */
 export type Foot = (x: number, y: number, z: number) => number | null;
-/** Whether another road runs close below this place (an underpass): it needs light from up here. */
-const over = (p: St): boolean => { const b = p.b, id = ribbonOf(p.s).id; for (const r of ROADS) { if (r.id === id) continue; for (let i = 0; i < r.bits.length; i += 3) { const q = r.bits[i], h = b.y - q.y; if (h > 7 && h < 34 && Math.hypot(q.x - b.x, q.z - b.z) < q.w * 0.75) return true; } } return false; };
 /** Masts under it, forked at the top, that stand on the cave's floor wherever that is; none where another road lies below. And lamps on arms over its edge, by turns left and right. */
 export function* carry(P: St[], k: Kit, L: Lamps, foot: Foot): Generator<void, void> {
   if (!P.length) return; const id = ribbonOf(P[0].s).id, R = id * RIBBON; let last = -1e3, lit = -1e3, n = 0, e = 1;
   for (const p of P) {
     const s = p.s - R, w = p.b.w; if (cave(p.s) || s % 8) continue; 
-    if (s % 24 === 0 && over(p)) { k.by(p); const x = w * 0.7, h = (q: number) => surface(p.b, q * x) - p.b.y - 2.5; k.beam(off(p, -x, h(-1)), off(p, x, h(1)), 0.4, lamp(WARM, 2.2)); for (const q of [-0.7, 0, 0.7]) L.add(off(p, q * x, surface(p.b, q * x) - p.b.y - 5), WARM, 1.1, 46); }
+    if (s % 24 === 0 && over(p.b, id)) { k.by(p); for (const q of [-0.72, 0.72]) { const y = surface(p.b, q * w) - p.b.y; k.box(p, q * w - 0.3, q * w + 0.3, y - 1.5, y - 1.1, -4, 4, lamp(WARM, 2.2)); L.add(off(p, q * w, y - 4), WARM, 1.5, 52); } } // light for the road below
     if (s - last >= 72 && !(id && p.fork && beside(p, 0).d < 30)) { const F = foot(p.b.x, p.b.y, p.b.z), D = F === null ? 48 : p.b.y - F; if (!busy(p.b.x, p.b.z, p.b.y, D, id, s)) {
       last = s; k.by(p); const x = w * 0.62, hy = (q: number) => surface(p.b, q * x) - p.b.y - 2.2, y0 = Math.min(hy(-1), hy(1)) - 11;
       k.beam(off(p, -x - 2, hy(-1) - 0.5), off(p, x + 2, hy(1) - 0.5), 0.9, STEEL); for (const q of [-1, 1]) k.beam(off(p, q * x, hy(q) - 0.6), off(p, q * 0.9, y0), 0.75, GRAPHITE, 4, 1.1); if (D > 5 - y0) { const r = 1.5 + D * 0.014; k.beam(off(p, 0, y0 + 1.5), off(p, 0, -D - 5), 1.5, GRAPHITE, 6, r); if (F !== null) { k.beam(off(p, 0, -D + 3.5), off(p, 0, -D + 1.2), r + 0.7, DARK, 8, r + 2.4); k.beam(off(p, 0, -D + 1.2), off(p, 0, -D - 6), r + 2.4, CONCRETE, 8, r + 3); } k.ph = p.s; k.box(p, -1.7, 1.7, y0 - 3.4, y0 - 2.8, -1.7, 1.7, look(id ? HUE[id] : CYAN, K.run, 2)); k.ph = 0; }

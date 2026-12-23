@@ -943,3 +943,7 @@ Researched and first numbers: docs/TRACKS.md.
 (On the test copy: simulated explosions, break-ups and the new targets. The main Starfighter page now holds the same build.)
 
 "Yeah do all" (to: GitHub's main branch, the boss chamber with four side chambers, the training canyon and ducts, and the racing loops made anew.)
+
+"Just because I see the underpass there. A thing that F0GX often does is that it makes the road out of mesh or a getter or something like that. So basically, when you're on top of it, you can see the bottom, and when you're in the bottom, you can see through the top. Maybe that's an idea. Maybe that makes it more interesting."
+
+(F-Zero GX: roads of steel grating, seen through from above and from below.)

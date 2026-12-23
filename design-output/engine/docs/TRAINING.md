@@ -64,6 +64,8 @@ All three are 66 m wide; how they were made and how hard each bend is: `docs/TRA
 
 On the three practice roads, and only there, **the way you are going is drawn ahead of the ship** (`foresee` in `glide.ts`, `trackaim.ts`): green where it stays on the road, amber with a cross where it meets the rail. Press A and you see it tighten.
 
+**Where one road runs over another, the upper one is a steel grating** (the owner's idea, after F-Zero GX): from above you see the road and the ship below you, from below what drives over you. `grated(s)` in `trackroad.ts` finds these places by itself; `DEEP` there adds straights high over the cave's floor. The holes are cut in the shader, evenly filtered, so they turn into a veil far off and at speed and never flicker. Paint, arrows and lamps lie on solid plate: a bend reads the same on either kind of road. Under it hang lamps for the road below.
+
 Numbers: one `s` for all roads, each has its own ten thousand (`RIBBON`). `bit(s)` is a place on any of them, `SPLITS` the forks, `along(x, z)` the way back from a place to a number.
 
 ### What a track is made of

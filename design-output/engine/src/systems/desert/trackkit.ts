@@ -153,8 +153,8 @@ export const GLSL = /* glsl */ `
   // the colour of what is asked, as on a ski slope: blue, red, black (black on white, by turns)
   vec3 hue(float k, float s){ return k < .5 ? PAL : k < 1.5 ? vec3(.03, .20, 1.) : k < 2.5 ? vec3(1., .045, .02) : mix(vec3(.95, .97, 1.), vec3(.012), smoothstep(.0, .06, abs(fract(s/8.) - .5) - .25)); }`;
 /** One of three's standard materials that takes what the kit gives. The GLSL sets diffuseColor.rgb, rough, metal and glow (linear). */
-export function material(name: string, color: string, o: { attr?: string; pars?: string; vert?: string; normal?: string; light?: string; side?: THREE.Side } = {}): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, side: o.side ?? THREE.FrontSide });
+export function material(name: string, color: string, o: { attr?: string; pars?: string; vert?: string; normal?: string; light?: string; side?: THREE.Side; /** has holes, and is seen from both sides */ clear?: boolean } = {}): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, side: o.clear ? THREE.DoubleSide : o.side ?? THREE.FrontSide, transparent: !!o.clear, depthWrite: !o.clear, forceSinglePass: true });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U); const V = "varying vec4 vC, vL; varying vec3 vK, vO, vG; varying vec2 vU; uniform vec2 uDoor;";
     sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\nattribute vec4 aC, aL; attribute vec3 aK; uniform vec3 uAx[2]; ${V}\n${o.attr ?? ""}`).replace("#include <begin_vertex>", `#include <begin_vertex>\nvC = vec4(pow(max(aC.rgb, vec3(0.)), vec3(2.2)), aC.a); vL = vec4(aL.rgb*aL.rgb*4., aL.a); vK = aK; vU = uv; vO = position; vG = normal;\n${o.vert ?? ""}`);

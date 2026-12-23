@@ -27,9 +27,9 @@ const airMaterial = () => new THREE.ShaderMaterial({ uniforms: U, transparent: t
 export function* buildTrack(L: Lamps = new Lamps(), foot: Foot = () => null): Generator<void, Track, void> {
   const group = new THREE.Group(), [A, B] = CAVES, doors = new Kit(4000), air = new Kit(300), out = new Kit(6000);
   // the parts: from, to on each ribbon
-  const cut = (id: number, at: number[]) => at.slice(1).map((b, i) => ({ id, a: at[i], b, k: new Kit(9000), top: new Kit(700) })), even = (a: number, b: number, n: number) => Array.from({ length: n }, (_, i) => Math.round((a + ((b - a) * i) / n) / 8) * 8);
+  const cut = (id: number, at: number[]) => at.slice(1).map((b, i) => ({ id, a: at[i], b, k: new Kit(9000), top: new Kit(700), net: new Kit(300) })), even = (a: number, b: number, n: number) => Array.from({ length: n }, (_, i) => Math.round((a + ((b - a) * i) / n) / 8) * 8);
   const parts = [...cut(0, [...even(0, A.to, 2), ...even(A.to, B.from, 6), ...even(B.from, GATE_B, 3), GATE_B]), ...SPLITS.flatMap((q) => cut(q.ribbon.id, [...even(0, q.ribbon.length, 4), q.ribbon.length]))], of = (s: number) => { const r = ribbonOf(s), t = s - r.id * RIBBON; let k = parts[0].k; for (const p of parts) if (p.id === r.id && (t >= p.a || p.a === 0)) k = p.k; return k; }; yield;
-  for (const q of parts) { const P = places(q.id ? SPLITS[q.id - 1].ribbon : MAIN, q.a, q.b); yield; yield* ribbon(P, q.top, q.k); yield; yield* carry(P, q.k, L, foot); yield* signs(P, q.k); yield; }
+  for (const q of parts) { const P = places(q.id ? SPLITS[q.id - 1].ribbon : MAIN, q.a, q.b); yield; yield* ribbon(P, q.top, q.net, q.k); yield; yield* carry(P, q.k, L, foot); yield* signs(P, q.k); yield; }
   for (const q of SPLITS) { yield* walls(q, of, L); yield* ends(q, of, L); } yield;
   // the gates, the tunnels, their mouths in the cave
   const first = parts[0].k, last = of(GATE_B - 1), gA = yield* gate(first, doors, L, 0); yield; const gB = yield* gate(last, doors, L, 1); yield; U.uAx.value[0].set(...gA.r); U.uAx.value[1].set(...gB.r);
@@ -38,8 +38,8 @@ export function* buildTrack(L: Lamps = new Lamps(), foot: Foot = () => null): Ge
   // outside
   const sheet = yield* yard(); yield; yield* besides(out, air); yield; for (const [a, b] of [[GATE_B, GATE_B + 24], [LAP - 40, LAP - 0.01]]) { const P = places(MAIN, a, b); for (const e of [-1, 1]) rail(out, P, e); } yield;
   const sc = yield* screens(of, L); yield;
-  const add = (g: THREE.BufferGeometry, m: THREE.Material, shade: boolean, order = 0) => { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = shade; q.renderOrder = order; group.add(q); return q; }, wm = works(), rm = road();
-  for (const q of parts) { const sun = !q.id && (q.a === 0 || q.b === GATE_B); yield* q.top.bake(L); if (q.top.i) add(q.top.done(), rm, sun).castShadow = false; yield; yield* q.k.bake(L); add(q.k.done(), wm, sun); yield; }
+  const add = (g: THREE.BufferGeometry, m: THREE.Material, shade: boolean, order = 0) => { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = shade; q.renderOrder = order; group.add(q); return q; }, wm = works(), rm = road(), gm = road(true);
+  for (const q of parts) { const sun = !q.id && (q.a === 0 || q.b === GATE_B); yield* q.top.bake(L); if (q.top.i) add(q.top.done(), rm, sun).castShadow = false; yield; yield* q.net.bake(L); if (q.net.i) add(q.net.done(), gm, false, 1.5); yield; yield* q.k.bake(L); add(q.k.done(), wm, sun); yield; }
   yield* out.bake(L); add(out.done(), wm, true); yield; add(sheet, yardMaterial(), true).castShadow = false; yield* doors.bake(L); { const m = add(doors.done(), works(true), true); m.castShadow = false; m.frustumCulled = false; } add(air.done(), airMaterial(), false, 4); for (const m of sc.meshes) group.add(m);
   const aim = createAim(); group.add(aim.mesh); let was = -1, at = 0, v = 0;
   return { group, labels: sc.labels, update(sec, st) {
