@@ -47,6 +47,8 @@ P.group("fly", "Free flight", [
   { id: "fly.in", label: "The stick: taken over within", min: 0.01, max: 0.3, step: 0.01, def: 0.04, unit: "s" },
   { id: "fly.out", label: "The stick, let go: gone within", min: 0.01, max: 0.4, step: 0.01, def: 0.22, unit: "s" },
   { id: "fly.fine", label: "The stick: how much of it is fine (1: even all the way)", min: 1, max: 6, step: 0.1, def: 3.9 },
+  { id: "fly.flip", label: "Pulling the stick towards you climbs, as in an aeroplane (1), or pushing it up does (0)", min: 0, max: 1, step: 1, def: 0 },
+  { id: "fly.reach", label: "The stick: how far it takes the crosshair (1: to the edge of the picture; less: you aim by turning the ship)", min: 0.15, max: 1, step: 0.05, def: 1, unit: "×" },
   { id: "fly.steep", label: "The steepest it climbs and dives", min: 30, max: 78, step: 1, def: 51, unit: "°" },
   { id: "fly.cost", label: "What turning costs in speed", min: 0, max: 0.4, step: 0.01, def: 0.03, unit: "×" },
   { id: "fly.hard", label: "… a soft turn less, a hard one more (0: as much as it turns, 1: by its square)", min: 0, max: 1, step: 0.05, def: 0.8, unit: "×" },
@@ -174,7 +176,7 @@ function corridor(w: World, way: Way) {
   if (rub > 0) { m.gv[0] -= (m.gv[0] / V) * rub; m.gv[1] -= (m.gv[1] / V) * rub; }
 }
 /** How far it leans: as far as the nose is off, so that the wings carry it round. */
-export const leaning = (w: World) => clamp(clamp(w.m!.nose.yaw / 0.55, -1, 1) * P.get("fly.lean") * G + bent, -1.2, 1.2);
+export const leaning = (w: World) => clamp(clamp(w.m!.nose.yaw / (0.55 * P.get("fly.reach")), -1, 1) * P.get("fly.lean") * G + bent, -1.2, 1.2);
 
 /** At the edge of the world it turns back by itself, unless you are on your way into an arm. */
 function back(w: World) {

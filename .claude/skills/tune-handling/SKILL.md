@@ -38,3 +38,7 @@ A test that fails because the ship is better than it asks (it levels later, on p
 ## Before you hand it over
 
 `npx tsc --noEmit`, `npm test`; `npm run test:ways`, `test:training`, `test:workshop` and one `npm run test:level -- 1` side by side, not more than four at a time. Report: marks before and after, what changed in how it feels, in plain words, and what one should try out by hand. The owner's hands decide: if they say it feels wrong, they are right, and the marks have a gap. Write down which.
+
+## More than one way to handle
+
+`HANDLING=jet npm run handling` measures another one of `handling.ts`; the tests take `HANDLING` too. After a change to the flight model measure all three: none may get worse by it. The Jet's numbers are its own list; tune them with `FROM="fly.reach=0.4,fly.own=0.6,…" HOLD="fly.own,…"`.

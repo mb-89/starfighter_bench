@@ -5,6 +5,7 @@ import { newWorld } from "../src/sim/world.ts";
 import { createPilot } from "../src/sim/mission/pilot.ts";
 import type { Mission } from "../src/sim/mission/types.ts";
 import { progress } from "../src/sim/mission/index.ts";
+import { handle } from "../src/sim/mission/handling.ts"; if (process.env.HANDLING) handle(process.env.HANDLING); // jet, before: with another way to handle (docs/HANDLING.md)
 const seeds = (process.argv[2] ?? "1,2,3,4,5").split(",").map(Number), log = process.argv.includes("--log");
 let bad = 0;
 for (const seed of seeds) {

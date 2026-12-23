@@ -142,8 +142,8 @@ export function aimFor(w: World, x: number, y: number): [number, number, number,
   const [ex, ey] = through(qx * EDGE, qy * EDGE, down ? 0 : Math.atan2(cx * 5, D), down ? Math.atan2(cy * 16, 42.5) : Math.atan2(up + cy * camUp(m), D), w.cam.fov + (down ? 0 : clamp((w.speed - 115) / 70, 0, 1) * 14));
   const far = Math.min(1, Math.max(Math.abs(qx), Math.abs(qy))) ** (free ? params.get("fly.fine") : 4);
   if (m.gl) { const c = Math.cos(m.tilt), n = Math.sin(m.tilt), Y = cy * 0.7; return [(cx * 0.6) / Math.max(0.2, c - Y * n), (Y * c + n) / Math.max(0.2, c - Y * n), cx * 0.3, 0]; } // (on the ground the stick steers; the aim goes along a little)
-  const X = cx + (ex - cx) * far, Y = cy + (ey - cy) * far, c = Math.cos(m.tilt), n = Math.sin(m.tilt), f = Math.max(0.2, c - Y * n); // (you may look up or down with the ship)
-  return [X / f, (Y * c + n) / f, cx, cy];
+  const near = free ? params.get("fly.reach") : 1, X = (cx + (ex - cx) * far) * near, Y = (cy + (ey - cy) * far) * near, c = Math.cos(m.tilt), n = Math.sin(m.tilt), f = Math.max(0.2, c - Y * n); // (you may look up or down with the ship)
+  return [X / f, (Y * c + n) / f, cx * near, cy * near];
 }
 const EDGE = 0.94;
 /** The stick that aims there (for the pilot). */
@@ -156,7 +156,7 @@ export function stickFor(w: World, ax: number, ay: number): [number, number] {
 export function flyShip(w: World, p: Packed) {
   const m = w.m!, s = w.ship, alive = m.mode !== 1;
   const pow = alive ? powerButton(m, p) : { chord: false, steer: false };
-  const own = hands(w), ix = pow.steer || !alive ? 0 : mx(p) * own, iy = pow.steer || !alive ? 0 : -my(p) * own;
+  const own = hands(w), ix = pow.steer || !alive ? 0 : mx(p) * own, iy = pow.steer || !alive ? 0 : -my(p) * own * (m.arena === 1 && !m.gl && params.get("fly.flip") ? -1 : 1);
 
   // ── brake, boost and rail speed ──
   m.br += ((alive && !m.auto ? brake(p) : 0) - m.br) * (1 - Math.exp(-DT * 9)); if (m.br < 0.002) m.br = 0; if (m.br > 0.9) m.used |= USED.brake;

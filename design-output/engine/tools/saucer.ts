@@ -12,6 +12,7 @@ import { GUNS, PH, SHEET, TURRET, faces, offPlane, sheet } from "../src/sim/miss
 import { createPilot } from "../src/sim/mission/pilot.ts";
 import { lead, stickFor } from "../src/sim/mission/player.ts";
 import type { World } from "../src/sim/world.ts";
+import { handle } from "../src/sim/mission/handling.ts"; if (process.env.HANDLING) handle(process.env.HANDLING); // jet, before: with another way to handle (docs/HANDLING.md)
 
 let bad = 0; const say = (ok: boolean, what: string, more = "") => { if (!ok) bad++; console.log(ok ? "ok  " : "FAIL", what, more); };
 const args = process.argv.slice(2), seeds = +(args.find((q) => /^\d+$/.test(q)) ?? 6), talk = args.includes("v"), A = SAUCER.at, NAMES = ["dock", "fight", "flee", "gone"];

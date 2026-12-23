@@ -10,6 +10,7 @@ import { spot } from "../src/sim/mission/line.ts";
 import { FLOOR, groundAt } from "../src/sim/mission/terrain.ts";
 import { TRAIN } from "../src/sim/mission/ground.ts";
 import type { World } from "../src/sim/world.ts";
+import { handle } from "../src/sim/mission/handling.ts"; if (process.env.HANDLING) handle(process.env.HANDLING); // jet, before: with another way to handle (docs/HANDLING.md)
 
 let bad = 0; const check = (name: string, ok: boolean, what: string | number = "") => { if (!ok) bad++; console.log(ok ? "ok  " : "FAIL", name, what); };
 const inRun = () => { const q = spot(RUN, 60); return ship(q.x, q.y, q.z, q.to); }, before = (i: number, late = 0) => { const p = DUCTS[i].line.at[0], w = ship(p.x, p.y, p.z - 150, 0, 60); w.m!.t += late; return w; };
