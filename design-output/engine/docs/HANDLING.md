@@ -80,6 +80,9 @@ Marks: track / open 2D / corridor / open 3D. 1 is best.
 | 13 | it levels out only when the hand is off the stick, sideways too | climbing to a new direction 1.9 → 1.0 × the ideal | kept: before, it sank away under somebody who held it with small corrections |
 | 14 | on its side (A) it turns harder by 1.4 (`fly.edge`) and pays for it | A against without 1.2 → 1.5 × | kept: the hard turn of Ace Combat |
 | 15 | the nose off its way wastes less thrust | nothing | not kept |
+| 16 | turning costs less in a corridor than outside, so that steering well pays more with boost | nothing sure | not kept |
+| 17 | in a narrow corridor the view looks into the bend twice as soon (`way.near`) | corridor 1.7 → 1.55 | kept: easier to keep to the middle of a duct |
+| 18 | on the ground too the view may be swung round only so hard (`glide.soft`, 3.5 rad/s²) | track 1.35 → 1.2 | kept: steering is as before, the view is calmer |
 
 What the search does if one lets it: it makes the ship turn slower (48°/s), because what turns slowly is easy to fly. So `fly.jets` begins at 68 (`tune.ts`): it is a fighter. And `guard.ts` keeps it from flying the canyon for you.
 
