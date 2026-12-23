@@ -57,7 +57,7 @@ export function createField(mat: THREE.Material) {
   const big = [0, 1, 2], pebble = [3, 4], shape = (ids: number[], detail: number) => ids.map((i) => rockGeometry(i, detail));
   make(parts, shape(big, 6), shape(big, 4)); make(small, shape(pebble, 2), shape(pebble, 1));
   void main; return { group, update(d: number) {
-    frameAt(d, f); const on = d < CLEAR + 1200 && (routeOf(d) !== 1 || d < MINE.at + mine.open[1] + 900), hx = -Math.sin(f.h), hz = -Math.cos(f.h);
+    frameAt(d, f); const on = d < CLEAR + 1200 && (routeOf(d) !== 1 || d < MINE.at + mine.open[1] + 250), hx = -Math.sin(f.h), hz = -Math.cos(f.h);
     for (const q of meshes) {
       // how far off its stretch is, and how far ahead of you
       const D = Math.hypot(q.x - f.x, q.z - f.z), a = (q.x - f.x) * hx + (q.z - f.z) * hz; q.m.visible = on && D < SEE && a > -950 && q.far === (D > FAR + PART / 2); q.m.castShadow = !q.far && D < 550;

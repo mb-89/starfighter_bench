@@ -15,6 +15,7 @@ import { sheets } from "../../sim/mission/boss.ts";
 import { CUT, half, HALVES, leaver, LEAVING } from "./fall.ts";
 import { createField } from "./field.ts";
 import { createMineWay } from "./mineway.ts";
+import { closed } from "../../sim/mission/mine.ts";
 import { createRelays } from "./relays.ts";
 import { beside } from "../../sim/mission/duct.ts";
 import { createSaucerWay } from "./saucerway.ts";
@@ -306,7 +307,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
     if (e.k === K.gunship || e.k === K.rocket) void zz;
   }
 
-  function light(v: View, m: Mission, d: number) {
+  function light(v: View, m: Mission, d: number, ways: () => void) {
     const ins = insideAt(d), sec = m.t / 120, b = build;
     for (const l of lamps) { l.intensity = 0; l.distance = 420; }
     head.intensity = 0;
@@ -335,6 +336,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
         }
       }
     }
+    ways(); // (theirs: first, for a blast wins over them)
     // blasts light what is near them (the strongest three win over the lamps)
     if (game.on) for (const q of lightsOf(game.going).slice(0, 3)) fx.flashes.push({ x: q.x, y: q.y, z: q.z, g: Math.min(9, q.g * 0.2 * Math.pow(q.r / 54, 0.7)), c: q.c });
     fx.flashes.sort((p, q) => q.g - p.g).slice(0, 2).forEach((f, i) => { const l = lamps[2 - i], g = f.g * 2600; if (g > l.intensity) { l.position.set(f.x, f.y, f.z + 6); l.color.setRGB(...f.c); l.intensity = g; } });
@@ -370,9 +372,9 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
       gl.getDrawingBufferSize(markU.uView.value); markU.uWide.value = Math.max(1.1, markU.uView.value.y / 700);
       if (!L) { enclosed = false; for (const l of lamps) l.intensity = 0; head.intensity = 0; const f = scene.fog as THREE.Fog; f.near = 1e5; f.far = 1e6; sun.castShadow = true; sun.target.position.set(0, 0, 0); sun.position.copy(sunDir).multiplyScalar(50); return; }
       const d = L.d;
-      enclosed = (routeOf(d) === 3 || (d > THROAT + 60 && d < BEND2 + 120)) && !!build && v.cap.theta >= Math.PI;
+      enclosed = (routeOf(d) === 3 || (L.m.route === 1 ? closed(d) : d > THROAT + 60 && d < BEND2 + 120)) && !!build && v.cap.theta >= Math.PI;
       if (build) place(v, L.m, L.a, d, cam, pix);
-      light(v, L.m, d); for (const w of build!.ways) w.light?.({ v, m: L.m, a: L.a, d, sec: (L.m.t - 1 + L.a) / 120, cam, pix }, { lamps, head, fog: scene.fog as THREE.Fog });
+      light(v, L.m, d, () => { for (const w of build!.ways) w.light?.({ v, m: L.m, a: L.a, d, sec: (L.m.t - 1 + L.a) / 120, cam, pix }, { lamps, head, fog: scene.fog as THREE.Fog }); });
       // shadows follow you, in steps of a texel so their edges do not crawl
       const t = 260 / 2048 * 4; sun.target.position.set(Math.round(v.ship.pos[0] * 0.5 / t) * t, 0, -70); sun.position.copy(sun.target.position).addScaledVector(turned.copy(sunDir).applyAxisAngle(UP, -v.turn), 420);
       // Indoors there is no sun to cast any. Never by sun.castShadow: with another number of shadows every shader is

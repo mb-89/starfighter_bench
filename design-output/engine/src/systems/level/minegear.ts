@@ -9,9 +9,10 @@ import { MINE } from "../../sim/mission/spurs.ts";
 import { SOLIDS } from "../../sim/mission/level1.ts";
 import { CAVE, CURTAINS, FENCES, GUNS, JAW, PLACE, SKIPS, SLITS, gunY, tubeAt } from "../../sim/mission/mine.ts";
 import { Shape, type Fin } from "./passages.ts";
-import { COLD, LAMPS, RIBS, bake } from "./minelight.ts";
-import { outline, skin } from "./minerock.ts";
-import { f, smooth, type V } from "./mineplace.ts";
+import { COLD, LAMPS, RIBS, bake, type Lamp } from "./minelight.ts";
+import { outline, piece, skin, type Piece } from "./minerock.ts";
+import { f, grownAt, noise, type V } from "./mineplace.ts";
+import { DEEP, NEST, VEILS } from "../../sim/mission/deep.ts";
 
 const A = MINE.at, TAU = Math.PI * 2, LONG = 240;
 type P2 = [number, number];
@@ -43,9 +44,8 @@ class Build {
 }
 const oval = (W: number, H: number, cy: number, n = 14): P2[] => Array.from({ length: n }, (_, k) => { const [x, y] = outline(((k + 0.5) / n) * TAU, W, H); return [x, cy + y]; });
 
-export interface Still { mesh: THREE.Mesh; from: number; to: number }
 /** All that stands still in the shafts (mat) and the cavern (cave). */
-export function createGear(mat: THREE.Material, cave: THREE.Material): { shafts: Still[]; cavern: Still[] } {
+export function createGear(mat: THREE.Material, cave: THREE.Material): { shafts: Piece[]; cavern: Piece[] } {
   const parts = new Map<number, Shape>(), place = (s: number, x: number, y: number): V => { frameAt(A + s, f); return [f.x + x * Math.cos(f.h), y, f.z - x * Math.sin(f.h)]; };
   const B = new Build(place, (s) => { const k = Math.floor(s / LONG); let q = parts.get(k); if (!q) parts.set(k, (q = new Shape())); return q; }), r = rng(9120);
 
@@ -57,12 +57,12 @@ export function createGear(mat: THREE.Material, cave: THREE.Material): { shafts:
   }
   // ── the frames that hold the shafts ──
   RIBS.forEach((s, k) => {
-    const [W, H, cy] = skin(s), a = W < 34 ? 1 : 1.3; if (s > PLACE.shaft && k % 5 === 2) return; // (some have come down)
+    const [W, H, cy] = skin(s), a = W < 34 ? 1 : 1.3; if (s > DEEP.at && k % 5 === 2) return; // (some have come down)
     B.frame(s - a, s + a, oval(W + 3, H + 3, cy), oval(W - 3.2, H - 3.2, cy), k % 3 ? "paint" : "metal"); B.frame(s - a * 0.45, s + a * 0.45, oval(W - 3, H - 3, cy), oval(W - 4, H - 4, cy), "plate");
     for (const q of [-1, 1]) { B.box(s, q * (W - 3.6), cy, 0.9, 5, a + 0.5, k % 2 ? "stripe" : "plate"); B.box(s, q * (W - 4), cy - H * 0.62, 2, 2.2, a + 0.9, "metal"); }
   });
   // ── pipes and a cable tray, that run with you ──
-  const stretch: [number, number][] = [[PLACE.mouth + 6, 2600], [2905, 3634], [3856, 3925], [4530, PLACE.neck + 130], [PLACE.shaft + 6, PLACE.exit - 14]];
+  const stretch: [number, number][] = [[PLACE.mouth + 6, 2600], [2905, 3634], [3856, 3925], [4530, PLACE.neck + 130], [DEEP.at + 4, 7230], [7290, DEEP.slabs - 40], [PLACE.shaft + 6, PLACE.exit - 14]];
   for (const [a, b] of stretch) for (const [q, dy, R, fin] of [[1, 0.6, 1.5, "metal"], [1, 0.72, 0.9, "stripe"], [-1, 0.64, 1.1, "plate"]] as [number, number, number, Fin][]) B.bar(a, b, (s) => { const [W, H, cy] = skin(s), [x, y] = outline(-dy, W - 1.5, H - 1.5); return ringOf(7, R).map(([u, v]) => [q * x + u, cy + y + v]); }, fin, 14);
   for (const [a, b] of stretch) B.bar(a, b, (s) => { const [W, H, cy] = skin(s), [x, y] = outline(1.05, W - 1.4, H - 1.4); return rect(1.6, 0.35, -x, cy + y); }, "dark", 14);
 
@@ -117,6 +117,7 @@ export function createGear(mat: THREE.Material, cave: THREE.Material): { shafts:
     const s = q.d - A; if (q.mine === "fallen") { B.box(s, q.x, q.y, q.hw, q.hh * 0.42, q.hd * 0.42, "dark"); for (const k of [-1, 1]) { B.box(s, 0, q.y + k * q.hh * 0.86, q.hw, q.hh * 0.14, q.hd, "paint"); } for (let x = -q.hw; x < q.hw - 5; x += 8) { B.box(s, x + 4, q.y, 0.55, q.hh * 0.8, q.hd * 0.9, "metal"); } for (const x of [-14, 0, 14]) B.box(s - q.hd - 0.15, x, q.y, 2.2, 0.5, 0.2, "lamp", 1, [1, 0.12, 0.03]); }
     else { B.box(s, q.x, q.y, q.hw, q.hh, q.hd * 0.8, "paint"); const up = q.rot === 0 || q.rot === 2, e = q.rot === 0 ? 1 : q.rot === 2 ? -1 : q.rot === 1 ? -1 : 1, n = 9; for (let i = 0; i < n; i++) { const t = ((i + 0.5) / n) * 2 - 1; if (up) B.box(s, q.x + t * q.hw, q.y + e * (q.hh - 1.3), (q.hw / n) * 0.96, 1.35, q.hd, i % 2 ? "stripe" : "dark"); else B.box(s, q.x + e * (q.hw - 1.3), q.y + t * q.hh, 1.35, (q.hh / n) * 0.96, q.hd, i % 2 ? "stripe" : "dark"); } if (up) B.box(s - q.hd - 0.1, q.x, q.y + e * (q.hh - 4), q.hw * 0.8, 0.45, 0.2, "lamp", 1, [1, 0.12, 0.03]); else B.box(s - q.hd - 0.1, q.x + e * (q.hw - 4), q.y, 0.45, q.hh * 0.8, 0.2, "lamp", 1, [1, 0.12, 0.03]); }
   }
+  { const s = NEST.at + 120, [W, H, cy] = skin(s); B.frame(s - 7, s + 7, oval(W + 60, H + 60, cy, 20), oval(W - 3.4, H - 3.4, cy, 20), "paint"); B.frame(s - 8.4, s - 6.6, oval(W + 2, H + 2, cy, 20), oval(W - 4.6, H - 4.6, cy, 20), "stripe"); for (let i = 0; i < 20; i++) { const [x, y] = outline(((i + 0.5) / 20) * TAU, W - 1, H - 1); B.box(s - 8, x, cy + y, 1.6, 1.6, 1.4, i % 2 ? "metal" : "plate"); } }
   { const s = PLACE.exit, [W, H, cy] = skin(s - 4); B.frame(s - 6, s + 12, oval(W + 24, H + 22, cy, 20), oval(W - 1, H - 1, cy, 20), "paint"); B.frame(s - 9, s - 5, oval(W + 4, H + 4, cy, 20), oval(W - 2.4, H - 2.4, cy, 20), "stripe"); }
 
   // ── the cavern: a frame round each of its two holes, and the station in the middle ──
@@ -139,8 +140,7 @@ export function createGear(mat: THREE.Material, cave: THREE.Material): { shafts:
   for (const l of LAMPS) if (l.set && Math.hypot(l.x, l.s - C) > 300) { const a = Math.atan2(l.x, l.s - C); K.beam(at(a, 530, l.y), at(a, 600, l.y - 6), 1.6, "metal", C); K.beam(at(a, 533, l.y + 3), at(a, 533, l.y - 13), 1.4, "paint", C); }
   for (let i = 0; i < 22; i++) { const a = ((i + r() * 0.7) / 22) * TAU, j = i % 3, R = [488, 522, 505][j], y = [-146, -127, -131][j], w = 6 + r() * 9, h = 5 + r() * 8, c = at(a, R, y + h), n = unit(add(at(a, R + 1, 0), at(a, R, 0), -1)), u = cross([0, 1, 0], n); S.box(c, u.map((v) => v * w) as V, [0, h, 0], n.map((v) => v * 6) as V, i % 2 ? "paint" : "plate"); S.box(add(c, [0, 1, 0], h), u.map((v) => v * w * 1.04) as V, [0, 0.8, 0], n.map((v) => v * 6.3) as V, "stripe"); S.lamp = [0.9, 0.62, 0.3]; for (const k of [-0.5, 0.2, 0.6]) S.box(add(add(c, n, -6.1), u, k * w), u.map((v) => v * 1.3) as V, [0, 0.8, 0], n.map((v) => v * 0.15) as V, "lamp"); }
 
-  const done = (g: THREE.BufferGeometry, m: THREE.Material) => { const q = new THREE.Mesh(bake(g, [0, 0, 0]), m); q.castShadow = q.receiveShadow = false; return q; };
-  return { shafts: [...parts].map(([k, q]) => ({ mesh: done(q.done(), mat), from: k * LONG - 60, to: (k + 1) * LONG + 60 })), cavern: [{ mesh: done(cavern.done(), cave), from: C - CAVE.r, to: C + CAVE.r }] };
+  return { shafts: [...parts].map(([k, q]) => piece(mat, k * LONG - 60, (k + 1) * LONG + 60, () => bake(q.done(), [0, 0, 0]))), cavern: [piece(cave, C - CAVE.r, C + CAVE.r, () => bake(cavern.done(), [0, 0, 0]))] };
 }
 
 // ── what moves: each round its own middle, x to the right, y up, −z on along the way ──
@@ -161,4 +161,31 @@ export function cutterBox(): THREE.BufferGeometry { const { S, B } = own(); B.bo
 export function nozzle(): THREE.BufferGeometry { const { S, B } = own(); const q = (y: number, R: number): V[] => ringOf(8, R).map(([a, b]) => [a, y, -b]); S.hull(q(-2.4, 1.7), q(0.6, 1.5), "paint"); S.hull(q(0.6, 1.1), q(3.4, 0.7), "metal"); S.hull(q(3.4, 0.5), q(3.8, 0.4), "hot"); B.box(0, 0, -1, 2, 0.4, 2, "stripe"); return S.done(); }
 /** Half a gate, as wide as the hole: it comes from above (turned over: from below). */
 export function gateLeaf(W: number, H: number): THREE.BufferGeometry { const { S, B } = own(); B.box(0, 0, H / 2 + 1, W, H / 2 + 2, 1.7, "paint"); for (let i = 0; i < 8; i++) B.box(0, ((i + 0.5) / 8) * 2 * W - W, 0.7, (W / 8) * 0.97, 1.5, 2.1, i % 2 ? "stripe" : "dark"); for (const x of [-0.6, 0, 0.6]) B.box(0, x * W, H * 0.6, 2.6, H * 0.34, 2.4, "plate"); for (const k of [-1, 1]) B.box(k * 2.2, 0, 3.4, W * 0.7, 0.4, 0.15, "lamp", 1, [1, 0.12, 0.03]); return S.done(); }
-void smooth;
+
+// ── what they left in the deep shaft, and at its bottom ──
+/** The hall's frames and scaffolds, for one stretch of it, round its own beginning (as hallPiece, minerock.ts); its lamps: which burn, and where. */
+export const HALL_LAMPS: Lamp[] = []; for (const [s, x, y, c, on] of [[60, -52, 44, 0, 1], [60, 52, 44, 0, 0], [160, 0, 55, 1, 1], [260, 52, 44, 0, 1], [260, -52, 44, 0, 0], [360, -58, -30, 0, 1], [360, 0, 55, 1, 0], [460, 56, -30, 0, 1]] as [number, number, number, number, number][]) HALL_LAMPS.push({ s, x, y, c: c ? COLD : [1, 0.5, 0.16], i: on ? 6.5 : 0, r: 34, n: [Math.abs(x) > 40 ? -Math.sign(x) : 0, y > 0 ? -1 : 0.4, 0], w: 3, set: 0, p: [x, y, -s] });
+for (const L of [-500, 500]) for (const l of HALL_LAMPS.slice(0, 8)) HALL_LAMPS.push({ ...l, p: [l.p[0], l.p[1], l.p[2] + L] }); // (the next stretches' shine in, too)
+export function hallGear(): Shape {
+  const { S, B } = own(), [w, lo, hi] = tubeAt(NEST.at + 800), W = w + 9, H = (hi - lo) / 2 + 9, cy = (lo + hi) / 2, r = rng(77);
+  for (let s = 50; s < 500; s += 100) {
+    B.frame(s - 1.6, s + 1.6, oval(W + 12, H + 12, cy, 18), oval(W - 1.5, H - 1.5, cy, 18), "paint"); B.frame(s - 0.7, s + 0.7, oval(W - 1.4, H - 1.4, cy, 18), oval(W - 2.6, H - 2.6, cy, 18), "plate");
+    for (const q of [-1, 1]) { // a tower of scaffold on each side, not the same twice
+      const x = q * (w + 1.5), y0 = lo - 8, y1 = y0 + 26 + r() * 34; if (r() < 0.25) continue; for (const a of [-7, 7]) for (const b of [0, 9]) B.beam([x + q * b, y0, -(s + 50 + a)], [x + q * b, y1, -(s + 50 + a)], 0.55, "metal", s); for (let y = y0 + 8; y < y1; y += 10) { B.box(s + 50, x + q * 4.5, y, 5.4, 0.35, 8, r() < 0.3 ? "stripe" : "plate"); B.beam([x, y - 8, -(s + 43)], [x, y, -(s + 57)], 0.3, "metal", s); B.beam([x, y + 3, -(s + 43)], [x, y + 3, -(s + 57)], 0.2, "stripe", s); if (r() < 0.6) B.box(s + 46 + r() * 8, x + q * 5, y + 1.8, 1.4 + r(), 1.5, 1.6 + r(), r() < 0.5 ? "paint" : "metal"); }
+    }
+  }
+  for (const [q, y] of [[-1, hi + 2], [1, hi + 6]]) B.bar(0, 500, ringOf(6, 1).map(([u, v]) => [q * 30 + u, y + v] as P2), "dark", 50, false);
+  HALL_LAMPS.slice(0, 8).forEach((l) => { const [x, y, z] = l.p; S.lamp = l.c.map((c) => c * (l.i ? 0.95 : 0.02) + (l.i ? 0.05 : 0.01)) as V; const d = y > 0 ? -1 : 1; S.box([x, y - d * 1.4, z], [3.2, 0, 0], [0, 1.3, 0], [0, 0, 2], "dark"); S.box([x, y, z], [2.7, 0, 0], [0, 0.12, 0], [0, 0, 1.6], "lamp"); S.box([x, y - d * 5, z], [0.4, 0, 0], [0, 4, 0], [0, 0, 0.4], "metal"); });
+  return S;
+}
+/** The ring they had built round her, open in the middle, with lamps that look at her; its own middle where she lies. */
+export function cradle(): Shape {
+  const { S, B } = own(), [w, lo, hi] = tubeAt(NEST.at + 800), cy = (lo + hi) / 2, W = w + 9, H = (hi - lo) / 2 + 9, n = 18; for (const s of [-34, 0, 30]) { B.frame(s - 2.4, s + 2.4, oval(W + 14, H + 14, cy, n), oval(W - 3, H - 3, cy, n), "paint"); B.frame(s - 1.4, s + 1.4, oval(W - 2.8, H - 2.8, cy, n), oval(W - 4.6, H - 4.6, cy, n), "stripe"); }
+  for (let k = 0; k < n; k++) { const [x, y] = outline(((k + 0.5) / n) * TAU, W - 2, H - 2); B.beam([x, cy + y, 34], [x, cy + y, -30], 1.1, k % 3 ? "metal" : "paint", 0); if (k % 3 === 0) { S.lamp = COLD.map((c) => c * 0.95) as V; const l = Math.hypot(x, y); S.box([x * 0.93, cy + y * 0.93, 40], [(-y / l) * 4, (x / l) * 4, 0], [(x / l) * 1.6, (y / l) * 1.6, 0], [0, 0, 1.6], "dark"); S.box([x * 0.93, cy + y * 0.93, 38.2], [(-y / l) * 3.4, (x / l) * 3.4, 0], [(x / l) * 1.1, (y / l) * 1.1, 0], [0, 0, 0.2], "lamp"); } }
+  B.box(0, 0, lo - 12, 34, 3, 26, "plate"); B.box(-20, 0, lo - 8.6, 34, 0.6, 1, "stripe"); for (const k of [-1, 1]) for (let i = 0; i < 4; i++) B.box(-18 + i * 13, k * (18 + (i & 1) * 9), lo - 6, 3.4, 3.4, 3.8, i % 2 ? "paint" : "metal"); return S;
+}
+/** One of the clamps that held her: from its foot on the ring (0, 0, 0) inwards, +y, 40 m. */
+export function clampArm(): Shape {
+  const { S, B } = own(); B.box(0, 0, 0, 4.6, 4, 4.6, "plate"); B.truss([0, 3, 0], [0, 30, 0], 2.1, "paint", 0, 6, 0.5); B.beam([0, 3, 3.4], [0, 26, 3.4], 0.9, "metal", 0); B.beam([0, 3, 3.4], [0, 14, 3.4], 1.5, "stripe", 0); B.box(0, 0, 32, 5.4, 2.4, 4, "plate"); for (const k of [-1, 1]) { B.beam([k * 4.6, 33, 0], [k * 6.4, 41, 0], 1.5, "metal", 0); B.beam([k * 6.4, 41, 0], [k * 3, 46, 0], 1.2, "stripe", 0); } return S;
+}
+void DEEP; void VEILS; void grownAt; void noise;

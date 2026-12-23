@@ -7,8 +7,12 @@ export const smooth = (a: number, b: number, x: number) => { const t = Math.min(
 /** A place beside the way, s metres along it, in the world. */
 export function world(s: number, x: number, y: number): V { frameAt(MINE.at + s, f); return [f.x + x * Math.cos(f.h), y, f.z - x * Math.sin(f.h)]; }
 const hash = (x: number, y: number, z: number) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1540483477); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+/** How much of her has grown over the rock at s: nothing where they worked, but for a crack here and there; all of it at the bottom. */
+export function grownAt(s: number): number { const D: [number, number][] = [[6450, 0.05], [7900, 0.3], [9200, 0.42], [10450, 0.5], [11800, 0.6], [12000, 1], [13500, 1], [13700, 0.8], [15600, 0.75], [21300, 0.7], [21360, 0]]; if (s < 6450) return 0; for (let i = 1; i < D.length; i++) if (s < D[i][0]) { const a = D[i - 1], b = D[i]; return a[1] + ((b[1] - a[1]) * (s - a[0])) / (b[0] - a[0]); } return 0; }
+/** Noise that comes round again every P along z. */ let P = 0;
+export function ringNoise(x: number, y: number, z: number, p: number): number { P = p; const v = noise(x, y, z - Math.floor(z / p) * p); P = 0; return v; }
 /** Noise, 0 … 1, the same at the same place of the world. */
 export function noise(x: number, y: number, z: number): number {
-  const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), u = x - X, v = y - Y, w = z - Z, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), c = w * w * (3 - 2 * w), L = (p: number, q: number, t: number) => p + (q - p) * t;
-  return L(L(L(hash(X, Y, Z), hash(X + 1, Y, Z), a), L(hash(X, Y + 1, Z), hash(X + 1, Y + 1, Z), a), b), L(L(hash(X, Y, Z + 1), hash(X + 1, Y, Z + 1), a), L(hash(X, Y + 1, Z + 1), hash(X + 1, Y + 1, Z + 1), a), b), c);
+  const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), Z1 = P && Z + 1 >= P ? 0 : Z + 1, u = x - X, v = y - Y, w = z - Z, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), c = w * w * (3 - 2 * w), L = (p: number, q: number, t: number) => p + (q - p) * t;
+  return L(L(L(hash(X, Y, Z), hash(X + 1, Y, Z), a), L(hash(X, Y + 1, Z), hash(X + 1, Y + 1, Z), a), b), L(L(hash(X, Y, Z1), hash(X + 1, Y, Z1), a), L(hash(X, Y + 1, Z1), hash(X + 1, Y + 1, Z1), a), b), c);
 }
