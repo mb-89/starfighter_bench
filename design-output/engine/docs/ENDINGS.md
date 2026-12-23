@@ -11,6 +11,10 @@ The level forks twice. Nobody is told; the result screen draws the ways you have
 All in `src/sim/mission/`; drawn in `src/systems/level/`. Every way is a stretch of rail of its own (`spurs.ts`), counted from
 another number: 0 main, 1 mine, 2 saucer, 3 the service way inside the carrier, which comes back to the main one.
 
+**What the next level finds.** Main way and saucer: the carrier is destroyed. Mine: it is not; it has gone down to the planet, and one
+meets it there. So the next level is a little different after the mine (not built yet). There is no more level between the mine and
+the planet, on purpose.
+
 ## The mine (spoilers)
 
 About nine minutes. Two fights, nine places to start again from (11 to 19). Nothing in it is explained by text.
@@ -23,7 +27,7 @@ About nine minutes. Two fights, nine places to start again from (11 to 19). Noth
 | 6450 | the deep shaft: dead lamps; slabs that turn, each with one slot; rubble in the dark, for the ping; three holes, two of which lead back; growth, skins held by a knot; folds that run up the shaft |
 | 15600 | the hall at the bottom, and what they found: a queen of the warp, alive. **1** she reaches through small tears, shoot the limb where it is soft; **2** in the dark, a ping shows her; **3** of two small tears the one with light in it comes out inside her, or wait until she reaches for you herself; **4** her own tear draws in everything, you too |
 | 21400 | out through another shaft, before the fire |
-| 23160 | open space: the asteroid goes up behind you, and the carrier is already deep over the planet. You follow it; at 24460 the way ends |
+| 23160 | open space: the asteroid goes up behind you. The carrier is whole, for nobody was in it, and flies down to the planet ahead of you. You go after it; at 24460 the way ends |
 
 The warp is meant to stay a side thing. Down the shaft it shows in few places and grows only near the bottom; how much of it is one
 number, `SHOWS` in `deep.ts` (the picture only, not the rules). Its things are violet and pink and grown, never built. Their windows are

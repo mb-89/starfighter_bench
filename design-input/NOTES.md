@@ -971,3 +971,5 @@ Researched and first numbers: docs/TRACKS.md.
 "Listen, make sure you're not overdoing it with the testing. That's a common failure mode with LLMs. The gesture logic passes its own tests of 1,200 runs. That sounds insane, dude. Just create a generic level that tests it, and that's shorter, and so you can do it in 1 or 2 runs, I feel like. The testing also can't be dependent on agents."
 
 (Whether GitHub should run the test on every push:) "No. Keep going"
+
+"Okay, so if we are in the mine, then the carrier doesn't burn because nobody destroys it, right? That's the whole point. Like, if we are at the mine, when we leave the mine, we just fly towards the planet, and then we meet the carrier back on the planet. So the next level will change a bit. But yeah, the carrier doesn't get destroyed if we don't do it. So I guess there's not much of a level between the planet and us, but that's okay."

@@ -11,7 +11,7 @@
 //   4590   the tight shaft: slits to lie on your side for, and between them curtains of charge that want the shield of their colour
 //   5160   the cavern with the station in its middle, and the engine that dug all this on it (digger.ts). You fly freely there
 //   6450   the deep shaft, which they had plugged up: deep.ts. At its bottom is what they found (queen.ts)
-//  21400   out, fast, before the fire (the drives' tip)   23160 out of the rock: the planet ahead, and the carrier, which was quicker
+//  21400   out, fast, before the fire (the drives' tip)   23160 out of the rock: the planet ahead, and the carrier, whole, on its way down to it
 import type { Ev } from "./level1.ts";
 import { rngOf, type Solid } from "./solids.ts";
 import { MINE } from "./spurs.ts";
