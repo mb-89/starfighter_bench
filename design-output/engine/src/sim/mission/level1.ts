@@ -21,6 +21,7 @@ import * as duct from "./duct.ts";
 import { BEGIN, MINE, SAUCER, routeOf } from "./spurs.ts";
 import * as mine from "./mine.ts";
 import * as saucer from "./saucer.ts";
+import * as range from "./range.ts";
 export type { Solid } from "./solids.ts";
 export { CLEAR, MOUTH, THROAT, BEND1, HALL0, TUNNEL_END, CORE, OUT, BEND2, BAY2, EXIT, HOME };
 
@@ -116,13 +117,13 @@ export const SCRIPT: Ev[] = [
   { at: CARGO.at + 90, wave: "interceptor", n: 6, path: 2, gap: 0.33, dx: 8.7, x: -14 },
   { at: CARGO.at + 420, wave: "interceptor", n: 6, path: 8, gap: 0.33, dy: 5 },
   // the two other ways out
-  ...mine.script, ...saucer.script,
+  ...mine.script, ...saucer.script, ...range.script,
 ].sort((a, b) => a.at - b.at) as Ev[];
 
 /** Where you start again: 0 … 10 on the main way, 11 … 19 on the mine's, 20 … on the saucer's. The boss (7) and the way out (8)
  *  are reached by state, not by the script. */
 export const CHECKPOINTS: number[] = [BEGIN, BEGIN + 1300, CLEAR, 4450, 6900, MOUTH - 330, THROAT + 40, TUNNEL_END - 40, OUT - 100, HOME + 900, HOME + 9000];
-mine.checkpoints.forEach((d, i) => (CHECKPOINTS[11 + i] = d)); saucer.checkpoints.forEach((d, i) => (CHECKPOINTS[20 + i] = d)); CHECKPOINTS[1.5] = QUIET.at; // (in between)
+mine.checkpoints.forEach((d, i) => (CHECKPOINTS[11 + i] = d)); saucer.checkpoints.forEach((d, i) => (CHECKPOINTS[20 + i] = d)); range.checkpoints.forEach((d, i) => (CHECKPOINTS[30 + i] = d)); CHECKPOINTS[1.5] = QUIET.at; // (in between)
 
 const F0 = { x: 0, z: 0, h: 0 };
 function build(): Solid[] {
@@ -142,7 +143,7 @@ function build(): Solid[] {
     if (d > MINE.from - 40) { frameAt(d, F0); const q = rail3(F0.x + x * Math.cos(F0.h), F0.z - x * Math.sin(F0.h), MINE.at + d - MINE.from); if (q[1] < MINE.at + 1500 && Math.hypot(q[0], y) < 78 + R) continue; }
     rock(d, x, y, R);
   }
-  o.push(...mine.solids, ...saucer.solids);
+  o.push(...mine.solids, ...saucer.solids, ...range.solids);
   // the wreck: bow to the left, stern to the right and further on, the way between them
   o.push({ t: "bow", d: BEGIN + 1460, hd: 95, x: -50, y: 2, hw: 22, hh: 24 }, { t: "stern", d: BEGIN + 1630, hd: 90, x: 52, y: -6, hw: 22, hh: 28 });
   // the ship: a door before the hall, containers under its cranes, some on their way across, a door behind it
@@ -169,14 +170,14 @@ export const ROOM: [number, number, number, number][] = [
 /** Rail speed at cruise. */
 export const SPEEDS: [number, number][] = [[BEGIN, 60], [THROAT - 700, 62], [THROAT - 200, 74], [THROAT + 300, 60], [TUNNEL_END, 60]];
 /** The same on whichever way you are. */
-export const roomAt = (d: number) => along([ROOM, mine.room, saucer.room, duct.room][routeOf(d)], d) as [number, number, number];
-export const paceAt = (d: number) => along([SPEEDS, mine.speeds, saucer.speeds, duct.speeds][routeOf(d)], d)[0];
+export const roomAt = (d: number) => along([ROOM, mine.room, saucer.room, duct.room, range.room][routeOf(d)], d) as [number, number, number];
+export const paceAt = (d: number) => along([SPEEDS, mine.speeds, saucer.speeds, duct.speeds, range.speeds][routeOf(d)], d)[0];
 /** Where a tip of the triangle opens (axis 0 drives, 1 shields, 2 weapons); the boss and the escape open theirs by state. */
 export const BREACH_ZONE: [number, number] = [THROAT - 470, THROAT + 60];
 
 /** 0 in the open, 1 with a roof overhead. */
 export function insideAt(d: number): number {
   const s = (a: number, b: number) => { const t = Math.min(1, Math.max(0, (d - a) / (b - a))); return t * t * (3 - 2 * t); };
-  const w = routeOf(d); if (w === 3) return 1; if (w) { let q = 0; for (const [a, b] of w === 1 ? mine.inside : saucer.inside) q = Math.max(q, s(a - 30, a + 150) * (1 - s(b - 120, b + 30))); return q; }
+  const w = routeOf(d); if (w === 3) return 1; if (w) { let q = 0; for (const [a, b] of w === 1 ? mine.inside : w === 4 ? range.inside : saucer.inside) q = Math.max(q, s(a - 30, a + 150) * (1 - s(b - 120, b + 30))); return q; }
   return s(MOUTH - 30, MOUTH + 200) * (1 - s(EXIT - 160, EXIT + 30));
 }

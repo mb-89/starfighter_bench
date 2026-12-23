@@ -16,6 +16,8 @@ const Q = Math.PI / 2;
 export const MINE: Spur = { at: -60000, from: 1850, len: 9000, turns: [[60, 900, -Q - 1.0, false], [1500, 2300, -Q - 0.5, false]] };
 /** Straight on where the way out of the carrier turns off: into the hangar at its stern, and out after the saucer (saucer.ts); from: BEND2 of rail.ts. */
 export const SAUCER: Spur = { at: 100000, from: 14271.23889803847, len: 14000, turns: [] };
-/** 0 the main way, 1 the mine's, 2 the saucer's, 3 the service way inside the carrier, which comes back to the main one (duct.ts). */
-export const routeOf = (d: number) => (d < MINE.at + MINE.len + 3000 && d > MINE.at - 3000 ? 1 : d > DUCT.at - 3000 ? 3 : d > SAUCER.at - 3000 ? 2 : 0);
-export const SPUR = [null, MINE, SAUCER, DUCT] as const;
+/** The test level (range.ts): nobody comes here by flying. */
+export const RANGE: Spur = { at: 300000, from: -5900, len: 4000, turns: [], x0: 6000 };
+/** 0 the main way, 1 the mine's, 2 the saucer's, 3 the service way inside the carrier, which comes back to the main one (duct.ts), 4 the test level. */
+export const routeOf = (d: number) => (d > RANGE.at - 3000 ? 4 : d < MINE.at + MINE.len + 3000 && d > MINE.at - 3000 ? 1 : d > DUCT.at - 3000 ? 3 : d > SAUCER.at - 3000 ? 2 : 0);
+export const SPUR = [null, MINE, SAUCER, DUCT, RANGE] as const;

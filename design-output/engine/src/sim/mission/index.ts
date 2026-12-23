@@ -15,7 +15,7 @@ import { approaching, fullHere } from "./glide.ts";
 import { mineBegin, mineStep } from "./mineplay.ts";
 import { relayStep, saucerBegin, saucerStep } from "./saucerplay.ts";
 import { RELAYS, gateOpen } from "./saucer.ts";
-import { BEGIN, MINE, SAUCER, SPUR, routeOf } from "./spurs.ts";
+import { BEGIN, MINE, RANGE, SAUCER, SPUR, routeOf } from "./spurs.ts";
 import { relays } from "./relays.ts";
 import { HANG, atDoor, floor, letGo } from "./deck.ts";
 import { DUCT } from "./duct.ts";
@@ -243,6 +243,7 @@ export function missionStep(w: World, p: Packed, live = true) {
   if (m.route === 0 && m.mode === 3 && gateOpen(m) && m.pd < BEND2 && m.d >= BEND2) take(w, 2);
   if (m.route === 0 && atDoor(m, w.ship.x) && m.pd < DUCT.from && m.d >= DUCT.from) take(w, 3);
   if (m.route === 3 && m.d >= DUCT.at + DUCT.len) back(w);
+  if (m.route === 4 && m.d >= RANGE.at + RANGE.len) respawn(w); // the test level: round again
   if (!m.route && m.mode === 0 && m.d > TUNNEL_END - 30) { mark(m, 7); startBoss(w, 1); }
   if (m.mode === 3) {
     // the fire keeps close, and it is a little faster than anything but the tip
@@ -278,6 +279,7 @@ export const PLACES = [
   { label: "Escape, gate open", note: "the same with all the relays shot: the third way out", d: CHECKPOINTS[8] + 1 },
   { label: "Saucer", note: "after the great saucer", d: SAUCER.at },
   { label: "Chase", note: "guns turned round, towards the planet", d: CHECKPOINTS[9] },
+  { label: "Test level", note: "one of everything, a minute long: what npm test flies", d: RANGE.at },
   { label: "Planet", note: "over the clouds, with the hunter behind you", d: CHECKPOINTS[10] },
 ];
 /** Stand somewhere in the level (for looking at it): distance, and the boss's phase if it is there. */

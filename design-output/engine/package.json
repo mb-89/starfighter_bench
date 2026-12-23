@@ -4,6 +4,8 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "test": "node tools/test.mjs",
+    "test:quick": "node tools/test.mjs --quick",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",

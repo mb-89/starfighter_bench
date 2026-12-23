@@ -4,7 +4,7 @@
 // World: the middle of the carrier's entry bay is the origin, −z goes into the carrier, +x is its bow and the planet.
 // A heading turns to the left: 0 looks along −z, +90° along −x (the carrier's stern), −90° along +x (the planet).
 import { DUCT } from "./duct.ts";
-import { MINE, SAUCER, routeOf, type Spur } from "./spurs.ts";
+import { MINE, RANGE, SAUCER, routeOf, type Spur } from "./spurs.ts";
 const Q = Math.PI / 2;
 
 // Places along the way. The rooms inside are as long as the carrier's parts are (cad-workbench/public/models/carrier.js).
@@ -32,7 +32,7 @@ const FROM = TURNS.length, LAST = -1.45;
 for (let i = 0; i < 16; i++) { const a = HOME + 2300 + i * 2300; TURNS.push([a, a + 950, LAST + [0.3, -0.27, 0.12, -0.3, 0.28, -0.1][i % 6], false]); }
 export const START = -Q;
 
-const side: (Side | null)[] = [null, null, null, null];
+const side: (Side | null)[] = [null, null, null, null, null];
 export function headingAt(d: number): number {
   const spur = side[routeOf(d)]; if (spur) return spur.heading(d);
   const far = d > HOME; let h = far ? LAST : START;
@@ -73,7 +73,7 @@ export function frameAt(d: number, o: Frame = { x: 0, z: 0, h: 0 }): Frame {
   return o;
 }
 
-side[1] = new Side(MINE); side[2] = new Side({ ...SAUCER, from: BEND2 }); side[3] = new Side(DUCT);
+side[1] = new Side(MINE); side[2] = new Side({ ...SAUCER, from: BEND2 }); side[3] = new Side(DUCT); side[4] = new Side(RANGE);
 
 /** The planet the carrier flies to, in the world: its centre, and its radius. Straight ahead of you at the end. */
 export const PLANET = { x: 47000, y: -4200, z: -9000, r: 20000 };

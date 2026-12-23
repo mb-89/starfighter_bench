@@ -297,7 +297,7 @@ const start = (data: Saved) => {
       get info() { return renderer.info; },
       /** The simulated explosions, once they can be drawn: how many just now. */
       get blasts() { return renderer.blasts; },
-      goto, jump, set: variants.set, ref, audio, choice: () => hud.choice, run: () => { clock.paused = false; },
+      goto, jump, places: PLACES, set: variants.set, ref, audio, choice: () => hud.choice, run: () => { clock.paused = false; },
       onClaude,
       neutral: NEUTRAL,
     },

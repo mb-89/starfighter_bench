@@ -11,6 +11,10 @@ training ground and the frame-by-frame workbench are still here for development.
 npm ci
 npm run dev                 # local, http://localhost:5173 (add ?dev for the workbench panel)
 npm run build               # dist/, stable file names
+npm test                    # is the game all right? One command, about a minute, "all good" or what is not
+npm run test:quick          # the same without the browser, some seconds
+
+# only when you change that very thing:
 npm run test:sim            # the recorder rebuilds exactly what was played
 npm run test:level -- 1,2   # a pilot with human limits flies the level with these seeds
 npm run test:flick          # the power stick: flicks and letting go, at several frame rates
@@ -28,6 +32,14 @@ In the address: `?dev` panel open and the place is remembered · `?demo` it play
 `?sound` (it is off until it is made anew) · `?ship=heron` (draftc, heron, bulwark) · `?display=corner` (ring) · `?planet=first`.
 
 `npm run breakup` builds the break-up demo (`.cache/breakup`), `npm run test:breakup` checks it: `docs/DESTRUCTION-AND-CAD.md`.
+
+## Testing (owner, 2026-12-23: not too much of it, and it must not need an agent)
+
+`npm test` is the test. It builds the game, flies once over a small test level that has one of everything on it
+(`src/sim/mission/range.ts`, also in the workbench as "Test level"), looks once at every place there is, and uses the built
+page with keys, mouse and a controller. Something new in the game: put one on the range and add a line to `tools/test.ts` that
+says what has to happen. The other `test:` scripts are for work on that one thing; before an update of the game, one flight of
+each way to its end (`test:level -- 1`, …) is enough.
 
 ## Controls
 
