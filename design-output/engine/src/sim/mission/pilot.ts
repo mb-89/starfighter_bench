@@ -11,7 +11,7 @@ import { rayNear, coreOpen } from "./boss.ts";
 import { seen } from "./see.ts";
 import { along, clamp } from "./util.ts";
 import { shown, weak } from "./weak.ts";
-import { ARM, ARMS, MID, THICK, armOf, global, hole, inSight, local, part } from "./room.ts";
+import { ARMS, HEART, alive, armOf, at, find, hole, inSight, part, place } from "./room.ts";
 
 export function createPilot(seed: number, delay = 30) {
   let a = seed >>> 0;
@@ -116,32 +116,35 @@ export function createPilot(seed: number, delay = 30) {
     const inArm = free && m.arm >= 0;
     if (inArm) {
       // in an arm: from gate to gate, slowly where it has to be, on its side where it is narrow
-      const i = m.arm, [p, u] = local(i, s.x, m.d - CORE), where = part(p, u); let to = [p, u], y = 0, bank = false, aimed = false; want = -1;
-      if (where === 0) {
-        const g = ARMS[i].gates.find((q) => q.p + THICK > p); to = [p + 40, -ARM.leg];
-        if (g) { const h = hole(g, m.t), then = hole(g, m.t + ((g.p - p) / Math.max(12, w.speed)) * 120); to = [Math.max(g.p, p + 12), -ARM.leg + h.u]; y = h.y; bank = g.kind === "slot" && g.p - p < 75; const off = Math.abs(u - to[1]) + Math.abs(s.y - ARMS[i].y - y); br = g.p - p < (g.kind === "slot" ? 40 : 52) && (off > (g.kind === "slot" ? 0.7 : 1.4) || (g.kind === "shutter" && (then.w < 3 || h.w < 2.4))) ? 1 : 0; }
-        else if (p > ARM.out - 30) br = 0.6;
-      } else if (where === 1) { const alive = (m.boss.cells >> i) & 1; to = u < ARM.leg - 28 ? [MID, ARM.cell] : [p - 30, ARM.leg]; br = alive && u < ARM.leg - 28 && u > -70 ? 1 : 0.6; if (alive && best && armOf(best) === i && u < ARM.leg - 28) { [X, Y] = stickFor(w, ax * 1.0, ay * 1.0); if (Math.hypot(ax - m.aim.x, ay - m.aim.y) < 0.14 && m.heat < 0.93 && !m.jam) btn |= BTN.fire; aimed = true; } }
-      else to = [p - 40, ARM.leg];
+      const i = m.arm, A = ARMS[i], dir = m.was[3] ?? 1, [S, off, up] = find(i, s.x, s.y, m.d - CORE, m.was[1] ?? 0), where = part(i, S), stands = alive(m, i); let go = 26, side = 0, y = 0, bank = false, aimed = false; want = -1;
+      if (where !== 1) {
+        const g = A.gates.filter((q) => (q.s - S) * dir > -q.len / 2 - 1).sort((p, q) => (p.s - q.s) * dir)[0], far = g ? (g.s - S) * dir - g.len / 2 : 999;
+        if (g && far < 85) { const h = hole(i, g, m.t), then = hole(i, g, m.t + (Math.max(0, far) / Math.max(12, w.speed)) * 120), miss = Math.abs(off - h.u) + Math.abs(up - h.y); side = h.u * dir; y = h.y; bank = g.kind === "slot" && far < 62; go = clamp(far + 4, 12, 26); br = far > 0 && far < (g.kind === "slot" ? 34 : 46) && (miss > (g.kind === "slot" ? 0.8 : 1.6) || (g.kind === "shutter" && (then.w < 3.4 || h.w < 2.4 || hole(i, g, m.t + ((Math.max(0, far) + g.len + 4) / Math.max(12, w.speed)) * 120).w < 3))) ? 1 : 0; }
+        else if ((where === 0 && S > A.hall[0] - 30) || (dir < 0 && where === 2 && stands && S < A.hall[1] + 40)) br = 0.6;
+      } else {
+        const left = m.e.filter((e) => e.k === K.cell && armOf(e) === i && (A.cells[e.mi][0] - S) * dir > 12), c = A.cells.find((q) => (q[0] - S) * dir > -8); if (c) side = (c[1] > 0 ? -1 : 1) * dir * Math.max(0, A.r + 7 - Math.abs(c[1]));
+        br = stands && left.length ? 1 : 0.4; if (stands && left.length && best && armOf(best) === i) { [X, Y] = stickFor(w, ax, ay); if (Math.hypot(ax - m.aim.x, ay - m.aim.y) < 0.14 && m.heat < 0.93 && !m.jam) btn |= BTN.fire; const near = c ? (c[0] - S) * dir : 99; aimed = near > 34; }
+      }
       if (!aimed) {
-        const [gx, gz] = global(i, to[0], to[1]), q = turnTo(w, gx, gz); X = clamp(q * 2.2, -1, 1); if (Math.abs(q) < 0.03) X = 0; const dy = ARMS[i].y + y - s.y - s.vy * 0.4; Y = Math.abs(dy) < 0.5 ? 0 : clamp(dy * 0.4, -1, 1);
+        const [gx, gy, gz] = place(i, S + go * dir, side * dir, y), q = turnTo(w, gx, gz); X = clamp(q * 2.2, -1, 1); if (Math.abs(q) < 0.03) X = 0; Y = stickFor(w, 0, clamp((gy - s.y - s.vy * 0.12) / Math.max(20, go), -0.6, 0.6))[1]; if (bank && Math.abs(up) < A.t[0] * 0.5) Y = 0;
         if (bank) { btn |= BTN.bank; if (!m.side) X = 0.4 * (Math.sign(X) || 1); }
       }
     } else if (free && !gun && m.boss.cells && want < 0) {
       // to the next shield reactor: round the core, before the way in, and in
-      if (goal < 0 || !((m.boss.cells >> goal) & 1)) { let bd = 1e9; for (let i = 0; i < 4; i++) if ((m.boss.cells >> i) & 1) { const [x, z] = global(i, 280, -ARM.leg), D = Math.hypot(x - s.x, z - m.d + CORE); if (D < bd) { bd = D; goal = i; } } }
+      const z = m.d - CORE, way = (i: number) => { const back = m.boss.doors[i] > 0.95, S = back ? ARMS[i].len : 0, q = at(i, S), k = back ? -1 : 1; return { x: q.x, y: q.y, z: q.z, fx: -Math.sin(q.h) * k, fz: Math.cos(q.h) * k }; };
+      if (goal < 0 || !alive(m, goal)) { let bd = 1e9; for (let i = 0; i < 4; i++) if (alive(m, i)) { const q = way(i), D = Math.hypot(q.x - q.fx * 200 - s.x, q.z - q.fz * 200 - z); if (D < bd) { bd = D; goal = i; } } }
       // the reticle goes on its mouth, the ship follows; round the core if that stands between; from too close beside it, out again first
-      const z = m.d - CORE, [p, u] = local(goal, s.x, z), off = Math.abs(u + ARM.leg); if (off > 45 && p > 250) lined = false; else if (off < 45 + Math.max(0, 200 - p) * 0.8 || p < 60) lined = true;
-      let [gx, gz] = global(goal, lined ? 392 : 90, -ARM.leg), gy = ARMS[goal].y;
-      const dx = gx - s.x, dz = gz - z, L = Math.hypot(dx, dz) || 1, k = clamp(-(s.x * dx + z * dz) / (L * L), 0, 1), cx = s.x + dx * k, cz = z + dz * k, C = Math.hypot(cx, cz); if (C < 105 && L > 60 && k > 0) { gx = (cx / (C || 1)) * 170; gz = (cz / (C || 1)) * 170; }
+      const W = way(goal), dx0 = s.x - W.x, dz0 = z - W.z, far = -(dx0 * W.fx + dz0 * W.fz), off = Math.abs(dx0 * W.fz - dz0 * W.fx); if (off > 45 && far < 170) lined = false; else if (off < 45 + Math.max(0, far - 200) * 0.5) lined = true;
+      let gx = lined ? W.x + W.fx * 12 : W.x - W.fx * 330, gz = lined ? W.z + W.fz * 12 : W.z - W.fz * 330, gy = W.y;
+      const dx = gx - s.x, dz = gz - z, L = Math.hypot(dx, dz) || 1, k = clamp(-(s.x * dx + z * dz) / (L * L), 0, 1), cx = s.x + dx * k, cz = z + dz * k, C = Math.hypot(cx, cz); if (C < HEART.near + 25 && L > 60 && k > 0) { gx = (cx / (C || 1)) * 230; gz = (cz / (C || 1)) * 230; }
       const q = turnTo(w, gx, gz), D = Math.hypot(gx - s.x, gz - z); [X, Y] = stickFor(w, Math.tan(clamp(q, -1.1, 1.1)) * 1.3, clamp(((gy - s.y - s.vy * 0.3) / Math.max(40, D)) * 1.4, -0.7, 0.7)); br = Math.abs(q) > 1 ? 1 : 0;
       if (best && Math.hypot(ax - m.aim.x, ay - m.aim.y) < 0.15 && m.heat < 0.93 && !m.jam) btn |= BTN.fire;
     } else if (free) {
       // runs at the core: in with all power in the guns, past it before you are on it, out, round, and in again
-      const z = m.d - CORE, R = Math.hypot(s.x, z), P = seen(w, 0, 0, CORE); if (R < 130) away = true; else if (R > 270) away = false;
+      const z = m.d - CORE, R = Math.hypot(s.x, z), P = seen(w, 0, 0, CORE); if (R < HEART.near + 70) away = true; else if (R > 460) away = false;
       const side = P[0] > 0 ? -1 : 1, q = away ? Math.atan2(P[0], P[2]) + side * 1.9 : Math.atan2(P[0], P[2]); let y = clamp(((away ? 20 : 0) - s.y - s.vy * 0.3) / 120, -0.6, 0.6), x = Math.tan(clamp(Math.atan2(Math.sin(q), Math.cos(q)), -1.1, 1.1)) * 1.3;
       want = rayNear(w) ? 1 : !away && Math.abs(q) < 0.8 ? 2 : gun ? 2 : -1;
-      if (best && (!away || best.k !== K.core)) { x = ax; y = ay; if (Math.hypot(ax - m.aim.x, ay - m.aim.y) < 0.1 + (SIZE[best.k] * 0.6) / Math.max(30, seen(w, best.x, best.y, best.d)[2]) && !m.jam && m.heat < 0.95) btn |= BTN.fire; }
+      if (best && (best.k === K.core ? !away : Math.hypot(ax - x, ay - y) < (away ? 0.7 : 0.25))) { x = ax; y = ay; if (Math.hypot(ax - m.aim.x, ay - m.aim.y) < 0.1 + (SIZE[best.k] * 0.6) / Math.max(30, seen(w, best.x, best.y, best.d)[2]) && !m.jam && m.heat < 0.95) btn |= BTN.fire; }
       [X, Y] = stickFor(w, x, y); br = !away && Math.abs(q) > 1 ? 1 : 0;
     } else if (best) {
       // (a thumb on a stick: it can hold any place, a little late and a little off)

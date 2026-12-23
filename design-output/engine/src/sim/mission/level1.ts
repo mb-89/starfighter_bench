@@ -8,8 +8,8 @@
 //   3000   the field ends: the carrier and its fleet, side on, on their way to the planet. They see you, and their flak opens up
 //   4400   between the cruisers of the first row; two frigates in their own flak; under a cruiser of the second row
 //   6260   a field too dense for anything but shields   6900 along the carrier's flank, under its batteries, 9700 into its bay
-//   10400  through the ship: corridor, cargo hall   12171 the reactor (weapons' tip at the end)
-//   12571  out, fast (drives' tip): past the engines, out of the bay on the other side   15443 clear of it, on to the planet
+//   10400  through the ship: corridor, cargo hall   11831 the reactor (weapons' tip at the end)
+//   13151  out, fast (drives' tip): past the engines, out of the bay on the other side   15443 clear of it, on to the planet
 import { CLEAR, MOUTH, THROAT, BEND1, HALL0, TUNNEL_END, CORE, OUT, BEND2, BAY2, EXIT, HOME } from "./rail.ts";
 import { rail3 } from "./rail.ts";
 import { DECK_GUNS, onCruiser } from "./fleet.ts";
@@ -18,7 +18,7 @@ export { CLEAR, MOUTH, THROAT, BEND1, HALL0, TUNNEL_END, CORE, OUT, BEND2, BAY2,
 /** The flak: where it is, how wide, from where on it burns (when the carrier has seen you), how early you are warned (8 s). */
 export const FLAK = { at: 6260, to: 6840, x: 170, y: 100, seen: CLEAR + 120, warn: 480 };
 /** The cargo hall, between two stretches of corridor: where it begins, and how many pieces of 120 it has. */
-export const CARGO = { at: HALL0 + 120, n: 7 };
+export const CARGO = { at: HALL0 + 120, n: 6 };
 
 /** Paths in your frame: [seconds, x, y, ahead]. Flyers chase the point along them. */
 export const PATHS: number[][][] = [
@@ -95,7 +95,7 @@ export const SCRIPT: Ev[] = [
   // through the ship
   { at: THROAT + 40, cp: 6 },
   { at: BEND1 + 150, wave: "swarmer", n: 14, path: 7, gap: 0.16, dx: 4.3, x: -24, y: 0 },
-  ...guns(38, [[CARGO.at + 210, -44, 1], [CARGO.at + 250, 44, 1], [CARGO.at + 480, -46, 1, 1], [CARGO.at + 520, 46, 1, 0], [CARGO.at + 770, 0, 1]]),
+  ...guns(38, [[CARGO.at + 210, -44, 1], [CARGO.at + 250, 44, 1], [CARGO.at + 480, -46, 1, 1], [CARGO.at + 520, 46, 1, 0], [CARGO.at + 640, 0, 1]]),
   { at: CARGO.at + 90, wave: "interceptor", n: 6, path: 2, gap: 0.33, dx: 8.7, x: -14 },
   { at: CARGO.at + 420, wave: "interceptor", n: 6, path: 8, gap: 0.33, dy: 5 },
 ].sort((a, b) => a.at - b.at) as Ev[];
@@ -131,12 +131,12 @@ function build(): Solid[] {
   o.push({ t: "bow", d: 1460, hd: 95, x: -50, y: 2, hw: 22, hh: 24 }, { t: "stern", d: 1630, hd: 90, x: 52, y: -6, hw: 22, hh: 28 });
   // the ship: a door before the hall, containers under its cranes, some on their way across, a door behind it
   o.push(...doors(HALL0 + 50, 0, 17, "y"));
-  const crates: [number, number, number, number, number][] = [[150, -30, -12, 0, 0], [170, 26, 14, 0, 0], [330, 0, 4, 34, 0.55], [430, -34, 16, 0, 0], [450, 30, -14, 0, 0], [600, 0, -8, 40, 0.7], [660, 14, 20, 0, 0], [770, -20, 8, 30, 0.6]];
+  const crates: [number, number, number, number, number][] = [[150, -30, -12, 0, 0], [170, 26, 14, 0, 0], [330, 0, 4, 34, 0.55], [430, -34, 16, 0, 0], [450, 30, -14, 0, 0], [600, 0, -8, 40, 0.7], [650, 14, 20, 0, 0]];
   for (const [d, x, y, amp, w] of crates) o.push({ t: "box", d: CARGO.at + d, hd: 17, x, y, hw: 13, hh: 7, mv: amp ? { ax: "x", amp, w, ph: d } : undefined });
   o.push(...doors(TUNNEL_END - 110, 0, 17, "x", { ax: "x", amp: 18, w: 0.8, ph: 1 }));
   // the way out, fast: beams come down, doors stand half shut; in the far bay the last ones fall
   const way: [number, string, number][] = [
-    [OUT + 290, "b", -12], [OUT + 520, "y", 9], [OUT + 750, "b", 12], [OUT + 770, "b", -24], [OUT + 1000, "x", -18], [OUT + 1225, "y", -11],
+    [OUT + 230, "b", -12], [OUT + 445, "y", 9], [OUT + 660, "b", 12], [OUT + 680, "b", -24], [OUT + 880, "x", -18], [OUT + 1030, "y", -11],
     [BEND2 + 150, "b", 14], [BEND2 + 390, "b", -10], [BAY2 + 190, "b", 16], [BAY2 + 210, "b", -14], [BAY2 + 440, "b", 2],
   ];
   for (const [d, k, g] of way) if (k === "b") o.push({ t: "beam", d, hd: 5, x: 0, y: g, hw: 62, hh: 5 }); else o.push(...doors(d, g, k === "x" ? 19 : 15, k as "x" | "y"));

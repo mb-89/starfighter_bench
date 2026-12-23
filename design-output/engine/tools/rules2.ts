@@ -10,7 +10,7 @@ import { BTN, splitBits } from "../src/core/input.ts";
 import { K } from "../src/sim/mission/types.ts";
 import { frameAt } from "../src/sim/mission/rail.ts";
 import { CORE, FLAK, TUNNEL_END } from "../src/sim/mission/level1.ts";
-import { ARM, ARMS, MAIN, global, local, part } from "../src/sim/mission/room.ts";
+import { ARMS, MAIN, at as spot, find, place } from "../src/sim/mission/room.ts";
 import { createPilot } from "../src/sim/mission/pilot.ts";
 import { cadence } from "../src/sim/mission/energy.ts";
 import { foe } from "../src/sim/mission/foes.ts";
@@ -42,7 +42,7 @@ const f = { x: 0, z: 0, h: 0 }, world = (x: number, y: number, d: number) => { f
   say(top > 5800 && top <= 6000 && !m2.jam, `most of the power to the guns: ${Math.round(top)}, and never too hot`);
 }
 {
-  let lost = 0, ticks = 0; for (const seed of [1, 2, 3]) { const w = at(12040, seed), m = w.m!; for (let i = 0; i < 120 * 22 && m.mode !== 1; i++) { go(w, 40 * Math.sin(i / 200), 0, i < 60 || i % 200 < 4 ? splitBits([0, 1, 0]) : 0); if (m.mode === 2 && i > 400) { m.e = m.e.filter((e) => e.k === K.core); m.b = []; const h = m.hull; ticks++; go(w); lost += h - m.hull; } } }
+  let lost = 0, ticks = 0; for (const seed of [1, 2, 3]) { const w = at(TUNNEL_END - 30, seed), m = w.m!; for (let i = 0; i < 120 * 22 && m.mode !== 1; i++) { go(w, 40 * Math.sin(i / 200), 0, i < 60 || i % 200 < 4 ? splitBits([0, 1, 0]) : 0); if (m.mode === 2 && i > 400) { m.e = m.e.filter((e) => e.k === K.core); m.b = []; const h = m.hull; ticks++; go(w); lost += h - m.hull; } } }
   say(ticks > 2000 && lost <= 0, `through the reactor's sheets on the full shield: hull lost ${lost.toFixed(2)} in ${Math.round(ticks / 60)} s`);
 }
 {
@@ -55,22 +55,22 @@ const f = { x: 0, z: 0, h: 0 }, world = (x: number, y: number, d: number) => { f
 }
 {
   // wild flying in and out of the arms, from everywhere
-  const free = (w: World) => { const m = w.m!, x = w.ship.x, z = m.d - CORE; if (m.arm < 0) return Math.hypot(x, z) < MAIN.r - 5 && Math.abs(w.ship.y) < 200; const [p, u] = local(m.arm, x, z), y = Math.abs(w.ship.y - ARMS[m.arm].y), q = part(p, u); return q === 1 ? p < ARM.far && Math.abs(u) < ARM.end && y < ARM.tall : p > 370 && Math.abs(Math.abs(u) - ARM.leg) < ARM.w && y < ARM.h; };
-  const put = (w: World, i: number, p: number, u: number) => { const m = w.m!, [x, z] = global(i, p, u); w.ship.x = x; m.d = CORE + z; w.ship.y = ARMS[i].y; m.arm = i; m.was = []; const [fx, fz] = global(i, 1, 0); m.look = Math.atan2(-fx, fz); w.ship.vx = w.ship.vy = 0; m.gv = [fx * 40, fz * 40]; };
+  const free = (w: World) => { const m = w.m!, x = w.ship.x, z = m.d - CORE; if (m.arm < 0) return Math.hypot(x, z) < MAIN.r - 5 && Math.abs(w.ship.y) < MAIN.tall; const [q, off, up] = find(m.arm, x, w.ship.y, z, m.was[1] ?? 0), c = spot(m.arm, q); return ARMS[m.arm].bore ? Math.hypot(off, up) < c.w : Math.abs(off) < c.w && Math.abs(up) < c.t; };
+  const put = (w: World, i: number, q: number, dir = 1) => { const m = w.m!, [x, y, z] = place(i, q), h = spot(i, q).h + (dir < 0 ? Math.PI : 0); w.ship.x = x; m.d = CORE + z; w.ship.y = y; m.arm = i; m.was = [i, q, 0, dir]; m.look = h; w.ship.vx = w.ship.vy = 0; m.gv = [-Math.sin(h) * 40, Math.cos(h) * 40]; };
   const arena = (seed: number) => { const w = at(TUNNEL_END - 40, seed); for (let i = 0; i < 700; i++) { w.m!.hull = 1; w.m!.inv = 9; go(w); } return w; };
   let out = 0, n = 0, been = 0; for (const seed of [1, 2, 3, 4]) {
     const w = arena(seed), m = w.m!; let r = seed * 7919; const rnd = () => (r = (r * 48271) % 2147483647) / 2147483647; let x = 0, y = 0, b = 0, br = 0;
     for (let i = 0; i < 120 * 60; i++) {
-      if (i % 1500 === 0) put(w, (i / 1500) % 4, 420, -ARM.leg);
+      const k = i / 1200; if (i % 1200 === 0) { const A = ARMS[(k + seed) % 4]; if (seed === 4) m.boss.doors[(k + seed) % 4] = 1; put(w, (k + seed) % 4, seed < 3 ? 6 : seed === 3 ? A.hall[0] - 20 : A.len - 6, seed === 4 ? -1 : 1); } // in from the front, before the hall, and back in at the way out
       if (i % 24 === 0) { x = Math.round((rnd() * 2 - 1) * 127); y = Math.round((rnd() * 2 - 1) * 127); b = (rnd() < 0.3 ? BTN.dash : 0) | (rnd() < 0.3 ? BTN.bank : 0) | (rnd() < 0.3 ? BTN.boost : 0); br = rnd() < 0.2 ? 255 : 0; }
       m.hull = 1; m.inv = 9; step(w, [x, y, 0, br, b & ~(i % 24 ? BTN.dash : 0)] as unknown as Packed); if (m.mode !== 2) break; n++; if (m.arm >= 0) been++; if (!free(w)) out++;
     }
   }
   say(n > 20000 && been > 3000 && out === 0, `wild flying in the reactor: ${out} of ${n} moments in a wall (${Math.round(been / 120)} s of it in the arms)`);
-  const through = (bank: boolean) => { const w = arena(1), m = w.m!; put(w, 0, 420, -ARM.leg); for (let i = 0; i < 300; i++) { m.hull = 1; m.inv = 9; m.e = m.e.filter((e) => e.k !== K.turret); step(w, [bank && i < 30 ? 50 : 0, 0, 0, 0, bank ? BTN.bank : 0] as unknown as Packed); if (local(0, w.ship.x, m.d - CORE)[0] > 460) return true; } return false; };
+  const through = (bank: boolean) => { const w = arena(1), m = w.m!; put(w, 0, 6); for (let i = 0; i < 300; i++) { m.hull = 1; m.inv = 9; m.e = m.e.filter((e) => e.k !== K.turret); step(w, [bank && i < 30 ? 50 : 0, 0, 0, 0, bank ? BTN.bank : 0] as unknown as Packed); if (m.arm === 0 && m.was[1] > ARMS[0].gates[0].s + 20) return true; } return false; };
   say(!through(false) && through(true), "the upright gap: not flat, but on your side");
   // into the wall beside the first gap: with the brake a bump, without it the end
-  const into = (br: number) => { const w = arena(1), m = w.m!; put(w, 1, 385, -ARM.leg); m.hull = 1; w.speed = br ? 13 : 52; m.br = br ? 1 : 0; const was = m.deaths; for (let i = 0; i < 420; i++) { m.inv = 0; m.e = m.e.filter((e) => e.k !== K.turret && e.k !== K.interceptor); if (m.deaths > was) return -1; step(w, [0, 127, 0, br, 0] as unknown as Packed); if (m.mode === 1) return -1; } return m.hull; };
+  const into = (br: number) => { const w = arena(1), m = w.m!; put(w, 1, 12); m.hull = 1; w.speed = br ? 13 : 52; m.br = br ? 1 : 0; const was = m.deaths; for (let i = 0; i < 420; i++) { m.inv = 0; m.e = m.e.filter((e) => e.k !== K.turret && e.k !== K.interceptor); if (m.deaths > was) return -1; step(w, [0, 127, 0, br, 0] as unknown as Packed); if (m.mode === 1) return -1; } return m.hull; };
   const fast = into(0), slow = into(255); say(fast < 0 && slow === 1, `flown into a wall: fast ${fast < 0 ? "lost" : fast.toFixed(2)}, braking ${slow < 0 ? "lost" : "nothing happens"}`);
 }
 {
