@@ -86,7 +86,7 @@ export function createFx(): FxSystem {
 
   const flashes: Flash[] = [];
 
-  const broke = (m: Mission, f: Fx) => !!m.wr?.some((q) => q.t === f.t && q.x === f.x && q.y === f.y);
+  const broke = (m: Mission, f: Fx) => f.a === K.plate || !!m.wr?.some((q) => q.t === f.t && q.x === f.x && q.y === f.y);
   /** A blast: flash, ring, balls of fire that turn to soot, sparks, plates. */
   function boom(f: Fx, t: number, z0: number, big: number, torn = false) { // torn: its own pieces fly off (systems/wreck), so no drawn fire hides them, and no plates stand in for them
     const r = rng(f.id * 7 + 3), s = f.s * (big ? 2.3 : 1), life = big ? 2.6 : 1.15, x = f.x + f.vx * t * 0.7, y = f.y + f.vy * t * 0.7, z = z0 - f.vd * t;
@@ -282,6 +282,7 @@ export function createFx(): FxSystem {
       // guns about to fire glow, with the colour of what is coming
       for (const e of m.e) {
         const x = lerp(e.px, e.x, a), y = lerp(e.py, e.y, a), z = Zi(e.pd, e.d);
+        if (e.k === K.vital && !e.s && e.hp > 0) { const q = 0.7 + 0.3 * Math.sin(sec * 9); sprites.add(SP.glow, x, y, z, 6.5 + 1.5 * q, 0, 0, 0, [1.2, 0.46, 0.12], q); } // a ship's bare heart
         if (e.s > 0 && e.k <= K.turret) { const c = e.pol >= 0 ? polHue(e.pol) : AMBER, k = 1 - e.s / (e.k === K.turret ? 60 : 50); sprites.add(e.pol === 1 ? SP.diamond : SP.orb, x, y, z + 1.5, (e.k === K.node ? 4 : 1.8) * (m.mode === 5 ? 1.5 : 1) * (0.3 + 0.9 * k), 0, 0, sec * 2, c, 0.6 + 1.6 * k); }
       }
       // the ping: a ring that runs out ahead, and where things have been

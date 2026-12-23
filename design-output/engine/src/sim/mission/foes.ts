@@ -18,6 +18,7 @@ import { drift, evenHere, glide, open, seen } from "./see.ts";
 import { chaser, volley } from "./descent.ts";
 import { launch, rocket } from "./hunter.ts";
 import { MOUNTS } from "./mounts.ts";
+import { fit, weakStep } from "./weak.ts";
 
 // the small ones fall to one or two rounds of the guns (0.04 each): the stream passes over a line of them and it is gone
 // (owner). There are many of them; the big ones are for missiles, the rail and staying on them
@@ -51,9 +52,9 @@ export function wave(w: World, k: number, n: number, path: number, o: { from?: n
 export function spawn(w: World, ev: Ev) {
   const m = w.m!;
   if ("wave" in ev) wave(w, K[ev.wave], ev.n, ev.path, ev);
-  else if ("platform" in ev) { const e = foe(m, K.platform, ev.x, ev.y, ev.d, { yaw: ev.yaw ?? 0 }); MOUNTS.platform.forEach((_, i) => foe(m, K.turret, ev.x, ev.y, ev.d, { par: e.id, mi: i, cd: 100 + i * 60 })); }
-  else if ("frigate" in ev) { const e = foe(m, K.frigate, ev.x, ev.y, ev.d, { yaw: ev.yaw ?? 0, vd: ev.vd }); MOUNTS.frigate.forEach((_, i) => foe(m, K.turret, ev.x, ev.y, ev.d, { par: e.id, mi: i, cd: 90 + i * 37, pol: i % 4 === 1 ? (i >> 2) % 2 : -1 })); }
-  else if ("gunship" in ev) { const P = pathAt(ev.path, 0), e = foe(m, K.gunship, P[0] + (ev.x ?? 0), P[1] + (ev.y ?? 0), m.d + P[2], { path: ev.path, ox: ev.x ?? 0, oy: ev.y ?? 0, vd: w.speed }); MOUNTS.gunship.forEach((_, i) => foe(m, K.turret, e.x, e.y, e.d, { par: e.id, mi: i, cd: 150 + i * 70, pol: i === 1 ? ev.pol ?? -1 : -1 })); }
+  else if ("platform" in ev) { const e = foe(m, K.platform, ev.x, ev.y, ev.d, { yaw: ev.yaw ?? 0 }); MOUNTS.platform.forEach((_, i) => foe(m, K.turret, ev.x, ev.y, ev.d, { par: e.id, mi: i, cd: 100 + i * 60 })); fit(m, e); }
+  else if ("frigate" in ev) { const e = foe(m, K.frigate, ev.x, ev.y, ev.d, { yaw: ev.yaw ?? 0, vd: ev.vd }); MOUNTS.frigate.forEach((_, i) => foe(m, K.turret, ev.x, ev.y, ev.d, { par: e.id, mi: i, cd: 90 + i * 37, pol: i % 4 === 1 ? (i >> 2) % 2 : -1 })); fit(m, e); }
+  else if ("gunship" in ev) { const P = pathAt(ev.path, 0), e = foe(m, K.gunship, P[0] + (ev.x ?? 0), P[1] + (ev.y ?? 0), m.d + P[2], { path: ev.path, ox: ev.x ?? 0, oy: ev.y ?? 0, vd: w.speed }); MOUNTS.gunship.forEach((_, i) => foe(m, K.turret, e.x, e.y, e.d, { par: e.id, mi: i, cd: 150 + i * 70, pol: i === 1 ? ev.pol ?? -1 : -1 })); fit(m, e); }
   else if ("turret" in ev) foe(m, K.turret, ev.x, ev.y + (ev.up > 0 ? -1 : 1), ev.d, { mi: ev.up > 0 ? 0 : 1, pol: ev.pol ?? -1, cd: 60 + Math.floor(rnd(m) * 80) });
   else if ("flakAt" in ev) { /* read from the script by mission.ts */ }
 }
@@ -180,6 +181,7 @@ export function foes(w: World, live: boolean) {
   }
   if (m.mode === 5) for (const e of m.e) if (e.k === K.turret && e.par >= 0 && !m.e.some((q) => q.id === e.par && q.hp > 0)) gone.add(e.id); // the guns go with their ship
   m.e = m.e.filter((e) => (e.hp > 0 || e.k === K.core || (e.k >= K.hunter && e.k !== K.cell)) && !gone.has(e.id));
+  weakStep(w);
 }
 
 /** Where it was: the ping shows it. */
