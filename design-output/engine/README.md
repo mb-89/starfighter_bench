@@ -27,6 +27,8 @@ node tools/carrier.mjs side mouth hangar      # the carrier from outside and alo
 In the address: `?dev` panel open and the place is remembered · `?demo` it plays itself ·
 `?sound` (it is off until it is made anew) · `?ship=heron` (draftc, heron, bulwark) · `?display=corner` (ring) · `?planet=first`.
 
+`npm run breakup` builds the break-up demo (`.cache/breakup`), `npm run test:breakup` checks it: `docs/DESTRUCTION-AND-CAD.md`.
+
 ## Controls
 
 The controller comes first; keys take over when there is none, and both work at any time. Everything

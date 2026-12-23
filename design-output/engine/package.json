@@ -14,6 +14,8 @@
     "test:training": "esbuild tools/training.ts --bundle --platform=node --format=esm --outfile=.cache/training.mjs --log-level=warning && node .cache/training.mjs",
     "bends": "sh tools/bends.sh",
     "workshop": "vite build --config vite.workshop.ts && mv .cache/workshop/workshop.html .cache/workshop/index.html",
+    "breakup": "vite build --config vite.breakup.ts && mv .cache/breakup/breakup.html .cache/breakup/index.html && cp -r tools/breakup/data .cache/breakup/data",
+    "test:breakup": "esbuild tools/breakup/check.ts --bundle --platform=node --format=esm --outfile=.cache/breakcheck.mjs --log-level=warning && node .cache/breakcheck.mjs && node tools/breakup.mjs",
     "test:workshop": "esbuild tools/bends.ts --bundle --platform=node --format=esm --outfile=.cache/bends/c.mjs --log-level=warning && CHECK=1 MODEL=air node .cache/bends/c.mjs && CHECK=1 MODEL=lean node .cache/bends/c.mjs && node tools/workshop.mjs --part=edit && node tools/workshop.mjs --part=drive && node tools/workshop.mjs --part=narrow",
     "rate": "esbuild tools/rate.ts --bundle --platform=node --format=esm --outfile=.cache/rate.mjs --log-level=warning && node .cache/rate.mjs",
     "test:track": "node tools/track.mjs --dist=.cache/dist",
