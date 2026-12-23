@@ -5,7 +5,7 @@ export interface Model { id: string; name: string; say: string; set: Record<stri
 /** The first is what new tracks get; "lean" is what the game has, and what a track without a name for it was built for. */
 export const MODELS: Model[] = [
   { id: "air", name: "A turns harder and slows", say: "Press A before a bend: the ship slows a little, and with the stick over it turns twice as hard.", set: { "glide.air": 0.3 } },
-  { id: "lean", name: "A only turns harder", say: "As in the game now: A turns twice as hard, but does not slow the ship.", set: { "glide.air": 0 } },
+  { id: "lean", name: "A only turns harder", say: "As in the game before: A turns twice as hard, but does not slow the ship.", set: { "glide.air": 0 } },
 ];
 export const modelOf = (id?: string): Model => MODELS.find((m) => m.id === id) ?? MODELS.find((m) => m.id === "lean")!;
 let now = "";

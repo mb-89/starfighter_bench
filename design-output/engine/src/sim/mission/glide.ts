@@ -25,7 +25,7 @@ P.group("glide", "Glider (attached to the ground)", [
   { id: "glide.fast", label: "Fast, it turns less (0: as much as ever)", min: 0, max: 1, step: 0.05, def: 0.15 },
   { id: "glide.quick", label: "How quickly it starts to turn", min: 2, max: 30, step: 1, def: 13, unit: "1/s" },
   { id: "glide.lean", label: "Leaning: turns harder by", min: 1, max: 3, step: 0.05, def: 2, unit: "×" },
-  { id: "glide.air", label: "A slows it too, steering or not (share of the brake)", min: 0, max: 0.8, step: 0.05, def: 0 },
+  { id: "glide.air", label: "A slows it too, steering or not (share of the brake)", min: 0, max: 0.8, step: 0.05, def: 0.3 },
   { id: "glide.hold", label: "Grip: the most it holds", min: 40, max: 600, step: 10, def: 200, unit: "m/s²" },
   { id: "glide.edge", label: "Grip, leaning", min: 40, max: 800, step: 10, def: 450, unit: "m/s²" },
   { id: "glide.loose", label: "Breaks loose on the trigger (0 no, 1 yes)", min: 0, max: 1, step: 1, def: 0 },
@@ -73,7 +73,7 @@ function where(m: Mission, x: number, z: number): { s: number; u: number } | nul
   if (own && !r.closed) { const t = q.s - r.id * RIBBON; if (t >= r.length - 2) { m.air = 9; return along(x, z, own.land); } if (t < 6 && m.way < 0) return along(x, z, own.at); }
   const lim = bit(q.s).w - EDGE, by = Math.abs(q.u) - lim; if (by <= 0) return q;
   const t = branch(q.s); if (!t) return q;
-  const o = own ? along(x, z, t.at + q.s - r.id * RIBBON) : along(x, z, t.ribbon.id * RIBBON + q.s - t.at), over = Math.abs(o.u) - (bit(o.s).w - EDGE); return over < by ? o : q;
+  const o = own ? along(x, z, t.at + q.s - r.id * RIBBON) : along(x, z, t.ribbon.id * RIBBON + q.s - t.at); if (!own && o.s < t.ribbon.id * RIBBON + 8) return q; /* (it has not begun yet) */ const over = Math.abs(o.u) - (bit(o.s).w - EDGE); return over < by ? o : q;
 }
 /** So far inside its edge the ship meets the rail. */
 const EDGE = 4.2;
@@ -147,9 +147,10 @@ function rails(w: World) {
   const b = bit(q.s), u = q.u, lim = b.w - EDGE; if (Math.abs(u) <= lim) return;
   const e = Math.sign(u), by = Math.abs(u) - lim, nx = b.fz * e, nz = -b.fx * e, into = m.gv[0] * nx + m.gv[1] * nz; s.x -= nx * by; m.d -= nz * by; if (into <= 0) return;
   const v = Math.hypot(m.gv[0], m.gv[1]), t0 = m.gv[0] * b.fx + m.gv[1] * b.fz, t = Math.sign(t0) * Math.max(Math.abs(t0), v * 0.92), keep = 0.97 - 0.13 * clamp((into - 8) / 80, 0, 1), back = into * 0.3 + 6; m.gv[0] = b.fx * t * keep - nx * back; m.gv[1] = b.fz * t * keep - nz * back;
+  { const rise = b.up * t * keep + Math.sin(b.bank) * e * back; if (s.vy > rise) s.vy = rise; } // (what carried it up the bank ends here, too: it does not sail over the rail)
   if (into > 3 && m.mode !== 1) { const c = Math.min(m.boost, P.get("glide.bump") * clamp(into / 70, 0.12, 1)); m.boost -= c; m.knock = Math.min(1, m.knock + c); if (m.boost <= 0 && !m.dry) { m.dry = 1; emit(m, F.empty, s.x, s.y, m.d); } }
   const way = Math.atan2(-b.fx * m.way, b.fz * m.way), off = wrap(m.head - way); if (Math.abs(off) < 1.5) m.head -= off * clamp(0.25 + into / 90, 0, 0.8); m.om *= 0.4; m.push = [0, 0]; if (Math.abs(t) > 30 && m.mode !== 1) m.toss = e * P.get("glide.throw");
-  m.shake = Math.max(m.shake, 0.08 + into * 0.008); if (into > 6) emit(m, into > 40 ? F.crash : F.spark, s.x + nx * 3, s.y, m.d + nz * 3, { a: 1 });
+  m.shake = Math.max(m.shake, 0.08 + into * 0.008); if (into > 6) emit(m, into > 40 ? F.crash : F.spark, s.x + nx * 3, s.y, m.d + nz * 3, { a: 1, s: 0.25 }); // (a small flash: a rail must not blind you)
 }
 
 /** The gates and the clock: s, where it is on the track now (m.hs: a tick ago). In through one, out through the other: a lap. */

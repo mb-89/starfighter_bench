@@ -47,7 +47,7 @@ export function trace(x: number, z: number, dir: number, pieces: Piece[], to?: [
   const out: [number, number][] = []; go(a, b, out); return out;
 }
 const RIBBONS: Ribbon[] = [];
-/** (On the practice roads the outer edge rises with what the bend asks: 240 m of radius a little, 112 m more than twice that, a hairpin most.)
+/** (On the practice roads the outer edge rises with what the bend asks: 240 m of radius a little, 112 m more than twice that, a hairpin most; a wide road less, or its outer edge would be a ramp.)
  * Makes a ribbon of it: evenly spaced, its bends coming and going softly. heights and widths: at [metres, value], in between softly. */
 export function ribbon(id: number, name: string, raw: [number, number][], closed: boolean, heights: (s: number, L: number) => number, widths: (s: number, L: number) => number, level: (s: number, L: number) => number): Ribbon {
   const at = [0], n = raw.length; for (let i = 0; i + 1 < n + (closed ? 1 : 0); i++) at.push(at[i] + Math.hypot(raw[(i + 1) % n][0] - raw[i][0], raw[(i + 1) % n][1] - raw[i][1]));
@@ -59,7 +59,7 @@ export function ribbon(id: number, name: string, raw: [number, number][], closed
   even("x", 4, 3); even("z", 4, 3); even("y", 9, 3);
   bits.forEach((q, i) => { const [a, b] = nb(i), D = Math.hypot(b.x - a.x, b.z - a.z); q.fx = (b.x - a.x) / D; q.fz = (b.z - a.z) / D; q.up = (b.y - a.y) / D; });
   bits.forEach((q, i) => { const [a, b] = nb(i); q.bend = (a.fx * b.fz - a.fz * b.fx) / Math.hypot(b.x - a.x, b.z - a.z); });
-  even("bend", 3, 2); bits.forEach((q, i) => { q.bank = (id > 0 && id < 4 ? clamp(-q.bend * 62, -0.62, 0.62) : clamp(-q.bend * 95, -0.5, 0.5)) * level(i * STEP, m * STEP); }); even("bank", 5, 2);
+  even("bend", 3, 2); bits.forEach((q, i) => { const most = 0.62 * Math.min(1, Math.sqrt(18 / q.w)); q.bank = (id > 0 && id < 4 ? clamp(-q.bend * 62, -most, most) : clamp(-q.bend * 95, -0.5, 0.5)) * level(i * STEP, m * STEP); }); even("bank", 5, 2);
   const r = { id, name, bits, length: closed ? c * STEP : (c - 1) * STEP, closed }; RIBBONS[id] = r; return r;
 }
 /** A soft line through [metres, value]. */
@@ -73,13 +73,15 @@ const one = () => 1;
 export const TOP = -22, DEEP = -300;
 /** The two mouths: x, z and the way it goes there (degrees). */
 const IN = { x: 1632, z: 27, dir: -14.6 }, OUT = { x: 1262, z: -123, dir: 45 };
+/** Where the main track comes out into the cave, and where it leaves it again (m); half its width in the hall, where three roads fork off and come down. */
+const CAVE0 = 620, CAVE1 = 3480, HALLW = 44;
 /** How high the roads end over the main track when they jump back onto it. */
 const HOP = 13;
 /** The main track: into A, a plunge south, west through the cave, north and up again, out at B, and round to A. */
 {
   const down = trace(IN.x, IN.z, IN.dir, [70, [300, -75.4], "a", [260, -90], "b", [230, -90], 20, [260, -75], 880, [260, 30], 120], [OUT.x, OUT.z]), out = trace(OUT.x, OUT.z, OUT.dir, ["a", [230, -59.6], "b"], [IN.x, IN.z]);
   const L = (p: [number, number][]) => { let a = 0; for (let i = 0; i + 1 < p.length; i++) a += Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]); return a; }, B = L(down);
-  ribbon(0, "main", [...down, ...out.slice(1, -1)], true, ramp([[0, TOP], [90, TOP - 4], [1060, DEEP], [2760, DEEP], [B - 420, -112], [B - 80, TOP - 4], [B, TOP], [B + 900, TOP]]), soft([[0, 26], [600, 23], [1000, 24], [1240, 30], [2500, 30], [2800, 24], [B, 26]]), (s, l) => 1 - 0.85 * smooth(B - 120, B - 20, s) * (1 - smooth(l - 40, l, s)));
+  ribbon(0, "main", [...down, ...out.slice(1, -1)], true, ramp([[0, TOP], [90, TOP - 4], [1060, DEEP], [2760, DEEP], [B - 420, -112], [B - 80, TOP - 4], [B, TOP], [B + 900, TOP]]), soft([[0, 26], [CAVE0, 26], [CAVE0 + 220, 33], [1180, 33], [1360, HALLW], [2420, HALLW], [2720, 33], [CAVE1 - 220, 33], [CAVE1, 26], [B, 26]]), (s, l) => 1 - 0.85 * smooth(B - 120, B - 20, s) * (1 - smooth(l - 40, l, s)));
 }
 export const MAIN = RIBBONS[0], TRACK = MAIN.bits, LAP = MAIN.length;
 /** The ribbon a place belongs to, and how far along it. */
@@ -126,19 +128,19 @@ type Lesson = [Piece, Ask?, true?];
 function split(id: number, name: string, ask: Ask, side: number, at: number, land: number, beside: number, way: Lesson[], w: number, high: [number, number][], thin = 0) {
   const s0 = HALL.from + at, a = bit(s0), e = bit(land), off = side * (a.w - w), marks: number[] = [];
   const pts = trace(a.x + a.fz * off, a.z - a.fx * off, 180, way.map((q) => q[0]), [e.x + e.fz * beside, e.z - e.fx * beside], marks, true);
-  const r = ribbon(id, name, pts, false, (s, L) => ramp([[0, DEEP], [190, DEEP], ...high.map(([t, y]) => [t * L, DEEP + y] as [number, number]), [L - 90, e.y + HOP], [L, e.y + HOP]])(s), (s, L) => w - thin * smooth(L - 330, L - 210, s), (s) => smooth(250, 310, s)); // (flat as long as it still lies on the main track)
+  const r = ribbon(id, name, pts, false, (s, L) => ramp([[0, DEEP], [190, DEEP], ...high.map(([t, y]) => [t * L, DEEP + y] as [number, number]), [L - 90, e.y + HOP], [L, e.y + HOP]])(s), (s, L) => w - thin * smooth(L - 400, L - 200, s), (s) => smooth(250, 310, s)); // (flat as long as it still lies on the main track)
   const o = id * RIBBON, bends: Bend[] = []; way.forEach(([p, ask, on], i) => { if (!ask || !Array.isArray(p)) return; const q = on ? (way[i - 1][0] as [number, number]) : null; const e = tight(p[0]) ? EASE : 0; bends.push({ from: o + marks[q ? i - 1 : i] + e, to: o + marks[i] + e + p[0] * Math.abs(p[1]) * DEG, ask, R: p[0], turn: p[1] + (q ? q[1] : 0) }); });
   let nose = s0; for (let s = s0; s < s0 + 400; s += STEP) { const b = bit(s), q = along(b.x, b.z, undefined, r); if (Math.abs(q.u) > b.w + w) { nose = s; break; } }
   const all = pts.reduce((v, p, i) => v + (i ? Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0); SPLITS.push({ way: way.map(([p], i) => (p === "a" || p === "b" ? Math.round((marks[i + 1] ?? all) - marks[i]) : p)), ribbon: r, ask, side, at: s0, nose, land, bends });
 }
 // (1 and 2 come down side by side: so both get narrower towards their ends)
 // (a road leaves with 20° over 400 m radius, slowly enough to change your mind)
-split(1, "stick", "steer", -1, 430, HALL.from + 100, -13, [[60], [[400, 20]], [40], [[260, 70], "steer"], [120], [[260, 90], "steer"], ["a"], [[230, -60], "steer"], [120], [[240, 150], "steer"], ["b"], [[230, 90]], [200]], 18, [[0.2, 16], [0.5, 16], [0.62, 4], [0.8, 4], [0.9, 26], [0.945, 26]], 6);
-// How tight they are is measured (tools/training.ts, the ladder). Each colour is a tier: blue the stick, red the air brake too, black the brake, or both.
-// Whoever drives a bend well enough gets round with what its colour asks; on the best line, or as good as, one tier less just does; and from the
-// wrong third of the road it takes one tier more. (Short, sharp bends: there a line is worth most.)
-split(2, "air brake", "bank", 1, 720, HALL.from + 70, 13, [[60], [[400, -20]], [40], [[240, -100], "steer"], [120], [[70, -67], "bank"], [200], [[70, -67], "bank"], ["a"], [[70, 67], "bank"], [120], [[240, 60], "steer"], [160], [[70, -67], "bank"], [200], [[70, -67], "bank"], ["b"], [[230, -99]], [200]], 16, [[0.3, 10], [0.55, -14], [0.85, 26], [0.92, 26]], 4);
-split(3, "brake", "both", -1, 1000, RIBBON + SPLITS[0].ribbon.length - 790, 0, [[60], [[400, 20]], [40], [[240, 80], "steer"], [170], [[47, 88], "brake"], ["a"], [[240, 20], "steer"], [230], [[47, -88], "brake"], [200], [[30, 100], "both"], [230], [[30, -100], "both"], ["b"], [[200, 150]], [120]], 16, [[0.15, -20], [0.27, -34], [0.5, -34], [0.92, 20]]);
+// 66 m wide, as wide as seven ships look on it. What a bend asks is worked out (metric.ts, tools/training.ts) for the ship whose air brake slows it, too ("air",
+// models.ts). The first road is blue all along; on the second the red bends get harder one by one; on the third a red one, then two pairs of hairpins for
+// both tools: on a road that wide no bend wants the brake alone. Their shapes were searched for (clear of each other and of the main track).
+split(1, "stick", "steer", -1, 430, HALL.from + 100, -22, [[60], [[400, 20]], [40], [[260, 70], "steer"], [120], [[260, 90], "steer"], ["a"], [[230, -60], "steer"], [120], [[240, 150], "steer"], ["b"], [[230, 90], "steer"], [260]], 33, [[0.17, 18], [0.5, 16], [0.62, 4], [0.8, 4], [0.9, 26], [0.945, 26]], 12);
+split(2, "air brake", "bank", 1, 720, HALL.from + 60, 22, [[60], [[400, -20]], [40], [[230, -135], "steer"], [170], [[130, -115], "bank"], [160], [[90, 83], "bank"], ["a"], [[250, 85], "steer"], ["b"], [[90, -90], "bank"], [190], [[70, -80], "bank"], [150], [[260, -88], "steer"], [260]], 33, [[0.3, 10], [0.55, -14], [0.85, 26], [0.92, 26]], 12);
+split(3, "brake", "both", -1, 1000, RIBBON + 2810, 0, [[60], [[400, 20]], [40], [[240, 65], "steer"], [180], [[90, 90], "bank"], [300], [[250, 45], "steer"], ["a"], [[40, -147], "both"], [150], [[40, 147], "both"], [160], [[250, -35], "steer"], ["b"], [[40, -147], "both"], [178], [[40, 147], "both"], [150], [[200, 85], "steer"], [140]], 33, [[0.15, -20], [0.27, -34], [0.52, -36], [0.92, 20]], 7);
 
 // ── what is round it ──
 /** The room it has: in a tunnel (half width, height, as a vault), in the open, or in the great cave and its side caves. */

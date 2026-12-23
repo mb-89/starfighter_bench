@@ -10,7 +10,8 @@ import { seen } from "../src/sim/mission/see.ts";
 import { stickFor } from "../src/sim/mission/player.ts";
 import { BTN } from "../src/core/input.ts";
 import { foresee } from "../src/sim/mission/glide.ts";
-import { perfect, third } from "./ladder.ts";
+import { possible, third } from "./ladder.ts";
+import { colour } from "../src/sim/mission/metric.ts"; import { use } from "../src/sim/mission/models.ts";
 import { along, APPROACH, bit, GATE_B, JOIN, LAP, MAIN, outside, railed, RIBBON, ribbonOf, SPLITS, STEP } from "../src/sim/mission/track.ts";
 
 let bad = 0; const check = (name: string, ok: boolean, what: string | number = "") => { if (!ok) bad++; console.log(ok ? "ok  " : "FAIL", name, what); };
@@ -92,14 +93,16 @@ if (!process.env.TRACK) { const p = pilot(); for (let i = 0; i < 120 * 100; i++)
     let n = 0, deep = 0; for (const r of [0, 1, 2, 3].map((i) => ribbonOf(i * RIBBON))) for (let i = 0; i < r.bits.length; i++) { const s = r.id * RIBBON + i * STEP, b = r.bits[i]; n++; if (outside(s) || s < 60 || (s > GATE_B - 60 && s < RIBBON) || landAt(b.x, b.z) > b.y + 24) deep++; } check("all the rest lies under the ground", n === deep, `${n - deep} of ${n} places do not`);
     let seen = 0; const b = bit(GATE_B); for (const [x, z] of [[0, 0], [300, 200], [600, 0], [500, -200], [0, 300]]) if (!hidden(x, FLOOR + 25, z, b.x + b.fx * 8, b.y + 8, b.z + b.fz * 8)) seen++; check("the second gate cannot be seen from the base", !seen, seen);
   }
-  // the ladder (ladder.ts), the rule of the colours: whoever comes straight into a bend in the middle of the road gets round with what its colour
-  // asks and not with less; on the best line one tier less just does, but no longer with 7 % less in the steering; deep in the wrong third it takes one tier more
+  // the ladder (ladder.ts), the rule of the colours. On a road as wide as this the steps are the stick, the air brake, and the brake with the air brake.
+  // The colour painted is the one a person needs (metric.ts); whoever comes straight into a bend in the middle of the road gets round with what it asks and not with
+  // one step less; on the best line there is a way with one step less, but never with two; and from deep in the wrong third it often takes one more.
   { const base = JSON.stringify(pilot().w), only = +(process.env.ROAD ?? 0);
-    const all = [0, 0, 0, 0].map(() => ({ n: 0, best: 0, weak: 0, deep: 0 }));
-    for (const sp of SPLITS) for (const q0 of sp.bends) { const q = { ...q0, least: sp.ribbon.id * RIBBON + sp.nose - sp.at + 14 }; if (only && sp.ribbon.id !== only) continue; const T = { steer: 0, bank: 1, brake: 2, both: 3 }[q.ask], v = (t: number) => (t & 2 ? 79 : 180), is = (t: number, u: number) => third(q, t, u, v(t)), back = Math.max(sp.ribbon.id * RIBBON + 212, q.from - 210, ...sp.bends.filter((o) => o.to < q.from).map((o) => o.to + 6));
-      const own = is(T, 0), less = T > 0 && [0, 0.67].some((u) => is(T - 1, u)), wrong = [-0.85, -0.8, -0.76, -0.72].map((u) => [is(T, u), T > 2 || is(T + 1, u)]), deep = wrong.some(([o, n]) => !o && n), best = T ? perfect(q, T - 1, back) : 0, weak = T ? perfect(q, T - 1, back, 0.07) : 0;
-      check(`${q.ask}, ${q.R} m, ${q.turn}°`, own && !less && (!T || best > 0), `middle: with ${+own}, one less ${+less}; wrong third: with ${wrong.map((q) => +q[0]).join("")}, one more ${wrong.map((q) => +q[1]).join("")}; best line with one less: ${best}/15, 7 % off ${weak}/15`); const o = all[T]; o.n++; o.best += best; o.weak += weak; o.deep += +deep; }
-    for (const T of [1, 2, 3]) if (all[T].n) check(`tier ${T}: one tier less only on the best line, one more in the wrong third`, all[T].weak < 0.6 * all[T].best && (T > 2 || all[T].deep >= all[T].n / 2), JSON.stringify(all[T]));
+    use("air"); const deeps = [0, 0], all = SPLITS.flatMap((sp) => sp.bends.map((q0) => ({ sp, q: { ...q0, least: sp.ribbon.id * RIBBON + sp.nose - sp.at + 14 }, w: bit((q0.from + q0.to) / 2).w })));
+    for (const { sp, q } of all) { if (only && sp.ribbon.id !== only) continue; const T = { steer: 0, bank: 1, brake: 2, both: 3 }[q.ask], v = (t: number) => (t & 2 ? 79 : 180), is = (t: number, u: number) => third(q, t, u, v(t)), one = T > 2 ? 1 : 0;
+      const own = is(T, 0), less = T > 0 && [0, 0.67].some((u) => is(one, u)), wrong = [-0.85, -0.8, -0.76, -0.72].map((u) => [is(T, u), T > 2 || is(T ? 3 : 1, u)]), best = !T || possible(q, one), two = T > 2 && possible(q, 0); if (T === 1) { deeps[0]++; deeps[1] += +wrong.some(([o, n]) => !o && n); }
+      check(`${q.ask}, ${q.R} m, ${q.turn}°`, own && !less && best && !two && wrong.every(([, n]) => n), `middle: with ${+own}, one less ${+less}; wrong third: with ${wrong.map((q) => +q[0]).join("")}, one more ${wrong.map((q) => +q[1]).join("")}; best line with one less: ${+best}, with two less: ${+two}`); }
+    if (deeps[0]) console.log(`     in the wrong third ${deeps[1]} of ${deeps[0]} red bends take the brake, too`);
+    for (const { sp, q, w } of all) if (!only || sp.ribbon.id === only) { const c = colour({ R: q.R, deg: Math.abs(q.turn), w }); check(`its colour is the one a person needs: ${q.ask}, ${q.R} m, ${q.turn}°`, c.tier === { steer: 0, bank: 1, brake: 2, both: 3 }[q.ask], `${c.tier}, ${Math.min(c.in, c.out).toFixed(2)} s`); } // (last: it lays its bends in place of road 2)
     // what is drawn is what it does: held for 1.2 s, with the stick alone and with the air brake, it comes out where the curve said; and the air brake's is much tighter
     const R: number[] = []; for (const [x, A] of [[1, 0], [1, 1], [0.5, 0]]) { const w = JSON.parse(base) as ReturnType<typeof worldAt>, m = w.m!, s = w.ship, b = bit(RIBBON + 2330); Object.assign(m, { t: 600, auth: 1, pw: [1, 0, 0], gl: 2, hs: RIBBON + 2330, way: 1, run: 3, thr: 45, d: TRAIN.d + b.z, pd: TRAIN.d + b.z, gv: [b.fx * 180, b.fz * 180] }); s.x = s.px = b.x + b.fz * -12 * x; m.d = m.pd = TRAIN.d + b.z + b.fx * 12 * x; s.y = b.y + 3.2; m.head = m.look = m.plook = Math.atan2(-b.fx, b.fz); w.speed = 180; const pad = [Math.round(x * 127), 0, 0, 0, A ? BTN.bank : 0] as never; for (let i = 0; i < 48; i++) step(w, pad); const f = foresee(m, s.x, 1.2), T = f.way.length - 4; for (let i = 0; i < 2 * (T + 1); i++) step(w, pad); R.push(Math.hypot(f.way[T][0] - s.x, f.way[T][1] - (m.d - TRAIN.d)), T); R.push(w.speed / Math.abs(m.om)); }
     check("the curve drawn ahead is the way it goes", R[0] < 4 && R[3] < 4 && R[6] < 4 && R[1] > 12 && R[5] < 0.6 * R[2], R.map((v) => v.toFixed(1)).join(" "));

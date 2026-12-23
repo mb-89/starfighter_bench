@@ -941,3 +941,5 @@ Researched and first numbers: docs/TRACKS.md.
 "This looks good on the phone. You can go on like this. It's a bit, I guess the screen is too small on the phone, but that's not the fault of the game. That's good. I feel like you can put this into main. Good stuff."
 
 (On the test copy: simulated explosions, break-ups and the new targets. The main Starfighter page now holds the same build.)
+
+"Yeah do all" (to: GitHub's main branch, the boss chamber with four side chambers, the training canyon and ducts, and the racing loops made anew.)

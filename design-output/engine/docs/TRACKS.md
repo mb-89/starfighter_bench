@@ -49,7 +49,7 @@ So a road may be narrow, or its bend hard, but not both.
 What the buttons do decides what a person can do, and with that how hard a bend is: a track is built for one control model and has other colours with another. `src/sim/mission/models.ts` lists them, each a few numbers of the glider; a track names its own, and the workshop has a menu for it.
 
 - **A turns harder and slows** (new tracks): pressed, steering or not, A slows the ship from about 180 to 150 m/s (`glide.air` 0.3 of the way to the brake's speed, with 0.6 of its force); with the stick over it turns twice as hard. Why: with an A that only turns harder there was hardly any red. A turned tighter but bought no time, so a blue bend that got narrower went straight to black. What buys time is being slower *before* the bend; slowing only on the way round helped the letting go, not the turning in. Tried: 0.15 changes little, 0.3 gives red a band of its own between blue and black, 0.45 a wider one.
-- **A only turns harder** (the game, until its loops are made anew).
+- **A only turns harder** (the game, until its loops were made anew on 2026-12-23).
 
 **Diddy Kong Racing** (asked by the owner: air and ground on the same tracks). What can be read: each track allows certain vehicles and has one it is made for, used in the adventure and in trophy races; elsewhere one may choose any the track allows; the choice changes which ways are open. By one summary, not checked track by track, about half of the 20 tracks allow all three (car, hovercraft, plane), and three only the hovercraft. No word by its makers on how the tracks were fitted was found. Sources: [Mario Wiki](https://www.mariowiki.com/Diddy_Kong_Racing), [Wikipedia](https://en.wikipedia.org/wiki/Diddy_Kong_Racing), [Time Extension](https://www.timeextension.com/features/the-making-of-diddy-kong-racing-the-game-that-overtook-mario-kart).
 
@@ -76,7 +76,22 @@ The owner: the ship looks a third as wide as the road, and 7 ships would be righ
 
 For comparison, F-Zero X (decompiled, github.com/inspectredc/fzerox): its course editor starts with 520 units, about 52 m, 11 vehicles; it allows 2 to 43. Formula 1: 12 to 15 m. Nothing was found for F-Zero GX, WipEout, Mario Kart or Redout.
 
-The game's loops are still 32 m: they are to be made anew with this metric, and the cave then fitted to them.
+## The game's own loops
+
+Made anew on 2026-12-23 with this metric, 66 m wide, for the control model "A turns harder and slows", which the game has now, too. In the hall, where the roads fork and come down, the main track is 88 m wide; in its two tunnels it stays at 52 m, with easy bends only.
+
+| loop | bends, and how hard (1: as much as a person can do) |
+|---|---|
+| stick | blue 260/70° 0.46, 260/90° 0.45, 230/60° 0.53, 240/150° 0.73, 230/90° 0.53 |
+| air brake | blue 230/135° 0.53, **red** 130/115° 0.53, 90/83° 0.65, blue 250/85° 0.48, **red** 90/90° 0.73, 70/80° 0.80, blue 260/88° 0.46 |
+| brake | blue 240/65° 0.51, red 90/90° 0.65, blue 250/45° 0.46, **black** 40/147° twice 0.55, blue 250/35°, **black** 40/147° twice 0.55, blue 200/85° 0.60 |
+
+What came out on the way:
+- **On a road this wide no bend asks for the brake alone.** The A that slows does what the brake alone would do. So the steps are: stick, A, A and brake; black means both.
+- **The rule of the colours holds, by a search through all that the hands can do** (`possible` in `tools/ladder.ts`): on the best line a red bend can be driven without A, with 22 to 44 % of the steering to spare; a black one with A alone, with about 15 %; with the stick alone never. Coming in on the wrong third, one step more always does.
+- **Wide roads bank less** (0.62 rad up to 36 m, 0.46 at 66 m): or the outer edge lies 37 m higher than the inner one and is a ramp. And the rail takes the upward speed out of the ship as well.
+- The shapes were searched for: random at first, then improved step by step, until clear of themselves, of each other and of the main track. The cave's halls, arches, lakes and the slit were then laid round them (`cavernspace.ts`); there are 12 m and more to the rock everywhere.
+- `npm run test:training` checks every bend: its colour against the metric, and the ladder. `ROAD=1|2|3` for one loop, `TRACK=1` without the rest.
 
 ## Rogue Squadron's flight, for a model to try
 

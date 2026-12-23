@@ -6,7 +6,7 @@ import { ASK, DARK, GRAPHITE, HUE, K, type Kit, type Lamps, lamp, look, off, pla
 
 /** What stands on the buttons: the air brake, the brake, the stick (or its two keys, with a space between; nothing: two keys with arrows); round: a controller's button, else a key. */
 export interface Labels { bank: string; brake: string; stick: string; round: boolean }
-const W = 2048, H = 2048, css = (h: number) => "#" + h.toString(16).padStart(6, "0"), COL: Record<Ask, string> = { steer: css(HUE[1]), bank: css(HUE[2]), brake: "#0a0f16", both: "#0a0f16" }, WHITE = "#f2f7fa", INK = "#0a0f16";
+const W = 2048, H = 2560, css = (h: number) => "#" + h.toString(16).padStart(6, "0"), COL: Record<Ask, string> = { steer: css(HUE[1]), bank: css(HUE[2]), brake: "#0a0f16", both: "#0a0f16" }, WHITE = "#f2f7fa", INK = "#0a0f16";
 type Rect = [number, number, number, number];
 const FORK = (i: number): Rect => [(i % 2) * 1024, Math.floor(i / 2) * 512, 1024, 512], BEND = (i: number): Rect => [(i % 4) * 512, 1024 + Math.floor(i / 4) * 256, 512, 256];
 

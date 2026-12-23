@@ -26,7 +26,7 @@ const deep = (x: number, z: number) => { let k = 0; for (const r of ROOMS) { con
 const plan = (() => { let p: Plan | null = null; return (): Plan => {
   if (p) return p; const r = rng(90210), spots: Spot[] = [], day: P3[] = [], free = (x: number, z: number, R: number) => spots.every((q) => Math.hypot(q.x - x, q.z - z) > R);
   for (const [a, b] of ROADS) for (let s = a + 60; s < b - 20; s += 20) {
-    const wood = s > 21470 && s < 22040, slit = s > SLIT.from - 60 && s < SLIT.to + 60; if (slit || r() > (wood ? 1 : 0.5 + 0.4 * n2(s / 160, 5))) continue;
+    const wood = s > 22110 && s < 22500, slit = s > SLIT.from - 60 && s < SLIT.to + 60; if (slit || r() > (wood ? 1 : 0.5 + 0.4 * n2(s / 160, 5))) continue;
     // in groups: one that stands out, smaller ones at its foot
     const q = bit(s), e = r() < 0.5 ? -1 : 1, u = e * (q.w + 15 + (wood ? 34 : 62) * r() ** 1.4), X = q.x + q.fz * u, Z = q.z - q.fx * u, tint = r(), hue = wood ? (tint < 0.4 ? VIOLET : CYAN) : tint < 0.62 ? CYAN : tint < 0.92 ? GREEN : VIOLET;
     for (let i = 0; i < (wood ? 4 : 2); i++) {
@@ -41,7 +41,7 @@ const plan = (() => { let p: Plan | null = null; return (): Plan => {
   for (let s = SLIT.from + 25; s < SLIT.to; s += 36) { const q = bit(s); day.push([q.x, q.y, q.z]); }
   // water that falls: at the nave's far end, beside the slit, out of the hall's vault, about the great pillar
   const falls = [{ x: 1962, z: -2010, dir: 0, w: 46 }, { x: 1690, z: -1180, dir: 0, w: 22 }, { x: 1010, z: -1190, dir: 0, w: 16 }, { x: 690, z: -575, dir: 0.4, w: 20 }, { x: 60, z: -760, dir: Math.PI / 2, w: 20 }, { x: 1395, z: -1905, dir: 0.5, w: 24 }];
-  for (const [s, e] of [[31010, 1], [31700, -1]]) { const q = bit(s), u = e * (q.w + 14); falls.push({ x: q.x + q.fz * u, z: q.z - q.fx * u, dir: Math.atan2(q.fz, q.fx), w: 13 }); }
+  for (const [s, e] of [[31050, 1], [32650, -1]]) { const q = bit(s), u = e * (q.w + 14); falls.push({ x: q.x + q.fz * u, z: q.z - q.fx * u, dir: Math.atan2(q.fz, q.fx), w: 13 }); }
   return (p = { spots, day, falls });
 }; })();
 
@@ -57,7 +57,7 @@ export function cavernLamps(l: Lamps): void {
 /** What the air is like at a place (in the group's own frame): for the ship, and for all that is drawn with three's own fog. */
 export function cavernAir(eye: THREE.Vector3): { fog: P3; near: number; far: number; ambient: P3; ambientPower: number; sun: number; sunColor: P3; sunDir: P3 } {
   let d = 0; for (const [x, , z] of plan().day) d = Math.max(d, 1 - Math.hypot(eye.x - x, eye.z + z) / 130); d = smooth(0, 0.8, d);
-  const wood = smooth(230, 90, Math.abs(eye.x - 1430) * 0.5 + Math.abs(eye.z - 700)) * 0.6, f = (a: P3, b: P3, t: number): P3 => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
+  const wood = smooth(230, 90, Math.abs(eye.x - 1685) + Math.abs(eye.z - 640) * 0.5) * 0.6, f = (a: P3, b: P3, t: number): P3 => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
   return { fog: f(f([0.055, 0.15, 0.175], [0.10, 0.145, 0.22], wood), [0.21, 0.31, 0.35], d), near: 30, far: 1900, ambient: f([0.42, 0.72, 0.80], [0.72, 0.86, 0.95], d), ambientPower: 0.85 + 0.75 * d, sun: 0.25 + 1.9 * d, sunColor: f([0.55, 0.85, 0.90], [0.86, 0.95, 1], d), sunDir: [0.12, 0.985, 0.12] };
 }
 
@@ -179,7 +179,7 @@ function* chart(L: Lamps): Generator<void, THREE.DataTexture> {
   const W = 256, H = 200, d = new Uint8Array(W * H * 4), o = new Float32Array(6), hi = new Float32Array(W * H).fill(-322), rect = U.uRect.value;
   for (const [a, b] of ROADS) { yield; for (let s = a; s <= b; s += 16) { const q = bit(s), i = Math.floor(((q.x - rect.x) / rect.z) * W), j = Math.floor(((-q.z - rect.y) / rect.w) * H); for (let n = -7; n <= 7; n++) for (let m = -7; m <= 7; m++) { const k = (j + n) * W + i + m; if (hi[k] !== undefined) hi[k] = hi[k] === -322 ? q.y + 6 : Math.min(hi[k], q.y + 6); } } }
   const sl: number[] = []; for (let s = SLIT.from; s <= SLIT.to; s += 10) { const q = bit(s); sl.push(q.x, -q.z, slitHalf(s) / SLIT.half); }
-  for (let j = 0; j < H; j++) { for (let i = 0; i < W; i++) { const x = rect.x + ((i + 0.5) / W) * rect.z, z = rect.y + ((j + 0.5) / H) * rect.w, k = j * W + i; L.on(x, hi[k], z, 0, 0, 0, o); for (let c = 0; c < 3; c++) d[k * 4 + c] = Math.min(255, Math.sqrt((o[c] * 5) / 4) * 255); let D = 0; if (z > 1350 && z < 1600) for (let n = 0; n < sl.length; n += 3) D = Math.max(D, Math.exp(-((x - sl[n]) ** 2 + (z - sl[n + 1]) ** 2) / 700) * Math.min(1, sl[n + 2])); d[k * 4 + 3] = Math.sqrt(D) * 255; } if (j % 8 === 7) yield; }
+  for (let j = 0; j < H; j++) { for (let i = 0; i < W; i++) { const x = rect.x + ((i + 0.5) / W) * rect.z, z = rect.y + ((j + 0.5) / H) * rect.w, k = j * W + i; L.on(x, hi[k], z, 0, 0, 0, o); for (let c = 0; c < 3; c++) d[k * 4 + c] = Math.min(255, Math.sqrt((o[c] * 5) / 4) * 255); let D = 0; if (z > 1450 && z < 1660) for (let n = 0; n < sl.length; n += 3) D = Math.max(D, Math.exp(-((x - sl[n]) ** 2 + (z - sl[n + 1]) ** 2) / 700) * Math.min(1, sl[n + 2])); d[k * 4 + 3] = Math.sqrt(D) * 255; } if (j % 8 === 7) yield; }
   const t = new THREE.DataTexture(d, W, H); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 

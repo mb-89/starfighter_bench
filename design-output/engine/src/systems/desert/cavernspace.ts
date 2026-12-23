@@ -8,7 +8,7 @@ import { bit, CAVES, MAIN, RIBBON, SPLITS, type Bit } from "../../sim/mission/tr
 export const clamp = (x: number, a = 0, b = 1) => (x < a ? a : x > b ? b : x), smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** The highest it may ever be: over it lies the desert. */
 export const LID = -119;
-export const BOX = { x0: -90, x1: 2150, z0: -2120, z1: -385, y0: -408, y1: -108 };
+export const BOX = { x0: -90, x1: 2210, z0: -2130, z1: -345, y0: -408, y1: -108 };
 
 // ── noise from a table: it is asked for a million times ──
 const NT = 64, table = (() => { const t = new Float32Array(NT ** 3); let a = 1234567; for (let i = 0; i < t.length; i++) { a = (Math.imul(a, 1664525) + 1013904223) | 0; t[i] = ((a >>> 8) & 0xffff) / 32767.5 - 1; } return t; })();
@@ -29,24 +29,26 @@ export const ROOMS: Room[] = [
   // the main hall, and its two aisles that open it to both sides
   room(430, -1015, 1720, -1015, 250, -420, -205, -119), room(560, -1130, 760, -1150, 120, -420, -250, -165), room(1080, -900, 1500, -930, 120, -420, -240, -140),
   // the nave: what you see first, from high up in its northern wall, 1500 m long
-  room(1905, -655, 1900, -960, 218, -420, -195, -119), room(1930, -900, 1950, -1860, 176, -420, -205, -119),
-  // the round hall about the great pillar (air brake), and the cave of the fungi behind it
-  room(760, -660, 830, -640, 235, -420, -245, -178), room(1060, -640, 1330, -700, 104, -420, -262, -196), room(1330, -680, 1820, -570, 116, -420, -262, -178),
+  room(1930, -655, 1925, -960, 236, -420, -195, -119), room(1940, -900, 1960, -1860, 182, -420, -205, -119),
+  // the round hall about the great pillar (air brake) and the way back out of it; the cave of the fungi; the gallery below the nave's cliff
+  room(770, -650, 880, -620, 245, -420, -245, -178), room(1040, -480, 1052, -770, 104, -420, -258, -186), room(1630, -780, 1722, -490, 112, -420, -262, -188), room(1750, -478, 2060, -505, 104, -420, -262, -214),
   // the west: the way up and out, and the way down to the canyon
-  room(150, -590, 112, -880, 146, -420, -220, -134), room(112, -880, 330, -1000, 150, -420, -225, -134), room(228, -1100, 226, -1470, 116, -420, -255, -184), room(238, -522, 150, -590, 100, -420, -190, -132),
-  // over the canyon: a gallery on a shelf (stick)
-  room(828, -1170, 832, -1480, 92, -322, -245, -178), room(832, -1480, 1000, -1650, 92, -322, -245, -170), room(1000, -1660, 1240, -1680, 96, -330, -245, -165),
-  // the canyon itself: narrow and high
-  room(255, -1290, 318, -1500, 54, -420, -215, -160), room(345, -1525, 690, -1488, 47, -420, -190, -142), room(700, -1482, 975, -1372, 44, -420, -185, -142), room(990, -1380, 1165, -1590, 44, -420, -185, -142), room(1190, -1590, 1425, -1445, 50, -420, -190, -142),
+  room(150, -590, 112, -880, 150, -420, -220, -134), room(112, -880, 330, -1000, 154, -420, -225, -134), room(244, -1100, 246, -1450, 122, -420, -255, -184), room(238, -522, 150, -590, 100, -420, -190, -132),
+  // over the canyon: a gallery on a shelf (stick); its beginning is a bridge, and where the canyon goes through below it another
+  room(840, -1160, 826, -1290, 104, -420, -245, -178), room(822, -1330, 826, -1420, 100, -322, -245, -178), room(832, -1460, 890, -1590, 104, -420, -245, -174), room(900, -1610, 1000, -1660, 102, -322, -245, -170), room(1000, -1665, 1240, -1680, 106, -330, -245, -165),
+  // the canyon itself, narrow and high; then up to a pot that is open to the main hall, where it turns back on itself, and down to the south hall
+  room(275, -1532, 770, -1578, 62, -420, -190, -140), room(860, -1514, 1120, -1300, 66, -420, -205, -146), room(1160, -1305, 1180, -1330, 106, -420, -215, -146), room(1190, -1360, 1146, -1530, 64, -420, -205, -146),
+  // across below the main hall into the nave, and back out of it
+  room(1430, -1405, 1870, -1376, 84, -420, -225, -150), room(1850, -1405, 1660, -1590, 84, -420, -220, -146), room(1700, -1655, 1960, -1595, 92, -420, -225, -146),
   // the south: a wide hall with a lake
-  room(1250, -1600, 1640, -1760, 236, -420, -225, -128), room(1700, -1900, 1830, -1880, 165, -420, -230, -138),
+  room(1250, -1600, 1640, -1760, 236, -420, -225, -128), room(1700, -1900, 1840, -1885, 180, -420, -230, -138),
   // gaps in the walls, to see through from one into the other
-  room(1470, -1190, 1450, -1480, 66, -340, -262, -205), room(500, -800, 380, -700, 48, -330, -270, -225), room(1240, -1230, 1200, -1400, 40, -330, -270, -230), room(620, -1240, 640, -1500, 50, -330, -272, -222),
+  room(1470, -1190, 1450, -1480, 66, -340, -262, -205), room(500, -800, 380, -700, 48, -330, -270, -225), room(600, -1240, 620, -1540, 50, -330, -272, -222), room(1300, -760, 1500, -740, 60, -330, -268, -220),
 ];
 /** Water: along a line, R wide, how high it stands. */
 export const LAKES = [
   { a: [1120, -1000], b: [1560, -1030], R: 120, y: -366 }, { a: [360, -1010], b: [520, -1030], R: 88, y: -366 }, { a: [760, -665], b: [830, -645], R: 180, y: -347 },
-  { a: [255, -1290], b: [318, -1500], R: 56, y: -346 }, { a: [345, -1525], b: [690, -1488], R: 60, y: -346 }, { a: [700, -1482], b: [975, -1372], R: 58, y: -346 }, { a: [990, -1380], b: [1165, -1590], R: 58, y: -346 }, { a: [1240, -1480], b: [1300, -1640], R: 125, y: -346 }, { a: [1330, -1620], b: [1660, -1850], R: 120, y: -346 },
+  { a: [275, -1532], b: [770, -1578], R: 62, y: -349 }, { a: [860, -1514], b: [1120, -1300], R: 62, y: -349 }, { a: [1190, -1360], b: [1150, -1510], R: 58, y: -349 }, { a: [1250, -1480], b: [1300, -1640], R: 125, y: -346 }, { a: [1330, -1620], b: [1660, -1850], R: 120, y: -346 },
   { a: [1960, -1640], b: [1880, -1930], R: 130, y: -350 }, { a: [1935, -640], b: [1930, -900], R: 92, y: -356 }, { a: [1570, -740], b: [1740, -690], R: 42, y: -340 },
 ] as { a: [number, number]; b: [number, number]; R: number; y: number }[];
 const line = (x: number, z: number, a: [number, number], b: [number, number]) => { const X = b[0] - a[0], Z = b[1] - a[1], t = clamp(((x - a[0]) * X + (z - a[1]) * Z) / (X * X + Z * Z)); return Math.hypot(x - a[0] - X * t, z - a[1] - Z * t); };
@@ -62,13 +64,13 @@ const POSTS: [number, number, number][] = [
 ];
 /** Natural arches over a road: where (s), half as wide, as high as that, how thick, how strong its legs. */
 const ARCHES: [number, number, number, number, number][] = [
-  [1470, 84, 112, 18, 40], [1905, 70, 86, 20, 44], [2440, 52, 58, 14, 34], [2850, 46, 46, 12, 30], [3180, 44, 48, 14, 34], [3430, 44, 44, 13, 36],
-  [10340, 40, 44, 11, 28], [10560, 38, 40, 12, 40], [10930, 38, 42, 13, 40], [11230, 42, 46, 12, 36], [11620, 40, 44, 12, 30], [11870, 40, 48, 14, 36], [12290, 44, 60, 16, 34], [12620, 42, 50, 13, 30], [12860, 44, 54, 14, 34],
-  [20340, 38, 42, 12, 30], [20730, 40, 46, 13, 32], [21020, 40, 44, 12, 30], [21305, 38, 42, 11, 30], [21560, 46, 50, 13, 34], [21960, 40, 46, 12, 34], [22265, 40, 46, 12, 32], [22600, 42, 48, 12, 32],
-  [30300, 38, 42, 11, 30], [30670, 38, 42, 12, 34], [30970, 36, 44, 12, 36], [31360, 36, 52, 11, 30], [31690, 35, 46, 12, 30], [32010, 36, 48, 11, 30], [32310, 38, 46, 12, 30], [32560, 40, 48, 13, 32],
+  [1470, 92, 112, 20, 44], [1905, 84, 92, 22, 48], [2440, 72, 72, 18, 40], [2850, 54, 54, 14, 34], [3180, 54, 54, 15, 36], [3400, 52, 50, 14, 36],
+  [10370, 54, 54, 14, 32], [10590, 52, 50, 14, 42], [10940, 52, 52, 14, 42], [11250, 56, 56, 14, 38], [11650, 54, 54, 14, 32], [12410, 60, 70, 18, 36], [12660, 58, 60, 15, 34], [12960, 56, 60, 15, 34],
+  [20340, 54, 54, 14, 32], [20870, 58, 62, 15, 36], [21340, 54, 56, 14, 34], [21730, 56, 60, 15, 36], [22330, 54, 54, 14, 34], [22700, 56, 54, 14, 34], [23020, 56, 62, 15, 34],
+  [30300, 54, 54, 14, 32], [30600, 54, 54, 14, 34], [31470, 54, 58, 14, 34], [31660, 54, 56, 14, 34], [31980, 52, 58, 14, 34], [32270, 58, 62, 15, 34], [32640, 54, 56, 14, 32], [33060, 54, 58, 14, 32], [33390, 56, 58, 15, 34],
 ];
 /** The slit over the canyon, through which day falls: from where to where along the third road. */
-export const SLIT = { from: 30830, to: 31480, half: 8.5 };
+export const SLIT = { from: 30820, to: 31280, half: 10 };
 export const slitHalf = (s: number) => SLIT.half * smooth(SLIT.from - 5, SLIT.from + 60, s) * smooth(SLIT.to + 5, SLIT.to - 60, s) * (1 + 0.5 * n2(s / 38, 3));
 /** Where the tunnels open: s, and which way (along s) the cave lies. */
 export const MOUTHS: { s: number; way: number; b: Bit }[] = [{ s: CAVES[0].to, way: 1, b: bit(CAVES[0].to) }, { s: CAVES[1].from, way: -1, b: bit(CAVES[1].from) }];
@@ -119,7 +121,7 @@ export function* carve(C: number): Generator<void, Space> {
       const x = BOX.x0 + I * C, o0 = K * P + I, wob = 17 * n2(x / 92, z / 92 + 11) + 6 * n2(x / 31, z / 31), R: number[] = [];
       for (const r of ROOMS) { const d = line(x, z, r.a, r.b), e = d + wob * Math.min(1, r.R / 130), t = Math.max(0, e / r.R); if (t < 1.2) R.push((1 - t) * r.R, r.lo, r.spring + (r.apex - r.spring) * Math.sqrt(Math.max(0, 1 - t * t)) - (t > 1 ? (t - 1) * r.R : 0)); }
       const roads = near[K * nx + I] < 75; if (!R.length && !roads) continue;
-      let wall = 99; for (const { way, b } of MOUTHS) { const X = x - b.x, Z = z - b.z, f = (X * b.fx + Z * b.fz) * way; if (f < 60 && f > -200 && Math.abs(X * b.fz - Z * b.fx) < 230) wall = Math.min(wall, f - 2); } // (behind a mouth it is solid)
+      let wall = 99, sill = 0; for (const { way, b } of MOUTHS) { const X = x - b.x, Z = z - b.z, f = (X * b.fx + Z * b.fz) * way; if (f < 60 && f > -200 && Math.abs(X * b.fz - Z * b.fx) < 230) { wall = Math.min(wall, f - 2); sill = b.y - 48; } } // (behind a mouth it is solid, down to 48 m below it)
       const g = bed(x, z), po: number[] = []; for (const [X, Z, r] of posts) { const d = Math.hypot(x - X, z - Z); if (d < r * 3 + 40) po.push(d, r, X); }
       const ar: number[] = []; for (const a of arches) { const X = x - a.q.x, Z = z - a.q.z, f = Math.abs(X * a.q.fx + Z * a.q.fz + 7 * n2(X / 40, Z / 40)), u = X * a.q.fz - Z * a.q.fx; if (f < a.t + 24 && Math.abs(u) < a.w + a.leg + 24) ar.push(f, Math.abs(u), a.q.y, a.w, a.h, a.t, a.leg); }
       let sl = -99; if (near[K * nx + I] < 30 && z < -1270) for (let i = 0; i < slits.length; i++) { const q = slits[i], X = x - q.x, Z = z - q.z; if (Math.abs(X * q.fx + Z * q.fz) < 4) sl = Math.max(sl, sw[i] - Math.abs(X * q.fz - Z * q.fx - 6 * n2(i / 9, 8))); }
@@ -128,7 +130,7 @@ export function* carve(C: number): Generator<void, Space> {
         for (let i = 0; i < R.length; i += 3) { const q = Math.min(R[i], y - R[i + 1], R[i + 2] - y), h = 26 - Math.abs(a - q); a = Math.max(a, q) + (h > 0 ? (h * h) / 104 : 0); }
         for (let i = 0; i < po.length; i += 3) { const t = clamp((y + 350) / 215), r = po[i + 1], q = po[i] - r * (0.86 + 0.75 * (1 - smooth(0, 0.42, t)) ** 2 + 1.5 * smooth(0.5, 1.05, t) ** 2 + 0.16 * n3(y / 17, po[i + 2], 3)), h = 16 - Math.abs(a - q); a = Math.min(a, q) - (h > 0 ? (h * h) / 64 : 0); }
         for (let i = 0; i < ar.length; i += 7) { const h = (y - ar[i + 2]) / ar[i + 4], u = ar[i + 1], w = ar[i + 3], leg = ar[i + 6], up = Math.max(0, h + 0.10 * n3(u / 26, 3, ar[i + 2] + i)), low = 1 + 0.12 * Math.max(0, -h), inn = (Math.hypot(u / (w * low), up) - 1) * w, out = (1 - Math.hypot(u / (w * low + leg * (1 + 0.5 * Math.max(0, -h))), up / (1 + (leg * 0.72) / ar[i + 4]))) * (w + leg), q = -Math.min(inn, out, ar[i + 5] * (1 + 0.55 * Math.max(0, (u - w) / leg)) - ar[i]), e = 12 - Math.abs(a - q); a = Math.min(a, q) - (e > 0 ? (e * e) / 48 : 0); }
-        if (wall < a) a = wall; const f = y - g; { const h = 18 - Math.abs(a - f); a = Math.min(a, f) - (h > 0 ? (h * h) / 72 : 0); }
+        { const q = Math.max(wall, sill - y); if (wall < 99 && q < a) a = q; } const f = y - g; { const h = 18 - Math.abs(a - f); a = Math.min(a, f) - (h > 0 ? (h * h) / 72 : 0); }
         if (sl > -20 && y > -230) a = Math.max(a, sl);
         // the rock's shape: great bulges, beds of stone lying nearly level, ribs that run down
         if (a > -26 && a < 26) { const k = mix(0.3, 1, smooth(4, 40, f)), L = y / 19 + 1.4 * n2(x / 130, z / 130), s = L - Math.floor(L); a += k * (11 * n3(x / 66, y / 52, z / 66) + 5.5 * n3(x / 25 + 9, y / 15, z / 25) + 4.5 * n3(x / 17, y / 95 + 5, z / 17) + 4 * (smooth(0, 0.75, s) - smooth(0.8, 1, s) - 0.45)); }

@@ -4,7 +4,9 @@
 //   MAP=<first R>,<step>,<last R>      which colour a bend has, from its radius and its angle
 import { SPLITS } from "../src/sim/mission/track.ts"; import { type Draft, lay, type Stretch } from "../src/sim/mission/draft.ts"; import { measure, SKILL, solo, through } from "../src/sim/mission/driver.ts";
 const N = +(process.env.N ?? 12), NAME = ["blue: stick", "red: A", "black: brake", "black: both", "impossible"], pc = (n: number, of = N) => `${Math.round((n / of) * 100)}%`.padStart(5), WIDE = [0.15, 0.3, 0.45, 0.6], count = (n: number, f: (i: number) => boolean) => { let c = 0; for (let i = 0; i < n; i++) c += +f(i); return c; };
-export const road = (k: number): Draft => ({ name: SPLITS[k - 1].ribbon.name, way: SPLITS[k - 1].way.map((p) => (Array.isArray(p) ? { R: p[0], deg: p[1] } : { len: p as number })) });
+/** Half as wide as the game's practice roads are (the last 400 m, where they narrow, are left out of account). */
+const WIDTH = 33;
+export const road = (k: number): Draft => ({ name: SPLITS[k - 1].ribbon.name, way: SPLITS[k - 1].way.map((p) => (Array.isArray(p) ? { R: p[0], deg: p[1], w: WIDTH } : { len: p as number, w: WIDTH })) });
 if (process.env.LAP) {
   const d = road(+process.env.LAP), l = lay(d), M = l.bends.map((b) => measure(d.way[b.i])), T = M.map((q) => q.tier), tick = () => l.bends.map(() => 0), mach = tick(), good = tick(), ord = tick(); lay(d);
   for (const w of WIDE) through(l.bends, T, SKILL.machine, 1, w).hit.forEach((h, j) => (mach[j] += +h)); for (let i = 0; i < N; i++) { const w = [0.3, 0.6][i % 2]; through(l.bends, T, SKILL.good, i + 1, w).hit.forEach((h, j) => (good[j] += +h)); through(l.bends, T, SKILL.ordinary, i + 1, w).hit.forEach((h, j) => (ord[j] += +h)); }
