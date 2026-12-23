@@ -4,7 +4,7 @@ import { TRAIN } from "./ground.ts";
 import { hands } from "./training.ts";
 import { attach, race, release } from "./glide.ts";
 import { room } from "./terrain.ts";
-import { fly, leaning, torque } from "./flight.ts";
+import { fly, leaning, torque, within } from "./flight.ts";
 import { through } from "../camera.ts";
 import { astern, boresight, heavy, JOINT, JOINT_BACK, muzzle, turned, wring } from "./attitude.ts";
 import type { World } from "../world.ts";
@@ -241,7 +241,9 @@ export function flyShip(w: World, p: Packed) {
     const ty = down ? 0 : -Math.atan(a.gx), tp = down ? 0 : Math.atan2(a.gy, Math.hypot(1, a.gx)), far = Math.min(1.9, Math.max(Math.abs(ty - N.yaw), Math.abs(tp - N.pitch)) / JOINT), q = params.get("nose.slow") + (params.get("nose.fast") - params.get("nose.slow")) * far * far;
     N.pyaw = N.yaw; N.ppitch = N.pitch;
     if (m.gl) { const far = 1 - Math.exp(-DT * 14), y = Math.atan2(Math.sin(m.head - m.look), Math.cos(m.head - m.look)) + m.om * 0.12; N.wy = (y - N.yaw) * far / DT; N.yaw += (y - N.yaw) * far; N.wp = (m.tilt * 1.2 - N.pitch) * far / DT; N.pitch += (m.tilt * 1.2 - N.pitch) * far; }
-    else if (free && !m.auto) { const T = params.get("fly.torque"), M = params.get("fly.spin"); [N.yaw, N.wy] = torque(N.yaw, N.wy, ty, T, M); [N.pitch, N.wp] = torque(N.pitch, N.wp, tp, T, M); }
+    else if (free && !m.auto) {
+      const T = params.get("fly.torque"), M = params.get("fly.spin"), [y, q] = within(w, ty, tp); [N.yaw, N.wy] = torque(N.yaw, N.wy, y, T, M); [N.pitch, N.wp] = torque(N.pitch, N.wp, q, T, M);
+    }
     else { [N.yaw, N.wy] = heavy(N.yaw, N.wy, ty, q, DT); [N.pitch, N.wp] = heavy(N.pitch, N.wp, tp, q, DT); }
     s.pitch = -N.pitch; // (as the ship systems take it: down)
     // what push all this took: its acceleration, and what the drag eats while it moves; the valves take a moment

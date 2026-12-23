@@ -21,7 +21,7 @@ P.group("glide", "Glider (attached to the ground)", [
   { id: "glide.brake", label: "Speed, braking", min: 10, max: 150, step: 5, def: 75, unit: "m/s" },
   { id: "glide.push", label: "Thrust", min: 10, max: 150, step: 5, def: 45, unit: "m/s²" },
   { id: "glide.stop", label: "Brake", min: 10, max: 200, step: 5, def: 95, unit: "m/s²" },
-  { id: "glide.turn", label: "Turning", min: 0.3, max: 3, step: 0.05, def: 1.15, unit: "rad/s" },
+  { id: "glide.turn", label: "Turning", min: 0.3, max: 3, step: 0.01, def: 1.12, unit: "rad/s" },
   { id: "glide.fast", label: "Fast, it turns less (0: as much as ever)", min: 0, max: 1, step: 0.05, def: 0.15 },
   { id: "glide.quick", label: "How quickly it starts to turn", min: 2, max: 30, step: 1, def: 16, unit: "1/s" },
   { id: "glide.still", label: "How quickly it stops turning", min: 2, max: 30, step: 1, def: 30, unit: "1/s" },
