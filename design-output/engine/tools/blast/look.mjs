@@ -1,0 +1,15 @@
+// look.mjs — pictures of the built explosion page: node tools/blast/look.mjs ground:fighter:0.3 space:frigate:1,2:which=both,yaw=1 …
+// Several ages after one another give a strip. --size=960x540 --out=file.png --dist=dir
+import { createRequire } from "node:module";
+import { createServer } from "node:http";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+const { chromium } = createRequire(import.meta.url)("playwright"), A = process.argv.slice(2), opt = (k, d) => (A.find((a) => a.startsWith(`--${k}=`)) ?? `=${d}`).split("=")[1], dir = opt("dist", ".cache/explosions"), [W, H] = opt("size", "640x360").split("x").map(Number), out = opt("out", ".cache/blast/look.png"), cols = +opt("cols", 4);
+const type = { html: "text/html", js: "text/javascript", css: "text/css", json: "application/json" }, srv = createServer((q, r) => { try { const f = q.url === "/" ? "/index.html" : q.url.split("?")[0]; r.setHeader("content-type", type[f.split(".").pop()] ?? "application/octet-stream"); r.end(readFileSync(dir + f)); } catch { r.statusCode = 404; r.end(); } }).listen(0);
+const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] }), p = await b.newPage({ viewport: { width: W, height: H } });
+p.on("pageerror", (e) => console.log("ERR", String(e))); p.on("console", (m) => { if (m.type() === "error" || (m.type() === "warning" && !/GPU stall/.test(m.text()))) console.log(m.text().slice(0, 900)); });
+await p.goto(`http://localhost:${srv.address().port}/`); await p.addStyleTag({ content: "#panel,header{display:none!important}" }); await p.waitForFunction(() => window.lab?.ready, null, { timeout: 60000 }); console.log("table ms", await p.evaluate(() => window.tableMs.map(Math.round)));
+await p.evaluate(([w, h]) => { lab.hold(true); lab.resize(w, h, 1); }, [W, H]); mkdirSync(".cache/blast/f", { recursive: true }); const files = [];
+for (const a of A.filter((x) => !x.startsWith("--"))) { const [place, kind, ages, more = ""] = a.split(":"), o = Object.fromEntries(more.split(",").filter(Boolean).map((k) => { const [n, v] = k.split("="); return [n, isNaN(+v) ? v : +v]; }));
+  for (const t of ages.split(",").map(Number)) { const { yaw, pitch, dist, ...rest } = o, eye = {}; if (yaw !== undefined) eye.yaw = yaw; if (pitch !== undefined) eye.pitch = pitch; if (dist) eye.dist = dist; const t0 = Date.now(), url = await p.evaluate((s) => { lab.shot(s); lab.shot(s); return document.getElementById("c").toDataURL("image/png"); }, { place, kind, t, eye, which: "new", ...rest }); const f = `.cache/blast/f/${files.length}.png`; writeFileSync(f, Buffer.from(url.split(",")[1], "base64")); files.push(f); console.log(place, kind, t, `${Date.now() - t0} ms`, JSON.stringify(await p.evaluate(() => lab.count()))); } }
+execFileSync("montage", [...files, "-tile", `${Math.min(cols, files.length)}x`, "-geometry", "+3+3", "-background", "#222", out]); console.log(out); await b.close(); srv.close();

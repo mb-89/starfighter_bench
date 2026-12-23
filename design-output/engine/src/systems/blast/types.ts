@@ -35,14 +35,21 @@ export const KINDS = {
   missile: { name: "Missile", R: 4.6, fire: 0.15, soot: 0.45, heat: 2900, shock: 1.3, bits: 1, trails: 0 },
   flak: { name: "Flak burst", R: 3.2, fire: 0.08, soot: 0.7, heat: 2800, shock: 1, bits: 0.7, trails: 0 },
   rock: { name: "Asteroid", R: 7, fire: 0, soot: 0.9, heat: 1200, shock: 0.4, bits: 0.25, trails: 5 },
-  gunship: { name: "Gunship", R: 13, fire: 0.7, soot: 0.9, heat: 2500, shock: 1, bits: 1.6, trails: 9 },
-  frigate: { name: "Frigate", R: 24, fire: 0.75, soot: 1, heat: 2500, shock: 1, bits: 2.4, trails: 14 },
-  reactor: { name: "Reactor", R: 60, fire: 0.5, soot: 0.5, heat: 5200, shock: 1.6, bits: 3, trails: 10 },
-  carrier: { name: "Carrier", R: 160, fire: 0.8, soot: 1, heat: 2700, shock: 1.2, bits: 4, trails: 22 },
+  gunship: { name: "Gunship", R: 20, fire: 0.7, soot: 0.9, heat: 2500, shock: 1, bits: 1.6, trails: 9 },
+  frigate: { name: "Frigate", R: 42, fire: 0.75, soot: 1, heat: 2500, shock: 1, bits: 2.4, trails: 14 },
+  reactor: { name: "Reactor", R: 80, fire: 0.5, soot: 0.5, heat: 5200, shock: 1.6, bits: 3, trails: 10 },
+  carrier: { name: "Carrier", R: 700, fire: 0.8, soot: 1, heat: 2700, shock: 1.2, bits: 4, trails: 22 },
 } as const;
 export type Kind = keyof typeof KINDS;
 export function make(kind: Kind, id: number, at: V3, inside: Surround, scale = 1, v: V3 = [0, 0, 0]): Blast {
   const k = KINDS[kind], r = rng(id * 7919 + 13); return { id, x: at[0], y: at[1], z: at[2], vx: v[0], vy: v[1], vz: v[2], R: k.R * scale * (0.94 + 0.12 * r()), fire: k.fire, soot: k.soot, heat: k.heat, shock: k.shock, bits: k.bits, trails: k.trails, tint: kind === "rock" ? [0.42, 0.38, 0.34] : undefined, in: inside };
+}
+
+/** A large thing does not go all at once: smaller explosions run along its hull, then it goes. Seconds until each. len: how long the hull is, along `dir`. */
+export function chain(kind: Kind, id: number, at: V3, inside: Surround, scale = 1, dir: V3 = [0, 0, 1], v: V3 = [0, 0, 0]): { b: Blast; wait: number }[] {
+  const main = make(kind, id, at, inside, scale, v), n = main.R < 14 ? 0 : main.R < 30 ? 2 : main.R < 70 ? 5 : 9, r = rng(id * 131 + 3), out: { b: Blast; wait: number }[] = [], T = 0.22 * Math.sqrt(main.R);
+  for (let i = 0; i < n; i++) { const u = (r() * 2 - 1) * 1.1 * main.R, w = () => (r() - 0.5) * main.R * 0.35, b = make(kind, id * 17 + i + 1, [at[0] + dir[0] * u + w(), at[1] + dir[1] * u + w(), at[2] + dir[2] * u + w()], inside, scale * (0.22 + 0.2 * r()), v); b.trails = 2; b.bits *= 0.5; if (inside.wall) { const h = inside.wall.h + (b.x - at[0]) * inside.wall.n[0] + (b.y - at[1]) * inside.wall.n[1] + (b.z - at[2]) * inside.wall.n[2]; b.in = { ...inside, wall: { n: inside.wall.n, h: Math.max(0.1 * b.R, h) } }; } out.push({ b, wait: T * (i / n) * (0.8 + 0.3 * r()) }); }
+  out.push({ b: main, wait: n ? T : 0 }); return out;
 }
 
 /** There is air enough for smoke to roll and a shock to run. */
@@ -76,7 +83,7 @@ export const gasAt = (b: Blast, t: number) => b.R * 0.3 + gasSpeed(b) * t;
 export function middle(b: Blast, t: number, o: V3 = [0, 0, 0]): V3 { const k = b.in.air * 2.2, d = k > 0.05 ? (1 - Math.exp(-k * t)) / k : t; o[0] = b.x + b.vx * d; o[1] = b.y + b.vy * d; o[2] = b.z + b.vz * d; return o; }
 
 /** Something thrown out. Its way is a formula: slowed by the air, falling, lying still once it is down. */
-export interface Piece { o: V3; v: V3; /** how the air slows it (1/s) */ drag: number; size: number; /** K when it left */ heat: number; /** seconds it burns and smokes */ burn: number; spin: V3; seed: number }
+export interface Piece { o: V3; v: V3; /** how the air slows it (1/s) */ drag: number; size: number; /** K when it left */ heat: number; /** seconds it burns and smokes */ burn: number; spin: V3; seed: number; /** the height at which it lies down */ floor?: number }
 /** What the blast does to a thing at p that weighs m kilograms and shows it `area` square metres: the speed it gets, m/s. This is
  *  for the pieces of a model that breaks up: call it once per piece at the moment of the explosion, add it to what the piece had. */
 export function kick(b: Blast, p: V3, m = 200, area = 1, o: V3 = [0, 0, 0]): V3 {
@@ -91,13 +98,13 @@ export function pieces(b: Blast, n: number): Piece[] {
     if (up && b.in.wall!.h < b.R) { const q = d[0] * up[0] + d[1] * up[1] + d[2] * up[2]; if (q < 0.1) d = [d[0] - 2 * q * up[0] + up[0] * 0.2, d[1] - 2 * q * up[1] + up[1] * 0.2, d[2] - 2 * q * up[2] + up[2] * 0.2]; }
     if (b.in.pipe) { const p = b.in.pipe.dir, q = d[0] * p[0] + d[1] * p[1] + d[2] * p[2], e = Math.sign(q) || 1; d = [d[0] * 0.25 + p[0] * e, d[1] * 0.25 + p[1] * e, d[2] * 0.25 + p[2] * e]; }
     const sp = (0.25 + 0.75 * r() ** 1.5) * 13 * Math.sqrt(b.R), l = 0.25 * b.R, big = 0.02 + 0.1 * r() ** 3;
-    out.push({ o: [b.x + d[0] * l, b.y + d[1] * l, b.z + d[2] * l], v: [b.vx + d[0] * sp, b.vy + d[1] * sp, b.vz + d[2] * sp], drag: b.in.air * (0.35 + 0.5 * r()), size: b.R * big, heat: 1100 + r() * 700, burn: Math.sqrt(b.R) * (0.35 + r() * 0.6), spin: [r() * 9 - 4.5, r() * 9 - 4.5, r() * 9 - 4.5], seed: Math.floor(r() * 1e6) });
+    out.push({ o: [b.x + d[0] * l, b.y + d[1] * l, b.z + d[2] * l], v: [b.vx + d[0] * sp, b.vy + d[1] * sp, b.vz + d[2] * sp], drag: b.in.air * (0.35 + 0.5 * r()), size: b.R * big, heat: 1100 + r() * 700, burn: Math.sqrt(b.R) * (0.35 + r() * 0.6), spin: [r() * 9 - 4.5, r() * 9 - 4.5, r() * 9 - 4.5], seed: Math.floor(r() * 1e6), floor: up && up[1] > 0.7 ? b.y - b.in.wall!.h : undefined });
   }
   return out;
 }
 /** Where a piece is after t seconds. */
 export function pieceAt(p: Piece, s: Surround, t: number, o: V3 = [0, 0, 0]): V3 {
   const k = p.drag, w = s.wall, f = (x: number) => (k > 1e-3 ? (1 - Math.exp(-k * x)) / k : x), at = (x: number) => { const d = f(x), y = k > 1e-3 ? (s.g / k) * (x - d) : 0.5 * s.g * x * x; o[0] = p.o[0] + p.v[0] * d; o[1] = p.o[1] + p.v[1] * d - y; o[2] = p.o[2] + p.v[2] * d; return o; };
-  at(t); return o;
+  at(t); if (w && w.n[1] > 0.7) { const y = p.floor ?? -1e9; if (o[1] < y) { let lo = 0, hi = t; for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (at(m)[1] < y) hi = m; else lo = m; } at(lo); o[1] = y; } } return o;
 }
 export { PHASE };
