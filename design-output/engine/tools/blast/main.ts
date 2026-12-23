@@ -22,7 +22,7 @@ let state: Saved = { place: "ground", kind: "fighter", which: "new", quality: ma
 try { state = { ...state, ...JSON.parse(localStorage.getItem("blast") ?? "{}"), repeat: true }; } catch { /* none kept */ }
 const save = () => { try { localStorage.setItem("blast", JSON.stringify(state)); } catch { /* no room */ } };
 
-let blasts: Awaited<ReturnType<typeof createBlasts>> | null = null, fleet: Fleet | null = null, place: Place, places: Partial<Record<PlaceId, Place>> = {};
+let table: Awaited<ReturnType<typeof compute>> | null = null, blasts: Awaited<ReturnType<typeof createBlasts>> | null = null, fleet: Fleet | null = null, place: Place, places: Partial<Record<PlaceId, Place>> = {};
 let now = 0, playing = true, ids = 1, shots: Shot[] = [], last: { at: V3 | null; n: number } = { at: null, n: 1 }, fuse = 0.35, end = 1, first = 0;
 const eye = { yaw: 0.5, pitch: 0.12, dist: 60, at: new THREE.Vector3() }, old = createNow(), env = studioEnv(gl, 0.6);
 const lamps = Array.from({ length: 4 }, () => new THREE.PointLight(0xffffff, 0, 0, 1.6));
@@ -151,9 +151,9 @@ async function measure(sizes = [0, 1, 10, 30], frames = 40) {
 }
 $("measure").onclick = async () => { const r = await measure(), f = (v: number) => v.toFixed(1).padStart(7), p = $("result"); p.hidden = false; const nul = r.out[0] as { mean: number }; p.textContent = `${r.device}\n${r.size}, ${r.scene}\nMilliseconds a picture (60 a second needs under 16.7)\n\n${"".padEnd(26)}average  slowest  explosions alone\n` + r.out.map((q) => { const o = q as { n: number; look: string; quality: string; mean: number; worst: number }; return `${(o.n ? `${String(o.n).padStart(2)} ${o.look === "now" ? "as in the game now" : `new, ${o.quality}`}` : "the place, no explosion").padEnd(26)}${f(o.mean)}  ${f(o.worst)}  ${o.n ? f(Math.max(0, o.mean - nul.mean)) : ""}`; }).join("\n"); };
 
-(window as unknown as { lab: unknown }).lab = { get state() { return state; }, get ready() { return !!blasts && !!fleet; }, measure, show, count: () => blasts?.count, eye, resize, hold(on: boolean) { measuring = on; },
+(window as unknown as { lab: unknown }).lab = { THREE, get table() { return table; }, use(T: NonNullable<typeof table>) { blasts = createBlasts(gl, T); }, get place() { return place; }, draw, get state() { return state; }, get ready() { return !!blasts && !!fleet; }, measure, show, count: () => blasts?.count, eye, resize, hold(on: boolean) { measuring = on; },
   shot(o: { place?: PlaceId; kind?: Kind; t: number; which?: string; quality?: string; eye?: Partial<{ yaw: number; pitch: number; dist: number }>; n?: number; hull?: boolean; id?: number }) { measuring = true; state.hull = o.hull ?? true; if (o.which) state.which = o.which; if (o.quality) state.quality = o.quality; if (o.kind) state.kind = o.kind; if (o.place && (o.place !== state.place || !place)) go(o.place); frameUp(); if (o.eye) { const { dist, ...e } = o.eye; Object.assign(eye, e); if (dist) eye.dist *= dist; } ids = o.id ?? 5; now = 0; shots = []; last = { at: null, n: 1 }; fire(null, o.n ?? 1); now = first + o.t; draw(); } };
 
 resize(); go(state.place); seenW = canvas.clientWidth; seenH = canvas.clientHeight; requestAnimationFrame(frame);
 const hulls = loadFleet(import.meta.env.DEV ? "./public/fleet/fleet.json" : "./hulls.json").then((f) => { fleet = f; }).catch(() => { fleet = {} as Fleet; });
-compute((k) => { say.textContent = `Working out how fire and smoke move… ${Math.round(k * 90)} %`; }).then(async (T) => { blasts = createBlasts(gl, T); (window as unknown as { tableMs: number[] }).tableMs = T.ms; await hulls; again(); }).catch((e) => { say.textContent = `This browser cannot work out the fluid: ${e.message ?? e}`; });
+compute((k) => { say.textContent = `Working out how fire and smoke move… ${Math.round(k * 90)} %`; }).then(async (T) => { blasts = createBlasts(gl, T); table = T; (window as unknown as { tableMs: number[] }).tableMs = T.ms; await hulls; again(); }).catch((e) => { say.textContent = `This browser cannot work out the fluid: ${e.message ?? e}`; });

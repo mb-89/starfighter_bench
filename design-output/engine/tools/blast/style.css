@@ -18,3 +18,4 @@ input[type=range]{accent-color:var(--go);min-height:32px}#age{flex:1 1 120px}out
 #extra label{display:flex;gap:8px;align-items:center;color:var(--dim)}#extra input[type=range]{flex:1}.tick input{width:20px;height:20px;accent-color:var(--go)}
 .many{display:flex;flex-wrap:wrap;gap:8px;grid-column:1/-1}#help{grid-column:1/-1;margin:0;color:var(--dim);font-size:14px}#result{grid-column:1/-1;margin:0;font:13px/1.5 ui-monospace,monospace;overflow-x:auto;color:var(--ink)}
 @media(max-width:620px){.time{flex-wrap:wrap}#age{order:9;flex-basis:70%}#sec{order:10}button,select{padding:0 10px;min-height:42px}body{font-size:14px}#say{font-size:13px}}
+@media(max-width:620px){#extra{max-height:24vh}}

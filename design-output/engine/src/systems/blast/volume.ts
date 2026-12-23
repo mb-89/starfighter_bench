@@ -78,9 +78,9 @@ export function createVolume(shared: Record<string, THREE.IUniform>) {
               float k = .10 + .05*min(a2.y, 4.); p.xy += k*vec2(sin(p.z*1.7 + a2.w*40.) + .6*sin(p.y*2.9 + a2.w*23.), cos(p.z*1.4 + a2.w*31.) + .6*sin(p.x*3.1 + a2.w*57.)); p.xy -= a6.w*vec2(cos(a2.w*50.), sin(a2.w*50.))*max(p.z, 0.); p.xy *= 1. + .16*sin(2.*atan(p.y, p.x) + a2.w*70.); p *= .93; }
             float r = length(p.xy); if (pipe) r = min(r, .985); vec4 a = table(tA, B, r, p.z); if (a.x + a.z < .012) continue;
             vec4 b = table(tB, B, r, p.z); vec2 o = p.xy/max(r, 1e-3);
-            vec3 q1 = vec3(o*max(r + b.x, 0.), (p.z + b.y)*side), q2 = vec3(o*max(r + b.z, 0.), (p.z + b.w)*side); float f = (pipe ? .62 : .50)*a7.z;
-            vec4 n1 = texture(tN, q1*f + seed), n2 = texture(tN, q2*f + seed.zxy), n = mix(n1, n2, a5.z); n.rgb -= .5;
-            vec3 q3 = a5.z < .5 ? q1 : q2; vec4 m = texture(tN, q3*f*fz + seed.yzx); float h = (n.a - .5)/sqrt(a5.z*a5.z + (1. - a5.z)*(1. - a5.z)) + (m.a - .5)*.55, lump = clamp(.5 + h, 0., 1.), dusty = a.z/(a.x + a.z);
+            vec3 q1 = vec3(o*max(r + b.x, 0.), (p.z + b.y)*side), q2 = vec3(o*max(r + b.z, 0.), (p.z + b.w)*side); float f = (pipe ? .62 : .50)*a7.z, f1 = f*(a2.y < 1.1 ? a7.w : 1.), f2 = f*(a2.y < .55 ? a7.w : 1.); // (while it still carries its first pattern, laid down when it was small)
+            vec4 n1 = texture(tN, q1*f1 + seed), n2 = texture(tN, q2*f2 + seed.zxy), n = mix(n1, n2, a5.z); n.rgb -= .5;
+            vec3 q3 = a5.z < .5 ? q1 : q2; vec4 m = texture(tN, q3*(a5.z < .5 ? f1 : f2)*fz + seed.yzx); float h = (n.a - .5)/sqrt(a5.z*a5.z + (1. - a5.z)*(1. - a5.z)) + (m.a - .5)*.55, lump = clamp(.5 + h, 0., 1.), dusty = a.z/(a.x + a.z);
             // the billows stand out of it and leave creases between them: what is here comes from farther out
             vec2 out2 = pipe ? vec2(0., 1.) : normalize(vec2(r, p.z - a5.x) + 1e-4); float dig = (1. - lump)*(pipe ? .85 : .46)*(1. - .8*dusty); a = table(tA, B, r + out2.x*dig, p.z + out2.y*dig); float base = a.x + a.z;
             float cover = clamp(base*1.5, 0., 1.), den = smoothstep(.02, .20, cover - (1. - lump)*(.12 + .42*dusty + erode) - erode*.45);
