@@ -189,7 +189,7 @@ export function flyShip(w: World, p: Packed) {
   // (braking: the same small push of the stick moves the aim a little less far)
   const ka = (i: number) => 1 - Math.exp(-DT / ((i ? G.aimTau : G.aimBack) * (1 + params.get("brake.slow") * m.br)));
   a.sx += (ix - a.sx) * ka(ix); a.sy += (iy - a.sy) * ka(iy); a.pcx = a.cx; a.pcy = a.cy; [a.x, a.y, a.cx, a.cy] = aimFor(w, a.sx, a.sy);
-  if (!free && !down && alive) press(w, iy, has(p, BTN.lock), has(p, BTN.lift)); else if (m.on) letGo(m);
+  if (!free && !down && alive) press(w, has(p, BTN.lock), has(p, BTN.lift)); else if (m.on) letGo(m);
   const acc = 235 * nim, top = 52 * nim;
   // on its side: the wings carry it left and right, so it is faster there
   const v0x = s.vx, v0y = s.vy, n0 = { ...m.nose };

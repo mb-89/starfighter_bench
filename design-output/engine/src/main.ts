@@ -33,6 +33,7 @@ import { jumpTo, newTraining, PLACES, progress } from "./sim/mission/index.ts";
 import { createPilot } from "./sim/mission/pilot.ts";
 import { createRenderer } from "./render/renderer.ts";
 import { viewOf, type View } from "./render/view.ts";
+import { canLand } from "./sim/mission/deck.ts";
 
 const SPEEDS = [0.05, 0.1, 0.25, 0.5, 1, 2];
 const EDGE_BITS = BTN.dash | BTN.start | BTN.back | BTN.game | BTN.quit | BTN.toggle | BTN.training | BTN.fire | BTN.shield | BTN.missile | BTN.power;
@@ -272,7 +273,7 @@ const start = (data: Saved) => {
     hud.draw(view, world, renderer.camera, dt);
     if (world.m?.co && rec.live && !pilot) note(world.m);
     if (world.m && rec.live && !pilot) noteEnd(world.m);
-    touch.update({ scene: world.scene, m: world.m, menu: menu.open, tri: hud.tri, dt, ask: world.m ? gateAhead(world.m)?.ask : "" });
+    touch.update({ scene: world.scene, m: world.m, menu: menu.open, tri: hud.tri, dt, land: !!world.m && canLand(world.m, world.ship.y), ask: world.m ? gateAhead(world.m)?.ask : "" });
     audio.update(world, view, dt, menu.open || clock.paused);
     renderer.pace(now - lastDraw); lastDraw = now;
     document.body.classList.toggle("flying", world.scene !== "title" && !clock.paused);

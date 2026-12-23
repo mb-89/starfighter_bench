@@ -27,7 +27,7 @@ import { CENTRE, E, closeTip, over, tipped, tipOpen } from "./energy.ts";
 
 export function newMission(seed = 1): Mission {
   return {
-    rt: 0, cov: [0, 0], on: 0, deck: 0, pdeck: 0, press: 0, route: 0, veer: 0, tl: [0, 0], ktl: [0, 0], trail: 0, scent: 0, kscent: [0, 0], pg: [], rl: 0,
+    rt: 0, cov: [0, 0], on: 0, deck: 0, pdeck: 0, route: 0, veer: 0, tl: [0, 0], ktl: [0, 0], trail: 0, scent: 0, kscent: [0, 0], pg: [], rl: 0,
     t: 0, d: BEGIN - 70, pd: BEGIN - 70, seed: (seed * 7919 + 17) >>> 0, ids: 0, next: SCRIPT.findIndex((ev) => ev.at >= BEGIN), cp: 0, mode: 0, mt: 0, pb: 0,
     aim: { x: 0, y: 0, px: 0, py: 0, sx: 0, sy: 0, cx: 0, cy: 0, pcx: 0, pcy: 0, on: -1, gx: 0, gy: 0, pgx: 0, pgy: 0 },
     pw: [...CENTRE], last: [0.1, 0.1, 0.8], hold: 0, chord: 0, free: 0, shape: [0, 0, 0, 0], wings: 0, arms: 1,

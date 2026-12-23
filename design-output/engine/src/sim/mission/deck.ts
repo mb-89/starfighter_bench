@@ -1,5 +1,6 @@
-// deck.ts — down on the floor. In the hangar, press down when you are as low as you can fly (or the button that takes you onto
-// the road on the training ground), and the drives hold the ship close over the deck; up lets go. Nothing says so. Whoever
+// deck.ts — down on the floor. In the hangar it works as on the training ground: low over it, the button that takes you onto the
+// road (d-pad down) holds the ship close over the deck, and the one that takes you off it (d-pad up) lets go. Nothing says so here:
+// it is for those who remember. The stick does neither. Whoever
 // slides to the end of the right launch slot finds the door in the wall (duct.ts); whoever does not, is lifted off before it.
 import type { World } from "../world.ts";
 import { F, type Mission } from "./types.ts";
@@ -10,26 +11,27 @@ import { headingAt } from "./rail.ts";
 
 /** How high the ship's middle hangs over the floor. */
 export const HANG = 1.9;
-const HOLD = 0.42, WIDE = 112, OFF = THROAT - 290;
+const LOW = -20, WIDE = 112, OFF = THROAT - 290;
 /** Where you can go down, on the main way. */
 const over = (m: Mission) => m.route === 0 && m.mode === 0 && m.d > MOUTH + 40 && m.d < OFF;
 export const floor = (m: Mission) => (m.route === 3 ? floorAt(m.d - DUCT.at) : DECK);
 /** Whether it takes the way through the door. */
 export const atDoor = (m: Mission, x: number) => m.on > 0 && Math.abs(x - DUCT.x0!) < 44;
 
-/** Before the ship moves. down, up: the stick (−1 … 1) ; lock, lift: the buttons. */
-export function press(w: World, iy: number, lock: boolean, lift: boolean) {
+/** Whether the button would take you down now. */
+export const canLand = (m: Mission, y: number) => !m.on && over(m) && y < LOW;
+
+/** Before the ship moves. lock, lift: the two buttons. */
+export function press(w: World, lock: boolean, lift: boolean) {
   const m = w.m!, s = w.ship; m.pdeck = m.deck;
   if (!m.on) {
-    m.press = over(m) && iy < -0.6 && s.y < -28 ? m.press + 1 : 0;
-    if (over(m) && (lock || m.press > HOLD * 120)) { m.on = 1; m.press = 0; emit(m, F.attach, s.x, s.y, m.d); }
+    if (lock && canLand(m, s.y)) { m.on = 1; emit(m, F.attach, s.x, s.y, m.d); }
   } else if (m.route === 0) {
-    m.press = iy > 0.6 ? m.press + 1 : 0;
-    if (lift || m.press > 0.3 * 120 || m.mode !== 0 || (m.d > OFF && !atDoor(m, s.x))) letGo(m);
+    if (lift || m.mode !== 0 || (m.d > OFF && !atDoor(m, s.x))) letGo(m);
   }
   m.deck = clamp(m.deck + (m.on ? DT / 0.5 : -DT / 0.9), 0, 1);
 }
-export function letGo(m: Mission) { m.on = 0; m.press = 0; }
+export function letGo(m: Mission) { m.on = 0; }
 /** Half the room there is on the deck. */
 export const wide = (m: Mission, hw: number) => (m.on && m.route === 0 ? WIDE : hw);
 

@@ -25,7 +25,7 @@ export interface Touch {
   /** While a finger lifts: the whole screen, where a phone offers it. */
   full(): void;
   /** After each frame: what to show, and which button the level hints at. */
-  update(o: { scene: string; m: Mission | null; menu: boolean; tri: Tri; dt: number; /** what the gate ahead asks for */ ask?: string }): void;
+  update(o: { scene: string; m: Mission | null; menu: boolean; tri: Tri; dt: number; /** ground below that would hold you */ land: boolean; /** what the gate ahead asks for */ ask?: string }): void;
 }
 
 const ICON: Record<string, string> = {
@@ -45,7 +45,7 @@ const PADS: Record<string, { x: number; y: number; r: number; bit: number }> = {
   missile: { x: 143, y: 148, r: 31, bit: BTN.missile },
   roll: { x: 215, y: 122, r: 25, bit: BTN.bank },
   brake: { x: 247, y: 56, r: 27, bit: 0 },
-  lock: { x: 288, y: 118, r: 25, bit: 0 }, // (only over the training ground)
+  lock: { x: 288, y: 118, r: 25, bit: 0 }, // (only over ground that holds you: the training ground's road, the hangar's deck)
 };
 const HINT: Record<number, string> = { 1: "fire", 5: "shield", 6: "shield", 7: "missile", 8: "lock", 9: "lock" };
 const STICK = 54;
@@ -157,7 +157,7 @@ export function createTouch(o: { pause(): void }): Touch {
       if (was !== live) { ui.hidden = !live; held.clear(); queue = []; stick.hidden = true; }
       if (!live) return;
       const m = v.m!, ask = v.ask, h = ask ? (ask === "Bank" ? "roll" : "brake") : m.hint && m.hintT > (m.hint === 1 ? 0 : 20) ? HINT[m.hint] : ""; // (in a duct of the test stand: what its next gate asks)
-      pads.lock.hidden = !m.train; pads.lock.classList.toggle("up", !!m.gl);
+      pads.lock.hidden = !m.train && !(m.on && !m.route) && !v.land; pads.lock.classList.toggle("up", !!m.gl || !!m.on);
       for (const id of Object.keys(pads)) pads[id].classList.toggle("call", id === h);
       pads.shield.classList.toggle("violet", !!m.pol); pads.missile.classList.toggle("empty", m.mis < 1 && !m.locks.length); pads.boost.classList.toggle("empty", !!m.dry); pads.fire.classList.toggle("hot", !!m.jam); pads.missile.classList.toggle("locked", m.locks.length > 0);
       if (m.hull < hull - 0.05) navigator.vibrate?.(m.hull <= 0 ? [60, 40, 120] : 45); hull = m.hull;

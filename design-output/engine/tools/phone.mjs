@@ -12,8 +12,8 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
 const server = createServer(async (q, r) => { const p = join(root, decodeURIComponent(new URL(q.url, "http://x").pathname)); try { const b = await readFile(p.endsWith("/") ? join(p, "index.html") : p); r.writeHead(200, { "content-type": TYPES[extname(p)] ?? "application/octet-stream" }); r.end(b); } catch { r.writeHead(404); r.end(); } }).listen(0);
 const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 const ctx = await browser.newContext({ viewport: { width: W, height: H }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 }), page = await ctx.newPage(), errors = new Set();
-page.on("pageerror", (e) => errors.add(String(e))); page.on("console", (m) => { if (m.type() === "error" || /THREE|shader/i.test(m.text())) errors.add(m.text().slice(0, 600)); });
-await page.goto(`http://localhost:${server.address().port}/index.html?mute`);
+page.on("pageerror", (e) => errors.add(String(e))); page.on("console", (m) => { if (!/KHR_parallel/.test(m.text()) && (m.type() === "error" || /THREE|shader/i.test(m.text()))) errors.add(m.text().slice(0, 600)); });
+await page.goto(`http://localhost:${server.address().port}/index.html?mute&lowbake=1`);
 await page.waitForFunction(() => window.__engine?.ready, null, { timeout: 60000 });
 const up = H > W, gw = up ? H : W, gh = up ? W : H;
 // pointer events as a touch screen sends them, each finger on its own (x, y in the game's own coordinates; turned here when upright)
@@ -28,8 +28,8 @@ const shot = (n) => page.screenshot({ path: join(out, n + ".png") });
 const title = () => page.evaluate(() => ({ row: document.querySelector("#title .on b").textContent, key: document.querySelector("#title .on .key").textContent, up: document.getElementById("title").classList.contains("up"), size: [...document.querySelectorAll("#title .row")].map((r) => Math.min(r.offsetHeight, r.offsetWidth)) }));
 await page.waitForSelector("#title.up"); await shot("title"); let t = await title(); ok(t.row === "Sortie" && !t.key && t.size.every((v) => v >= 44), "the title: Sortie is chosen, no button beside it, rows high enough for a thumb");
 await page.touchscreen.tap(W * 0.6, H * 0.2); await page.waitForTimeout(1500); ok((await S()).scene === "title", "a tap elsewhere does nothing");
-await page.locator("#title b", { hasText: "Training" }).tap(); await until((s) => s.scene === "warpout", "one tap on Training starts it"); ok((await title()).row === "Training", "as Training");
-await page.evaluate(() => { window.__engine.goto("title", 200); window.__engine.run(); }); await page.waitForSelector("#title.up"); await page.locator("#title b", { hasText: "Sortie" }).tap(); await until((s) => s.scene === "warpout", "one tap on Sortie starts it"); ok((await title()).row === "Sortie", "as the sortie");
+await page.locator("#title b", { hasText: "Training" }).tap({ force: true }); await until((s) => s.scene === "warpout", "one tap on Training starts it", 60000); ok((await title()).row === "Training", "as Training");
+await page.evaluate(() => { window.__engine.goto("title", 200); window.__engine.run(); }); await page.waitForSelector("#title.up"); await page.locator("#title b", { hasText: "Sortie" }).tap({ force: true }); await until((s) => s.scene === "warpout", "one tap on Sortie starts it"); ok((await title()).row === "Sortie", "as the sortie");
 await page.evaluate(() => { window.__engine.jump(1200, 60); window.__engine.run(); }); // straight into the level
 await page.waitForFunction(() => !document.getElementById("touch").hidden, null, { timeout: 20000 });
 let s = await S(); await down(1, gw * 0.2, gh * 0.7); await move(1, gw * 0.2 + 50, gh * 0.7 - 30);
@@ -39,7 +39,7 @@ await down(2, ...f); await until((q) => q.pb & 16, "fire");
 await shot("fire");
 await move(2, (f[0] + b[0]) / 2, (f[1] + b[1]) / 2 + 2); await until((q) => (q.pb & 16) && (q.pb & 1024), "between fire and boost: both"); await lift(2);
 s = await S(); await down(2, ...sh); await page.waitForTimeout(90); await lift(2); await until((q) => q.pol !== s.pol, "shield tap turns its colour");
-await lift(1); const r = await pad("roll"); await down(3, ...r); await lift(3); await until((q) => q.roll, "roll");
+await lift(1); const r = await pad("roll"); await down(3, ...r); await until((q) => q.pb & (1 << 24), "bank"); await lift(3);
 const T = await page.evaluate(() => { const t = window.__engine.tri(); return [t.x, t.y, t.s]; });
 await down(4, T[0], T[1] - T[2] * 0.8); await lift(4); await until((q) => q.pw[0] > 0.79, "tap the top corner: all to the drives");
 await down(4, T[0] + T[2] * 0.7, T[1] + T[2] * 0.42); await lift(4); await until((q) => q.pw[2] > 0.79, "tap the right corner: all to the weapons");

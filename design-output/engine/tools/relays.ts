@@ -20,18 +20,19 @@ const at0 = (w: W, i: number): Enemy | undefined => w.m!.e.find((e) => e.k === K
 /** Fly to (x, y) and hold it there. */
 const goTo = (w: W, x: number, y: number, b = 0, boost = 0) => P(b, (x - w.ship.x - w.ship.vx * 0.25) / 8, w.m!.on ? 0 : (y - w.ship.y - w.ship.vy * 0.25) / 8, boost);
 
-// 0: down onto the deck — by the stick, by the button — and along the slot, through the door, round the gate
-for (const [how, b] of [["the stick held down", 0], ["the button", BTN.lock]] as const) {
+// 0: down onto the deck, by the button as on the training ground, and along the slot, through the door, round the gate
+{
   const w = start(MOUTH + 45); let on = 0, jump = 0, was: number[] | null = null, hit = 0, low = 99, side = 0; for (let t = 0; t < 120 * 45 && !(w.m!.route === 0 && w.m!.d > THROAT + 200); t++) {
     safe(w); const m = w.m!, e = at0(w, 0), q = m.d - DUCT.at, aim = e && e.d - m.d > 12 && e.d - m.d < 170;
-    step(w, m.route === 3 ? (aim ? aimAt(w, e!) : goTo(w, [405, 452, 660, 700, 905, 1345, 1400, 1490].reduce((o, z, i) => (z > q - 6 && z < q + 95 && o === 0 ? [-6, 5, 5, -6, 7, -5, 5, 7][i] : o), 0), 0)) : m.on ? goTo(w, 58, 0) : b ? goTo(w, 58, -50, m.t % 40 === 0 ? b : 0) : P(0, (58 - w.ship.x - w.ship.vx * 0.25) / 8, -1));
+    step(w, m.route === 3 ? (aim ? aimAt(w, e!) : goTo(w, [405, 452, 660, 700, 905, 1345, 1400, 1490].reduce((o, z, i) => (z > q - 6 && z < q + 95 && o === 0 ? [-6, 5, 5, -6, 7, -5, 5, 7][i] : o), 0), 0)) : m.on ? goTo(w, 58, 0) : goTo(w, 58, -50, m.t % 40 === 0 ? BTN.lock : 0));
     if (w.m!.on && !on) on = w.m!.d; if (w.m!.route === 3) low = Math.min(low, w.speed); side = Math.max(side, w.m!.route === 3 ? Math.abs(w.ship.x) : 0); const p = spot(w); if (was) jump = Math.max(jump, Math.hypot(p[0] - was[0], p[1] - was[1])); was = p; hit = Math.max(hit, w.m!.shake);
   }
-  say(on > 0, `${how} takes it down onto the deck`, `${(on - MOUTH).toFixed(0)} m into the hangar`); say(shot(w.m!, 0), "relay 1, in the service way, is shot"); say(w.m!.route === 0 && w.m!.d > CARGO.at, "and it comes out in the cargo hall", `x ${w.ship.x.toFixed(0)}, y ${w.ship.y.toFixed(0)}, ${w.speed.toFixed(0)} m/s, slowest ${low.toFixed(0)}`); say(jump < 4, "without a jump in the world", `${jump.toFixed(2)} m in a tick`); say(w.m!.cp === 6, "past the gate counts as through the gate");
+  say(on > 0, `the button takes it down onto the deck`, `${(on - MOUTH).toFixed(0)} m into the hangar`); say(shot(w.m!, 0), "relay 1, in the service way, is shot"); say(w.m!.route === 0 && w.m!.d > CARGO.at, "and it comes out in the cargo hall", `x ${w.ship.x.toFixed(0)}, y ${w.ship.y.toFixed(0)}, ${w.speed.toFixed(0)} m/s, slowest ${low.toFixed(0)}`); say(jump < 4, "without a jump in the world", `${jump.toFixed(2)} m in a tick`); say(w.m!.cp === 6, "past the gate counts as through the gate");
 }
 { const w = start(MOUTH + 45); for (let t = 0; t < 120 * 8 && w.m!.d < THROAT - 100; t++) { safe(w); step(w, w.m!.on ? goTo(w, -60, 0) : P(BTN.lock, 0, -1)); if (w.m!.on && w.m!.d > THROAT - 280) break; } let y = -99; for (let t = 0; t < 120; t++) { safe(w); step(w, P(0)); y = w.ship.y; } say(!w.m!.on && w.m!.route === 0 && y > -32, "who is not at the door is lifted off in time", `y ${y.toFixed(0)}`); }
-{ const w = start(MOUTH + 45); for (let t = 0; t < 200; t++) { safe(w); step(w, P(w.m!.on ? 0 : BTN.lock)); } const on = w.m!.on; for (let t = 0; t < 60; t++) { safe(w); step(w, P(0, 0, 1)); } say(on === 1 && !w.m!.on, "up takes it off again"); }
-{ const w = start(MOUTH + 45); let on = 0; for (let t = 0; t < 120 * 4; t++) { safe(w); step(w, P(0, 0, t % 100 < 45 ? -0.9 : 0.6)); on = Math.max(on, w.m!.on); } say(!on, "dodging down and up again does not"); }
+{ const w = start(MOUTH + 45); for (let t = 0; t < 20; t++) { safe(w); step(w, P(BTN.lock, 0, 1)); } say(!w.m!.on, "high over it the button does nothing"); }
+{ const w = start(MOUTH + 45); for (let t = 0; t < 200; t++) { safe(w); step(w, P(w.m!.on ? 0 : BTN.lock, 0, -1)); } const on = w.m!.on; for (let t = 0; t < 60; t++) { safe(w); step(w, P(0, 0, 1)); } const still = w.m!.on; for (let t = 0; t < 60; t++) { safe(w); step(w, P(t ? 0 : BTN.lift)); } say(on === 1 && still === 1 && !w.m!.on, "the other button takes it off again, the stick does not"); }
+{ const w = start(MOUTH + 45); let on = 0; for (let t = 0; t < 120 * 4; t++) { safe(w); step(w, P(0, 0, -1)); on = Math.max(on, w.m!.on); } say(!on, "the stick held down does not take it down"); }
 
 // 1: the crate — shot open, flown through or not, the relay shot
 { const w = start(CRATE.d - 330); let opened = 0, aimed = 0; for (let t = 0; t < 120 * 9 && !shot(w.m!, 1); t++) { safe(w); const m = w.m!, c = m.e.find((e) => e.k === K.cover && e.mi === 0), e = at0(w, 1); if (c && m.aim.on === c.id) aimed++; if (e && !m.cov[0] && m.aim.on === e.id) aimed++; if (m.cov[0] && !opened) opened = m.d; step(w, c ? aimAt(w, c) : e && m.cov[0] ? aimAt(w, e) : P(0)); }

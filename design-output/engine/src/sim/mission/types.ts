@@ -57,7 +57,7 @@ export interface Mission {
   trail: number; scent: number; kscent: number[];
   /** The ping's waves under way: for each the tick it left, and from where (x, y, d) */ pg: number[];
   /** The carrier's relays you have shot, a bit each (saucer.ts) */ rl: number; /** the tick the last one went; and those at which the odd crate and the plate were shot open (relays.ts) */ rt: number; cov: number[];
-  /** Sliding over the hangar's deck (deck.ts): whether, how much (0…1), how long the stick has asked for it */ on: number; deck: number; pdeck: number; press: number;
+  /** Sliding over the hangar's deck (deck.ts): whether, how much (0…1) */ on: number; deck: number; pdeck: number;
   /** For the mine and the saucer, theirs alone (mineplay.ts, saucerplay.ts); begun anew at every start */ sp?: Record<string, number>;
   t: number; // mission ticks (deaths included)
   d: number; pd: number;
