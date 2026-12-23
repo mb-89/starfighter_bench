@@ -10,6 +10,8 @@ import { over, tipped } from "./energy.ts";
 import { rayNear, coreOpen } from "./boss.ts";
 import { seen } from "./see.ts";
 import { clamp } from "./util.ts";
+import { KINDS } from "./kinds.ts";
+import { TURRET } from "./saucerplay.ts";
 import { shown, weak } from "./weak.ts";
 import { ARMS, HEART, alive, armOf, at, find, hole, inSight, part, place } from "./room.ts";
 
@@ -17,7 +19,7 @@ export function createPilot(seed: number, delay = 30) {
   let a = seed >>> 0;
   const rnd = () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const q: Packed[] = []; // decisions wait here for the reaction time
-  let n = 0, ex = 0, ey = 0, kx = 0, ky = 0, chord: { axis: number; t: number } | null = null, tap = 0, railT = 0, misT = 0, misHold = 0, flickAt = -999, flakT = 0, away = false, goal = -1, lined = false;
+  let last = -1, n = 0, ex = 0, ey = 0, kx = 0, ky = 0, chord: { axis: number; t: number } | null = null, tap = 0, railT = 0, misT = 0, misHold = 0, flickAt = -999, flakT = 0, away = false, goal = -1, lined = false;
   let cur: Packed = [0, 0, 0, 0, 0];
 
   function decide(w: World): Packed {
@@ -30,13 +32,14 @@ export function createPilot(seed: number, delay = 30) {
     let best = null as null | (typeof m.e)[number], bs = 1e9;
     const free = m.arena === 1, down = m.mode === 5;
     for (const e of m.e) {
-      if (e.hp <= 0 || e.t < 0 || e.k === K.hunter || (e.k >= K.node && e.k <= K.spine && e.s) || (weak(e) && !shown(w, e))) continue; if (e.k === K.cell) { const P = seen(w, e.x, e.y, e.d); if (P[2] > 12 && inSight(w, e)) { best = e; bs = -1e9; } continue; }
+      if (e.hp <= 0 || e.t < 0 || e.k === K.hunter || (e.k >= K.node && e.k <= K.spine && e.s) || (weak(e) && !shown(w, e)) || KINDS[e.k]?.hidden?.(w, e)) continue; if (e.k === K.cell) { const P = seen(w, e.x, e.y, e.d); if (P[2] > 12 && inSight(w, e)) { best = e; bs = -1e9; } continue; }
       const P = seen(w, e.x, e.y, e.d), r = P[2];
       if (r < 20 || r > 520 || (e.k === K.core && tipped(m) !== 2) || !inSight(w, e)) continue;
       // on the way down: what will reach you first, then what is nearest to where you aim
-      const L = lead(w, e), c = Math.hypot(L.x - (down ? m.aim.x : 0), L.y - (down ? m.aim.y : 0)) * 260 + r * (e.k === K.rocket || e.k === K.swarmer ? 0.6 : 0.35) - (e.k === K.rocket ? 260 - r * 0.4 : e.k === K.swarmer ? 60 : e.k === K.core ? 900 : 0) + (e.k === K.platform || e.k === K.frigate ? 90 : 0);
+      const L = lead(w, e), c = Math.hypot(L.x - (down ? m.aim.x : 0), L.y - (down ? m.aim.y : 0)) * 260 + r * (e.k === K.rocket || e.k === K.swarmer ? 0.6 : 0.35) - (e.k === K.rocket ? 260 - r * 0.4 : e.k === K.swarmer ? 60 : e.k === K.core ? 900 : 0) + (e.k === K.platform || e.k === K.frigate ? 90 : e.k === TURRET ? (e.id === last ? -170 : -90) : 0);
       if (c < bs) { bs = c; best = e; }
     }
+    last = best ? best.id : -1; // (it stays with one of the saucer's guns until that is gone)
     let ax = 0, ay = 0;
     if (best) {
       const L = lead(w, best);
@@ -89,7 +92,7 @@ export function createPilot(seed: number, delay = 30) {
     if (m.zone >= 0) want = m.zone;
     else if (m.flak > 0 || m.hint === 2 || flakT > 0) { want = 1; flakT = m.flak > 0 || m.hint === 2 ? 150 : flakT - 1; }
     else if (m.hull < 0.45 && m.shield < 0.4) want = 1;
-    else if (best && (best.k === K.platform || best.k === K.frigate || best.k === K.emitter) && m.shield * m.pw[1] > 0.05) want = 2;
+    else if (best && (best.k === K.platform || best.k === K.frigate || best.k === K.emitter || best.k === TURRET) && m.shield * m.pw[1] > 0.05) want = 2;
     const has = m.zone >= 0 ? tipped(m) === want : want < 0 ? !over(m, 0) && !over(m, 1) && !over(m, 2) : over(m, want);
     if (!has && !chord && n - flickAt > 90) { chord = { axis: want, t: 0 }; flickAt = n; }
     if (chord) {

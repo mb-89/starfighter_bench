@@ -17,6 +17,7 @@ import { createMineWay } from "./mineway.ts";
 import { createRelays } from "./relays.ts";
 import { beside } from "../../sim/mission/duct.ts";
 import { createSaucerWay } from "./saucerway.ts";
+import { ablaze, within } from "../../sim/mission/saucer.ts";
 import { routeOf } from "../../sim/mission/spurs.ts";
 import { frameAt } from "../../sim/mission/rail.ts";
 import { SOLIDS, CLEAR, MOUTH, THROAT, BEND1, HALL0, CARGO, TUNNEL_END, CORE, OUT, BEND2, BAY2, EXIT, insideAt } from "../../sim/mission/level1.ts";
@@ -88,6 +89,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.12; sun.shadow.radius = 1;
   Object.assign(sun.shadow.camera, { left: -130, right: 130, top: 130, bottom: -130, near: 1, far: 900 }); sun.shadow.camera.updateProjectionMatrix();
   const sunDir = sun.position.clone().normalize();
+  gl.localClippingEnabled = true; // (the saucer in its jump: only what is before the tear is seen)
   // three lamps that go where they are needed: blasts, the tunnel's lights, the core
   const lamps = [0, 1, 2].map(() => { const l = new THREE.PointLight(0xffffff, 0, 420, 1.6); scene.add(l); return l; });
   // your own headlight: only indoors
@@ -173,7 +175,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
     for (const q of Object.values(b.mats)) q.u.uTime.value = sec;
     b.field.update(d); inWorld(b.field.group);
     // ── the carrier ──
-    const out = m.route !== 1 && m.route !== 3 && (d < THROAT || d > BAY2 - 50); // its outside is seen
+    const out = m.route !== 1 && m.route !== 3 && (d < THROAT || d > BAY2 - 50) && !within(d); // its outside is seen
     b.hull.visible = b.drives.visible = !dead && out; for (const q of [b.hull, b.drives]) inWorld(q, wreck.x, wreck.y, wreck.z);
     for (const q of b.halves) { q.g.visible = dead; if (!dead) continue; const h = half(q.side, gone0); inWorld(q.g, (q.side > 0 ? 0 : -3300) + h.x + wreck.x, h.y + wreck.y, -1000 + h.z + wreck.z, h.yaw); q.g.rotateZ(h.roll); q.g.rotateX(h.pitch); q.mat.u.uTime.value = sec; q.mat.u.uGlow.value = 0.2; }
     // the second boss: asleep where you come in; and after you on the way down
@@ -194,7 +196,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
     // everyone who can gets off it
     if (gone0 > 0 && gone0 < 45) for (let i = 0; i < LEAVING; i++) { const e = leaver(i, gone0); if (!e) continue; const p = atCarrier(e.p[0], e.p[1], e.p[2], O); M.compose(P.set(p[0], p[1], p[2]), Q.setFromEuler(E3.set(Math.asin(clamp(e.v[1] / Math.hypot(...e.v), -1, 1)), Math.atan2(-e.v[0], -e.v[2]) - rail.f.h, e.kind ? 0 : e.t * 0.8 + i, "YXZ")), S1.setScalar(e.kind ? 0.55 : 1.8)); E3.order = "XYZ"; if (e.kind) for (const c of b.away.slice(1)) c.add(M); else b.away[0].add(M); S1.set(1, 1, 1); }
     for (const c of b.away) c.done();
-    const alarm = m.mode === 3 ? 1 : 0, burn = gone0 > 0 ? clamp(gone0 / BLOW) * 0.95 : 0;
+    const alarm = m.mode === 3 || ablaze(m) ? 1 : 0, burn = Math.max(m.route === 2 ? 0.55 : 0, gone0 > 0 ? clamp(gone0 / BLOW) * 0.95 : 0);
     b.mats.hull.u.uBurn.value = b.mats.drives.u.uBurn.value = burn; b.mats.drives.u.uGlow.value = 2.2;
     b.mats.rib.u.uBurn.value = b.mats.door.u.uBurn.value = alarm * 0.45;
     b.mats.rib.u.uGlow.value = b.mats.bay.u.uGlow.value = alarm ? 0.9 + 0.8 * (Math.sin(sec * 7) > 0 ? 1 : 0) : 1;
@@ -203,8 +205,8 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
     b.hangar.visible = !dead && near(MOUTH, 760, 4200); inWorld(b.hangar);
     b.gateWall.visible = b.hangar.visible; inWorld(b.gateWall); b.plug.visible = b.hangar.visible && !m.broke && m.cp < 6; inWorld(b.plug);
     b.bend1.visible = near(BEND1, 520, 700); onRail(b.bend1, BEND1);
-    b.bend2.visible = near(BEND2, 520, 1200); onRail(b.bend2, BEND2);
-    b.exitbay.visible = !dead && (near(BAY2, 1100, 900) || d > EXIT); inWorld(b.exitbay);
+    b.bend2.visible = false; // (it is part of the hall before the gate now: saucerway.ts)
+    b.exitbay.visible = !dead && (near(BAY2, 1100, 900) || d > EXIT) && !m.route; inWorld(b.exitbay);
     const far = 1500, tube = (from: number, n: number, A: Copies, C: Copies, len = 60) => { for (let i = 0; i < n; i++) { const D = from + (i + 0.5) * len; if (near(D, 100, far)) (i % 2 ? A : C).add(railMatrix(M, D)); } };
     tube(HALL0, 2, b.c.ribA, b.c.ribB);
     const end = CARGO.at + CARGO.n * 120; tube(end, 2, b.c.ribB, b.c.ribA);

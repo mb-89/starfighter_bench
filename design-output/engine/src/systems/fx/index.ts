@@ -21,6 +21,8 @@ import { fade } from "../air/haze.ts";
 import { fires, leaver, LEAVING, onHalf } from "../level/fall.ts";
 import { astern, muzzle } from "../../sim/mission/attitude.ts";
 import { CRUISERS, CRUISER_DRIVES, onCruiser } from "../../sim/mission/fleet.ts";
+import { DOCK, ablaze } from "../../sim/mission/saucer.ts";
+import { SAUCER } from "../../sim/mission/spurs.ts";
 import { game } from "../blast/game.ts";
 import { own } from "../wreck/index.ts";
 import { barrage, flak, screen } from "./flak.ts";
@@ -329,11 +331,11 @@ export function createFx(): FxSystem {
       // low hull: it smokes and spits
 
       // ── the way out: it burns ahead of you too, and the fire's sparks overtake you ──
-      if (m.mode === 3) {
-        const heat = clamp(1 - (L.d - m.fire) / 330);
+      if (m.mode === 3 || (m.mode === 0 && ablaze(m))) {
+        const heat = clamp(1 - (L.d - m.fire) / 330), wide = m.mode === 3 ? 1 : 1 + 1.6 * clamp((m.fire - SAUCER.at - DOCK.from) / 120); // (in the hangar it has room: a front as high as the hall)
         for (let i = 0; i < 70; i++) { const r = rng(i * 91 + 7), q = r() * 6.28, R = 12 + r() * 30, sp = 60 + r() * 130, z = 20 - ((sec * sp + r() * 400) % 400), g = (0.5 + heat) * 1.3; lines.add(Math.cos(q) * R, Math.sin(q) * R * 0.7, z, Math.cos(q) * R, Math.sin(q) * R * 0.7, z - 3 - sp * 0.02, 0.02, 0.09, FIRE, 0, g, 0.4); }
         for (let c = Math.floor(L.d / 90) - 1; c < L.d / 90 + 9; c++) { const r = rng(c * 131 + 5), at = c * 90 + r() * 60, side = r() * 6.28, trig = at - 330 + r() * 230, t = (L.d - trig) / Math.max(90, v.speed), q = rng(c); if (t > 0 && t < 2.4 && at < EXIT - 40) boom({ id: c * 57, k: 1, x: Math.cos(side) * 50, y: Math.sin(side) * 33, d: at, vx: 0, vy: 0, vd: 0, t: 0, s: 0.9 + q() * 0.7, a: 0, b: 0, c: 0 }, t, Z(at), 1); }
-        const zf = Z(m.fire); if (game.on) { for (let i = 0; i < 12; i++) { const c = sec * 1.4 + i / 12, n = Math.floor(c), r = rng(i * 71 + n * 977), q = r() * 6.28, R = Math.sqrt(r()) * 46; game.boom({ id: n * 12 + i + 50000, k: 1, x: Math.cos(q) * R, y: Math.sin(q) * R * 0.68, d: m.fire, vx: 0, vy: 0, vd: v.speed * 0.8, t: 0, s: 1 + r() * 0.5, a: 0, b: 0, c: 0 }, (c - n) / 1.4, zf - r() * 30, 1); } } else if (zf < 60) for (let i = 0; i < 40; i++) { const r = rng(i + Math.floor(sec * 7) * 0), q = r() * 6.28, R = Math.sqrt(r()) * 52, u = (sec * (0.6 + r() * 0.5) + r()) % 1; sprites.add(SP.fire, Math.cos(q) * R, Math.sin(q) * R * 0.68, zf - r() * 30, 13 + u * 12, u * 0.6, r(), q + u, WHITE); }
+        const zf = Z(m.fire); if (game.on) { for (let i = 0; i < 12; i++) { const c = sec * 1.4 + i / 12, n = Math.floor(c), r = rng(i * 71 + n * 977), q = r() * 6.28, R = Math.sqrt(r()) * 46 * wide; game.boom({ id: n * 12 + i + 50000, k: 1, x: Math.cos(q) * R, y: Math.sin(q) * R * 0.68, d: m.fire, vx: 0, vy: 0, vd: v.speed * 0.8, t: 0, s: (1 + r() * 0.5) * wide, a: 0, b: 0, c: 0 }, (c - n) / 1.4, zf - r() * 30, 1); } } else if (zf < 60) for (let i = 0; i < 40; i++) { const r = rng(i + Math.floor(sec * 7) * 0), q = r() * 6.28, R = Math.sqrt(r()) * 52, u = (sec * (0.6 + r() * 0.5) + r()) % 1; sprites.add(SP.fire, Math.cos(q) * R, Math.sin(q) * R * 0.68, zf - r() * 30, 13 + u * 12, u * 0.6, r(), q + u, WHITE); }
       }
       // dust and embers in the chamber
       if (m.mode === 2) for (let i = 0; i < 90; i++) { const r = rng(i * 17 + 1), an = r() * 6.28 + sec * 0.02, R = 40 + r() * 190, y = (r() - 0.5) * 150 + Math.sin(sec * 0.4 + i) * 4, x = Math.sin(an) * R, z = Z(CORE) + Math.cos(an) * R; lines.add(x, y, z, x + 0.9, y + 0.1, z, 0.03, 0.05, AMBER, 0.1, 0.9, 0); }

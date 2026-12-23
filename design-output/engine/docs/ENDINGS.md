@@ -6,7 +6,7 @@ The level forks twice. Nobody is told; the result screen draws the ways you have
 |---|---|---|---|
 | Main way | – | – | `level1.ts` |
 | The mine (hardest) | the quiet part of the asteroid field | nine in ten of the field's enemies shot; the ping shows a trace, keep your aim on it | `mine.ts`, `mineplay.ts`, `wasp.ts`, `ping.ts` |
-| The saucer | the bend at the end of the burning carrier | all five hidden relays shot; then the gate stands open | `saucer.ts`, `saucerplay.ts`, `relays.ts` |
+| The saucer | the bend at the end of the burning carrier | all five hidden relays shot; then the gate stands open | `saucer.ts`, `saucerplay.ts`, `relays.ts`; drawn: `saucerway.ts`, `saucerjump.ts` |
 
 All in `src/sim/mission/`; drawn in `src/systems/level/`. Every way is a stretch of rail of its own (`spurs.ts`), counted from
 another number: 0 main, 1 mine, 2 saucer, 3 the service way inside the carrier, which comes back to the main one.
@@ -29,3 +29,20 @@ Five small lamps show for three seconds when one goes; that is all you are told.
    to the right. Its light shines past the edge. Slow down and wait.
 
 Test: `npm run test:relays` reaches and shoots each, and checks that nothing points at them before. `npm run test:routes`: the forks.
+
+## The saucer's way (spoilers)
+
+- **The gate.** Straight on where the burning way bends off. Five bolts hold its two leaves, one lamp in each: rose red while its
+  relay lives, dark once it is shot. With one left the gate is a wall and the way turns. With all gone it opens
+  as you come round the last bulkhead, and is wide open more than half a second before you are there.
+- **The hangar.** 630 m long, 400 wide, 310 high. The saucer is let go as you come in; three crane bridges are thrown across the
+  room and jam more than a second before you are there. The fire follows as far as the stern doors.
+- **The fight.** Ten guns, five on top and five below. The disc rolls and tips to show one side after the other. Between that it lies
+  still on edge: the threads at its rim show the plane, then a sheet of plasma leaves the ring in it. Step out of the plane, or hold
+  the big shield. The lamps round a gun go out with it.
+- **The jump.** Space is cut along a line, the line gives way and is drawn round, the ship is hauled in and grows long; what is past
+  the plane is on the other side. The window stays for you alone. On the main way the same ship leaves the breaking carrier and jumps
+  off to the side, 22 s after you came out; there the window falls shut behind it.
+- Checkpoints 20 (gate), 21 (outside), 22 (five guns left). Models: `saucer.js`, `dock.js` in the cad-workbench.
+
+Test: `npm run test:saucer` (`-- 8` for eight seeds).

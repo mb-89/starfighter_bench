@@ -15,7 +15,7 @@ const Q = Math.PI / 2;
 /** Into the rocks, away from the carrier, to the mine (mine.ts). It leaves the field in its quiet part. */
 export const MINE: Spur = { at: -60000, from: 1850, len: 9000, turns: [[60, 900, -Q - 1.0, false], [1500, 2300, -Q - 0.5, false]] };
 /** Straight on where the way out of the carrier turns off: into the hangar at its stern, and out after the saucer (saucer.ts); from: BEND2 of rail.ts. */
-export const SAUCER: Spur = { at: 100000, from: 14271.23889803847, len: 14000, turns: [] };
+export const SAUCER: Spur = { at: 100000, from: 14271.23889803847, len: 14000, turns: [[1250, 3900, -1.6, false], [4700, 6000, -0.35, false]] };
 /** The test level (range.ts): nobody comes here by flying. */
 export const RANGE: Spur = { at: 300000, from: -5900, len: 4000, turns: [], x0: 6000 };
 /** 0 the main way, 1 the mine's, 2 the saucer's, 3 the service way inside the carrier, which comes back to the main one (duct.ts), 4 the test level. */
