@@ -12,7 +12,7 @@ import * as P from "../../core/params.ts";
 import { DT, clamp, emit } from "./util.ts";
 import { type Mission, F } from "./types.ts";
 import { TRAIN } from "./ground.ts";
-import { ahead, along, APPROACH, bit, branch, GATE_B, LAP, MAIN, outside, paved, railed, RIBBON, ribbonOf, SPLITS, surface, TOP } from "./track.ts";
+import { ahead, along, APPROACH, bit, branch, GATE_B, LAP, MAIN, outside, paved, railed, RIBBON, ribbonOf, soilAt, SPLITS, surface, TOP } from "./track.ts";
 
 P.group("glide", "Glider (attached to the ground)", [
   { id: "glide.cruise", label: "Speed", min: 40, max: 250, step: 5, def: 125, unit: "m/s" },
@@ -69,7 +69,7 @@ export function release(w: World, by = 24): boolean {
 function where(m: Mission, x: number, z: number): { s: number; u: number } | null {
   const q = along(x, z, m.hs); if (outside(m.hs) && (outside(q.s) || ribbonOf(q.s) !== MAIN)) return paved(x, z, m.hs);
   const r = ribbonOf(m.hs), own = SPLITS.find((t) => t.ribbon === r);
-  if (own) { const t = q.s - r.id * RIBBON; if (t >= r.length - 2) { m.air = 9; return along(x, z, own.land); } if (t < 6 && m.way < 0) return along(x, z, own.at); }
+  if (own && !r.closed) { const t = q.s - r.id * RIBBON; if (t >= r.length - 2) { m.air = 9; return along(x, z, own.land); } if (t < 6 && m.way < 0) return along(x, z, own.at); }
   const lim = bit(q.s).w - EDGE, by = Math.abs(q.u) - lim; if (by <= 0) return q;
   const t = branch(q.s); if (!t) return q;
   const o = own ? along(x, z, t.at + q.s - r.id * RIBBON) : along(x, z, t.ribbon.id * RIBBON + q.s - t.at), over = Math.abs(o.u) - (bit(o.s).w - EDGE); return over < by ? o : q;
@@ -80,17 +80,17 @@ const EDGE = 4.2;
 /** How fast it can turn (rad/s) at a speed. Speed over this is the radius of its bend: that is what the bends of the practice roads are measured by. */
 const turning = (v: number, lean: boolean) => P.get("glide.turn") * (125 / Math.max(60, v)) ** P.get("glide.fast") * (lean ? P.get("glide.lean") : 1) * Math.min(1, v / 25);
 /** Where it will go from here if the hands stay as they are: places on the ground (x, z, s), 1/60 s apart, up to the rail. hit: it ends there. */
-export function foresee(m: Mission, x0: number, sec = 1.7, z0 = m.d - TRAIN.d): { way: [number, number, number][]; hit: boolean } {
+export function foresee(m: Mission, x0: number, sec = 1.7, z0 = m.d - TRAIN.d): { way: [number, number, number][]; hit: boolean ; end: { gv: [number, number]; head: number; om: number; hs: number } | null } {
   const [x, bank, boosting, full] = m.hand, lean = bank > 0, h = 1 / 60, way: [number, number, number][] = []; let X = x0, Z = z0, gx = m.gv[0], gz = m.gv[1], head = m.head, om = m.om, s = m.hs;
   const base = P.get(full ? "glide.full" : "glide.cruise"), push = P.get("glide.push") * (full ? 1.25 : 1); let to = base * (boosting ? P.get("glide.boost") : 1); to += (P.get("glide.brake") - to) * m.br; const drag = (q: number) => push * (q < base ? (q / base) ** 2 : q / base);
   for (let t = 0; t < sec; t += h) {
-    const v = Math.hypot(gx, gz); om += (-x * turning(v, lean) - om) * (1 - Math.exp(-h * P.get("glide.quick"))); head += om * h;
+    const v = Math.hypot(gx, gz), soil = soilAt(s), goal = to * soil.speed; om += (-x * turning(v, lean) * soil.turn - om) * (1 - Math.exp(-h * P.get("glide.quick"))); head += om * h;
     const fx = -Math.sin(head), fz = Math.cos(head); let f = gx * fx + gz * fz, l = -gx * fz + gz * fx; const tired = 1 - P.get("glide.cost") * Math.min(1.5, Math.abs(om)) - (lean ? TIRE * Math.abs(x) : 0);
-    f = Math.max(0, f + ((drag(to) + (f < to * 0.97 ? push * (boosting ? 0.9 : 0.5) + 60 * clamp(1 - f / (0.8 * base), 0, 1) : 0)) * tired - drag(f) - (f > to + 2 ? P.get("glide.stop") * m.br * Math.min(1, (f - to) / 10) : 0)) * h);
-    const firm = P.get(lean ? "glide.edge" : "glide.hold") * h; l -= clamp(l, -firm, firm); gx = f * fx - l * fz; gz = f * fz + l * fx; X += gx * h; Z += gz * h;
-    const q = along(X, Z, s), r = ribbonOf(q.s); if (!r.closed && (q.s < r.id * RIBBON || q.s > r.id * RIBBON + r.length - 2)) return { way, hit: false }; s = q.s; way.push([X, Z, s]); if (Math.abs(q.u) > bit(s).w - EDGE) return { way, hit: !branch(s) };
+    f = Math.max(0, f + ((drag(goal) + (f < goal * 0.97 ? push * (boosting ? 0.9 : 0.5) + soil.kick + 60 * clamp(1 - f / (0.8 * base), 0, 1) : 0)) * tired - drag(f) - (f > goal + 2 ? (P.get("glide.stop") * m.br + soil.stop) * Math.min(1, (f - goal) / 10) : 0)) * h);
+    const firm = P.get(lean ? "glide.edge" : "glide.hold") * soil.grip * h; l -= clamp(l, -firm, firm); gx = f * fx - l * fz; gz = f * fz + l * fx; X += gx * h; Z += gz * h;
+    const q = along(X, Z, s), r = ribbonOf(q.s); if (!r.closed && (q.s < r.id * RIBBON || q.s > r.id * RIBBON + r.length - 2)) return { way, hit: false, end: null }; s = q.s; way.push([X, Z, s]); if (Math.abs(q.u) > bit(s).w - EDGE) return { way, hit: !branch(s), end: null };
   }
-  return { way, hit: false };
+  return { way, hit: false, end: { gv: [gx, gz], head, om, hs: s } };
 }
 /** What leaning takes of the thrust, with the stick right over. */
 const TIRE = 0.12;
@@ -110,17 +110,17 @@ export function race(w: World, x: number, bank: boolean, boosting: boolean, full
   s.vy = clamp(s.vy + up * DT, -90, 90); if (h < 1.2) { s.y = y0 + 1.2; s.vy = Math.max(s.vy, rise); }
   // ── turning ──
   const soft = m.air > 8 ? 0.4 : 1, off = Math.abs(wrap(m.head - Math.atan2(-g[0], g[1]))), lean = bank && x !== 0;
-  m.hand = [x, lean ? 1 : 0, boosting ? 1 : 0, full ? 1 : 0]; const turn = turning(v0, lean) * (m.slip ? P.get("glide.swing") * clamp(1 - off / 0.7, 0, 1) : 1);
+  m.hand = [x, lean ? 1 : 0, boosting ? 1 : 0, full ? 1 : 0]; const soil = soilAt(q.s), turn = turning(v0, lean) * soil.turn * (m.slip ? P.get("glide.swing") * clamp(1 - off / 0.7, 0, 1) : 1);
   m.om += (-x * turn * soft - m.om) * (1 - Math.exp(-DT * P.get("glide.quick"))); m.head += m.om * DT;
   // ── the push, and the slide ──
   const fx = -Math.sin(m.head), fz = Math.cos(m.head); let f = g[0] * fx + g[1] * fz, l = -g[0] * fz + g[1] * fx; // ahead, and to the left
-  const base = full ? P.get("glide.full") : P.get("glide.cruise"), push = P.get("glide.push") * (full ? 1.25 : 1); let to = dead ? 0 : base * (boosting ? P.get("glide.boost") : 1); to += (P.get("glide.brake") - to) * m.br;
+  const base = full ? P.get("glide.full") : P.get("glide.cruise"), push = P.get("glide.push") * (full ? 1.25 : 1); let to = dead ? 0 : base * (boosting ? P.get("glide.boost") : 1); to += (P.get("glide.brake") - to) * m.br; to *= soil.speed;
   const shut = next.gate !== 0 && (next.gate > 0 ? m.door : m.doorB) < 0.6; if (shut) to = Math.min(to, Math.sqrt(Math.max(0, D - 34) * 2 * 45)); // the gate is shut: it waits before it
   const drag = (q: number) => push * (q < base ? (q / base) ** 2 : q / base), tired = 1 - P.get("glide.cost") * Math.min(1.5, Math.abs(m.om)) - (lean ? TIRE * Math.abs(x) : 0);
-  const thr = (drag(to) + (f < to * 0.97 ? push * (boosting ? 0.9 : 0.5) + 60 * clamp(1 - f / (0.8 * base), 0, 1) : 0)) * tired; m.thr += (thr - m.thr) * (thr < m.thr ? 1 : 1 - Math.exp(-DT * 6)); // (it comes, and goes at once)
-  let acc = m.thr - drag(Math.max(0, f)) - weight * 0.5 * slope / Math.hypot(1, slope); if (f > to + 2) acc -= P.get("glide.stop") * Math.max(m.br, dead ? 1 : 0, shut && D < 700 ? 1 : 0) * Math.min(1, (f - to) / 10);
+  const thr = (drag(to) + (f < to * 0.97 ? push * (boosting ? 0.9 : 0.5) + soil.kick + 60 * clamp(1 - f / (0.8 * base), 0, 1) : 0)) * tired; m.thr += (thr - m.thr) * (thr < m.thr ? 1 : 1 - Math.exp(-DT * 6)); // (it comes, and goes at once)
+  let acc = m.thr - drag(Math.max(0, f)) - weight * 0.5 * slope / Math.hypot(1, slope); if (f > to + 2) acc -= (P.get("glide.stop") * Math.max(m.br, dead ? 1 : 0, shut && D < 700 ? 1 : 0) + soil.stop) * Math.min(1, (f - to) / 10);
   f = Math.max(0, f + acc * DT);
-  const firm = P.get(lean ? "glide.edge" : "glide.hold") * soft, loose = P.get("glide.slide") * soft;
+  const firm = P.get(lean ? "glide.edge" : "glide.hold") * soft * soil.grip, loose = P.get("glide.slide") * soft;
   if (!m.slip && P.get("glide.loose") > 0 && Math.abs(l) > firm * DT + 0.6 && boosting && v0 > 60) m.slip = 1; else if (m.slip && (!boosting || Math.abs(l) < loose * DT + 1.5)) m.slip = 0;
   l -= clamp(l, -DT * (m.slip ? loose : firm), DT * (m.slip ? loose : firm));
   l -= weight * 0.35 * Math.sin(b.bank) * DT; // the banked road carries it round

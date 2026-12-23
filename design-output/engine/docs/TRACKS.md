@@ -1,6 +1,6 @@
 # Tracks: how hard they are, a workshop to draw them, and the way from 2D to 3D
 
-Status: an idea of the owner (2026-12-23), researched, with a first proof that the numbers can be computed. The workshop is not built yet.
+Status: the workshop is built (2026-12-23): draw, rate, drive, with width, ice, gravel and boost. Still open: a wanted difficulty over the length and the search for a track that fits it; heights, jumps, loops.
 
 ## The idea
 
@@ -16,70 +16,79 @@ Status: an idea of the owner (2026-12-23), researched, with a first proof that t
 - **Human error in other action games**: a machine that plans well, whose timing is then disturbed at random; more spread is a weaker player (Isaksen et al., 2015). That is the method used below.
 - **2D in 3D**: NiGHTS into Dreams is played on a flat course that winds through a 3D world. In aviation it is everyday: a tunnel drawn in the sky with a predictor of where you will be; for a helicopter 4 to 7 s ahead worked best (NASA TP-1736). Ours looks 1.7 s ahead.
 
-## What can be computed already
+## How a track is rated
 
-With the game's own physics (`glide.ts`), no agent, no guess about the ship:
+Everything is driven with the game's own physics (`glide.ts`) by `src/sim/mission/driver.ts`; no agent, no guess about the ship. The driver knows the road and plans two moves ("right now, and left in a moment"). What makes it a person: it sees its own mistakes only after 200 to 300 ms, needs 120 to 250 ms to bring the stick across, and is off by some per cent.
 
-- `MAP=20,10,60 node .cache/rate.mjs` (`tools/ratemap.ts`): **radius and angle in, colour out**, for a road 32 m wide, straight in through the middle at full power:
+1. **Colour**: the least that gets a good, not a perfect, driver round the bend by itself, coming in the middle, in three of four tries. Blue: the stick. Red: A too. Black: the brake, or brake and A. This fits the bends of the game as the owner knows them (70 m 67° red, 230 to 260 m blue, 47 m 88° and 30 m 100° black), and the rule that a perfect line saves one tool: the driver without human limits needs one less.
+2. **Time to act**: ms from when the hands are free after the bend before to the last moment to act.
+3. **How often it is hit**: by a good and an ordinary driver, on the road, and by itself.
 
-| Radius | 30–60° | 75° | 90° | 120° | 150° |
-|---|---|---|---|---|---|
-| 20 m | stick | stick | brake | both | impossible |
-| 30 m | stick | A | brake | both | impossible |
-| 40 m | stick | A | brake | both | both |
-| 50 m | stick | A | brake | brake | both |
-| 60–70 m | stick | A | A | brake | brake |
-| 80 m | stick | A | A | A | brake |
-| 90–100 m | stick | A | A | A | A |
-| 110–120 m | stick | stick | A | A | A |
-| 140 m | stick | stick | stick | A | A |
-| from 160 m | stick | stick | stick | stick | stick |
+For a road 32 m wide, colour by radius and angle:
 
-  So the radius alone says little: a short sharp bend is cut straight through. The steps in between (62 to 75°) decide between blue and red.
-- `ROAD=2 node .cache/rate.mjs` (`tools/rate.ts`): for every bend of a road the **last moment** to act (ms), how **rough** the stick may be, and how much turning is to **spare**.
-- `LAP=2 node .cache/ratelap.mjs` (`tools/ratelap.ts`): drives the **whole road** many times as people would. The driver knows the road, but sees its own mistakes only after 200 to 350 ms, needs 120 to 250 ms to bring the stick across, and is off by some per cent. Each bend is compared with the same bend alone. This finds what no single bend shows: **two that are too close together**.
-- `PAIR=70,-67,70,67` the same for two bends with ever less between them.
+| Radius | 30–45° | 60° | 75° | 90° | 120° | 150° |
+|---|---|---|---|---|---|---|
+| 20–50 m | stick | stick | A | both | both | both |
+| 60 m | stick | A | A | brake | both | both |
+| 70 m | stick | A | A | A | brake | both |
+| 80 m | stick | A | A | A | brake | brake |
+| 90 m | stick | stick | A | brake | brake | brake |
+| 100 m | stick | stick | A | A | A | brake |
+| 110–160 m | stick | stick | A | A | A | A |
 
-First finding, which the owner had felt while driving: the red right-hander on loop 2, 160 m after a red left-hander. By itself a good driver never misses it; on the road every second time, and one of two lines fails even without any human limits. What two opposite red bends need between them (from the end of one to the beginning of the next, at about 165 m/s):
+(8 tries each: a step up or down at the edges is chance.) From about 200 m the stick is enough. A short sharp bend is cut straight through.
 
-| Between them | without human limits | good | ordinary | beginner |
-|---|---|---|---|---|
-| 56 m, 340 ms | 100 % miss | 85 | 90 | 90 |
-| 86 m, 520 ms | 100 | 80 | 85 | 85 |
-| 116 m, 700 ms | 0 | 55 | 55 | 70 |
-| 146 m, 885 ms | 0 | 25 | 50 | 55 |
-| 176 m, 1070 ms and more | 0 | 15–30 | 30–50 | 55–70 |
+What is wrong with a bend, in words on the map:
 
-So: **under about 0.6 s impossible, under about 0.9 s unfair, from about 1 s on the bend is only as hard as it is itself.** With 20 runs each these are good to some ten per cent.
+- **Impossible**: not even the driver without human limits gets round, by itself or on this road.
+- **Its colour lies**: here it needs more than its colour says.
+- **Too close**: a red or black bend to the other side with less than 1 s to act (`HURRY`). On loop 2 the workshop finds two, with 0.6 and 0.9 s: the ones the owner had found "basically impossible".
+- **Unfair / tight**: hit much more often here than by itself.
 
-**What is assumed, not measured**: how imprecise a good, ordinary or beginning player is. The order of things and the impossible cases do not depend on it; the percentages do. Real drives, recorded in the workshop, will set it.
+**Corrected**: the first version said that two opposite red bends under 0.6 s apart are physically impossible. That was a weakness of the first simulated driver, which could think of only one move. With two moves even 40 m between them can be driven. So the limit is a human one, and 1 s is taken from one player's experience.
 
-## The rating
+**Assumed, not measured**: how imprecise people are, and the 1 s. Each lap in the workshop is kept (place, stick, tools and speed, 20 times a second; which bends were hit), to set both.
 
-For every bend three numbers and a colour, and for the track a curve of them over its length:
+## How wide a road is
 
-1. **Colour**: what it needs, straight through the middle (blue, red, black).
-2. **Time**: ms from when your hands are free after the last bend to the last moment to act. Under what a hand needs: an error, not a difficulty.
-3. **Forgiveness**: how many of a hundred tries an ordinary player gets through.
+The question came from the owner (2026-12-23): are our roads too narrow, compared with F-Zero?
 
-A track is **broken** where the driver without human limits fails; **unfair** where a bend is much harder on the road than by itself; otherwise as hard as its numbers. Modifiers are numbers of the same physics for a stretch: ice (less grip, `glide.hold`, `glide.edge`), gravel (more drag, less turning), a boost plate, a narrower road. The rating then follows by itself.
+| | Width | In vehicles | Time to cross it at speed |
+|---|---|---|---|
+| our loops 1–3 | 32 m | 7 | 0.18 s |
+| our main track | 46–60 m | 10–13 | 0.26–0.33 s |
+| F-Zero X, what its course editor starts with | 520 units, about 52 m | 11 | 0.19 s at 1000 km/h |
+| F-Zero X, least and most its editor allows | 100 to 2000 units | 2 to 43 | |
+| Formula 1 | 12 to 15 m | 6 to 7.5 | 0.13 s at 336 km/h |
+
+F-Zero X from its decompiled code (github.com/inspectredc/fzerox); vehicle there: 46 units, the distance at which two collide; metres are worked out from the speed it shows. No numbers were found for F-Zero GX, WipEout, Mario Kart or Redout, nor what F-Zero X's real courses use, and no rule for width by speed. Computer drivers in F-Zero X treat a road under 4 vehicles as a special case: that is where narrow begins to be a hazard.
+
+Calculated for our loops (hits per bend of 100, ordinary driver, 10 tries each):
+
+| | 32 m | 52 m |
+|---|---|---|
+| loop 2, all nine bends | 26 on average | 18 |
+| loop 3, all eight | 28 | 6 |
+
+and at 52 m nearly every bend is one colour easier: all of loop 2 becomes blue. So a wider road needs sharper or longer bends to stay red. For the feel: normal road about 50 m, narrow (18 to 25 m) only as a hazard, short and seen early.
 
 ## The workshop
 
-A page of its own, primitive on purpose: flat colours, no landscape. In this order:
+`npm run workshop` builds it into `.cache/workshop`; `npm run test:workshop` uses it as a person would. Code: `workshop.html`, `tools/workshop/` (map, rating in background threads, drive, storage), `src/sim/mission/draft.ts` (a drawn track laid in place of a practice road), `driver.ts` (who drives it).
 
-1. **Draw**: bends and straights as a list and as a map from above; drag a bend, see its radius and angle. The same pieces the game uses (`Piece` in `track.ts`), so that a finished track is copied over as it is.
-2. **Rate**: the colours at once from the map above; the drive with human limits a moment later, in the background. Broken places red on the map, with the reason in words.
-3. **Drive**: the same ship, the same physics, the drawn curve ahead. It records where you hit something: that sets the skill of the model.
-4. **Difficulty over the length**: draw the curve you want, see the one you have; then let it search for a track that fits.
-5. **Ice, gravel, boost, width.** Then heights, jumps, loops.
+- **Draw**: bends and straights as a list and as a map; pull the green dot at the end of a stretch; undo; close to a ring. The text below the list is what `split()` in `track.ts` takes (width and ground are not yet known there).
+- **Rate**: colours first, then the drivers, in the background.
+- **Drive**: the same ship, physics, camera and controls, the curve ahead.
+- **Ground**: ice (half the grip), gravel (slow), boost: numbers in `SOILS`, `track.ts`, first guesses.
+
+From the command line: `npm run rate` with `LAP=2` (a loop of the game), `PAIR=70,-67,70,67` (two bends with ever less between them), `MAP=20,10,160` (the table).
 
 ## From the plane to the air
 
-The ship keeps three numbers: how far along, how far to the side, how high. The first two are the glider as it is. The height is moved directly and quickly by the stick's other axis, and the road is drawn at the height where you are. So a bend in a corridor has the same colour as on the road.
+The ship keeps three numbers: how far along, how far to the side, how high. The first two are the glider as it is. The height is moved by the stick's other axis: everything that moves the ship up or down today will move the road under it, and the ship goes with the road. So a bend in a corridor has the same colour as on the road.
 
 What has to be found out:
-- **Two things on one stick**: up and to the side at once. Obstacles that ask for both must be rated together, not one after the other.
+- **Up and to the side at the same moment** is no question of control: forward and back mean nothing on the flat track, so that axis is free. Pushed forward the track sinks, pulled back it rises, a dash up or down moves it at once, and the ship stays on it (owner, 2026-12-23). It is a question of rating: a bend and a climb together are harder than one after the other, and have to be driven together to be measured.
 - **"At once" still takes time**: from the floor to the ceiling is a number in ms like the flick of the stick.
 - **Bends upwards**: the road tips with the corridor, height is measured from the road. Sharp ones need a radius like the others.
 - **Open space has no road.** There the plane lies where you head. That is what the open hall is for: the glider without edges, and only then the height.

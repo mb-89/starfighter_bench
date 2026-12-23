@@ -24,7 +24,12 @@ export function round(R: number, deg: number, soft = true): [number, number][] {
   const part = (v: number) => { const p = (d: number) => (d <= -EASE ? 0 : d >= EASE ? d : d < 0 ? (d + EASE) ** 3 / (6 * EASE * EASE) : d + (EASE - d) ** 3 / (6 * EASE * EASE)); return p(v) - p(v - L); }, all = L + 2 * EASE, n = Math.ceil(all / 2);
   for (let i = 0; i < n; i++) { const q = (sg * part(((i + 0.5) / n) * all - EASE)) / R; x += (Math.cos(q) * all) / n; z += (Math.sin(q) * all) / n; o.push([x, z]); } return o;
 }
-export interface Ribbon { id: number; name: string; bits: Bit[]; length: number; closed: boolean }
+/** soil: what the road is made of, for each bit (SOILS); none: plain road all the way. */
+export interface Ribbon { id: number; name: string; bits: Bit[]; length: number; closed: boolean; soil?: Uint8Array }
+/** What a road can be made of. grip: how much of it holds, turn: how hard the ship can turn on it, speed: how fast it lets you go, stop: how hard it slows you down to that (m/s²), kick: how hard it pushes (m/s²). */
+export interface Soil { name: string; grip: number; turn: number; speed: number; stop: number; kick: number }
+export const SOILS: Soil[] = [{ name: "road", grip: 1, turn: 1, speed: 1, stop: 0, kick: 0 }, { name: "ice", grip: 0.5, turn: 1, speed: 1, stop: 0, kick: 0 }, { name: "gravel", grip: 0.8, turn: 0.9, speed: 0.6, stop: 45, kick: 0 }, { name: "boost", grip: 1, turn: 1, speed: 1.35, stop: 0, kick: 70 }];
+export const soilAt = (s: number): Soil => { const r = ribbonOf(s); return r.soil ? SOILS[r.soil[clamp(Math.round((s - r.id * RIBBON) / STEP), 0, r.soil.length - 1)]] : SOILS[0]; };
 
 /** Follows the pieces from a place in a direction (degrees, 0 east, 90 north), with the two open lengths worked out so that it ends at `to`. marks: how far along each piece begins. */
 export function trace(x: number, z: number, dir: number, pieces: Piece[], to?: [number, number], marks?: number[], soft = false): [number, number][] {
@@ -90,7 +95,7 @@ export function along(x: number, z: number, from?: number, of: Ribbon = MAIN): {
   const r = from === undefined ? of : ribbonOf(from), T = r.bits, n = T.length, o = r.id * RIBBON; let best = 0, D = 1e18;
   const look = (i: number) => { const k = r.closed ? ((i % n) + n) % n : i; if (k < 0 || k >= n) return; const q = T[k], d = (q.x - x) ** 2 + (q.z - z) ** 2; if (d < D) { D = d; best = k; } };
   if (from === undefined) for (let i = 0; i < n; i++) look(i); else { const c = r.closed ? Math.round((from - o) / STEP) : clamp(Math.round((from - o) / STEP), 0, n - 1); for (let i = -12; i <= 12; i++) look(c + i); }
-  const q = T[best], t = (x - q.x) * q.fx + (z - q.z) * q.fz, s = best * STEP + t, p = bit(o + s); return { s: r.closed ? ((s % r.length) + r.length) % r.length : o + s, u: (x - p.x) * p.fz - (z - p.z) * p.fx };
+  const q = T[best], t = (x - q.x) * q.fx + (z - q.z) * q.fz, s = best * STEP + t, p = bit(o + s); return { s: r.closed ? o + (((s % r.length) + r.length) % r.length) : o + s, u: (x - p.x) * p.fz - (z - p.z) * p.fx };
 }
 /** How high its surface is, so far beside its middle. */
 export const surface = (b: Bit, u: number) => b.y - Math.sin(b.bank) * u;
@@ -111,7 +116,7 @@ export type Ask = "steer" | "bank" | "brake" | "both";
 /** A bend to practise: from, to (s), what it asks, its (smallest) radius, how far round (degrees, + left). */
 export interface Bend { from: number; to: number; ask: Ask; R: number; turn: number }
 /** A road that leaves the main track: at s there, which side (−1 left, 1 right), what it teaches; where it comes down again. */
-export interface Split { ribbon: Ribbon; ask: Ask; side: number; at: number; nose: number; land: number; bends: Bend[] }
+export interface Split { ribbon: Ribbon; ask: Ask; side: number; at: number; nose: number; land: number; bends: Bend[]; /** the pieces it is made of, all lengths worked out */ way: Piece[] }
 export const SPLITS: Split[] = [];
 /** The straight through the cave, from where to where. */
 const HALL = (() => { let a = 0; const n = TRACK.length; for (let i = 0; i < n; i++) if (Math.abs(TRACK[i].fx + 1) < 1e-4) { a = i; break; } let b = a; while (Math.abs(TRACK[b + 1].fx + 1) < 1e-4) b++; return { from: a * STEP, to: b * STEP }; })();
@@ -124,7 +129,7 @@ function split(id: number, name: string, ask: Ask, side: number, at: number, lan
   const r = ribbon(id, name, pts, false, (s, L) => ramp([[0, DEEP], [190, DEEP], ...high.map(([t, y]) => [t * L, DEEP + y] as [number, number]), [L - 90, e.y + HOP], [L, e.y + HOP]])(s), (s, L) => w - thin * smooth(L - 330, L - 210, s), (s) => smooth(250, 310, s)); // (flat as long as it still lies on the main track)
   const o = id * RIBBON, bends: Bend[] = []; way.forEach(([p, ask, on], i) => { if (!ask || !Array.isArray(p)) return; const q = on ? (way[i - 1][0] as [number, number]) : null; const e = tight(p[0]) ? EASE : 0; bends.push({ from: o + marks[q ? i - 1 : i] + e, to: o + marks[i] + e + p[0] * Math.abs(p[1]) * DEG, ask, R: p[0], turn: p[1] + (q ? q[1] : 0) }); });
   let nose = s0; for (let s = s0; s < s0 + 400; s += STEP) { const b = bit(s), q = along(b.x, b.z, undefined, r); if (Math.abs(q.u) > b.w + w) { nose = s; break; } }
-  SPLITS.push({ ribbon: r, ask, side, at: s0, nose, land, bends });
+  const all = pts.reduce((v, p, i) => v + (i ? Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0); SPLITS.push({ way: way.map(([p], i) => (p === "a" || p === "b" ? Math.round((marks[i + 1] ?? all) - marks[i]) : p)), ribbon: r, ask, side, at: s0, nose, land, bends });
 }
 // (1 and 2 come down side by side: so both get narrower towards their ends)
 // (a road leaves with 20° over 400 m radius, slowly enough to change your mind)

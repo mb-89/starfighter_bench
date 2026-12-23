@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Track workshop</title>
+<meta name="claude:search" content="A workshop for racing tracks. Draw a track from straights and bends on a map, see at once how hard each bend is by colour and where it cannot be driven, and drive it in a simple 3D view with keyboard or game controller. Dark drawing-table look with blue, red and white bends. Also: track editor, course designer, racing game level editor.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="./tools/workshop/style.css">
+</head>
+<body>
+<header>
+  <h1>Track workshop</h1>
+  <label class="pick">Track <select id="track"></select></label>
+  <button id="new">New</button><button id="copy">Duplicate</button><button id="drop">Delete</button>
+  <span class="gap"></span>
+  <button id="drive" class="go">Drive</button>
+</header>
+<main>
+  <section id="view">
+    <canvas id="map" aria-label="Map of the track from above"></canvas>
+    <canvas id="road" hidden></canvas>
+    <div id="mapbar"><button id="undo">Undo</button><button id="redo">Redo</button><button id="fit">Whole track</button><span id="hint">Drag a bend to move it. Tap a stretch to change it.</span></div>
+    <div id="hud" hidden><b id="kmh"></b><span id="msg"></span><span id="keys"></span><button id="stop">Back to the map</button></div>
+  </section>
+  <aside>
+    <div id="verdict" role="status"></div>
+    <div id="edit"></div>
+    <div id="chart"><canvas id="bars"></canvas></div>
+    <ol id="list"></ol>
+    <div class="tools">
+      <button id="addS">Add a straight</button><button id="addL">Add a left bend</button><button id="addR">Add a right bend</button><button id="ring">Close to a ring</button>
+    </div>
+    <details><summary>As text, for the game</summary><textarea id="text" spellcheck="false" rows="4" aria-label="The track as text"></textarea><div class="tools"><button id="take">Use this text</button><button id="clip">Copy</button></div><p id="textmsg"></p></details>
+    <details id="drives"><summary>Your drives</summary><div id="log"></div></details>
+  </aside>
+</main>
+<script type="module" src="./tools/workshop/main.ts"></script>
+</body>
+</html>

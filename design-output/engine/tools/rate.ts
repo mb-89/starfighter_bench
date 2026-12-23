@@ -1,30 +1,15 @@
-// rate.ts — how hard a bend is, measured by driving it with the game's own physics. Three numbers for each:
-//   late   how long after the bend begins the hands may stay still and it still works (ms; below 0: it takes action before it)
-//   rough  how far off the stick may be, at random, five times a second, and it still works four times out of five (% of full stick)
-//   spare  how much weaker the ship could turn and it would still get round (%)
-// Coming in straight in the middle at full power, with what the colour allows. ROAD=1|2|3 for one road.
-import { step, worldAt } from "../src/sim/step.ts"; import { newTraining } from "../src/sim/mission/index.ts"; import { TRAIN } from "../src/sim/mission/ground.ts"; import { foresee } from "../src/sim/mission/glide.ts"; import { bit, EASE, RIBBON, SPLITS } from "../src/sim/mission/track.ts"; import { BTN } from "../src/core/input.ts"; import * as params from "../src/core/params.ts"; import { LINES } from "./ladder.ts";
-const base = (() => { const w = worldAt("level", 0); newTraining(w); return JSON.stringify(w); })(), HANDS = [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1], TOOL = { steer: 0, bank: 1, brake: 2, both: 3 };
-export interface Bend { from: number; to: number; turn: number; R: number; ask: keyof typeof TOOL }
-/** late: seconds after the bend begins until the hands do anything (−9: as soon as wanted). rough: error of the stick. seed: which errors. */
-export function drive(q: Bend, tools: number, line: (t: number) => number, s0: number, late = -9, rough = 0, seed = 1): boolean {
-  const w = JSON.parse(base) as ReturnType<typeof worldAt>, m = w.m!, s = w.ship, e0 = Math.sign(q.turn), b = bit(s0), v0 = 180, slow = params.get("glide.brake"); let r = seed * 7919 + 13; const rnd = () => (r = (r * 48271) % 2147483647) / 2147483647, gauss = () => Math.sqrt(-2 * Math.log(rnd() || 1e-9)) * Math.cos(2 * Math.PI * rnd());
-  Object.assign(m, { t: 600, auth: 1, pw: [1, 0, 0], gl: 2, hs: s0, way: 1, run: 3, thr: 45, d: TRAIN.d + b.z, pd: TRAIN.d + b.z, gv: [b.fx * v0, b.fz * v0] }); s.x = s.px = b.x; s.y = s.py = b.y + 3.2; m.head = m.look = m.plook = Math.atan2(-b.fx, b.fz); w.speed = v0; let x = 0, lean = 0, off = 0;
-  for (let i = 0; i < 120 * 10; i++) { const v = w.speed, awake = late < -8 || m.hs - q.from > late * v;
-    if (i % 24 === 0) off = rough ? gauss() * rough : 0;
-    if (i % 6 === 0) { x = 0; lean = 0; if (awake) { let best = 1e9; for (const A of tools & 1 ? [0, 1] : [0]) for (const X of HANDS) { if (A && !X) continue; m.hand = [X, A, 0, 1]; let c = 0, n = 0; const { way, hit } = foresee(m, s.x, 1.3); for (let k = 5; k < way.length; k += 6) { const p = bit(way[k][2]), u = (way[k][0] - p.x) * p.fz - (way[k][1] - p.z) * p.fx; c += (u - line((way[k][2] - q.from) / (q.to - q.from)) * (p.w - 5.4) * e0) ** 2; n++; } c = c / Math.max(1, n) + (hit ? 2.4e5 / way.length : 0) + (X - x) ** 2; if (c < best) { best = c; lean = A; x = X; } } } }
-    const X = Math.max(-1, Math.min(1, x + (awake ? off : 0))), k = m.shake, br = awake && tools & 2 && v > slow + 2 && m.hs > q.from - (v * v - slow * slow) / 185 - 12 && m.hs < q.to - 20; step(w, [Math.round(X * 127), 0, 0, br ? 255 : 0, lean && X ? BTN.bank : 0] as never); if (m.shake > k + 0.01 && m.hs > q.from - 60) return false; if (m.hs > q.to + 20) return true; }
-  return false;
+// rate.ts — how hard bends and roads are, driven with the game's own physics (sim/mission/driver.ts); the track workshop does the same in the page.
+//   LAP=1|2|3                          a practice road of the game: its bends by themselves and on the road
+//   PAIR=<R>,<deg>,<R>,<deg> [GAPS=…]  two bends with ever less between them
+//   MAP=<first R>,<step>,<last R>      which colour a bend has, from its radius and its angle
+import { SPLITS } from "../src/sim/mission/track.ts"; import { type Draft, lay, type Stretch } from "../src/sim/mission/draft.ts"; import { measure, SKILL, solo, through } from "../src/sim/mission/driver.ts";
+const N = +(process.env.N ?? 12), NAME = ["blue: stick", "red: A", "black: brake", "black: both", "impossible"], pc = (n: number, of = N) => `${Math.round((n / of) * 100)}%`.padStart(5), WIDE = [0.15, 0.3, 0.45, 0.6], count = (n: number, f: (i: number) => boolean) => { let c = 0; for (let i = 0; i < n; i++) c += +f(i); return c; };
+export const road = (k: number): Draft => ({ name: SPLITS[k - 1].ribbon.name, way: SPLITS[k - 1].way.map((p) => (Array.isArray(p) ? { R: p[0], deg: p[1] } : { len: p as number })) });
+if (process.env.LAP) {
+  const d = road(+process.env.LAP), l = lay(d), M = l.bends.map((b) => measure(d.way[b.i])), T = M.map((q) => q.tier), tick = () => l.bends.map(() => 0), mach = tick(), good = tick(), ord = tick(); lay(d);
+  for (const w of WIDE) through(l.bends, T, SKILL.machine, 1, w).hit.forEach((h, j) => (mach[j] += +h)); for (let i = 0; i < N; i++) { const w = [0.3, 0.6][i % 2]; through(l.bends, T, SKILL.good, i + 1, w).hit.forEach((h, j) => (good[j] += +h)); through(l.bends, T, SKILL.ordinary, i + 1, w).hit.forEach((h, j) => (ord[j] += +h)); }
+  console.log("bend                         time to act   no human limits   good   ordinary   by itself: good, ordinary"); l.bends.forEach((b, j) => { const gap = b.from - (j ? l.bends[j - 1].to : l.ribbon.id * 10000), q = d.way[b.i]; console.log(`${`${b.R} m ${b.turn}°`.padEnd(13)}${NAME[T[j]].padEnd(14)} ${String(Math.round((gap / 165 + M[j].late) * 1000)).padStart(6)} ms   ${pc(mach[j], 4)}            ${pc(good[j])}  ${pc(ord[j])}      ${[SKILL.good, SKILL.ordinary].map((k) => pc(count(N, (i) => solo(q, T[j], k, i + 1, [0.3, 0.6][i % 2])))).join("  ")}`); });
 }
-export const ids = ["glide.turn", "glide.hold", "glide.edge"], weaker = <T,>(by: number, f: () => T): T => { const was = ids.map((i) => params.get(i)); ids.forEach((i, k) => params.set(i, was[k] * (1 - by))); const o = f(); ids.forEach((i, k) => params.set(i, was[k])); return o; };
-/** The three numbers, and how long there was nothing to do before it (ms). */
-export function rate(q: Bend, s0: number, free: number) {
-  const T = TOOL[q.ask], ways = [() => 0, ...LINES.slice(0, 3)], can = (late: number) => ways.some((l) => drive(q, T, l, s0, late));
-  let late = NaN; for (let t = 1; t > -2; t -= 0.05) if (can(t)) { late = t; break; }
-  let spare = 0; for (let b = 0.05; b <= 0.7; b += 0.05) if (weaker(b, () => can(-9))) spare = b; else break;
-  let rough = 0; const line = ways.find((l) => drive(q, T, l, s0)) ?? ways[0]; for (let e = 0.05; e <= 0.81; e += 0.05) { let n = 0; for (let k = 1; k <= 20; k++) n += +drive(q, T, line, s0, -9, e, k); if (n >= 16) rough = e; else break; }
-  return { late: Math.round(late * 1000), rough: Math.round(rough * 100), spare: Math.round(spare * 100), free: Math.round(free + late * 1000) };
-}
-if (process.env.MAP) await import("./ratemap.ts"); else {
-const only = +(process.env.ROAD ?? 0); console.log("bend                    late ms   rough %   spare %   from the last bend to the last moment ms");
-for (const sp of SPLITS) { if (only && sp.ribbon.id !== only) continue; const o = sp.ribbon.id * RIBBON; let last = o + sp.nose - sp.at + 14; for (const q of sp.bends) { const s0 = Math.max(o + 212, q.from - 330, last), r = rate(q as Bend, s0, ((q.from - last) / 180) * 1000); last = q.to + (q.R < 150 ? EASE : 0) + 12; console.log(`${sp.ribbon.id} ${q.ask.padEnd(6)}${String(q.R).padStart(4)} m ${String(q.turn).padStart(5)}°   ${String(r.late).padStart(6)}   ${String(r.rough).padStart(6)}   ${String(r.spare).padStart(6)}   ${String(r.free).padStart(6)}`); } } }
+if (process.env.PAIR) { const [R1, d1, R2, d2] = process.env.PAIR.split(",").map(Number), a: Stretch = { R: R1, deg: d1 }, b: Stretch = { R: R2, deg: d2 }, T = [measure(a).tier, measure(b).tier]; for (const g of (process.env.GAPS ?? "0,30,60,90,120,160,200").split(",").map(Number)) { const B = lay({ name: "pair", way: [{ len: 450 }, a, { len: g }, b, { len: 400 }] }).bends, free = B[1].from - B[0].to, hits = [SKILL.machine, SKILL.good, SKILL.ordinary].map((k, i) => { const n = i ? N : 4; return pc(count(n, (c) => through(B, T, k, c + 1, i ? [0.3, 0.6][c % 2] : WIDE[c], 240).hit[1]), n); }); console.log(`${Math.round(free)} m between them, ${Math.round((free / 165) * 1000)} ms: second bend missed, no human limits / good / ordinary ${hits.join(" ")}`); } }
+if (process.env.MAP) { const [a, d, z] = process.env.MAP.split(",").map(Number), A = [30, 45, 60, 75, 90, 120, 150]; console.log("       " + A.map((q) => `${q}°`.padStart(13)).join("")); for (let R = a; R <= z; R += d) console.log(`${String(R).padStart(4)} m ${A.map((deg) => NAME[measure({ R, deg }).tier].padStart(13)).join("")}`); }
+

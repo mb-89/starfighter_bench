@@ -1,0 +1,49 @@
+// map.ts — the track from above: moved and zoomed like a map, its bends in their colours, what is wrong with it beside the place.
+// Every stretch has a handle at its end: a straight gets longer, a bend goes round to where you pull it. A bend itself can be moved along.
+import { isBend, type Laid, type Stretch } from "../../src/sim/mission/draft.ts";
+import { STEP } from "../../src/sim/mission/track.ts";
+
+export const COLOR = ["#4d86ff", "#ff4a3a", "#000000", "#000000", "#ffb400"], NONE = "#75828c";
+export interface Note { i: number; text: string; bad: boolean }
+export interface MapState { laid: Laid | null; way: Stretch[]; /** by stretch: 0–4, −1 straight or not known */ tier: number[]; notes: Note[]; at: number }
+export function createMap(canvas: HTMLCanvasElement, on: { pick(i: number): void; change(way: Stretch[], done: boolean): void }) {
+  const c = canvas.getContext("2d")!; let st: MapState = { laid: null, way: [], tier: [], notes: [], at: -1 }, X = 0, Y = 0, k = 0.3, W = 1, H = 1, moved = false, drawn = 0;
+  const px = (x: number, z: number): [number, number] => [(x - X) * k + W / 2, H / 2 - (z - Y) * k], world = (e: { clientX: number; clientY: number }): [number, number] => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left - W / 2) / k + X, (H / 2 - (e.clientY - r.top)) / k + Y]; };
+  const bitAt = (s: number) => { const b = st.laid!.ribbon.bits; return b[Math.max(0, Math.min(b.length - 1, Math.round(s / STEP)))]; };
+  const ends = (i: number) => { const m = st.laid!.marks; return [m[i], m[i + 1]]; };
+  function draw() {
+    drawn = 0; const d = Math.min(2, devicePixelRatio), r = canvas.getBoundingClientRect(); if (!r.width) return; W = r.width; H = r.height; if (canvas.width !== Math.round(W * d) || canvas.height !== Math.round(H * d)) { canvas.width = Math.round(W * d); canvas.height = Math.round(H * d); } c.setTransform(d, 0, 0, d, 0, 0); c.fillStyle = "#12161a"; c.fillRect(0, 0, W, H);
+    const g = k > 0.25 ? 100 : 500; c.lineWidth = 1; c.strokeStyle = "#1e252b"; c.beginPath(); for (let x = Math.ceil((X - W / 2 / k) / g) * g; x < X + W / 2 / k; x += g) { const p = Math.round(px(x, 0)[0]) + 0.5; c.moveTo(p, 0); c.lineTo(p, H); } for (let z = Math.ceil((Y - H / 2 / k) / g) * g; z < Y + H / 2 / k; z += g) { const p = Math.round(px(0, z)[1]) + 0.5; c.moveTo(0, p); c.lineTo(W, p); } c.stroke();
+    c.font = "14px system-ui, sans-serif"; c.fillStyle = "#a3afb8"; c.textAlign = "right"; c.fillText(`${g} m`, W - 14, 22); c.fillRect(W - 14 - g * k, 28, g * k, 2); c.textAlign = "left"; const L = st.laid; if (!L) return; const B = L.ribbon.bits;
+    const line = (i: number) => { const [a, b] = ends(i), n = Math.min(B.length - 1, Math.ceil(b / STEP)); c.beginPath(); for (let j = Math.max(0, Math.floor(a / STEP)); j <= n; j++) { const p = px(B[j].x, B[j].z); c.lineTo(p[0], p[1]); } if (L.ribbon.closed && i === st.way.length - 1) c.lineTo(...px(B[0].x, B[0].z)); };
+    c.lineCap = "butt"; c.lineJoin = "round"; const wide = (i: number) => Math.max(5, (st.way[i].w ?? 16) * 2 * k);
+    st.way.forEach((_, i) => { const t = st.tier[i]; line(i); if (st.at === i) { c.strokeStyle = "#35d07f"; c.lineWidth = wide(i) + 10; c.stroke(); } c.strokeStyle = t > 1 && t < 4 ? "#fff" : t >= 0 ? COLOR[t] : NONE; c.lineWidth = wide(i) + (t > 1 && t < 4 ? 3 : 0); c.stroke(); if (t > 1 && t < 4) { c.strokeStyle = "#000"; c.lineWidth = wide(i) - 1; c.stroke(); } const s = st.way[i].soil; if (s) { c.strokeStyle = ["", "#9fd8ea", "#b08d60", "#35d07f"][s]; c.setLineDash([6, 5]); c.lineWidth = Math.max(2, wide(i) * 0.4); c.stroke(); c.setLineDash([]); } });
+    { const b = B[0], p = px(b.x, b.z), q = px(b.x + (b.fx * 46) / Math.max(k, 0.2) / 2.4, b.z + (b.fz * 46) / Math.max(k, 0.2) / 2.4); c.strokeStyle = "#fff"; c.fillStyle = "#fff"; c.lineWidth = 3; c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.stroke(); const a = Math.atan2(q[1] - p[1], q[0] - p[0]); c.beginPath(); c.moveTo(q[0] + 9 * Math.cos(a), q[1] + 9 * Math.sin(a)); c.lineTo(q[0] + 7 * Math.cos(a + 2.3), q[1] + 7 * Math.sin(a + 2.3)); c.lineTo(q[0] + 7 * Math.cos(a - 2.3), q[1] + 7 * Math.sin(a - 2.3)); c.fill(); }
+    const taken: [number, number, number, number][] = [];
+    for (const n of st.notes) { const [a, e] = ends(n.i), b = bitAt((a + e) / 2), q = px(b.x, b.z); if (q[0] < 0 || q[0] > W || q[1] < 0 || q[1] > H) continue; c.strokeStyle = "#ffb400"; c.lineWidth = 3; c.beginPath(); c.arc(q[0], q[1], Math.max(15, wide(n.i) * 0.8), 0, 7); c.stroke(); const w = c.measureText(n.text).width + 14; let x = q[0] + 22, y = q[1] - 12; if (x + w > W - 6) x = q[0] - 22 - w; x = Math.max(6, x); for (let t = 0; t < 12 && taken.some((o) => x < o[2] && x + w > o[0] && y < o[3] && y + 26 > o[1]); t++) y += 28; taken.push([x, y, x + w, y + 26]); c.fillStyle = n.bad ? "#ffb400" : "#2b353e"; c.fillRect(x, y, w, 24); c.fillStyle = n.bad ? "#1a1200" : "#ffd27a"; c.fillText(n.text, x + 7, y + 17); }
+    if (st.at >= 0 && st.at < st.way.length) { const [x, y] = grip(st.at); c.fillStyle = "#35d07f"; c.strokeStyle = "#06220f"; c.lineWidth = 2; c.beginPath(); c.arc(x, y, 10, 0, 7); c.fill(); c.stroke(); }
+  }
+  const grip = (i: number): [number, number] => { const b = bitAt(ends(i)[1]); return px(b.x, b.z); }, paint = () => { if (!drawn) drawn = requestAnimationFrame(draw); };
+  const under = (x: number, z: number) => { let D = 1e9, s = 0; st.laid?.ribbon.bits.forEach((b, i) => { const d = Math.hypot(b.x - x, b.z - z); if (d < D) { D = d; s = i * STEP; } }); if (D > Math.max(20, 16 / k)) return -1; const m = st.laid!.marks; let i = 0; while (i + 1 < st.way.length && m[i + 1] <= s) i++; return i; };
+  const fit = () => { const b = st.laid?.ribbon.bits, r = canvas.getBoundingClientRect(); if (!b || !r.width) return; let a = 1e9, z = 1e9, e = -1e9, f = -1e9; for (const q of b) { a = Math.min(a, q.x); e = Math.max(e, q.x); z = Math.min(z, q.z); f = Math.max(f, q.z); } X = (a + e) / 2; Y = (z + f) / 2 - 20 / k * 0; k = Math.min((r.width - 90) / Math.max(200, e - a), (r.height - 150) / Math.max(200, f - z), 1.6); moved = false; paint(); };
+  // ── hands ──
+  type Hold = { what: "map" | "grip" | "bend"; i: number; way: Stretch[]; from: [number, number]; o: { x: number; z: number; fx: number; fz: number }; far: number }; let hold: Hold | null = null; const down = new Map<number, [number, number]>(); let pinch = 0;
+  const zoom = (f: number, e: { clientX: number; clientY: number }) => { const a = world(e); k = Math.max(0.03, Math.min(6, k * f)); const b = world(e); X += a[0] - b[0]; Y += a[1] - b[1]; moved = true; paint(); };
+  canvas.addEventListener("wheel", (e) => { e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.0015), e); }, { passive: false });
+  canvas.addEventListener("pointerdown", (e) => {
+    canvas.setPointerCapture(e.pointerId); down.set(e.pointerId, [e.clientX, e.clientY]); if (down.size === 2) { const [a, b] = [...down.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); hold = null; return; } if (!st.laid) return; const p = world(e), r = canvas.getBoundingClientRect(), way = st.way.map((q) => ({ ...q }));
+    let i = st.at; if (i >= 0) { const g = grip(i); if (Math.hypot(e.clientX - r.left - g[0], e.clientY - r.top - g[1]) < (e.pointerType === "mouse" ? 16 : 26)) { const b = bitAt(ends(i)[0]); hold = { what: "grip", i, way, from: p, o: { ...b }, far: 0 }; return; } }
+    i = under(...p); hold = { what: i >= 0 && isBend(way[i]) && i > 0 && !isBend(way[i - 1]) && i === st.at ? "bend" : "map", i, way, from: p, o: i > 0 ? { ...bitAt(ends(i - 1)[0]) } : { x: 0, z: 0, fx: 0, fz: 0 }, far: 0 };
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    const was = down.get(e.pointerId); if (!was) return; down.set(e.pointerId, [e.clientX, e.clientY]); if (down.size === 2) { const [a, b] = [...down.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = { clientX: (a[0] + b[0]) / 2, clientY: (a[1] + b[1]) / 2 }; if (pinch) zoom(d / pinch, m); X -= (e.clientX - was[0]) / 2 / k; Y += (e.clientY - was[1]) / 2 / k; pinch = d; return; }
+    if (!hold) return; hold.far += Math.hypot(e.clientX - was[0], e.clientY - was[1]); if (hold.far < 5) return; const h = hold, p = world(e), way = h.way.map((q) => ({ ...q })), q = way[h.i];
+    if (h.what === "map") { X -= (e.clientX - was[0]) / k; Y += (e.clientY - was[1]) / k; moved = true; paint(); return; }
+    if (h.what === "bend") { const d = (p[0] - h.from[0]) * h.o.fx + (p[1] - h.from[1]) * h.o.fz; way[h.i - 1].len = Math.max(0, Math.round((h.way[h.i - 1].len! + d) / 5) * 5); }
+    else { const dx = p[0] - h.o.x, dz = p[1] - h.o.z, a = dx * h.o.fx + dz * h.o.fz, b = h.o.fx * dz - h.o.fz * dx; if (!isBend(q)) q.len = Math.max(0, Math.min(3000, Math.round(a / 5) * 5)); else { const t = 2 * Math.atan2(Math.abs(b), a), D = Math.hypot(a, b); if (D < 12 || Math.abs(b) < 1) return; q.R = Math.round(Math.max(20, Math.min(900, (D * D) / (2 * Math.abs(b)))) / 5) * 5; q.deg = Math.sign(b) * Math.max(5, Math.min(200, Math.round((t * 180) / Math.PI))); } }
+    on.change(way, false);
+  });
+  const release = (e: PointerEvent) => { if (!down.delete(e.pointerId)) return; pinch = 0; const h = hold; hold = null; if (!h) return; if (h.far < 5) on.pick(h.i); else if (h.what !== "map") on.change(st.way, true); }; canvas.addEventListener("pointerup", release); canvas.addEventListener("pointercancel", release);
+  const ro = new ResizeObserver(() => { if (!moved) fit(); paint(); }); ro.observe(canvas);
+  return { fit, paint, show(s: MapState) { st = s; paint(); }, /** where a stretch's handle is, on the page (for the tests) */ grip: (i: number) => { const r = canvas.getBoundingClientRect(), g = grip(i); return [g[0] + r.left, g[1] + r.top]; }, middle: (i: number) => { const r = canvas.getBoundingClientRect(), [a, e] = ends(i), b = bitAt((a + e) / 2), g = px(b.x, b.z); return [g[0] + r.left, g[1] + r.top]; } };
+}

@@ -880,4 +880,10 @@ Built: docs/TRAINING.md, "The glider and the track".
 
 "And obviously in aviation, flight corridors exists. My feeling was that is trivial and obviously true. But I mean, like, do game designers use something like this to design their tracks? Like, I know for streets, it's the same, right? The radius of a curve is always a function of the speed limit, or the other way around. So there are classification systems like that. I just wonder if there are classification systems we can use in a video game to figure out if a path is found."
 
-Researched and first numbers: docs/TRACKS.md. The workshop is not built yet.
+Researched and first numbers: docs/TRACKS.md.
+
+"Build the workshop" (Built: docs/TRACKS.md, "The workshop".)
+
+"You say moving up and sideways at once on a stick is problematic, but why? So moving the stick forward pushes the nose down. Moving the stick, I guess we can try it out. Moving the stick backwards moves the nose up, so so the track moves up, right? And dashing up and down would have the same effect. It would move the track up and down. So everything that currently moves you up will later move the track up under you, and you move up with the track. Everything that currently moves you down will move the track down. Like forward and back have not that much meaning in the 2D track, right? In 3D they will. I guess, yeah, build the workshop and then we get into it."
+
+"One thing I was wondering is if our streets were too narrow. When I looked at the streets in our game and compared them to F-Zero, I feel like F-Zero usually has broader streets and only makes them narrow when it wants to have a hazard there, right? A hazard of falling down. It seems like in the screenshot that's also, maybe that street is just too narrow. It means you can't make any mistakes, right? So think about that. How broad is a street in F-Zero and in other racing games compared to the glider, and how broad are they in our game or in our tracks?" (Researched and calculated: docs/TRACKS.md, "How wide a road is".)
