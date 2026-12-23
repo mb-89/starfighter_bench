@@ -9,6 +9,7 @@ export const HANDLINGS: Handling[] = [
     "fly.reach": 0.4, "fly.own": 0.6, "fly.follow": 3, "fly.fine": 2.4, "fly.edge": 1.6, "fly.in": 0.03, "fly.out": 0.2, "fly.cost": 0.03, "fly.hard": 1, "fly.steep": 60, "fly.tilt": 54, "fly.view": 4,
     "fly.torque": 45, "fly.spin": 5.3, "fly.jets": 80, "fly.wing": 45, "fly.most": 140, "fly.lean": 58, "fly.rolls": 7, "fly.horizon": 0.4, "way.follow": 8 } },
   { id: "before", name: "As before", say: "As it was before the test stand.", set: {
+    "fly.own": 0,
     "glide.soft": 0,
     "way.near": 1,
     "fly.rolls": 9,
