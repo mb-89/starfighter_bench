@@ -48,9 +48,11 @@ Before gate A it tells you two things, one after the other: attach to the road; 
 
 | Road | What you practise | Bends |
 |---|---|---|
-| 1, left | the stick alone | 260, 260, 230, 240 m |
-| 2, right | the air brake (A) | 240 with the stick; five of 70 m, 67°, with A |
-| 3, left | the brake, then both | 240 with the stick; two of 47 m, 88°, with the brake; two of 30 m, 100°, with both |
+| 1, left | the stick alone | five blue ones of 230 to 260 m |
+| 2, right | the air brake (A) | three blue, four red of 70 to 130 m |
+| 3, left | the air brake, then brake and A together | four blue, one red of 90 m, four black of 40 m, 147° |
+
+All three are 66 m wide; how they were made and how hard each bend is: `docs/TRACKS.md`, "The game's own loops".
 
 **The colours are those of ski slopes**, and they hold for every bend there will ever be: **blue** the stick, **red** the air brake (A) as well, **black** the brake, or both (the screen before the bend says which). The harder the bend, the higher its outer edge. Each is a tier, and how well you come in is worth one of them:
 

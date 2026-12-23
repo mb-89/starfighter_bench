@@ -73,11 +73,14 @@ function busy(x: number, z: number, y: number, deep: number, own: number, s: num
 }
 /** Where the cave's floor is under a place (x, y, z of the world), or null: none found. */
 export type Foot = (x: number, y: number, z: number) => number | null;
+/** Whether another road runs close below this place (an underpass): it needs light from up here. */
+const over = (p: St): boolean => { const b = p.b, id = ribbonOf(p.s).id; for (const r of ROADS) { if (r.id === id) continue; for (let i = 0; i < r.bits.length; i += 3) { const q = r.bits[i], h = b.y - q.y; if (h > 7 && h < 34 && Math.hypot(q.x - b.x, q.z - b.z) < q.w * 0.75) return true; } } return false; };
 /** Masts under it, forked at the top, that stand on the cave's floor wherever that is; none where another road lies below. And lamps on arms over its edge, by turns left and right. */
 export function* carry(P: St[], k: Kit, L: Lamps, foot: Foot): Generator<void, void> {
   if (!P.length) return; const id = ribbonOf(P[0].s).id, R = id * RIBBON; let last = -1e3, lit = -1e3, n = 0, e = 1;
   for (const p of P) {
     const s = p.s - R, w = p.b.w; if (cave(p.s) || s % 8) continue; 
+    if (s % 24 === 0 && over(p)) { k.by(p); const x = w * 0.7, h = (q: number) => surface(p.b, q * x) - p.b.y - 2.5; k.beam(off(p, -x, h(-1)), off(p, x, h(1)), 0.4, lamp(WARM, 2.2)); for (const q of [-0.7, 0, 0.7]) L.add(off(p, q * x, surface(p.b, q * x) - p.b.y - 5), WARM, 1.1, 46); }
     if (s - last >= 72 && !(id && p.fork && beside(p, 0).d < 30)) { const F = foot(p.b.x, p.b.y, p.b.z), D = F === null ? 48 : p.b.y - F; if (!busy(p.b.x, p.b.z, p.b.y, D, id, s)) {
       last = s; k.by(p); const x = w * 0.62, hy = (q: number) => surface(p.b, q * x) - p.b.y - 2.2, y0 = Math.min(hy(-1), hy(1)) - 11;
       k.beam(off(p, -x - 2, hy(-1) - 0.5), off(p, x + 2, hy(1) - 0.5), 0.9, STEEL); for (const q of [-1, 1]) k.beam(off(p, q * x, hy(q) - 0.6), off(p, q * 0.9, y0), 0.75, GRAPHITE, 4, 1.1); if (D > 5 - y0) { const r = 1.5 + D * 0.014; k.beam(off(p, 0, y0 + 1.5), off(p, 0, -D - 5), 1.5, GRAPHITE, 6, r); if (F !== null) { k.beam(off(p, 0, -D + 3.5), off(p, 0, -D + 1.2), r + 0.7, DARK, 8, r + 2.4); k.beam(off(p, 0, -D + 1.2), off(p, 0, -D - 6), r + 2.4, CONCRETE, 8, r + 3); } k.ph = p.s; k.box(p, -1.7, 1.7, y0 - 3.4, y0 - 2.8, -1.7, 1.7, look(id ? HUE[id] : CYAN, K.run, 2)); k.ph = 0; }
