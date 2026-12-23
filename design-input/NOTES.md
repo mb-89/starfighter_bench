@@ -871,3 +871,13 @@ shoot at the rear", not: the ship looks at what chases it.
 "And obviously, if your line is very bad, so it's in the completely wrong third, right? Then you would have to use more measures than the tier of the curve, right? That's kind of the idea."
 
 Built: docs/TRAINING.md, "The glider and the track".
+
+**A classification for tracks, computed; a track workshop; the 3D corridor as a projected 2D track (owner, 2026-12-23)**
+
+"So my idea about the designer is the designer for tracks, right, is we need to have a kind of classification system where essentially if you draft curves, depending on the radius and so, you get a dif…"
+
+"So for example, one thing that we had was, I think it was on the red track, there were two curves which were so close to each other that it was basically impossible to flick the stick around in that time. So even if you knew that the kernel was coming, it was basically impossible to react to it. And that's something that a system like that should just compute and find, right?"
+
+"And obviously in aviation, flight corridors exists. My feeling was that is trivial and obviously true. But I mean, like, do game designers use something like this to design their tracks? Like, I know for streets, it's the same, right? The radius of a curve is always a function of the speed limit, or the other way around. So there are classification systems like that. I just wonder if there are classification systems we can use in a video game to figure out if a path is found."
+
+Researched and first numbers: docs/TRACKS.md. The workshop is not built yet.

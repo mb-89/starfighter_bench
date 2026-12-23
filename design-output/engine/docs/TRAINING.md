@@ -71,7 +71,7 @@ Four kinds of bend: one you just take; one where you let go of the trigger; one 
 They come one at a time, the easy ones first. The further on, the more of them and the less time between them, until everything has been needed once; from then on they are mixed. It is never everything all the time: in between it goes straight for a while, you breathe, and there something beautiful or strange stands beside the road. Then the hard part comes back.
 
 Later:
-- **A track designer** (a page to draw one, drive it at once, and see for every bend which kind it is).
+- **A track designer** (a page to draw one, drive it at once, and see for every bend which kind it is): `docs/TRACKS.md`.
 - **Loops, corkscrews, roads up a wall**: the glider then needs the road's own up instead of the world's.
 - **Other countries to go through**: a lush valley, a crystal cave, the far side of a mountain.
 - **The same thing in the mission**: attach to the ground, all power into the drives, and a stretch like this begins.
