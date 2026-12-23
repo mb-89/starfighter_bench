@@ -3,7 +3,7 @@
 // would cost instead (one plane through the whole ship, outlines closed with triangles). npm run test:breakup runs it.
 import { readFileSync } from "node:fs";
 import { ShapeUtils, Vector2 } from "three";
-import { plan, pose, lasts, type Notes, type V3, type Q4 } from "./motion.ts";
+import { piece, plan, pose, lasts, type Notes, type V3, type Q4 } from "./motion.ts";
 const f = JSON.parse(readFileSync("tools/breakup/data/interceptor.break.json", "utf8")).models.interceptor, N = f.notes as Notes, S = f.scale as number, X: V3 = [0, 0, 0], Q: Q4 = [0, 0, 0, 1];
 let bad = 0; const say = (ok: boolean, t: string) => { if (!ok) bad++; console.log(ok ? "ok  " : "BAD ", t); };
 const at = (p: ReturnType<typeof plan>, i: number, t: number, c: V3): V3 => { pose(p, i, t, X, Q); const [x, y, z, w] = Q, [a, b, d] = c.map((v) => v * S), u = [2 * (y * d - z * b), 2 * (z * a - x * d), 2 * (x * b - y * a)]; return [a + w * u[0] + y * u[2] - z * u[1] + X[0], b + w * u[1] + z * u[0] - x * u[2] + X[1], d + w * u[2] + x * u[1] - y * u[0] + X[2]]; };
@@ -15,6 +15,10 @@ for (const way of N.ways) for (let seed = 1; seed <= 60; seed++) {
   N.pieces.forEach((q, i) => { const a = at(p, i, 1, q.mid); far = Math.max(far, Math.hypot(...a.map((k, j) => k - m0[j] - v[j]))); });
   long = Math.max(long, lasts(p)); short = Math.min(short, Math.min(...p.ends));
 }
+let slip = 0, lean = 0; for (const way of N.ways) for (let seed = 1; seed <= 20; seed++) { const p = plan(N, way, seed, S, v, [0.3, 0.1, 1.2]); for (const b of p.breaks) lean = Math.max(lean, Math.hypot(...[0, 1, 2].map((k) => b.out.reduce((a, o) => a + o.dir[k] * o.speed * o.share, 0))));
+  N.pieces.forEach((q, i) => { const t = 0.61, h = 1e-4, a = piece(p, i, t), m = at(p, i, t, q.mid), c = at(p, i, t + h, q.mid); slip = Math.max(slip, Math.hypot(...a.at.map((k, j) => k - m[j])), Math.hypot(...a.v.map((k, j) => k - (c[j] - m[j]) / h)) * 0.01); }); }
+say(slip < 1e-3 && lean < 1e-9, `what is told to an explosion agrees with what is drawn: ${slip.toExponential(1)}; the pushes add up to nothing: ${lean.toExponential(1)}`);
+{ const b = plan(N, N.ways[2], 1, S).breaks[0]; console.log(`     blown apart: size ${b.size.toFixed(1)} m, energy ${b.energy.toFixed(0)}, pieces gain ${Math.min(...b.out.map((o) => o.speed)).toFixed(0)} to ${Math.max(...b.out.map((o) => o.speed)).toFixed(0)} m/s`); }
 say(off < 1e-3, `middle of all pieces stays on the ship's way: ${off.toExponential(1)} m off at most`); say(jump < 0.01, `no piece jumps when a body breaks: ${jump.toExponential(1)} m`);
 console.log(`     pieces last ${short.toFixed(1)} to ${long.toFixed(1)} s; after one second the farthest is ${far.toFixed(1)} m from the middle`);
 const many = Array.from({ length: 20 }, (_, i) => plan(N, N.ways[i % 3], i, S)); let t0 = performance.now(), n = 0; for (; performance.now() - t0 < 400; n++) for (const p of many) for (let i = 0; i < N.pieces.length; i++) pose(p, i, 1 + (n % 100) / 50, X, Q); console.log(`     20 wrecks, all pieces placed: ${((performance.now() - t0) / n * 1000).toFixed(0)} µs a picture`);

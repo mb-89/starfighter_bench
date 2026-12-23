@@ -43,6 +43,7 @@ function draw() {
   // the sparks, the flash of each break, and the dust that rushes by (you fly along beside it)
   lines.begin(2 * Math.tan((cam.fov * Math.PI) / 360) / canvas.height); sprites.begin(); flash.intensity = 0;
   const r0 = rng(99); for (let i = 0; i < 70; i++) { const L = 160, x = (r0() - 0.5) * 120, y = (r0() - 0.5) * 80, z = ((r0() * L + st.t * SPEED) % L) - L / 2, far = Math.hypot(x, y) < 7 ? 0 : 0.4; lines.add(x, y, z - 0.9, x, y, z + 0.9, 0.02, 0.02, [0.6, 0.72, 1], far, far * 2.4); }
+  // (a simulated explosion goes here: each break says where, when, how large, how strong and which way: `Break` in motion.ts)
   for (const w of wrecks) w.plan.breaks.forEach((b, j) => {
     const t = age - b.t; if (t < 0 || t > 1.6) return; const r = rng(w.seed * 77 + j * 13 + 1), big = b.push / 9; v.set(b.at[0] + b.v[0] * t, b.at[1] + b.v[1] * t, b.at[2] + b.v[2] * t).applyMatrix4(w.at); const { x, y, z } = v;
     if (t < 0.14) { const k = 4 / Math.hypot(cam.position.x - x, cam.position.y - y, cam.position.z - z); sprites.add(SP.glow, x + (cam.position.x - x) * k, y + (cam.position.y - y) * k, z + (cam.position.z - z) * k, 1.8 + 2.2 * big, 0, 0, 0, [3, 2.1, 1.3], (1 - t / 0.14) * 0.8); } if (t < 0.3 && st.many === 1) { flash.position.copy(v); flash.intensity = 150 * big * (1 - t / 0.3) ** 2; }

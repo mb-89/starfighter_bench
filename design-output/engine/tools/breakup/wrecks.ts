@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { hullMaterial } from "../../src/systems/fleet/hull.ts";
 import type { FleetModel } from "../../src/systems/fleet/models.ts";
 import { rng, clamp } from "../../src/core/math.ts";
-import { BURN, pose, type Notes, type Plan, type Q4, type V3 } from "./motion.ts";
+import { BURN, heatAt, pose, type Notes, type Plan, type Q4, type V3 } from "./motion.ts";
 
 const CUTS = 5;
 function wreckMaterial(wear: FleetModel["wear"], cuts: Notes["pieces"][0]["cuts"], time: { value: number }) {
@@ -62,7 +62,7 @@ export function createWrecks(model: FleetModel, max: number, scene: THREE.Object
         for (let i = 0; i < set.length; i++) {
           const left = w.plan.ends[i] - A; if (left <= 0) continue;
           const b = set[i], k = b.n++; pose(w.plan, i, A, x, q); M.compose(p.set(x[0], x[1], x[2]), Q.set(q[0], q[1], q[2], q[3]), s.setScalar(S)).premultiply(w.at); b.mesh.setMatrixAt(k, M);
-          const o = w.plan.open[i], H = (c: number) => { const t = A - (o[c] ?? Infinity); return t < 0 ? 0 : Math.max(1.35 * Math.exp(-t * 3.2), 0.8 * Math.exp(-t * 0.62), 0.02); };
+          const o = w.plan.open[i], H = (c: number) => heatAt(A - (o[c] ?? Infinity));
           b.heat.setXYZW(k, H(0), H(1), H(2), H(3)); b.state.setXYZW(k, H(4), clamp(1 - left / BURN), 0, 1); drawn++;
         }
         w.plan.breaks.forEach((e, j) => { const t = A - e.t; if (t < 0 || t > 2.6) return; const r = rng(w.seed * 911 + j * 77 + 3); for (let i = 0; i < CH && nc < max * CH * 5; i++) { const z = r() * 2 - 1, a = r() * 6.283, h = Math.sqrt(1 - z * z), V = (0.6 + r() * 1.9) * e.push, size = (0.05 + r() * r() * 0.3) * clamp((2.6 - t) / 0.7), sp = r() * 14 - 7;

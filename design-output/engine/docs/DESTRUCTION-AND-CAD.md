@@ -52,7 +52,7 @@ Status: a study with one working proof (2026-12-23). Nothing in the game has cha
 |---|---|
 | **Beforehand, where the ship is joined** (chosen) | Reads at once as wing, engine, nose. Needs a short list of cuts per model. 11 pieces, 7,154 triangles, 103 KB |
 | Beforehand, random cells | No list to write, but the pieces look like cut cheese, not like parts of a ship. 11 pieces, 3,226 triangles, 51 KB. Good for rock |
-| In flight | Breaks exactly where it was hit. About 1.9 ms per cut on this machine, so 370 ms for twenty ships with ten cuts each, and with flat cuts and nothing inside |
+| In flight | Breaks exactly where it was hit. About 2 to 3 ms per cut on this machine, so 370 to 570 ms for twenty ships with ten cuts each, and with flat cuts and nothing inside |
 
 ## The proof
 
@@ -98,6 +98,15 @@ The milliseconds only compare the rows with each other: this machine draws witho
 - For cost: no shadows from wrecks, and the simpler pieces without insides when far away.
 - Sound for the second and third break.
 - The carrier and the hunter already come apart. The carrier is cut in the picture only, with a glowing edge and nothing behind it; the hunter loses real parts. Real pieces would give the carrier a cross-section to look into.
+
+## Where a simulated explosion fits in
+
+How fire, smoke and flash look is a job of its own (`docs/EXPLOSIONS.md` on `claude/explosion-simulation`). The demo keeps them plain: sparks, chips, one short flash. The place for the simulation is marked in `tools/breakup/main.ts`. Both sides are plain functions of a few numbers, defined in `tools/breakup/motion.ts`:
+
+- **Every break of a wreck** (`plan(…).breaks`, known from the start; one to four per wreck): `t` when, in seconds of the wreck's age · `at` where, in metres from the ship's origin, in the frame the ship had when it was hit · `v` the speed it drifts on with · `size` metres across · `energy` what the pieces take, as volume × (m/s)² / 2, so only comparable between wrecks · `seed` · `out` for each part: direction, speed gained, share of the volume.
+- **Every piece at any age** (`piece(plan, i, age)`): `at` its middle · `v` m/s · `spin` rad/s · `size` metres across · `heat` of its hottest cut (over 1 white, 0.5 orange, 0 cold) · `burning` 0 to 1 while it burns away · `gone`. Smoke that trails a piece can ask for earlier ages.
+
+The wreck does not feel the explosion: the push is part of the break. If the simulation should set the push, it has to give a number before the wreck starts, not frame by frame, or replays would drift.
 
 ## Where it is worth it
 
