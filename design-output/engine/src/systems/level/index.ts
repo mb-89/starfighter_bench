@@ -4,7 +4,7 @@
 // way (corridors, doors, rocks, enemies) stands on it.
 import { mobile } from "../../core/touch.ts";
 import * as THREE from "three";
-import { mark, markU } from "./mark.ts";
+import { mark, markAll, markU } from "./mark.ts";
 import type { View } from "../../render/view.ts";
 import { lerp, clamp, rng } from "../../core/math.ts";
 import { loadFleet, type Fleet, type FleetModel } from "../fleet/models.ts";
@@ -19,7 +19,9 @@ import { solidAt, rockHits } from "../../sim/mission/player.ts";
 import { upOf } from "../../sim/mission/foes.ts";
 import { K, F, type Enemy, type Mission } from "../../sim/mission/types.ts";
 import { createFx } from "../fx/index.ts";
-import { BATTERIES, BATTERY, CRUISERS } from "../../sim/mission/fleet.ts";
+import { allDead, hitAt, lost, Nr, ST_HP } from "../../sim/mission/standing.ts";
+import { createCruisers } from "./cruisers.ts";
+import { BATTERIES, BATTERY, patrolAt } from "../../sim/mission/fleet.ts";
 import { batteryAim, sweep } from "../../render/guns.ts";
 import { createParked } from "./parked.ts";
 import { createHunter } from "./hunter.ts";
@@ -128,14 +130,14 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
     // the fleet that flies with the carrier, the batteries on its flank, and the patrols between them. They keep station with
     // it, so they stand still in its frame
     const fleet = new THREE.Group(); root.add(fleet);
-    const cruisers = f.cruiser.parts.map((p) => { const q = new THREE.InstancedMesh(p.geo, hullMaterial(f.cruiser.wear), CRUISERS.length); q.frustumCulled = false; q.castShadow = false; q.receiveShadow = true; q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); const M = new THREE.Matrix4(), R = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2), S = new THREE.Vector3(1, 1, 1); fleet.add(q); return { q, at: CRUISERS.map((c) => M.compose(new THREE.Vector3(...c), R, S).clone()) }; });
-    const wall = hullMaterial(f.turret.wear), batteries = BATTERIES.map((q) => { const g = new THREE.Group(), h = new THREE.Group(), [base, head, guns] = ["base", "head", "guns"].map((id) => { const o = new THREE.Mesh(geo(f.turret, id), wall); o.receiveShadow = true; return o; }); g.position.set(...q); g.rotation.x = Math.PI / 2; g.scale.setScalar(BATTERY); h.add(head, guns); g.add(base, h); fleet.add(g); return { h, guns }; });
-    const patrol = f.swarmer.parts.map((p) => new Copies(p.geo, hullMaterial(f.swarmer.wear), 24, fleet, false));
+    const cruisers = createCruisers(f.cruiser, geo(f.turret, "base"), fleet);
+    const batteries = BATTERIES.map((q) => { const mat = hullMaterial(f.turret.wear), rims: THREE.Object3D[] = [], g = new THREE.Group(), h = new THREE.Group(), [base, head, guns] = ["base", "head", "guns"].map((id) => { const o = new THREE.Mesh(geo(f.turret, id), mat); o.receiveShadow = true; mark(o); rims.push(o.children[0]); return o; }); g.position.set(...q); g.rotation.x = Math.PI / 2; g.scale.setScalar(BATTERY); h.add(head, guns); g.add(base, h); fleet.add(g); return { h, guns, mat, rims }; });
+    const patrol = f.swarmer.parts.map((p) => new Copies(p.geo, hullMaterial(f.swarmer.wear), 24, fleet, false)), patrolRims = patrol.map((c) => markAll(c.mesh, fleet));
     // who leaves the carrier when it goes
     const away = [new Copies(f.pod.parts[0].geo, hullMaterial(f.pod.wear), LEAVING, root, false), ...f.interceptor.parts.map((p) => new Copies(p.geo, hullMaterial(f.interceptor.wear), LEAVING, root, false))];
     // compile now, on the title, not when the first one flies in
     for (const p of Object.values(pools)) { p.next(); p.done(); }
-    return { rock: rm, mats, halves, hull, drives, hangar, gateWall, plug, exitbay, bend1, bend2, c, field, cham, arms, core, petals, ring1, ring2, ball, sunU, wrecks, rocks, farRocks, pools, away, junk, hunter, parked, fleet, cruisers, batteries, patrol };
+    return { rock: rm, mats, halves, hull, drives, hangar, gateWall, plug, exitbay, bend1, bend2, c, field, cham, arms, core, petals, ring1, ring2, ball, sunU, wrecks, rocks, farRocks, pools, away, junk, hunter, parked, fleet, cruisers, batteries, patrol, patrolRims };
   }
 
   const O = [0, 0, 0], L1 = new THREE.Matrix4(), T1 = new THREE.Matrix4(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1), E3 = new THREE.Euler();
@@ -153,7 +155,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
   }
 
   function place(v: View, m: Mission, a: number, d: number, cam: THREE.PerspectiveCamera, pix: number) {
-    const b = build!, sec = (m.t - 1 + a) / 120, z = (D: number) => d - D, gone0 = wreck.sec, dead = gone0 > BLOW + 0.35;
+    const b = build!, sec = (m.t - 1 + a) / 120, z = (D: number) => d - D, gone0 = wreck.sec, dead = gone0 > BLOW + 0.35, shot = allDead(m); // shot: what has been shot of what stands there (sim/mission/standing.ts)
     for (const q of Object.values(b.mats)) q.u.uTime.value = sec;
     b.field.update(d); inWorld(b.field.group);
     // ── the carrier ──
@@ -162,18 +164,18 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
     for (const q of b.halves) { q.g.visible = dead; if (!dead) continue; const h = half(q.side, gone0); inWorld(q.g, (q.side > 0 ? 0 : -3300) + h.x + wreck.x, h.y + wreck.y, -1000 + h.z + wreck.z, h.yaw); q.g.rotateZ(h.roll); q.g.rotateX(h.pitch); q.mat.u.uTime.value = sec; q.mat.u.uGlow.value = 0.2; }
     // the second boss: asleep where you come in; and after you on the way down
     if (m.mode === 4 || m.mode === 5) { b.hunter.docked(false, true, sec); b.hunter.fight(m, a, d, sec); } else b.hunter.docked(d > MOUTH - 700 && d < THROAT + 60, false, sec);
-    b.parked.update(d > MOUTH - 700 && d < THROAT + 60 && m.mode < 4);
+    b.parked.update(d > MOUTH - 700 && d < THROAT + 60 && m.mode < 4, shot);
     // the fleet
     b.fleet.visible = m.mode < 4 && d < THROAT && d > CLEAR - 1400; // (the rocks hide it until then)
     if (b.fleet.visible) {
-      inWorld(b.fleet); for (const { q, at } of b.cruisers) {
-        const u = (q.material as Hull).u; u.uTime.value = sec; u.uGlow.value = 1.3; let n = 0, close = false;
-        CRUISERS.forEach((c, i) => { const p = rail.world(c[0], c[1], c[2], O), D = Math.hypot(p[0], p[1], p[2]); if (p[2] > 280 || Math.abs(p[0]) > 260 - p[2] * 1.6 + (p[2] > -260 ? 520 : 0)) return; close ||= D < 330; q.setMatrixAt(n++, at[i]); }); // only those before you
-        q.count = n; q.visible = n > 0; q.castShadow = close; q.instanceMatrix.needsUpdate = true;
-      }
+      inWorld(b.fleet); b.cruisers.update(sec, shot);
       const sx = v.level!.x, sy = v.level!.y;
-      b.batteries.forEach((q, i) => { const w = batteryAim(i, d, sx, sy), x = w[0], y = w[2], z = -w[1]; q.h.rotation.y = Math.atan2(-x, -z); const el = Math.atan2(y, Math.hypot(x, z)); q.guns.rotation.x = el; q.guns.position.set(0, 7.4 - 7.4 * Math.cos(el), -7.4 * Math.sin(el)); });
-      for (let i = 0; i < 24; i++) { const k = Math.floor(i / 4), n = i % 4, u = (sec * (70 + k * 9) + k * 1370) % 6400, f = Math.min(1, u / 300, (6400 - u) / 300), side = k % 2 ? 1 : -1, x = side * (u - 3200) - 1500 - side * Math.abs(n - 1.5) * 26; M.compose(P.set(x, [150, -120, 190, 110, -150, 230][k] + 9 * Math.sin(sec * 0.7 + i), [380, 1240, 1950, 2600, 420, 1500][k] + (n - 1.5) * 34), Q.setFromAxisAngle(UP, (-side * Math.PI) / 2), S1.setScalar(f * PATROL * 1.6)); for (const c of b.patrol) c.add(M); } S1.set(1, 1, 1); for (const c of b.patrol) c.done();
+      b.batteries.forEach((q, i) => {
+        const dead = shot.has(i), at = rail.world(...BATTERIES[i], O); q.h.visible = !dead; for (const r of q.rims) r.visible = !dead && m.mode < 2 && Math.hypot(at[0], at[1], at[2]) < 900;
+        q.mat.u.uFlash.value = dead ? 0 : Math.max(0, 1 - (m.t - 1 + a - hitAt(m, i)) / 9) * 0.9; q.mat.u.uBurn.value = dead ? 1 : (lost(m, i) / ST_HP.battery) * 0.8; q.mat.u.uTime.value = sec; q.mat.u.uGlow.value = dead ? 0.1 : 1; if (dead) return; // its head is gone, its foot burns
+        const w = batteryAim(i, d, sx, sy), x = w[0], y = w[2], z = -w[1]; q.h.rotation.y = Math.atan2(-x, -z); const el = Math.atan2(y, Math.hypot(x, z)); q.guns.rotation.x = el; q.guns.position.set(0, 7.4 - 7.4 * Math.cos(el), -7.4 * Math.sin(el));
+      });
+      for (let i = 0; i < 24; i++) { if (shot.has(Nr.patrol(i))) continue; const q = patrolAt(i, sec); M.compose(P.set(...q.p), Q.setFromAxisAngle(UP, q.yaw), S1.setScalar(q.f * PATROL * 1.6)); for (const c of b.patrol) c.add(M); } S1.set(1, 1, 1); for (const c of b.patrol) c.done(); for (const r of b.patrolRims) r.follow(m.mode < 2);
     }
     // everyone who can gets off it
     if (gone0 > 0 && gone0 < 45) for (let i = 0; i < LEAVING; i++) { const e = leaver(i, gone0); if (!e) continue; const p = atCarrier(e.p[0], e.p[1], e.p[2], O); M.compose(P.set(p[0], p[1], p[2]), Q.setFromEuler(E3.set(Math.asin(clamp(e.v[1] / Math.hypot(...e.v), -1, 1)), Math.atan2(-e.v[0], -e.v[2]) - rail.f.h, e.kind ? 0 : e.t * 0.8 + i, "YXZ")), S1.setScalar(e.kind ? 0.55 : 1.8)); E3.order = "XYZ"; if (e.kind) for (const c of b.away.slice(1)) c.add(M); else b.away[0].add(M); S1.set(1, 1, 1); }

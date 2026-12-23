@@ -3,7 +3,7 @@
 // what is ahead of you by r is drawn at z = −r.
 
 /** Enemy kinds. */
-export const K = { interceptor: 0, swarmer: 1, turret: 2, platform: 3, frigate: 4, emitter: 5, core: 6, rock: 7, gunship: 8, rocket: 9, hunter: 10, plate: 11, node: 12, spine: 13, pod: 14, debris: 15, cell: 16, you: 99 } as const;
+export const K = { interceptor: 0, swarmer: 1, turret: 2, platform: 3, frigate: 4, emitter: 5, core: 6, rock: 7, gunship: 8, rocket: 9, hunter: 10, plate: 11, node: 12, spine: 13, pod: 14, debris: 15, cell: 16, battery: 17, flakgun: 18, you: 99 } as const;
 /** Shot kinds: small arms, heavy gun, and the two charged ones (polarity 0 blue, 1 violet). */
 export const S = { small: 0, heavy: 1, blue: 2, violet: 3 } as const;
 /** Effects. The renderer draws them as functions of their age, the sound plays once per id. */
@@ -37,7 +37,7 @@ export interface Salvage { x: number; y: number; d: number; vx: number; vy: numb
 /** What a killed ship leaves: where and when (tick t), its true speed (m/s along x, y, d), which way it breaks (0 something
  *  shot off, 1 in the middle, 2 blown apart), and what says how it lay (systems/level/lie.ts). Only seen, never met.
  *  A turret: yaw where its head pointed, ey up or down, free 1: on something that moves about. A rock: ex its size, ox its seed. You: ex, yaw, ox your pitch, yaw, roll. */
-export interface Dead { id: number; k: number; x: number; y: number; d: number; vx: number; vy: number; vd: number; t: number; way: number; ex: number; ey: number; yaw: number; ox: number; free: 0 | 1 | 2 }
+export interface Dead { id: number; k: number; x: number; y: number; d: number; vx: number; vy: number; vd: number; t: number; way: number; ex: number; ey: number; yaw: number; ox: number; free: 0 | 1 | 2; /** how much larger than usual it was drawn */ sc?: number }
 /** Seconds a wreck is kept, and how many at once. */
 export const WRECKS = { life: 16, most: 32 };
 export interface Fx { id: number; k: number; x: number; y: number; d: number; vx: number; vy: number; vd: number; t: number; s: number; a: number; b: number; c: number }
@@ -99,6 +99,7 @@ export interface Mission {
   mis: number; ping: number; locks: number[]; lockT: number; launchT: number; dwell: number; dwellId: number;
   e: Enemy[]; b: Shot[]; p: Bolt[]; r: Rocket[]; dr: Salvage[]; fx: Fx[]; wr?: Dead[];
   kills: number; deaths: number; kcp: number; // kcp: kills when the checkpoint was reached
+  st?: number[]; // what has been hit of the fleet's guns, its patrols and the hangar: which, how much, when (standing.ts)
   rk: number[]; // rocks shot: index, hits, index, hits … (3 hits: gone)
   boss: { phase: number; t: number; a: number; pa: number; open: number; popen: number; beam: number; ray: number; pray: number; hp: number;
     cells: number; doors: number[] }; // which shield reactors still run (bits); how far each arm's way out is open

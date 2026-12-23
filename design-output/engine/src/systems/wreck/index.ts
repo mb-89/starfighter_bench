@@ -16,8 +16,10 @@ export const own = { torn: false };
 
 /** A turret on something that turns and rolls: its base cannot stay where it was. */
 const adrift = (w: Way): Way => JSON.parse(JSON.stringify(w), (k, v) => (k === "hold" ? undefined : v));
+/** What is many times larger comes apart more slowly for its size. */
+const heavy = (w: Way): Way => JSON.parse(JSON.stringify(w), (k, v) => (v && typeof v === "object" && "into" in v ? { ...v, push: v.push * 0.4, spin: v.spin * 0.45 } : v));
 /** Which kinds leave pieces, and how many of each at once. */
-const KINDS: [number, string, number][] = [[K.interceptor, "interceptor", 16], [K.swarmer, "swarmer", 20], [K.gunship, "gunship", 4], [K.frigate, "frigate", 2], [K.turret, "turret", 14], [K.platform, "platform", 2]];
+const KINDS: [number, string, number][] = [[K.interceptor, "interceptor", 16], [K.swarmer, "swarmer", 20], [K.gunship, "gunship", 4], [K.frigate, "frigate", 2], [K.turret, "turret", 14], [K.platform, "platform", 2], [K.battery, "turret", 5]];
 export async function loadWrecks(): Promise<Record<string, FleetModel>> { return Object.assign({}, ...(await Promise.all(KINDS.map(([, n]) => loadFleet(`./fleet/wrecks/${n}.json`))))); }
 
 type Rocks = { shapes: THREE.BufferGeometry[]; mat: THREE.Material; pose(seed: number, r: number, sec: number, q: THREE.Quaternion, s: THREE.Vector3): void };
@@ -34,7 +36,7 @@ export function createLevelWrecks(models: Record<string, FleetModel>, root: THRE
     // the spin it had: a swarmer always rolls, the others hardly
     spin.set(0, 0, w.k === K.swarmer ? 5 : w.k === K.interceptor ? (w.id % 2 ? 0.9 : -0.9) : 0);
     const way = s.N.ways[Math.min(w.way, s.N.ways.length - 1)];
-    p = plan(s.N, w.k === K.turret && w.free ? adrift(way) : way, w.id, s.scale, [0, 0, 0], spin.toArray() as V3); if (plans.size > 80) plans.clear(); plans.set(w.id, p); return p;
+    p = plan(s.N, w.k === K.turret && w.free ? adrift(way) : w.k === K.battery ? heavy(way) : way, w.id, s.scale, [0, 0, 0], spin.toArray() as V3); if (w.k === K.battery) p.ends[s.N.pieces.findIndex((q) => q.id === "base")] = 0; if (plans.size > 80) plans.clear(); plans.set(w.id, p); return p;
   };
   let ids = 0;
   return {
@@ -50,7 +52,7 @@ export function createLevelWrecks(models: Record<string, FleetModel>, root: THRE
           const p = of(w, s); if (age > lasts(p)) continue;
           const z = d - (w.d + w.vd * age); if ((z > 60 && !m.arena && m.mode !== 5) || Math.abs(z) > 3200) continue; // behind you, or too far to see
           const at = mapped(w.x + w.vx * age, w.y + w.vy * age, z); lie(e, w, w.t / 120); Q.setFromEuler(e); if (w.k !== K.you && !rail.straight(d - z)) Q.premultiply(R.setFromAxisAngle(UP, rail.turn(d - z)));
-          M.compose(P.set(at[0], at[1], at[2]), Q, one); if (w.k === K.you) own.torn = true; list.push({ plan: p, age, at: M.clone(), seed: w.id });
+          P.set(at[0], at[1], at[2]); if (w.k === K.battery) P.add(size.set(0, w.ey === 0 ? -17 : -6, 0).applyQuaternion(Q)); M.compose(P, Q, one.setScalar(w.sc ?? 1)); if (w.k === K.you) own.torn = true; list.push({ plan: p, age, at: M.clone(), seed: w.id });
         }
         s.it.draw(list, clock / 120); if (list.length) sparks(list, s.it.big, cam, lines, sprites, list.length > 3);
       }

@@ -108,6 +108,7 @@ With the workbench panel open (`` ` ``): P pause · , and . one frame (hold to s
 - **The hangar** (`systems/level/parked.ts`): which bays are full. The hunter of the chase is `hunter.ts`, in one of them.
 - **Aim** (`player.ts`, `aimFor`): small and fine in the middle; the stick fully over runs along the edge of the screen, corners too.
 - **Shield** (`src/render/skin.ts`): a skin computed once from the ship's own parts, 1.1 m off its surface.
+- **Whatever fires can be shot** (`src/sim/mission/standing.ts`): batteries, the cruisers' flak guns, patrols, parked ships. Where they are follows from the clock; `Mission.st` keeps only what was hit, also after you start again. `npm run test:shootable`.
 - **Small enemies** fall to one or two rounds (`HP` in `foes.ts`), so they come in lines, many at a time.
 - **Guns** (`energy.ts`, `cadence`): rounds per barrel and minute, by power and heat; sound (`guns`, `shells` in `kit.ts`)
   is one second of the real burst, looped at the pace they fire. 4,000 to 6,000 a minute, each a short dash, no trails; every

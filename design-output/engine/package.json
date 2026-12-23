@@ -18,6 +18,7 @@
     "test:breakup": "esbuild tools/breakup/check.ts --bundle --platform=node --format=esm --outfile=.cache/breakcheck.mjs --log-level=warning && node .cache/breakcheck.mjs && node tools/breakup.mjs",
     "test:workshop": "esbuild tools/bends.ts --bundle --platform=node --format=esm --outfile=.cache/bends/c.mjs --log-level=warning && CHECK=1 MODEL=air node .cache/bends/c.mjs && CHECK=1 MODEL=lean node .cache/bends/c.mjs && node tools/workshop.mjs --part=edit && node tools/workshop.mjs --part=drive && node tools/workshop.mjs --part=narrow",
     "rate": "esbuild tools/rate.ts --bundle --platform=node --format=esm --outfile=.cache/rate.mjs --log-level=warning && node .cache/rate.mjs",
+    "test:shootable": "esbuild tools/shootable.ts --bundle --platform=node --format=esm --outfile=.cache/shootable.mjs --log-level=warning && node .cache/shootable.mjs",
     "test:track": "node tools/track.mjs --dist=.cache/dist",
     "test:flick": "esbuild tools/flick.ts --bundle --platform=node --format=esm --outfile=.cache/flick.mjs --log-level=warning && node .cache/flick.mjs",
     "test:level": "esbuild tools/pilot.ts --bundle --platform=node --format=esm --outfile=.cache/pilot.mjs --log-level=warning && node .cache/pilot.mjs",

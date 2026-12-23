@@ -7,6 +7,7 @@ import { hover } from "./training.ts";
 import { inSight, solid } from "./room.ts";
 import { BATTERIES } from "./fleet.ts";
 import { rail3 } from "./rail.ts";
+import { dead, Nr } from "./standing.ts";
 import type { World } from "../world.ts";
 import { type Mission, type Enemy, K, S, F } from "./types.ts";
 import { DT, clamp, emit, rnd, rs } from "./util.ts";
@@ -80,7 +81,7 @@ export const shootAt = shoot;
 export function batteries(w: World) {
   const m = w.m!; if (m.mode !== 0 || m.d < 7600 || m.d > 8900 || m.t % 84) return;
   const n = Math.floor(m.t / 84), l = BATTERIES.map((_, i) => i).filter((i) => Math.abs(muzzles[i][1] - m.d - 120) < 620); if (!l.length) return;
-  const i = l[(n * 5) % l.length], q = muzzles[i]; shoot(w, { x: q[0], y: BATTERIES[i][1], d: q[1] }, S.heavy, 0.006, 1.75);
+  const i = l[(n * 5) % l.length], q = muzzles[i]; if (dead(m, Nr.battery(i))) return; shoot(w, { x: q[0], y: BATTERIES[i][1], d: q[1] }, S.heavy, 0.006, 1.75);
 }
 /** Where they are, along your way. */
 const muzzles = BATTERIES.map((q) => rail3(q[0], q[2] + 50, 8200));
