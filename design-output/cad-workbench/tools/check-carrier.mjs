@@ -37,9 +37,9 @@ add("bend", ROUTE.bend1.from, 0); add("bend", ROUTE.bend2.from, L, true);
 const HALL = [-430, -1150], K = KEEL; // the hall: six modules between its two end walls, corridor before and after
 add("cargoEnd", [HALL[0] + 10, 0, K], L); add("cargoEnd", [HALL[1], 0, K], L);
 for (let i = 0; i < 6; i++) add(i % 2 ? "cargoB" : "cargoA", [HALL[0] - i * 120, 0, K], L);
-for (let i = 0; i < 22; i++) add(i % 2 ? "engineB" : "engineA", [-2340 - (i + 0.5) * (1360 / 22), 0, K], L);
+for (let i = 0; i < 18; i++) add(i % 2 ? "engineB" : "engineA", [-2580 - (i + 0.5) * (1120 / 18), 0, K], L);
 add("bridge", [-700, 0, K], L);
-for (const i of [6, 18]) { const a = (i / 24) * 2 * Math.PI, q = ROUTE.reactor; add("gate", [q.at[0] - Math.sin(a) * q.r, 0, K - Math.cos(a) * q.r], a, false, "reactor"); all[all.length - 1].id = "reactor gate"; }
+for (const i of [9, 27]) { const a = (i / 36) * 2 * Math.PI, q = ROUTE.reactor; add("gate", [q.at[0] - Math.sin(a) * q.r, 0, K - Math.cos(a) * q.r], a, false, "reactor"); all[all.length - 1].id = "reactor gate"; }
 
 // ── the clear section along the route: where, which way, half width, up, down, cut corners ──
 const BAY = { w: 130, up: 62, down: 52, c: 0 }, COR = { w: 61, up: 37, down: 37, c: 17 }, HALLS = { w: 100, up: 75, down: 45, c: 0 }, GATE = { w: 30, up: 30, down: 30, c: 17.574 };
@@ -53,7 +53,7 @@ line(ROUTE.gate, ROUTE.gateRear, GATE, "gate");
 arc(ROUTE.bend1, COR, "first bend");
 line(ROUTE.hall.from, [HALL[0], 0, K], COR, "corridor to the hall");
 line([HALL[0], 0, K], [HALL[1], 0, K], HALLS, "cargo hall");
-line([HALL[1], 0, K], [-1500, 0, K], COR, "corridor to the reactor");
+line([HALL[1], 0, K], [-1260, 0, K], COR, "corridor to the reactor");
 line(ROUTE.engines.from, ROUTE.engines.to, COR, "machinery corridor");
 arc(ROUTE.bend2, COR, "second bend");
 line([-4000, 0, -1310], [-4000, 0, -2020], BAY, "exit bay");
@@ -81,7 +81,8 @@ console.log(`route: ${steps.length} slices, ${all.reduce((a, p) => a + p.tris.le
 // ── the hull keeps out of the rooms ──
 for (const id of ["hull", "drives"]) for (const { t, f } of tris("carrier", id)) {
   ROOMS.forEach((r, i) => { const mouth = r[5] > -44 || r[4] < -1956, o = mouth ? 4.5 : 0.3; let q = t; for (const p of [[1, 0, 0, r[1] - o], [-1, 0, 0, -r[0] - o], [0, 1, 0, r[3] - o], [0, -1, 0, -r[2] - o], [0, 0, 1, r[5] - 0.3], [0, 0, -1, -r[4] - 0.3]]) { q = clip(q, p); if (!q.length) return; } hit(`room ${i}: ${id}`, f, q[0].map((v) => +v.toFixed(1))); });
-  { const n = 24; let q = t; for (const p of [[0, 1, 0, CHAMBER.h - 1], [0, -1, 0, CHAMBER.h - 1], ...Array.from({ length: n }, (_, i) => { const a = (i / n) * 2 * Math.PI; return [Math.cos(a), 0, Math.sin(a), (CHAMBER.r - 3) * Math.cos(Math.PI / n) + Math.cos(a) * CHAMBER.at[0] + Math.sin(a) * CHAMBER.at[2]]; })]) { q = clip(q, p); if (!q.length) break; } if (q.length) hit(`chamber: ${id}`, f, q[0].map((v) => +v.toFixed(1))); }
+  { const n = 36, C = CHAMBER, k = (C.r - C.r1) / (C.top - C.h), L = Math.hypot(1, k), round = Array.from({ length: n }, (_, i) => { const a = (i / n) * 2 * Math.PI; return [Math.cos(a), Math.sin(a), Math.cos(a) * C.at[0] + Math.sin(a) * C.at[2]]; }); // a drum, and a cone over and under it
+    let q = t; for (const p of [[0, 1, 0, C.top - 1], [0, -1, 0, C.top - 1], ...round.flatMap(([c, z, m]) => [[c, 0, z, (C.r - 3) * Math.cos(Math.PI / n) + m], ...[1, -1].map((v) => [c / L, (v * k) / L, z / L, ((C.r - 3) * Math.cos(Math.PI / n) + k * C.h + m) / L])])]) { q = clip(q, p); if (!q.length) break; } if (q.length) hit(`chamber: ${id}`, f, q[0].map((v) => +v.toFixed(1))); }
 }
 for (const [k, e] of hits) console.log(`  IN THE WAY  ${k}  ${e.n}×  ${[...e.f].join("/")}  at ${e.at.join(", ")}`);
 // what the corridor pieces copied from dread.js leave free (they are narrower than the clear section and stay as they are)

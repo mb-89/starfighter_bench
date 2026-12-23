@@ -45,7 +45,7 @@ export const G = {
   radius: 1.5,
 };
 /** How big each kind is to a bolt. */
-export const SIZE: Record<number, number> = { 0: 4.4, 1: 3.2, 2: 4.6, 3: 9, 4: 11, 5: 8, 6: 34, 8: 10, 16: 7, 17: 13, 18: 7.5, 9: 2.6, 10: 9, 11: 7, 12: 5, 13: 6, 14: 5.6, 20: 3.6, 21: 3.2, 22: 14, 23: 17 };
+export const SIZE: Record<number, number> = { 0: 4.4, 1: 3.2, 2: 4.6, 3: 9, 4: 11, 5: 8, 6: 51, 8: 10, 16: 7, 17: 13, 18: 7.5, 9: 2.6, 10: 9, 11: 7, 12: 5, 13: 6, 14: 5.6, 20: 3.6, 21: 3.2, 22: 14, 23: 17 };
 /** Half the size of the long ones: they are hit wherever the hull is met. */
 export const HULL: Record<number, { hx: number; hy: number; hz: number }> = { 4: { hx: 10, hy: 11, hz: 80 }, 8: { hx: 12, hy: 8, hz: 33 } };
 /** Both carry guns of their own, which go first, and go down with them. */

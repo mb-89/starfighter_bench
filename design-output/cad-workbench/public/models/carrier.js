@@ -6,8 +6,8 @@
 //   bow       the fleet's fork: two jaws that carry the jump keel between them
 //   hangars   the widest part: three bays a side in an armoured belt; over them the tower that
 //             controls them, under them the cargo keel with its loading hatches
-//   reactor   four armoured collars, and four drums round it, one over each of its shield reactors; right behind it the radiators that get rid of its heat
-//   waist     the reaction mass for the drives, in six round tanks, hung in frames
+//   reactor   five armoured collars, a stepped dome over it and one under it, and four drums round it, one over the hall of each side chamber; right behind it the radiators that get rid of its heat
+//   waist     the reaction mass for the drives, in four round tanks, hung in frames
 //   drives    turbine housings, three main drives, four small ones; a bay for tenders each side
 //
 // Frame (one unit = one metre in the game): origin in the middle of the entry bay's mouth, +x bow,
@@ -25,9 +25,9 @@ export const MOUTH = { w: 300, h: 130, y: 5 };
 export const ROUTE = {
   entry: [0, 0, 0], gate: [0, 0, -660], gateRear: [0, 0, -700],
   bend1: { from: [0, 0, -700], about: [-300, 0, -700], r: 300, turn: "left", to: [-300, 0, -1000] },
-  hall: { from: [-300, 0, -1000], to: [-1500, 0, -1000] },
-  reactor: { at: [-1920, 0, -1000], r: 420 },
-  engines: { from: [-2340, 0, -1000], to: [-3700, 0, -1000] },
+  hall: { from: [-300, 0, -1000], to: [-1260, 0, -1000] },
+  reactor: { at: [-1920, 0, -1000], r: 660 },
+  engines: { from: [-2580, 0, -1000], to: [-3700, 0, -1000] },
   bend2: { from: [-3700, 0, -1000], about: [-3700, 0, -1300], r: 300, turn: "right", to: [-4000, 0, -1300] },
   exit: [-4000, 0, -2000],
 };
@@ -42,7 +42,9 @@ export const ROOMS = [
   [-4250, -3750, -72, 146, -2000 + BAY.skin, -1299],                 // exit bay
   [-4154, -3846, -64, 74, -2030, -2000 + BAY.skin + 1],              // exit mouth
 ];
-export const CHAMBER = { at: [-1920, 0, -1000], r: 455, h: 262 };
+/** The great chamber: a drum of radius r up to ±h, and over and under it a cone up to ±top, there r1 wide. The halls of its four side chambers
+ *  (engine/src/sim/mission/room.ts): where, and how wide the drum over each is. */
+export const CHAMBER = { at: [-1920, 0, -1000], r: 690, h: 210, top: 349, r1: 460, halls: [[-2573, -435, 160], [-1273, -436, 112], [-2364, -1700, 128], [-1310, -1539, 112]] };
 
 export const model = {
   name: "Fleet: carrier (hull and rooms)", units: "m",
@@ -123,16 +125,17 @@ export const model = {
     };
 
     // rooms are cut one after the other: they overlap, and one boolean with overlapping tools is not valid
-    const hollow = (shape) => [...ROOMS.map((r) => span(...r)), cyl(CHAMBER.r, CHAMBER.h * 2, [CHAMBER.at[0], -CHAMBER.h, CHAMBER.at[2]], Y)].reduce((q, t) => q.cut(t), shape);
+    const roomy = loftY([[-CHAMBER.top, CHAMBER.r1], [-CHAMBER.h, CHAMBER.r], [CHAMBER.h, CHAMBER.r], [CHAMBER.top, CHAMBER.r1]].map(([y, r]) => ({ y, pts: ngon(36, r / Math.cos(Math.PI / 36), CHAMBER.at[0], CHAMBER.at[2]) })));
+    const hollow = (shape) => [...ROOMS.map((r) => span(...r)), roomy].reduce((q, t) => q.cut(t), shape);
     // what lies on a hull face stands at least 2 m proud of it: the player's near plane cannot tell less apart from 4 km
-    const BLOCK = [980, 350, 170, -105, -320];                        // the reactor: higher and deeper than the hull before it
+    const BLOCK = [980, 358, 170, -105, -358];                        // the reactor: higher and deeper than the hull before it
     const hull = () => {
       const o = [], near = [];
       const S = (x, s) => ({ x, pts: sec(...s) });
       // ── the body: hangar block, reactor, waist core, drive block ──
       o.push(...P("paint",
         hollow(loftX([S(-1500, S0), S(420, S0)])),
-        hollow(loftX([S(-2390, BLOCK), S(-1500, BLOCK)])),
+        hollow(loftX([S(-2680, BLOCK), S(-1370, BLOCK)])),
         hollow(loftX([S(-3480, [520, 236, 120, -100, -210]), S(-2390, [520, 236, 120, -100, -210])])),
         hollow(loftX([S(-4420, [1000, 350, 170, -115, -320]), S(-3700, [1000, 350, 170, -115, -320]), S(-3440, [1000, 236, 170, -115, -210])]))));
 
@@ -161,33 +164,39 @@ export const model = {
       // belly: long keel plates
       near.push(...P("plate", ...[[-60, 400], [-560, -100], [-1060, -600]].map(([a, b]) => plateDown(a, b, 0.35, 0.85, 7))));
 
-      // ── the reactor's four collars ──
-      for (let i = 0; i < 4; i++) {
-        const x1 = -1504 - i * 224, x0 = x1 - 200, b = [1030, 400, 174, -118, -362];
-        const ring = loftX([S(x0, b), S(x1, b)]), inner = sec(962, 332, 168, -103, -302);
+      // ── the reactor's five collars ──
+      for (let i = 0; i < 5; i++) {
+        const x1 = -1504 - i * 224, x0 = x1 - 200, b = [1030, 408, 174, -118, -398];
+        const ring = loftX([S(x0, b), S(x1, b)]), inner = sec(962, 351, 168, -103, -351);
         o.push(...P("plate", chamfer(ring, 9).cut(loftX([{ x: x0 - 20, pts: inner }, { x: x1 + 20, pts: inner }]))));
         near.push(...P("stripe", block(16, 150, 3, x1 - 34, 27, 31)));
-        if (i < 3) near.push(...P("glow", block(6, 240, 4, x0 - 12, 27, -18)));
+        if (i < 4) near.push(...P("glow", block(6, 240, 4, x0 - 12, 27, -18)));
       }
-      // ── its four arms: each hall stands in a drum of its own that breaks through deck and belly; on the flank, the round heads of
-      //    the pair on this side ──
-      for (const x of [-1580, -2260]) {
-        const z = KEEL + 590, dr = (secs, n = 16) => loftY(secs.map(([y, r]) => ({ y, pts: ngon(n, r, x, z) })));
-        near.push(...P("paint", dr([[-402, 176], [-376, 205], [430, 205], [456, 178]])), ...P("plate", dr([[330, 217], [392, 217], [400, 209]]), dr([[-366, 209], [-358, 217], [-316, 217]])), ...P("dark", dr([[408, 208], [420, 208]]), dr([[-398, 150], [-408, 150]])), ...P("glow", dr([[411, 209.5], [417, 209.5]])));
-        near.push(...P("metal", dr([[454, 120], [470, 104]], 12)), ...P("plate", dr([[468, 78], [486, 60]], 12)), ...P("hot", dr([[485, 26], [492, 22]], 12)), ...seq(6, (i) => P("plate", block(26, 16, 92, 0, 456, 132)).map((q) => ({ ...q, shape: q.shape.rotate(i * 60 + 15, [0, 0, 0], Y).translate(x, 0, z) }))).flat());
-        const hd = (secs, n = 14) => loftZ(secs.map(([zz, r]) => ({ z: zz, pts: ngon(n, r, x, 27) })));
-        near.push(...P("paint", hd([[-30, 124], [30, 124], [44, 108]])), ...P("metal", hd([[43, 84], [54, 74]])), ...P("plate", hd([[53, 52], [62, 40]])), ...P("glow", hd([[43.5, 98], [46.5, 98]]).cut(hd([[40, 90], [50, 90]]))), ...P("hot", hd([[61, 17], [65, 14]], 12)), ...seq(8, (i) => P("plate", block(20, 34, 10, 0, 108, 36)).map((q) => ({ ...q, shape: q.shape.rotate(i * 45, [0, 0, 0], Z).translate(x, 27, 0) }))).flat());
+      // ── over and under the great chamber a stepped dome with a ring of light; over the hall of each side chamber a drum of its own that
+      //    breaks through the deck and the belly; on the flank, the round heads of the pair on that side ──
+      const round = (x, z, secs, n) => loftY(secs.map(([y, r]) => ({ y, pts: ngon(n, r, x, z) }))), dome = (q) => (y, r) => [q > 0 ? y : -y, r], up = (q, l) => (q > 0 ? l : [...l].reverse());
+      for (const q of [1, -1]) { const d = dome(q), y0 = 350, c = (...l) => round(CHAMBER.at[0], KEEL, up(q, l.map(([y, r]) => d(y + y0, r))), 24);
+        o.push(...P("paint", c([0, 484], [92, 462], [118, 410], [150, 396], [182, 300])), ...P("plate", c([76, 478], [98, 474], [104, 458]), ...(q > 0 ? [c([134, 414], [160, 404], [164, 392]), c([180, 250], [196, 226])] : [])), ...P("glow", c([110, 440], [122, 436]), c([172, 356], [178, 350])), ...P("hot", c([195, 60], [201, 54])));
+        if (q > 0) for (let i = 0; i < 8; i++) o.push(...P("plate", block(40, 26, 128, 0, d(y0 + 128, 0)[0], 420).rotate(i * 45 + 22.5, [0, 0, 0], Y).translate(CHAMBER.at[0], 0, KEEL))); }
+      for (const [x, z, r] of CHAMBER.halls) {
+        const k = r / 160, dr = (secs, n = 14) => round(x, z, secs.map(([y, q]) => [y, q * k]), n), t = r > 130 ? 456 : 440;
+        o.push(...P("paint", dr([[-t + 20, 136], [-t + 40, 160], [t - 26, 160], [t, 138]])), ...P("plate", dr([[t - 100, 170], [t - 60, 170], [t - 52, 163]]), dr([[-t + 60, 163], [-t + 68, 170], [-t + 104, 170]])), ...P("glow", dr([[t - 44, 164], [t - 36, 164]])));
+        o.push(...P("metal", dr([[t - 2, 94], [t + 14, 82]], 12)), ...P("plate", dr([[t + 12, 62], [t + 30, 46]], 12)), ...P("hot", dr([[t + 29, 20], [t + 36, 17]], 12)), ...seq(6, (i) => P("plate", block(22 * k, 16, 72 * k, 0, t, 104 * k)).map((q) => ({ ...q, shape: q.shape.rotate(i * 60 + 15, [0, 0, 0], Y).translate(x, 0, z) }))).flat());
+      }
+      for (const [x, k] of [[-1450, 0.7], [-2480, 1]]) {
+        const hd = (secs, n = 14) => loftZ(secs.map(([zz, r]) => ({ z: zz, pts: ngon(n, r * k, x, 27) })));
+        near.push(...P("paint", hd([[-30, 124], [30, 124], [44, 108]])), ...P("metal", hd([[43, 84], [54, 74]])), ...P("plate", hd([[53, 52], [62, 40]])), ...P("glow", hd([[43.5, 98], [46.5, 98]]).cut(hd([[40, 90], [50, 90]]))), ...P("hot", hd([[61, 17], [65, 14]], 12)), ...seq(6, (i) => P("plate", block(20 * k, 34 * k, 10, 0, 108 * k, 36)).map((q) => ({ ...q, shape: q.shape.rotate(i * 60, [0, 0, 0], Z).translate(x, 27, 0) }))).flat());
       }
 
       // ── the waist: tanks in frames, the belt that ties bow and stern together ──
-      for (let i = 1; i < 4; i++) {
+      for (let i = 2; i < 4; i++) {
         const x = -2250 - i * 330;
         near.push(...P("plate", ball(176, x, 6, -240)), ...P("metal", loftY([-184, 196].map((y) => ({ y, pts: ngon(8, 44, x, -240) })))));
         near.push(...P("metal", block(30, 30, 160, x, 134, -430)));
       }
       const rib = [[-1000 + 480, -196], [-150, -196], [-20, -120], [-20, 130], [-150, 206], [-1000 + 480, 226]];
-      for (let i = 1; i < 5; i++) { const x = -2085 - i * 330; near.push(...P("paint", sidePlate(rib, 34, x))); }
-      near.push(...P("paint", chamfer(span(-3500, -2380, -44, 52, -40, -4), 6)), ...seq(3, (i) => P("plate", block(284, 60, 12, -2580 - i * 330, 4, -4))).flat(), ...P("stripe", ...seq(3, (i) => block(16, 64, 18, -2460 - i * 330, 4, -4))));
+      for (let i = 2; i < 5; i++) { const x = -2085 - i * 330; near.push(...P("paint", sidePlate(rib, 34, x))); }
+      near.push(...P("paint", chamfer(span(-3500, -2610, -44, 52, -40, -4), 6)), ...seq(2, (i) => P("plate", block(284, 60, 12, -2910 - i * 330, 4, -4))).flat(), ...P("stripe", ...seq(3, (i) => block(16, 64, 18, -2700 - i * 330, 4, -4))));
 
       // ── radiators: two sails above, two below; the coolant glows in the header at their foot ──
       const sail = (k, z, t) => {
@@ -201,10 +210,10 @@ export const model = {
         out.push(...P("plate", along([[b - 14, y1 - e], [c + 14, y1 - e], [c + 14, y1 + e], [b - 14, y1 + e]], z - t, z + t), along([[a - 4, y0], [a + 26, y0], [b + 26, y1], [b - 4, y1]], z - t * 0.8, z + t * 0.8)));
         return out;
       };
-      near.push(...sail([226, 640, -2480, -2760, -3400, -3290], -690, 20), ...sail([-200, -430, -2500, -2700, -3180, -3130], -690, 18));
+      near.push(...sail([226, 640, -2760, -2960, -3440, -3340], -690, 20), ...sail([-200, -430, -2760, -2900, -3240, -3190], -690, 18));
 
       // ── dorsal trunk: coolant from the reactor to the drives ──
-      o.push(...P("paint", chamfer(span(-3560, -2380, 230, 286, KEEL - 110, KEEL + 110), 14)), ...P("metal", ...[-150, -128, 128, 150].map((z) => bar([-3480, 246, KEEL + z], [-2380, 246, KEEL + z], 13))), ...P("plate", ...seq(4, (i) => block(60, 40, 350, -2490 - i * 270, 244, KEEL))));
+      o.push(...P("paint", chamfer(span(-3560, -2610, 230, 286, KEEL - 110, KEEL + 110), 14)), ...P("metal", ...[-150, -128, 128, 150].map((z) => bar([-3480, 246, KEEL + z], [-2610, 246, KEEL + z], 13))), ...P("plate", ...seq(3, (i) => block(60, 40, 350, -2760 - i * 270, 244, KEEL))));
 
       // ── the drive block: turbine housings over the drives, a bay for the tenders ──
       const hump = (z, yb, s) => { const q = (x, hw, h) => ({ x, pts: [[z - hw, yb], [z + hw, yb], [z + hw * 0.72, yb + h * s], [z - hw * 0.72, yb + h * s]] }); return loftX([q(-4600, 210, 74), q(-3860, 210, 74), q(-3680, 150, 4)]); };
@@ -217,7 +226,7 @@ export const model = {
 
       // ── the tower, over the bays it controls ──
       const h = p.tower, y0 = 330, yd = 424, yb = yd + h * 0.62, yt = yb + 84;
-      o.push(...P("paint", loftY([{ y: y0 - 4, pts: deck8(-1470, -330, 430, 60) }, { y: yd, pts: deck8(-1400, -520, 330, 50) }]), loftY([{ y: yd - 2, pts: deck8(-1330, -900, 150, 34) }, { y: yb, pts: deck8(-1290, -1040, 100, 30) }])));
+      o.push(...P("paint", loftY([{ y: y0 - 4, pts: deck8(-1418, -330, 430, 60) }, { y: yd, pts: deck8(-1384, -520, 330, 50) }]), loftY([{ y: yd - 2, pts: deck8(-1330, -900, 150, 34) }, { y: yb, pts: deck8(-1290, -1040, 100, 30) }])));
       o.push(...P("paint", loftY([{ y: yb - 2, pts: deck8(-1300, -1030, 130, 24) }, { y: yb + 30, pts: deck8(-1330, -940, 290, 40) }, { y: yt, pts: deck8(-1330, -960, 280, 40) }])));
       o.push(...P("plate", chamfer(loftY([{ y: yt - 2, pts: deck8(-1345, -930, 296, 40) }, { y: yt + 16, pts: deck8(-1345, -950, 286, 40) }]), 4), loftY([{ y: yd + 40, pts: deck8(-1345, -905, 160, 34) }, { y: yd + 90, pts: deck8(-1335, -940, 150, 34) }])));
       o.push(...P("dark", loftY([{ y: yb + 44, pts: deck8(-1300, -944, 291, 40) }, { y: yb + 64, pts: deck8(-1300, -950, 288, 40) }])), ...P("glow", ...seq(9, (i) => block(6, 13, 40, -944, yb + 54, KEEL - 216 + i * 54))));
@@ -230,7 +239,7 @@ export const model = {
       near.push(...P("dark", block(620, 16, 10, -960, 384, KEEL + 376)), ...P("glow", ...seq(10, (i) => block(38, 8, 11, -690 - i * 60, 384, KEEL + 377))));
 
       // ── the cargo keel: hatches to load the hall above it ──
-      o.push(...P("paint", loftX([{ x: -1440, pts: keel(250, -432) }, { x: -260, pts: keel(250, -432) }, { x: -80, pts: keel(250, -306) }])), ...P("plate", chamfer(block(1100, 12, 300, -840, -434, KEEL), 4)));
+      o.push(...P("paint", loftX([{ x: -1370, pts: keel(250, -432) }, { x: -260, pts: keel(250, -432) }, { x: -80, pts: keel(250, -306) }])), ...P("plate", chamfer(block(1100, 12, 300, -840, -434, KEEL), 4)));
       near.push(...seq(4, (i) => [...P("plate", block(210, 84, 12, -430 - i * 270, -362, KEEL + 236).rotate(-14, [0, -362, KEEL + 236], X)), ...P("stripe", block(210, 7, 13, -430 - i * 270, -326, KEEL + 247))]).flat());
       const only = (list) => list.flatMap(([x, n, open]) => bay(x, n, open));
       return [...o, ...both(near), ...only([[0, 1, true], [-480, 2, false], [-960, 3, false], [-4000, 4, false]]), ...mz(only([[0, 1, false], [-480, 2, false], [-960, 3, false], [-4000, 4, true]]))];

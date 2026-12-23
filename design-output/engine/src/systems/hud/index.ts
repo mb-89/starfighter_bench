@@ -15,7 +15,7 @@ import type { View } from "../../render/view.ts";
 import type { World } from "../../sim/world.ts";
 import { nextSheet } from "../../sim/mission/boss.ts";
 import { open as pose } from "../../sim/mission/see.ts";
-import { ARM, ARMS, global, hole, local, mouth, part } from "../../sim/mission/room.ts";
+import { ARMS, find, hole, mouth, part, place } from "../../sim/mission/room.ts";
 import { mapped } from "../../render/bend.ts";
 import { CORE, THROAT, FLAK } from "../../sim/mission/level1.ts";
 import { USED, K, S, F, SHIPS, type Mission } from "../../sim/mission/types.ts";
@@ -361,7 +361,7 @@ export function createHud(parent: HTMLElement): Hud {
 
       // ── flying freely: where the next thing is that you want, when it is not in the picture ──
       if (m.arena && m.mode !== 1 && m.arm < 0 && !m.gl) {
-        const D = v.level?.d ?? m.d, at: [number, number, number][] = m.train ? [((q) => [q[0], q[1], TRAIN.d + q[2]] as [number, number, number])(ringAt(m.ring))] : m.boss.phase === 1 ? [0, 1, 2, 3].filter((i) => (m.boss.cells >> i) & 1).map(mouth) : [[0, 0, CORE]];
+        const D = v.level?.d ?? m.d, at: [number, number, number][] = m.train ? [((q) => [q[0], q[1], TRAIN.d + q[2]] as [number, number, number])(ringAt(m.ring))] : m.boss.phase === 1 ? [0, 1, 2, 3].filter((i) => (m.boss.cells >> i) & 1).map((i) => mouth(i)) : [[0, 0, CORE]];
         for (const [x, y, d] of at) {
           const w3 = mapped(x, y, D - d); v3.set(w3[0], w3[1], w3[2]).applyMatrix4(cam.matrixWorldInverse); const t0 = Math.tan((cam.fov * Math.PI) / 360), nx = v3.x / (t0 * cam.aspect), ny = v3.y / t0, z = -v3.z;
           if (z > 0 && Math.abs(nx) < z * 0.96 && Math.abs(ny) < z * 0.94) continue;
@@ -377,9 +377,9 @@ export function createHud(parent: HTMLElement): Hud {
           const r = Math.max(13 * u, 15 * p[2]) * (1 + 0.06 * Math.sin(t * 4)); g.globalAlpha = 0.85; g.strokeStyle = HUES.sB[1]; g.lineWidth = 2.2; g.beginPath(); for (let k = 0; k < 4; k++) { const q = k * 1.5708; g.moveTo(p[0] + Math.cos(q - 0.28) * r, p[1] + Math.sin(q - 0.28) * r); g.lineTo(p[0] + Math.cos(q) * r * 1.22, p[1] + Math.sin(q) * r * 1.22); g.lineTo(p[0] + Math.cos(q + 0.28) * r, p[1] + Math.sin(q + 0.28) * r); } g.stroke(); g.globalAlpha = 1;
         }
         if (m.arm >= 0 && !T) {
-          const i = m.arm, D = v.level?.d ?? m.d, [P, U] = local(i, v.level?.x ?? w.ship.x, D - CORE), next = part(P, U) === 0 ? ARMS[i].gates.find((q) => q.p > P + 2) : null, b = next && (next.kind === "slot" && !(m.used & USED.bank) ? "Bank" : next.kind === "shutter" && !(m.used & USED.brake) ? "Brake" : null);
+          const i = m.arm, D = v.level?.d ?? m.d, S = find(i, v.level?.x ?? w.ship.x, w.ship.y, D - CORE, m.was[1] ?? 0)[0], next = part(i, S) === 0 ? ARMS[i].gates.find((q) => q.s > S + 2 && q.s < S + 110) : null, b = next && (next.kind === "slot" && !(m.used & USED.bank) ? "Bank" : next.kind === "shutter" && !(m.used & USED.brake) ? "Brake" : null);
           if (next && b) {
-            const h = hole(next, m.t), [x, z] = global(i, next.p - 3, -ARM.leg + h.u), q = on(cam, x, ARMS[i].y + h.y, D - CORE - z);
+            const h = hole(i, next, m.t), [x, y1, z] = place(i, next.s - next.len / 2, h.u, h.y), q = on(cam, x, y1, D - CORE - z);
             if (q) { const s = clamp(2.2 * q[2], 15 * u, 60 * u), n = name(b), y = q[1] + s * 1.5, turn = b === "Bank" ? Math.min(1, (t * 0.9) % 1.6) * 1.5708 : 0; g.globalAlpha = 0.9;
               if (b === "Bank") { g.save(); g.translate(q[0], q[1] - s * 0.5); g.rotate(turn); line([-s, 0], [s, 0], "#fff", 3 * u); line([0, 0], [0, -s * 0.36], "#fff", 3 * u); g.restore(); }
               g.fillStyle = "rgba(5,8,11,.7)"; g.beginPath(); g.arc(q[0], y, s * 0.62, 0, 7); g.fill(); ring(q[0], y, s * 0.62, INK, 1.6 * u); g.fillStyle = INK; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `600 ${s * (n.length > 1 ? 0.52 : 0.8)}px Saira, system-ui, sans-serif`; g.fillText(n, q[0], y + u); g.globalAlpha = 1; }

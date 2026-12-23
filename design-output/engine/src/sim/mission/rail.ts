@@ -11,10 +11,11 @@ export const MOUTH = 9700; // the bay's mouth in the carrier's near flank
 export const THROAT = MOUTH + 660; // the armoured gate at the hangar's inner end
 export const R = 300; // the corners inside
 export const BEND1 = THROAT + 40, HALL0 = BEND1 + R * Q; // into the ship, then aft along its keel
-export const TUNNEL_END = HALL0 + 1200;
-export const CORE = TUNNEL_END + 420; // the core's centre: chamber radius 420 round it (room.ts)
-export const OUT = CORE + 420; // the far gate
-export const BEND2 = OUT + 1360, BAY2 = BEND2 + R * Q; // past the engines, then out to the other side
+export const WIDE = 660; // the reactor's great chamber: its radius (room.ts)
+export const TUNNEL_END = HALL0 + 960;
+export const CORE = TUNNEL_END + WIDE; // the core's centre
+export const OUT = CORE + WIDE; // the far gate
+export const BEND2 = OUT + 1120, BAY2 = BEND2 + R * Q; // past the engines, then out to the other side
 export const EXIT = BAY2 + 700; // the far flank
 export const HOME = EXIT + 1500; // you fly toward the planet again
 
