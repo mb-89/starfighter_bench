@@ -113,6 +113,10 @@
       #menu .seen button { padding: 3px 11px; font-size: 13px; }
       #menu .main { background: #dfe6ea; color: #0a0d10; border-color: #dfe6ea; }
       #menu .main:hover { background: #fff; }
+      /* a word on what was just switched, while you fly on */
+      #told { position: absolute; left: 50%; top: 13%; transform: translateX(-50%); padding: 7px 14px; border-radius: 6px; background: rgba(10, 16, 22, 0.72); color: #e8eef2; font-size: 15px; font-weight: 300; text-align: center; pointer-events: none; opacity: 0; transition: opacity 0.3s; }
+      #told.on { opacity: 1; transition: none; }
+      #told b { font-weight: 500; }
       #menu .pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
       #menu .pick span { width: 74px; font-weight: 300; color: #cfd8df; }
       #menu .pick button { padding: 5px 11px; font-size: 14px; }
@@ -130,6 +134,7 @@
     <div id="app"></div>
     <div id="title"><h1>STARFIGHTER</h1><div class="rows" role="menu"></div></div>
     <div id="menu" hidden></div>
+    <div id="told" role="status"></div>
     <div id="frame"></div>
     <button id="dev-open" hidden title="Show the workbench (`)">Workbench</button>
     <div id="dev" hidden>

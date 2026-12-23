@@ -42,6 +42,7 @@ P.group("fly", "Free flight", [
   { id: "fly.edge", label: "Turning, on its side (A): harder by", min: 1, max: 2, step: 0.05, def: 1.4, unit: "×" },
   { id: "fly.slip", label: "How far it slides (nose off its way, for full lift)", min: 5, max: 60, step: 1, def: 20, unit: "°" },
   { id: "fly.follow", label: "Its way goes after the nose this quickly, at any speed (0: only as the wings lie)", min: 0, max: 12, step: 0.5, def: 6, unit: "1/s" },
+  { id: "fly.own", label: "It turns as far as the stick is over (1), or towards where you look and aim (0)", min: 0, max: 1, step: 0.05, def: 0, unit: "×" },
   { id: "fly.let", label: "Let go, it stops turning at once, and the nose comes after (0: it turns until the nose is back)", min: 0, max: 1, step: 0.05, def: 1, unit: "×" },
   { id: "fly.in", label: "The stick: taken over within", min: 0.01, max: 0.3, step: 0.01, def: 0.02, unit: "s" },
   { id: "fly.out", label: "The stick, let go: gone within", min: 0.01, max: 0.4, step: 0.01, def: 0.16, unit: "s" },
@@ -128,7 +129,9 @@ export function fly(w: World, boosting = false, full = false) {
   const see = way ? way.see ?? way.to + clamp(way.bend * v * LEAD.t, -LEAD.most, LEAD.most) : 0, askew = way ? wrap(chi - way.to) : 0, early = way ? c * wrap(see - way.to) * P.get("way.own") * (0.7 + 0.3 * clamp((way.lim - 8) / 16, 0, 1)) : 0, rise = way?.rise ?? 0, climb = way?.climb ?? rise, sooner = c * (climb - rise);
   // (fly.let: it goes after the nose, but no further than the hands still ask for: a pilot who lets go takes the lift away at once, the nose swings back by itself)
   const let_ = P.get("fly.let"), least = (q: number, to: number) => q + let_ * (clamp(q, Math.min(0, to), Math.max(0, to)) - q), yaw = least(N.yaw, -Math.atan(a.gx)), pitch = m.tilt + least(N.pitch - m.tilt, Math.atan2(a.gy, Math.hypot(1, a.gx)) - m.tilt);
-  const bh = (m.wall ? m.wall * 0.9 : wrap(m.look - early + yaw - chi)) * Math.cos(gam), bv = pitch - sooner - gam, b = Math.hypot(bh, bv) || 1e-6;
+  // (fly.own, for the jet: the stick alone says how fast it turns; what the view is behind by does not count)
+  const calm = clamp((m.calm ?? 0) - P.get("fly.wait"), 0, 0.8) / 0.8, mine = P.get("fly.own") * (1 - c);
+  const bh = (m.wall ? m.wall * 0.9 : wrap(m.look - early + yaw - chi) + mine * wrap(chi - m.look + early)) * Math.cos(gam), bv = pitch - sooner - gam + mine * (1 - calm) * (gam - m.tilt), b = Math.hypot(bh, bv) || 1e-6;
   const wing = P.get("fly.wing") * (v / V0) ** 2, lie = Math.sin(s.rolling ? 0 : s.roll) ** 2, jets = P.get("fly.jets"), most = P.get("fly.most"), weak = m.stun > 0 ? 0.25 : 1, keen = (P.get("fly.follow") + (P.get("way.follow") ? c * (P.get("way.follow") - P.get("fly.follow")) : 0)) * v, lift = (Math.tanh(b / (P.get("fly.slip") * G)) / b) * weak;
   /** What it does towards the nose, of all it can: as the wings give it; or, with fly.follow, whatever takes its way there in that time. */
   const pulls = (all: number) => (keen > 0 && !m.wall ? (Math.tanh((keen * b) / all) / b) * weak : lift) * all;

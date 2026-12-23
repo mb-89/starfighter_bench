@@ -208,10 +208,16 @@ const start = (data: Saved) => {
   addEventListener("keydown", (e) => {
     if ((e.target as HTMLElement).tagName === "INPUT") return;
     if ((e.code === "Escape" || binds.keys.pause.includes(e.code)) && world.scene === "level" && world.m!.mode !== 4 && !e.repeat) { pause(!menu.open); e.preventDefault(); }
+    if (binds.keys.feel.includes(e.code) && inLevel() && !menu.open && !demo && !e.repeat) feel();
     if (e.code === "KeyT" && world.scene === "title" && dev?.open) freeFlight = true;
   });
   document.addEventListener("visibilitychange", () => { if (document.hidden && world.scene === "level" && !demo) pause(true); });
-  let freeFlight = false;
+  let freeFlight = false, tellTill = 0;
+  /** The next way to handle, at once, without stopping: so that two can be compared in the same bend. */
+  function feel() {
+    const s = variants.all().find((q) => q.id === "handling")!, v = s.variants[(s.variants.findIndex((q) => q.id === s.active) + 1) % s.variants.length], el = document.getElementById("told")!;
+    variants.set("handling", v.id); el.innerHTML = `<b>${v.label}</b><br>${v.note ?? ""}`; el.classList.add("on"); const till = (tellTill = performance.now() + 3200); setTimeout(() => { if (tellTill === till) el.classList.remove("on"); }, 3200);
+  }
   const inLevel = () => world.scene === "level" && world.m!.mode !== 4;
   /** The controller, once per frame: pause, the pause menu, and what the title asks for. */
   function hands(now: number) {
@@ -222,6 +228,7 @@ const start = (data: Saved) => {
     if (p.lost && inLevel() && !demo) pause(true); // it fell asleep or its cable came out
     if (menu.open) menu.pad(now);
     else if (pads.hit("pause") && inLevel()) pause(true);
+    else if (pads.hit("feel") && inLevel() && !demo) feel();
   }
 
   // ── loop ──

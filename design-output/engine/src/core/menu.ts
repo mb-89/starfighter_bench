@@ -41,6 +41,7 @@ export function createMenu(o: { resume(): void; quit(): void; restart(): void; t
         ${row("Brake: slower, and in open space much tighter turns", "brake")}
         ${row("Down onto the road (training ground)", "lock")}
         ${row("Up off it again", "lift")}
+        ${row("Another way to handle, while you fly", "feel")}
         ${row("Shield: tap turns its colour, hold loads the railgun", "shield")}
         ${row("Missiles: hold and sweep to lock, press again to fire", "missile")}
         ${pads.pad.name ? line("Power: push to a point and let go; flick to a corner; click: even", `<kbd>${pads.triLabel()}</kbd>${btn("choose")}`, "", "") : ""}
@@ -50,7 +51,7 @@ export function createMenu(o: { resume(): void; quit(): void; restart(): void; t
         ${chord("Power to weapons", "fire")}
         ${line("Pause", btn("pause"), "<kbd>Esc</kbd>", key(0, "pause"))}
       </table><p class="seen"><span>${seen()}</span>${B.changed() ? '<button data-a="reset">Reset controls</button>' : ""}</p>
-      ${pick(feel, "Handling")}${pick(climb, "To climb in open air")}${pick(ships, "Ship")}${pick(spots, "Display")}${pick(booms, "Explosions")}
+      ${pick(feel, "Handling")}${pick(climb, "Climb")}${pick(ships, "Ship")}${pick(spots, "Display")}${pick(booms, "Explosions")}
       <div class="go"><button data-a="resume" class="main">Resume</button><button data-a="restart">Start over</button><button data-a="train">Training ground</button><button data-a="quit">Leave the mission</button></div>
     </div>`;
     if (was) (buttons().find((b) => id(b) === was) ?? (el.querySelector(".main") as HTMLElement)).focus();

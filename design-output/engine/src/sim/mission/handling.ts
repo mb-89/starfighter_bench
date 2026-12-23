@@ -4,11 +4,11 @@ import * as params from "../../core/params.ts"; import * as variants from "../..
 
 export interface Handling { id: string; name: string; say: string; set: Record<string, number> }
 export const HANDLINGS: Handling[] = [
-  { id: "sharp", name: "Crosshair", say: "The stick moves the crosshair, the ship turns after it. Tuned by the marks of npm run handling: it stops turning when you let go, and flies where the nose points.", set: {} },
-  { id: "jet", name: "Jet", say: "The stick turns the ship, as far as it is over; it flies where its nose points, leans into turns, and the horizon with it. You aim by turning.", set: {
+  { id: "sharp", name: "Crosshair", say: "The stick moves the crosshair, the ship turns after it.", set: {} },
+  { id: "jet", name: "Jet", say: "The stick turns the ship. You aim by turning.", set: {
     "fly.reach": 0.4, "fly.own": 0.6, "fly.follow": 3, "fly.fine": 2.4, "fly.edge": 1.6, "fly.in": 0.03, "fly.out": 0.2, "fly.cost": 0.03, "fly.hard": 1, "fly.steep": 60, "fly.tilt": 54, "fly.view": 4,
-    "fly.torque": 45, "fly.spin": 5.3, "fly.jets": 80, "fly.wing": 45, "fly.most": 140, "fly.lean": 58, "fly.rolls": 7, "fly.horizon": 0.4, "way.follow": 8 } },
-  { id: "before", name: "As before", say: "As it was before the test stand.", set: {
+    "fly.torque": 45, "fly.spin": 5.3, "fly.jets": 80, "fly.wing": 45, "fly.most": 140, "fly.lean": 58, "fly.rolls": 7, "fly.horizon": 0.4, "way.follow": 8, "fly.off": 33, "way.view": 5, "way.free": 0.15, "way.rub": 0.85 } },
+  { id: "before", name: "As before", say: "The handling until December 23.", set: {
     "fly.rolls": 9,
     "fly.edge": 1,
     "way.hold": 16,
