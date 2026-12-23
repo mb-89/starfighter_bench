@@ -73,9 +73,9 @@ the empty scene, average over the first 2.5 s. This compares, it does not say wh
 
 | Now | Then |
 | --- | --- |
-| `boom` (fighter, drone, rocket, rock) | `make("fighter" / "drone" / "missile" / "rock")`, size from `f.s` |
+| `boom` (rocket, rock, turret; fighter and drone: see the wrecks below) | `make("fighter" / "drone" / "missile" / "rock")`, size from `f.s` |
 | `boom` with small `s` (a shot blown away) | `missile` at 0.3, no trails |
-| `bigBoom` (gunship, frigate, platform) | `chain("gunship" / "frigate")`: small ones along the hull, then the large one |
+| `bigBoom` (platform; gunship and frigate: see the wrecks below) | `chain`: small ones along the hull, then the large one |
 | `bigBoom` a = 99 (you) | `fighter`, near, with `clear` so that you see what happened |
 | `flak`, the field, the barrage, the frigates' screen | `flak`; far away only flash and puff. A field has hundreds at once: the far ones stay today's points of light until measured |
 | `crash`, `hullHit`, `spark`, `armour` | only sparks (`bits.ts`) and a short flash, no fire on your own ship |
@@ -85,15 +85,30 @@ the empty scene, average over the first 2.5 s. This compares, it does not say wh
 | escape through the tunnel (balls of fire behind and ahead) | the tunnel case, its age set by how far the fire is |
 | `launch`, `rail`, shield, trails of shots | stay as they are: no explosions |
 
-**Models that break up** (the other session): one `Piece` for each part, its velocity from `kick(blast, place, mass, area)`, handed over as `parts`. Then the
-explosion throws no pieces of its own, and those with `burn` trail the same smoke. A piece that bounces off things needs its way as points instead of a formula; that is not built.
+### Together with the wrecks
+
+Read on `claude/3d-builds-cad` at 4ab4b9c (not merged here, nothing of this tried yet): interceptor, swarmer, gunship and frigate break into
+their own pieces there (`src/systems/wreck/`, `docs/DESTRUCTION-AND-CAD.md`). For these four:
+
+- **One explosion for each break**, not `chain`. A wreck's plan lists its breaks (`Break`: when, where, drift, size, energy, seed). Each becomes one
+  `Blast` with the break's place, drift, age and seed, R from its size and energy. Break places are in the wreck's own frame: they go through the same matrix as its pieces.
+- **Do not add `kick`.** The pieces already have their speed from the break, and their middle stays on course. `kick` is only for things that have no such plan
+  (turrets, platform, rocks, or something standing near).
+- **No pieces from the explosion:** hand over `parts: []`, or the ship would leave two sets of debris.
+- **Smoke and fire on the pieces:** between two breaks a piece's middle flies nearly straight at constant speed, so each stretch can be one `Piece` with drag 0, drawn with
+  gravity 0; `piece()` there says how hot it is. Their pieces do not slow down or fall in air. That looks wrong next to smoke that does, and is
+  for the two of us to settle before the way down and the training ground use it.
+- **One flash, one set of sparks.** Today the wreck, what is left of `boom`, and this system would each draw their own. Keep this system's, and drop the other two.
+- **The pieces must stay visible.** Fire is drawn over solid things by depth, so it hides them at the start. Keep it short there: less fire, less smoke, some `clear`.
+- `boom` there already skips fire and plates when a wreck stands for the ship (`torn`); this system takes over exactly those calls. Everything else in the table above stays.
+- The clock: wrecks keep 16 s and 32 at most, the explosion's age is the wreck's age minus the break's time, so a replay stays exact.
 
 ## Weak spots
 
 - In a tunnel the fire's front is still too round and even. Things beside a tunnel's wall are not seen by the blast.
 - Smoke does not feel other explosions or a ship flying through it.
 - Smoke is hidden by a wall it runs into, it does not spread along it (only along the ground).
-- The carrier vanishes at one moment until models break up.
+- The carrier vanishes at one moment: it has no break-up yet.
 
 ## How explosions behave
 
