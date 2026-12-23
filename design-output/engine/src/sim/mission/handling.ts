@@ -6,6 +6,7 @@ export interface Handling { id: string; name: string; say: string; set: Record<s
 export const HANDLINGS: Handling[] = [
   { id: "sharp", name: "New", say: "Tuned by the marks of npm run handling: it stops turning when you let go, and flies where the nose points.", set: {} },
   { id: "before", name: "As before", say: "As it was before the test stand.", set: {
+    "fly.edge": 1,
     "way.hold": 16,
     "way.firm": 0,
     "way.follow": 0,
