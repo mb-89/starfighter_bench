@@ -265,3 +265,15 @@ owner. Collected 2026-12-20.
 - **A formation is something you work your way through.** Large ships do not stand still round a carrier; they fly with it.
 - **Load a thing when it is needed, not earlier, and drop what lies behind you.** Loading happens where nothing much moves or
   where it cannot be seen, and it never stops the picture (owner, 2026-12-22).
+
+## The warp and its creatures (direction, owner, 2026-12-23; to be talked through before more is built)
+
+- **A side thing at first.** On the first run through the game you are not supposed to understand that the warp matters.
+  It is sprinkled: small signs one may miss, never pointed at, no word about them.
+- **Difficulty changes the story, not the enemies.** On higher difficulties elements of the levels change, and the warp is
+  more and more present. The more you play, the more of it you see.
+- **Organic, never mechanical.** Living things in grotesque forms, violet and pink. The mood is somewhat that of Warhammer
+  40K's warp; no names or signs from there.
+- **Windows into their own dimension.** Parts of a warp creature are openings, and in them is something trippy that never
+  stops turning into something else, like the early AI pictures in which dogs and dog faces grew out of everything.
+- First of them: the warp insect queen at the bottom of the mine in level 1. The miners dug her up.

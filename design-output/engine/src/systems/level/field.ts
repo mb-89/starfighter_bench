@@ -3,7 +3,6 @@
 // (the rail's, sim/mission/rail.ts), so all of it is laid once. The rocks you can hit are the level's own (level1.ts).
 import * as THREE from "three";
 import { rng } from "../../core/math.ts";
-import { mobile } from "../../core/touch.ts";
 import { Bend, frameAt } from "../../sim/mission/rail.ts";
 import * as mine from "../../sim/mission/mine.ts";
 import { BEGIN, MINE, routeOf } from "../../sim/mission/spurs.ts";
@@ -32,19 +31,18 @@ export function createField(mat: THREE.Material) {
     E.set(r() * 6, r() * 6, r() * 6); M.compose(P.set(wx, y, wz), Q.setFromEuler(E), S.set(R * (0.85 + r() * 0.3), R * (0.75 + r() * 0.3), R * (0.9 + r() * 0.3)));
     ((R < 8 ? small : parts)[k] ??= []).push(M.clone()); return true;
   };
-  const n = mobile ? 0.6 : 1;
   // the wall, to the left: dense, two hundred deep and more, as high as what it hides
   const L = CLEAR - BEGIN;
-  for (let i = 0; i < 1080 * n; i++) { const u = r() * r(); lay(BEGIN - 700 + r() * (L + 550), -(150 + r() * 620), (r() + r() - 1) * 260, 24 + u * 92); }
+  for (let i = 0; i < 1080; i++) { const u = r() * r(); lay(BEGIN - 700 + r() * (L + 550), -(150 + r() * 620), (r() + r() - 1) * 260, 24 + u * 92); }
   // the rest of the field, thinner: to the right, above and below, and the lone giants
-  for (let i = 0; i < 450 * n; i++) { const a = r() * Math.PI * 2, q = 130 + r() * 700; lay(BEGIN - 800 + r() * (L + 700), Math.cos(a) * q, Math.sin(a) * q * 0.75, 10 + r() * r() * 70); }
+  for (let i = 0; i < 450; i++) { const a = r() * Math.PI * 2, q = 130 + r() * 700; lay(BEGIN - 800 + r() * (L + 700), Math.cos(a) * q, Math.sin(a) * q * 0.75, 10 + r() * r() * 70); }
   // gravel, far too small to matter, that says how fast you are
-  for (let i = 0; i < 1100 * n; i++) { const a = r() * Math.PI * 2, q = 92 + r() * 170; lay(BEGIN - 600 + r() * (L + 600), Math.cos(a) * q, Math.sin(a) * q * 0.75, 1 + r() * r() * 5); }
+  for (let i = 0; i < 1100; i++) { const a = r() * Math.PI * 2, q = 92 + r() * 170; lay(BEGIN - 600 + r() * (L + 600), Math.cos(a) * q, Math.sin(a) * q * 0.75, 1 + r() * r() * 5); }
   // round the mine's way: thick on both sides, over and under it
-  for (let i = 0; i < 620 * n; i++) { const a = r() * Math.PI * 2, q = 120 + r() * 520, u = r() * r(); lay(MINE.at + r() * mine.open[1], Math.cos(a) * q, Math.sin(a) * q * 0.7, 14 + u * 80); }
-  for (let i = 0; i < 420 * n; i++) { const a = r() * Math.PI * 2, q = 92 + r() * 150; lay(MINE.at + r() * mine.open[1], Math.cos(a) * q, Math.sin(a) * q * 0.75, 1 + r() * r() * 5); }
+  for (let i = 0; i < 620; i++) { const a = r() * Math.PI * 2, q = 120 + r() * 520, u = r() * r(); lay(MINE.at + r() * mine.open[1], Math.cos(a) * q, Math.sin(a) * q * 0.7, 14 + u * 80); }
+  for (let i = 0; i < 420; i++) { const a = r() * Math.PI * 2, q = 92 + r() * 150; lay(MINE.at + r() * mine.open[1], Math.cos(a) * q, Math.sin(a) * q * 0.75, 1 + r() * r() * 5); }
   // Two shapes per stretch: full while it is near, a quarter of the triangles while it is far ahead, where nobody can tell
-  const meshes: { at: number; m: THREE.InstancedMesh; far: boolean; x: number; z: number }[] = [], FAR = 1100, SEE = mobile ? 4200 : 5600;
+  const meshes: { at: number; m: THREE.InstancedMesh; far: boolean; x: number; z: number }[] = [], FAR = 1100, SEE = 5600;
   const make = (all: Record<string, THREE.Matrix4[]>, near: THREE.BufferGeometry[], far: THREE.BufferGeometry[]) => {
     for (const [k, list] of Object.entries(all)) near.forEach((g, j) => {
       const mine = list.filter((_, i) => i % near.length === j); if (!mine.length) return;

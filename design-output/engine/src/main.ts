@@ -6,16 +6,14 @@
 
 import { note } from "./core/best.ts";
 import { note as noteEnd } from "./core/ends.ts";
-import { gateAhead } from "./sim/mission/course.ts";
 import { groundAt } from "./sim/mission/terrain.ts";
 import { bit } from "./sim/mission/track.ts";
 import "@fontsource/saira/latin-300.css";
 import "@fontsource/saira/latin-500.css";
 import { boot, keepState, put, onClaude } from "./core/host.ts";
-import { initInput, sampleInput, held, active, setMission, setFingers, keyNames, NEUTRAL, BTN, type Packed } from "./core/input.ts";
+import { initInput, sampleInput, held, active, setMission, keyNames, NEUTRAL, BTN, type Packed } from "./core/input.ts";
 import { binds, type KeyAction } from "./core/binds.ts";
 import * as pads from "./core/pad.ts";
-import { createTouch, mobile } from "./core/touch.ts";
 import { createMenu } from "./core/menu.ts";
 import { createTitle } from "./core/title.ts";
 import { createHud } from "./systems/hud/index.ts";
@@ -33,7 +31,6 @@ import { jumpTo, newTraining, PLACES, progress } from "./sim/mission/index.ts";
 import { createPilot } from "./sim/mission/pilot.ts";
 import { createRenderer } from "./render/renderer.ts";
 import { viewOf, type View } from "./render/view.ts";
-import { canLand } from "./sim/mission/deck.ts";
 
 const SPEEDS = [0.05, 0.1, 0.25, 0.5, 1, 2];
 const EDGE_BITS = BTN.dash | BTN.start | BTN.back | BTN.game | BTN.quit | BTN.toggle | BTN.training | BTN.fire | BTN.shield | BTN.missile | BTN.power;
@@ -75,9 +72,6 @@ const start = (data: Saved) => {
   const rec = new Recorder<World>(step, world, fresh ? null : data.rec);
   const clock = { paused: !!data.clock?.paused, scale: data.clock?.scale ?? 1 };
 
-  let pauseNow = () => {};
-  const touch = createTouch({ pause: () => pauseNow() }); // first: it may lay the page on its side
-  setFingers(() => touch.read());
   const renderer = createRenderer(document.getElementById("app")!);
   const W = +(qs.get("w") ?? 0), H = +(qs.get("h") ?? 0);
   if (W && H) renderer.resize(W, H);
@@ -186,14 +180,12 @@ const start = (data: Saved) => {
   const pilot = demo ? createPilot(+(qs.get("seed") ?? 1)) : null;
   let send = 0; // buttons the menu presses
   const menu = createMenu({
-    touch: () => touch.on,
     resume: () => pause(false),
     quit: () => { pause(false); send |= BTN.quit; },
     train: () => { pause(false); warpTo(PLACES.findIndex((q) => q.d === TRAIN.d)); },
     restart: () => { pause(false); const w = worldAt("level", 0); if (world.m?.train) newTraining(w); rec.cut(w); world = w; },
   });
   function pause(on: boolean) { if (!on) pads.muteHeld(); menu.show(on); document.body.classList.toggle("menu", on); }
-  pauseNow = () => { if (world.scene === "level" && world.m!.mode !== 4) pause(!menu.open); };
   // hints name the button of what is in your hands
   const HINTS: Record<string, KeyAction> = { Space: "fire", ShiftLeft: "boost", KeyJ: "shield", KeyK: "missile", KeyL: "power", Bank: "bank", Brake: "brake", Lock: "lock", Lift: "lift" };
   let nameOf = (c: string) => c;
@@ -208,7 +200,7 @@ const start = (data: Saved) => {
   };
   names((c) => ({ Bank: "E", Brake: "Q" })[c] ?? c.replace("Key", "")); keyNames().then(names);
   let asked = false;
-  const title = createTitle({ touch: () => touch.on, start: () => { send |= BTN.start; if (touch.on) touch.full(); } });
+  const title = createTitle({ start: () => { send |= BTN.start; } });
   const size = () => { const a = document.getElementById("app")!; hud.resize(W || a.clientWidth, H || a.clientHeight); };
   size(); addEventListener("resize", size);
   addEventListener("keydown", (e) => {
@@ -223,7 +215,6 @@ const start = (data: Saved) => {
   function hands(now: number) {
     pads.poll();
     const p = pads.pad;
-    if (p.using && touch.on) touch.release();
     document.body.classList.toggle("pad", p.using);
     title.hands(now, world.scene === "title" && !menu.open);
     if (p.lost && inLevel() && !demo) pause(true); // it fell asleep or its cable came out
@@ -267,13 +258,12 @@ const start = (data: Saved) => {
     }
     dev?.update(now);
     view = viewOf(world, alpha, variants.active("warp"));
-    { const q = pads.pad.using || touch.on; renderer.labels({ bank: nameOf("Bank"), brake: nameOf("Brake"), stick: q ? "L" : "", round: q }); } // (the screens over the track show them)
+    { const q = pads.pad.using; renderer.labels({ bank: nameOf("Bank"), brake: nameOf("Brake"), stick: q ? "L" : "", round: q }); } // (the screens over the track show them)
     renderer.draw(view, world.tick);
-    hud.touch = touch.on ? touch : null; hud.stick = pads.pad.using; hud.choice = menu.open ? null : pads.showing(); hud.off = menu.open;
+    hud.stick = pads.pad.using; hud.choice = menu.open ? null : pads.showing(); hud.off = menu.open;
     hud.draw(view, world, renderer.camera, dt);
     if (world.m?.co && rec.live && !pilot) note(world.m);
     if (world.m && rec.live && !pilot) noteEnd(world.m);
-    touch.update({ scene: world.scene, m: world.m, menu: menu.open, tri: hud.tri, dt, land: !!world.m && canLand(world.m, world.ship.y), ask: world.m ? gateAhead(world.m)?.ask : "" });
     audio.update(world, view, dt, menu.open || clock.paused);
     renderer.pace(now - lastDraw); lastDraw = now;
     document.body.classList.toggle("flying", world.scene !== "title" && !clock.paused);
@@ -301,12 +291,13 @@ const start = (data: Saved) => {
       param: params.set,
       get passes() { return renderer.passes.costs(); },
       get ready() { return renderer.ready; },
+      get trainable() { return renderer.trainable; },
       /** Go on by n ticks with these buttons held, standing still in between (for pictures). */
       hold: (n: number, buttons: number, x = 0, y = 0, boost = 0, brake = 0) => { clock.paused = true; for (let i = 0; i < n; i++) step(world, [x, y, boost, brake, i ? buttons & ~3 : buttons]); },
       get info() { return renderer.info; },
       /** The simulated explosions, once they can be drawn: how many just now. */
       get blasts() { return renderer.blasts; },
-      goto, jump, set: variants.set, ref, audio, mobile, tri: () => hud.tri, run: () => { clock.paused = false; },
+      goto, jump, set: variants.set, ref, audio, choice: () => hud.choice, run: () => { clock.paused = false; },
       onClaude,
       neutral: NEUTRAL,
     },

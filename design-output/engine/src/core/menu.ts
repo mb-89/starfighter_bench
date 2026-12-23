@@ -11,7 +11,7 @@ export interface Menu {
   pad(now: number): void;
 }
 
-export function createMenu(o: { resume(): void; quit(): void; restart(): void; train(): void; touch(): boolean }): Menu {
+export function createMenu(o: { resume(): void; quit(): void; restart(): void; train(): void }): Menu {
   const el = document.getElementById("menu")!;
   let open = false, name = (c: string) => c.replace("Key", ""), drawn = "";
   /** What waits for its new button: "pad:fire", "stick:" or "key:fire:0". */
@@ -24,24 +24,15 @@ export function createMenu(o: { resume(): void; quit(): void; restart(): void; t
   const line = (what: string, p: string, k1: string, k2: string) => `<tr><th>${what}</th>${pads.pad.name ? `<td>${p}</td>` : ""}<td>${k1}</td><td>${k2}</td></tr>`;
   const row = (what: string, ...a: (B.KeyAction & B.PadAction)[]) => line(what, btn(...a), key(0, ...a), key(1, ...a));
   const chord = (what: string, a: B.KeyAction) => line(what, "", `<kbd>${text(keyOf("power"))}</kbd><i>+</i><kbd>${text(keyOf(a))}</kbd>`, "");
-  // the same list for thumbs: the buttons as they look on screen
-  const pic = (id: string) => `<span class="pic">${document.querySelector(`#touch .${id} svg`)?.outerHTML ?? ""}</span>`, tri = '<span class="pic"><svg viewBox="0 0 24 24"><path d="M12 4 21 19H3Z"/></svg></span>';
-  const byHand = () => `<table class="hand">
-        <tr><th>Steer, aim</th><td>left thumb</td><th>Fire</th><td>${pic("fire")}</td></tr>
-        <tr><th>Boost</th><td>${pic("boost")}</td><th>Bank: hold and steer; tap: a push that way</th><td>${pic("roll")}</td></tr>
-        <tr><th>Brake: slower, tighter turns</th><td>${pic("brake")}</td><th>Down onto the road, and off it (training ground)</th><td>${pic("lock")}</td></tr>
-        <tr><th>Shield: tap turns its colour, hold loads the railgun</th><td>${pic("shield")}</td><th>Missiles: hold and sweep to lock, press again to fire</th><td>${pic("missile")}</td></tr>
-        <tr><th>Power: tap a corner for drives, shields or weapons; the middle for even; or drag</th><td>${tri}</td><th></th><td></td></tr>
-      </table>`;
   const seen = () => (pads.pad.blocked ? "This page is not allowed to read controllers." : pads.pad.name ? text(pads.pad.name) : "Controller: press any button on it");
   const buttons = () => [...el.querySelectorAll<HTMLElement>("button")];
-  const state = () => `${pads.pad.name}|${pads.pad.blocked}|${o.touch()}`;
+  const state = () => `${pads.pad.name}|${pads.pad.blocked}`;
   function draw() {
     const id = (b?: Element | null) => { const d = (b as HTMLElement | null)?.dataset; return d ? d.b ?? d.v ?? d.a : undefined; }, was = el.contains(document.activeElement) ? id(document.activeElement) : undefined; drawn = state();
     const ships = variants.all().find((s) => s.id === "ship")!, spots = variants.all().find((s) => s.id === "display")!, booms = variants.all().find((s) => s.id === "blast")!;
     const pick = (s: typeof ships, label: string) => `<div class="pick"><span>${label}</span>${s.variants.filter((v) => !["seed", "draftA"].includes(v.id)).map((v) => `<button data-v="${s.id}:${v.id}" aria-pressed="${v.id === s.active}">${v.label}</button>`).join("")}</div>`;
     el.innerHTML = `<div class="box" role="dialog" aria-label="Paused">
-      ${o.touch() ? byHand() : `<table>
+      <table>
         ${line("Steer, aim", change("stick:", pads.stickLabel()), key(0, "up", "left", "down", "right"), key(1, "up", "left", "down", "right"))}
         ${row("Fire", "fire")}
         ${row("Boost", "boost")}
@@ -58,8 +49,8 @@ export function createMenu(o: { resume(): void; quit(): void; restart(): void; t
         ${chord("Power to shields", "shield")}
         ${chord("Power to weapons", "fire")}
         ${line("Pause", btn("pause"), "<kbd>Esc</kbd>", key(0, "pause"))}
-      </table><p class="seen"><span>${seen()}</span>${B.changed() ? '<button data-a="reset">Reset controls</button>' : ""}</p>`}
-      ${pick(ships, "Ship")}${o.touch() ? "" : pick(spots, "Display")}${pick(booms, "Explosions")}
+      </table><p class="seen"><span>${seen()}</span>${B.changed() ? '<button data-a="reset">Reset controls</button>' : ""}</p>
+      ${pick(ships, "Ship")}${pick(spots, "Display")}${pick(booms, "Explosions")}
       <div class="go"><button data-a="resume" class="main">Resume</button><button data-a="restart">Start over</button><button data-a="train">Training ground</button><button data-a="quit">Leave the mission</button></div>
     </div>`;
     if (was) (buttons().find((b) => id(b) === was) ?? (el.querySelector(".main") as HTMLElement)).focus();

@@ -24,10 +24,9 @@ import { createShip } from "../systems/ship/index.ts";
 import { createPing } from "./ping.ts";
 import { makeSheet, type Sheet } from "./silhouette.ts";
 import { createPassTimer, type PassTimer } from "../core/passes.ts";
-import { mobile } from "../core/touch.ts";
 import { fallen, bent, rail } from "./bend.ts";
 import { game } from "../systems/blast/game.ts";
-import { compute, createBlasts, FULL, REDUCED, type Blasts } from "../systems/blast/index.ts";
+import { compute, createBlasts, FULL, type Blasts } from "../systems/blast/index.ts";
 import { createLevel } from "../systems/level/index.ts";
 import { createDesert } from "../systems/desert/index.ts";
 import { createAir } from "../systems/air/index.ts";
@@ -58,7 +57,7 @@ P.group("res", "Resolution", [
 ]);
 
 export function createRenderer(parent: HTMLElement): Renderer {
-  const gl = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: !mobile, powerPreference: "high-performance", alpha: false });
+  const gl = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, powerPreference: "high-performance", alpha: false });
   gl.autoClear = false;
   gl.setClearColor(0x000000, 1);
   gl.shadowMap.enabled = true;
@@ -92,7 +91,7 @@ export function createRenderer(parent: HTMLElement): Renderer {
   const desert = createDesert(gl, ship.scene, ship.sun);
 
   let fixed: [number, number] | null = null, scale = 1;
-  const ratio = () => Math.max(0.5, Math.min(devicePixelRatio, P.get("res.max"), mobile ? 1.6 : 9) * scale);
+  const ratio = () => Math.max(0.5, Math.min(devicePixelRatio, P.get("res.max")) * scale);
   function resize(w?: number, h?: number) {
     if (w && h) fixed = [w, h];
     const [W, H] = fixed ?? [parent.clientWidth || innerWidth, parent.clientHeight || innerHeight];
@@ -115,7 +114,7 @@ export function createRenderer(parent: HTMLElement): Renderer {
     glows.length = 0; const from = v.air ? 17 : 9; ship.scene.traverseVisible((o) => { if ((o as THREE.Mesh).isMesh && o.renderOrder >= from) glows.push(o); }); for (const o of glows) o.layers.set(1);
     post.target.resolveDepthBuffer = true; gl.render(ship.scene, cam); post.target.resolveDepthBuffer = false;
     if (blasts && game.on && (game.going.length || game.loose.length)) { passes.begin("explosions"); sunDir.copy(ship.sun.position).sub(ship.sun.target.position).normalize();
-    blasts!.draw(game.going, cam, post.target, game.sky(v, [sunDir.x, sunDir.y, sunDir.z]), mobile ? REDUCED : FULL, undefined, game.loose); }
+    blasts!.draw(game.going, cam, post.target, game.sky(v, [sunDir.x, sunDir.y, sunDir.z]), FULL, undefined, game.loose); }
     if (ping.on(v)) { passes.begin("ping"); ping.draw(gl, v, cam, post.target, gl.domElement.height); }
     passes.begin("shots, marks"); const auto = gl.shadowMap.autoUpdate; gl.shadowMap.autoUpdate = false; cam.layers.set(1); gl.setRenderTarget(post.target); gl.render(ship.scene, cam); cam.layers.set(0); gl.shadowMap.autoUpdate = auto; for (const o of glows) o.layers.set(0);
   }
@@ -151,7 +150,7 @@ export function createRenderer(parent: HTMLElement): Renderer {
       slow = avg > cap * 1.115 ? slow + 1 : 0;
       fast = avg < cap * 1.03 ? fast + 1 : 0;
       if (slow > (avg > cap * 1.6 ? 14 : 40) && scale > 0.5) {
-        // fewer pixels twice and no faster: the screen itself is held lower (a phone saving power). Keep it sharp then.
+        // fewer pixels twice and no faster: the screen itself is held lower (a laptop saving power). Keep it sharp then.
         if (steps >= 2 && avg > before * 0.94) { cap = avg; scale = 1; steps = 0; }
         else { if (!steps) before = avg; steps++; scale = Math.max(0.5, scale * (avg > cap * 1.6 ? 0.78 : 0.88)); }
         slow = 0; calm = 6; due = true;

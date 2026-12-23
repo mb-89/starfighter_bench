@@ -26,7 +26,7 @@ export interface Title {
   draw(now: number, opacity: number, sheet: Sheet | null): void;
 }
 
-export function createTitle(o: { start(): void; touch(): boolean }): Title {
+export function createTitle(o: { start(): void }): Title {
   const el = document.getElementById("title")!, list = el.querySelector(".rows") as HTMLElement;
   list.innerHTML = ROWS.map((r, i) => `<div class="row" role="menuitem" data-row="${i}"><span class="key"></span><span class="ship"></span><b>${r.word}</b></div>`).join("");
   const rows = [...list.children] as HTMLElement[], keys = rows.map((r) => r.querySelector(".key") as HTMLElement);
@@ -52,7 +52,7 @@ export function createTitle(o: { start(): void; touch(): boolean }): Title {
     const p = `${e.screenX},${e.screenY}`; if (e.pointerType !== "mouse" || p === mouse) return; mouse = p;
     const i = rows.findIndex((r) => r.contains(e.target as Node)); if (up && i >= 0) choose(i);
   });
-  // let go where it was pressed (the page may have moved under the finger: the first touch lays it out for thumbs)
+  // let go where it was pressed
   addEventListener("pointerup", (e) => { const h = held; if (!h || h.id !== e.pointerId) return; held = null; if (up && Math.hypot(e.clientX - h.x, e.clientY - h.y) < 24) o.start(); });
   addEventListener("pointercancel", () => { held = null; });
 
@@ -63,7 +63,7 @@ export function createTitle(o: { start(): void; touch(): boolean }): Title {
       if (!on) held = null;
       up = on; if (!up) return;
       const d = pads.nav(now); if (!d) rest = rest && pads.pushed() !== null; else if (!rest && d[1]) choose(at + d[1]);
-      const pad = pads.pad.using, word = o.touch() ? "" : pad ? pads.yesLabel() : "Enter";
+      const pad = pads.pad.using, word = pad ? pads.yesLabel() : "Enter";
       for (const k of keys) { if (k.textContent !== word) k.textContent = word; k.classList.toggle("round", pad); }
     },
     wait(on) { rows[at].classList.toggle("wait", on); },

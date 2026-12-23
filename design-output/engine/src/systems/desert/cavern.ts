@@ -5,7 +5,6 @@
 // light, and lakes carry its reflection, without one real light source. Everything in the desert's own frame: x east, y up, z south.
 import * as THREE from "three";
 import { rng } from "../../core/math.ts";
-import { mobile } from "../../core/touch.ts";
 import { bit } from "../../sim/mission/track.ts";
 import { BOX, carve, clamp, ground, lakeBy, LAKES, mix, MOUTHS, n2, n3, ROADS, ROOMS, skin, SLIT, slitHalf, smooth, type Skin, type Space } from "./cavernspace.ts";
 import type { Lamps } from "./trackkit.ts";
@@ -149,7 +148,7 @@ function frames(k: Heap, L: Lamps) {
 
 /** Hanging and standing stones: into the rock's own parts. */
 function* spikes(S: Space, add: (x: number, z: number) => Skin): Generator<void, void> {
-  const r = rng(515), N = mobile ? 450 : 800; let made = 0;
+  const r = rng(515), N = 800; let made = 0;
   for (let i = 0; i < N * 5 && made < N; i++) {
     if (i % 300 === 299) yield; const x = mix(BOX.x0 + 20, BOX.x1 - 20, r()), z = mix(BOX.z0 + 20, BOX.z1 - 20, r()), stand = r() < 0.3; if (n2(x / 60 + 40, z / 60) < (stand ? 0.05 : -0.12) || deep(x, z) < 0.06) continue; const y0 = S.at(x, -250, z) > 0 ? -250 : S.at(x, -300, z) > 0 ? -300 : 0; if (!y0) continue; const t = S.cast(x, y0, z, 0, stand ? -1 : 1, 0, 190); if (t === null) continue;
     let h = stand ? 6 + 30 * r() ** 2 : 7 + 48 * r() ** 2.4; const e = stand ? 1 : -1, y = y0 - e * t; if (y > -124.5) continue; while (h > 5 && (S.road(x, y + e * h * 0.6, z) > -9 || S.road(x, y + e * h, z) > -9)) h *= 0.7; if (h <= 5 || (stand && lakeBy(x, z)[0] > 20)) continue; made++;
@@ -169,7 +168,7 @@ function* grain(): Generator<void, THREE.DataTexture> {
     for (const { K, amp, s } of chips) { const x = (X + u0) * K, y = (Y + v0) * K, a = Math.floor(x), b = Math.floor(y); let d = 9, e = 9, t = 0; for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) { const c = s[((((b + q) % K) + K) % K) * K + ((((a + p) % K) + K) % K)], dx = x - a - p - c[0], dy = y - b - q - c[1], D = dx * dx + dy * dy; if (D < d) { e = d; d = D; t = dx * c[2] * 0.4 + dy * c[3] * 0.4 + c[4]; } else if (D < e) e = D; } H += amp * (t - 0.30 * (1 - smooth(0, 0.10, Math.sqrt(e) - Math.sqrt(d)))); }
     h[j * N + i] = H + 0.05 * per(X * 96, Y * 96, 96, 4); w[j * N + i] = 0.5 + 0.38 * per(X * 4, Y * 4, 4, 9) + 0.24 * per(X * 9, Y * 9, 9, 10) + 0.12 * per(X * 23, Y * 23, 23, 11); } if (j % 8 === 7) yield; }
   const d = new Uint8Array(N * N * 4); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const o = j * N + i, a = h[j * N + ((i + 1) & I)] - h[j * N + ((i + I) & I)], b = h[((j + 1) & I) * N + i] - h[((j + I) & I) * N + i]; d[o * 4] = clamp(0.5 + a * 3.4) * 255; d[o * 4 + 1] = clamp(0.5 + b * 3.4) * 255; d[o * 4 + 2] = clamp(h[o] * 0.78 + 0.12) * 255; d[o * 4 + 3] = clamp(w[o]) * 255; }
-  const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = mobile ? 2 : 4; t.needsUpdate = true; return t;
+  const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
 /** Noise that repeats every k. */
 function per(x: number, y: number, k: number, s: number): number { const i = Math.floor(x), j = Math.floor(y); let u = x - i, v = y - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); const i1 = (i + 1) % k, j1 = (j + 1) % k, i0 = i % k, j0 = j % k, q = (a: number, b: number) => n3(a * 1 + s * 5, s * 3, b * 1 + s * 11); return (q(i0, j0) * (1 - u) + q(i1, j0) * u) * (1 - v) + (q(i0, j1) * (1 - u) + q(i1, j1) * u) * v; }
@@ -191,12 +190,12 @@ function* sheets(): Generator<void, THREE.BufferGeometry> {
 }
 
 /** The rock as numbers: first of all, for whatever has to stand on it. */
-export const hollow = () => carve(mobile ? 15 : 11.5);
+export const hollow = () => carve(11.5);
 /** Where the rock is under a place, or null. (The road itself has room below it.) */
 export const footing = (S: Space, x: number, y: number, z: number): number | null => { for (const d of [9, 5, 13]) { const t = S.cast(x, y - d, z, 0, -1, 0, 260); if (t !== null) return y - d - t; } return null; };
 /** Builds it, a little at a time. l must hold every lamp by now: the cave's own (cavernLamps) and the roads'. */
 export function* buildCavern(l: Lamps, has?: Space): Generator<void, Cavern> {
-  const group = new THREE.Group(), S = has ?? (yield* hollow()), nX = mobile ? 5 : 6, nZ = 4, parts = yield* skin(S, nX, nZ), { spots, day, falls } = plan(), rows = 3, heaps = Array.from({ length: rows * 2 }, () => new Heap()), heap = (x: number, z: number) => heaps[clamp(Math.floor(((x - BOX.x0) / (BOX.x1 - BOX.x0)) * rows), 0, rows - 1) * 2 + (z < -1230 ? 1 : 0)];
+  const group = new THREE.Group(), S = has ?? (yield* hollow()), nX = 6, nZ = 4, parts = yield* skin(S, nX, nZ), { spots, day, falls } = plan(), rows = 3, heaps = Array.from({ length: rows * 2 }, () => new Heap()), heap = (x: number, z: number) => heaps[clamp(Math.floor(((x - BOX.x0) / (BOX.x1 - BOX.x0)) * rows), 0, rows - 1) * 2 + (z < -1230 ? 1 : 0)];
   const put = (g: THREE.BufferGeometry, m: THREE.Material, order = 0) => { const q = new THREE.Mesh(g, m); q.renderOrder = order; group.add(q); return q; };
   const add = (x: number, z: number) => parts[clamp(Math.floor(((z - BOX.z0) / (BOX.z1 - BOX.z0)) * nZ), 0, nZ - 1) * nX + clamp(Math.floor(((x - BOX.x0) / (BOX.x1 - BOX.x0)) * nX), 0, nX - 1)];
   yield* spikes(S, add); yield;
@@ -207,7 +206,7 @@ export function* buildCavern(l: Lamps, has?: Space): Generator<void, Cavern> {
     const old = k.mark(); if (q.kind === "crystal") needles(k, [q.x, y - 1, -q.z], [0, 1, 0], q.h, q.hex, q.seed); else if (q.kind === "bell") bell(k, s); else tower(k, s, q.h < 17 || !!q.far); if (!k.keep(S, old)) continue;
     if (q.h > 20) glow.push({ p: [q.x, y + q.h * (q.kind === "crystal" ? 0.5 : 0.82), -q.z], h: 0, w: q.h * 0.95, c: rgb(q.hex), a: 0.10, kind: 1 }); if (i % 12 === 11) yield;
     // small ones round its foot
-    for (let n = 0; n < (mobile ? 2 : 4); n++) { const a = r() * TAU, D = 4 + r() * 16, x = q.x + Math.cos(a) * D, z = q.z + Math.sin(a) * D, t = S.at(x, y + 12, z) > 0 ? S.cast(x, y + 12, z, 0, -1, 0, 40) : null, h = 2.5 + 5 * r(); if (t === null) continue; const Y = y + 12 - t, c = rgb(q.hex), up: P3 = [x + (r() - 0.5) * h * 0.4, Y + h, -z + (r() - 0.5) * h * 0.4], w = h * (0.25 + 0.2 * r()); if (S.road(x, Y + h, z) > -4) continue; k.beam([x, Y - 1, -z], up, h * 0.05, [0.3, 0.45, 0.45], 0.2); for (let m = 0; m < 5; m++) { const A = (m / 5) * TAU, B = ((m + 1) / 5) * TAU, g: P3 = [up[0] + Math.cos(A) * w, up[1] - w * 0.25, up[2] + Math.sin(A) * w], f: P3 = [up[0] + Math.cos(B) * w, up[1] - w * 0.25, up[2] + Math.sin(B) * w], M = (A + B) / 2; k.flat([g, f, [up[0], up[1] + w * 0.35, up[2]]], [c[0] * 0.6, c[1] * 0.6, c[2] * 0.6], 0.8, [Math.cos(M), 1, Math.sin(M)]); k.flat([g, f, [up[0], up[1], up[2]]], c, 1.6, [Math.cos(M), -2, Math.sin(M)]); } }
+    for (let n = 0; n < 4; n++) { const a = r() * TAU, D = 4 + r() * 16, x = q.x + Math.cos(a) * D, z = q.z + Math.sin(a) * D, t = S.at(x, y + 12, z) > 0 ? S.cast(x, y + 12, z, 0, -1, 0, 40) : null, h = 2.5 + 5 * r(); if (t === null) continue; const Y = y + 12 - t, c = rgb(q.hex), up: P3 = [x + (r() - 0.5) * h * 0.4, Y + h, -z + (r() - 0.5) * h * 0.4], w = h * (0.25 + 0.2 * r()); if (S.road(x, Y + h, z) > -4) continue; k.beam([x, Y - 1, -z], up, h * 0.05, [0.3, 0.45, 0.45], 0.2); for (let m = 0; m < 5; m++) { const A = (m / 5) * TAU, B = ((m + 1) / 5) * TAU, g: P3 = [up[0] + Math.cos(A) * w, up[1] - w * 0.25, up[2] + Math.sin(A) * w], f: P3 = [up[0] + Math.cos(B) * w, up[1] - w * 0.25, up[2] + Math.sin(B) * w], M = (A + B) / 2; k.flat([g, f, [up[0], up[1] + w * 0.35, up[2]]], [c[0] * 0.6, c[1] * 0.6, c[2] * 0.6], 0.8, [Math.cos(M), 1, Math.sin(M)]); k.flat([g, f, [up[0], up[1], up[2]]], c, 1.6, [Math.cos(M), -2, Math.sin(M)]); } }
   } yield;
   // shelves of fungus on the walls beside the roads, and crystals in the canyon's
   for (const [a, b] of ROADS) for (let s = a + 30; s < b; s += 23) { const slit = s > SLIT.from - 60 && s < SLIT.to + 60; if (r() > (slit ? 0.7 : 0.55)) continue; const q = bit(s), e = r() < 0.5 ? -1 : 1, X = q.fz * e, Z = -q.fx * e, y = q.y + mix(-14, 42, r()), t = S.cast(q.x, y, q.z, X, 0, Z, 95); if (t === null || t < q.w + 6) continue; const x = q.x + X * t, z = q.z + Z * t, k = heap(x, z), hex = r() < 0.7 ? CYAN : GREEN, c = rgb(hex), old = k.mark();
@@ -240,10 +239,10 @@ export function* buildCavern(l: Lamps, has?: Space): Generator<void, Cavern> {
     const pos: number[] = [], q: number[] = [], col: number[] = [], c2: number[] = [], idx: number[] = []; for (const g of glow) { const b = pos.length / 3; for (const [u, v] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { pos.push(...g.p); q.push(u, v, g.w, g.h); col.push(...g.c, g.a); c2.push(g.kind); } idx.push(b, b + 1, b + 2, b, b + 2, b + 3); }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("aQ", new THREE.Float32BufferAttribute(q, 4)); g.setAttribute("aC", new THREE.Float32BufferAttribute(col, 4)); g.setAttribute("aKind", new THREE.Float32BufferAttribute(c2, 1)); g.setIndex(idx); put(g, GLOW(), 4).frustumCulled = false; } yield;
   { // glow-worms: a sky of small lights on the vault, in drifts
-    const pos: number[] = [], q: number[] = []; let n = 0; for (let i = 0; i < (mobile ? 9000 : 26000) && n < (mobile ? 1800 : 5200); i++) { if (i % 1500 === 1499) yield; const x = mix(-60, 2130, r()), z = mix(-2100, -400, r()), k = n2(x / 95, z / 95 + 30) + 0.6 * n2(x / 28, z / 28 + 9); if (k < 0.12 + 0.5 * r()) continue; const y0 = S.at(x, -235, z) > 0 ? -235 : S.at(x, -290, z) > 0 ? -290 : 0; if (!y0) continue; const t = S.cast(x, y0, z, 0, 1, 0, 130); if (t === null) continue; pos.push(x, y0 + t - 0.6, -z); q.push(r(), 0.35 + 0.65 * r() ** 2); n++; }
+    const pos: number[] = [], q: number[] = []; let n = 0; for (let i = 0; i < 26000 && n < 5200; i++) { if (i % 1500 === 1499) yield; const x = mix(-60, 2130, r()), z = mix(-2100, -400, r()), k = n2(x / 95, z / 95 + 30) + 0.6 * n2(x / 28, z / 28 + 9); if (k < 0.12 + 0.5 * r()) continue; const y0 = S.at(x, -235, z) > 0 ? -235 : S.at(x, -290, z) > 0 ? -290 : 0; if (!y0) continue; const t = S.cast(x, y0, z, 0, 1, 0, 130); if (t === null) continue; pos.push(x, y0 + t - 0.6, -z); q.push(r(), 0.35 + 0.65 * r() ** 2); n++; }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("aQ", new THREE.Float32BufferAttribute(q, 2)); g.computeBoundingSphere(); const m = new THREE.Points(g, WORMS()); m.renderOrder = 3; group.add(m); }
   { // spores: a box of them that goes with the eye
-    const N = mobile ? 350 : 900, pos = new Float32Array(N * 3).map(() => r()), g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); const m = new THREE.Points(g, MOTES()); m.frustumCulled = false; m.renderOrder = 5; group.add(m); }
+    const N = 900, pos = new Float32Array(N * 3).map(() => r()), g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); const m = new THREE.Points(g, MOTES()); m.frustumCulled = false; m.renderOrder = 5; group.add(m); }
   group.traverse((o) => { o.castShadow = o.receiveShadow = false; });
   return { group, update(sec, eye) { U.uT.value = sec % 3600; U.uEye.value.copy(eye); } };
 }

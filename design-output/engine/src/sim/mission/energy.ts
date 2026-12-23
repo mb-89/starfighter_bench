@@ -63,7 +63,7 @@ function toggle(m: Mission) {
  */
 export function powerButton(m: Mission, p: Packed): { chord: boolean; steer: boolean } {
   if (has(p, BTN.toggle)) { toggle(m); return { chord: false, steer: false }; }
-  if (has(p, BTN.split)) { // a finger on the triangle, or the stick's choice: the point goes there, quickly; an open tip pulls it in
+  if (has(p, BTN.split)) { // the stick's choice: the point goes there, quickly; an open tip pulls it in
     if (!(m.pb & BTN.split)) m.last = [...m.pw];
     const to = splitOf(p), z = to.findIndex((v, i) => v > 0.86 && tipOpen(m, i)), c = settle(m, to);
     if (z >= 0) { if (m.pw[z] < 0.99) setSplit(m, c); }

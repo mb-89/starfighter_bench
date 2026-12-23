@@ -40,7 +40,7 @@ export const pad = {
   get blocked() { return blocked; },
   /** True in the frame in which the one in use went away. */
   get lost() { return lost; },
-  /** The last thing touched was the controller, not a key or the screen. */
+  /** The last thing touched was the controller, not a key. */
   get using() { return using; },
   get x() { return x; }, get y() { return y; },
 };

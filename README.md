@@ -41,5 +41,5 @@ Which series gets what: [`briefs/README.md`](briefs/README.md).
 
 ## Play
 
-`design-output/engine/` holds the game as it stands: `npm ci && npm run build`, then serve `dist/`. Keyboard,
-gamepad or touch.
+`design-output/engine/` holds the game as it stands: `npm ci && npm run build`, then serve `dist/`. Keyboard
+or gamepad, on a PC.

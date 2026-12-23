@@ -1,4 +1,4 @@
-// input.ts — keyboard, controller (pad.ts) and touch (touch.ts), sampled once per rendered frame into a PACKED
+// input.ts — keyboard and controller (pad.ts), sampled once per rendered frame into a PACKED
 // input: five integers. The sim only ever sees packed inputs, so what the
 // recorder stores is exactly what the sim used: replays are bit-identical.
 
@@ -22,7 +22,7 @@ export const BTN = {
   training: 1 << 27, // edge, with start and game: to the training ground, not the sortie
   lock: 1 << 28, // edge: down onto the road (training ground)
   lift: 1 << 29, // edge: up off it again
-  split: 2048, // held: the split is set directly (a finger on the triangle); its shares are in the bits above
+  split: 2048, // held: the split is set directly (the controller's free stick); its shares are in the bits above
 } as const;
 const EDGES = BTN.dash | BTN.start | BTN.back | BTN.game | BTN.quit | BTN.toggle | BTN.training | BTN.lock | BTN.lift;
 
@@ -76,10 +76,6 @@ let want: number[] | null = null, wantTill = 0, wantFrames = 0;
 
 let lastBank = -1e9;
 
-/** Fingers on the screen (core/touch.ts), read once per frame like everything else. */
-let fingers: (() => { x: number; y: number; boost: number; brake: number; btn: number } | null) | null = null;
-export const setFingers = (f: typeof fingers) => { fingers = f; };
-
 export function sampleInput(): Packed {
   // a key tapped between two frames still counts as down for this one
   const k = (...c: string[]) => c.some((x) => keys.has(x) || pressed.has(x));
@@ -114,8 +110,6 @@ export function sampleInput(): Packed {
   if (!mission || powerKey) want = null; // the keyboard's power button has the word
   else if (pad.name && (hit("choose") || chosen())) { want = hit("choose") ? [1, 1, 1] : chosen(); wantTill = now + 250; wantFrames = 16; } // the click: back to the middle
   if (want && (now < wantTill || wantFrames > 0)) { wantFrames--; btn |= splitBits(want); } else want = null;
-  const f = fingers?.();
-  if (f) { if (f.x || f.y) { x = f.x; y = f.y; } b = Math.max(b, f.boost); r = Math.max(r, f.brake); if (f.btn & BTN.split) btn &= BTN.split - 1; /* one split at a time */ btn |= f.btn; }
   return [q(x, 127), q(y, 127), Math.round(Math.max(0, Math.min(1, b)) * 255), Math.round(Math.max(0, Math.min(1, r)) * 255), btn];
 }
 

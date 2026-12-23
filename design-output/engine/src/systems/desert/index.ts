@@ -3,9 +3,8 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { View } from "../../render/view.ts";
-import { mobile } from "../../core/touch.ts";
 import { clamp, rng, type V3 } from "../../core/math.ts";
-import { ahead, given, landAt, WATER, ARCH_Y, ARCHES, CELL, FAR, FLOOR, GATE, groundAt, flatness, HALF, heights, lane, MOUNT, N, foot, noise, rise, roof } from "../../sim/mission/terrain.ts";
+import { ahead, given, landAt, WATER, ARCH_Y, ARCHES, CELL, FAR, FLOOR, GATE, flatness, HALF, heights, lane, MOUNT, N, foot, noise, rise, roof } from "../../sim/mission/terrain.ts";
 import { BALLOONS, TRAIN } from "../../sim/mission/ground.ts";
 import { balloonAt } from "../../sim/mission/training.ts";
 import { rockGeometry } from "../level/rocks.ts";
@@ -179,11 +178,11 @@ export function createDesert(gl: THREE.WebGLRenderer, ships: THREE.Scene, sun: T
     // stones, scrub and trees, in fields
     const larch = conifer(), lm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), stone = [0, 1].map((i) => rockGeometry(i + 7, 1)), sm = new THREE.MeshStandardMaterial({ color: 0xa8562f, roughness: 1 }), bush = new THREE.IcosahedronGeometry(1, 1), bm = new THREE.MeshStandardMaterial({ color: 0x6d7a3a, roughness: 1, flatShading: true });
     { const p = bush.attributes.position as THREE.BufferAttribute; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 0.75 + 0.45 * Math.abs(Math.sin(x * 9 + y * 5) * Math.cos(z * 8 + y * 3)); p.setXYZ(i, x * k, Math.max(-0.2, y * k * 0.7), z * k); } bush.computeVertexNormals(); }
-    const r = rng(91), F = 400, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), s = new THREE.Vector3(), P = new THREE.Vector3(), tint = new THREE.Color(), amount = mobile ? 0.45 : 1;
+    const r = rng(91), F = 400, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), s = new THREE.Vector3(), P = new THREE.Vector3(), tint = new THREE.Color();
     for (let J = -6; J < 6; J++) for (let I = -6; I < 6; I++) {
       for (const [geo, mt, n, kind] of [[stone[0], sm, 200, 0], [stone[1], sm, 140, 0], [bush, bm, 300, 1], [larch, lm, 1100, 2]] as const) {
         const list: THREE.Matrix4[] = [], cols: number[] = [];
-        for (let i = 0; i < n * amount; i++) {
+        for (let i = 0; i < n; i++) {
           const x = (I + r()) * F, z = (J + r()) * F, R = Math.hypot(x, z), k = r(), t = r(), c = r(), y = landAt(x, z); if (R > FAR - 8 || y < lakeAt(x, z) + 1.5 || waterBy(x, z)[0] < 9 || (x > -230 && x < 420 && Math.abs(z) < 235) || (z > MOUNT.back && lane(x, z) < 1) || bay(x, z) || onTrack(x, z)) continue;
           const flat = flatness(x, z), [al, wet] = kind ? kinds(x, z, y) : [0, 0]; if (flat < (kind === 2 ? 0.8 : kind ? 0.93 : 0.8)) continue;
           if (kind === 2 ? wet * al < 0.42 || noise(x / 60, z / 60) < 0.5 - c : noise(x / 70 + kind * 9, z / 70) < 0.75 - 1.5 * c - (kind ? wet : 0)) continue; // in clumps
@@ -194,7 +193,7 @@ export function createDesert(gl: THREE.WebGLRenderer, ships: THREE.Scene, sun: T
       yield;
     }
     { // palms along the water, where it is warm
-      const at: { x: number; y: number; z: number; s: number; yaw: number }[][] = []; for (let i = 0; i < 26000 * amount; i++) { const x = (r() - 0.5) * 2 * FAR, z = (r() - 0.5) * 2 * FAR, y = landAt(x, z), t = r(), by = waterBy(x, z); if (y < lakeAt(x, z) + 0.7 || by[0] < 6 || by[1] > 60 || y > by[2] + 26 || kinds(x, z, y)[0] > 0.3 || flatness(x, z) < 0.84 || noise(x / 45, z / 45) < -0.1 || bay(x, z) || onTrack(x, z)) continue; const k = Math.floor(x / 500 + 5) * 10 + Math.floor(z / 500 + 5); (at[k] ??= []).push({ x, y: y - 0.3, z: -z, s: 0.8 + t * 0.7, yaw: t * 60 }); }
+      const at: { x: number; y: number; z: number; s: number; yaw: number }[][] = []; for (let i = 0; i < 26000; i++) { const x = (r() - 0.5) * 2 * FAR, z = (r() - 0.5) * 2 * FAR, y = landAt(x, z), t = r(), by = waterBy(x, z); if (y < lakeAt(x, z) + 0.7 || by[0] < 6 || by[1] > 60 || y > by[2] + 26 || kinds(x, z, y)[0] > 0.3 || flatness(x, z) < 0.84 || noise(x / 45, z / 45) < -0.1 || bay(x, z) || onTrack(x, z)) continue; const k = Math.floor(x / 500 + 5) * 10 + Math.floor(z / 500 + 5); (at[k] ??= []).push({ x, y: y - 0.3, z: -z, s: 0.8 + t * 0.7, yaw: t * 60 }); }
       for (const l of at) if (l) for (const m of palms(l)) { m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); root.add(m); loose.push({ at: m.boundingSphere!.center.clone(), m, far: 1500 }); }
     }
     yield;
@@ -243,10 +242,10 @@ export function createDesert(gl: THREE.WebGLRenderer, ships: THREE.Scene, sun: T
       // the ship is where the picture's middle is; the ground lies round it (three's z looks back)
       root.rotation.y = -look; root.position.set(-(L.x * c - -z * s) + L.pic, 0, -(L.x * s + -z * c)); root.updateMatrixWorld(); turnU.value.setFromMatrix4(root.matrixWorld);
       eye.copy(cam.position); root.worldToLocal(eye); const dark = deep(eye), down = dark === 1, shut = runs!.shut(L.m), away = down ? 1 : shut ? 2 : 0; if (away !== under0) { under0 = away; for (const o of open) o.visible = !away || (shut && o === runs!.group); } /* (deep in a duct nothing of the desert can be seen either) */ cavern!.group.visible = down; if (down) cavern!.update(v.t, eye); su.uT.value = v.t; tick(v.t); water!.update(v.t, eye);
-      for (const p of parts) { const D = p.mid.distanceTo(eye) - 200, k = (mobile ? 0.6 : 1); p.mesh.geometry = p.geo[D < 300 * k ? 0 : D < 900 * k ? 1 : D < 2100 * k ? 2 : 3]; }
+      for (const p of parts) { const D = p.mid.distanceTo(eye) - 200; p.mesh.geometry = p.geo[D < 300 ? 0 : D < 900 ? 1 : D < 2100 ? 2 : 3]; }
       // the warp gate opens as you come near it, and shuts again when you have gone
       { const D = Math.hypot(L.x, z - GATE.z), dt = clamp(L.m.t / 120 - then, 0, 0.5); then = L.m.t / 120; if (v.scene === "warpin") wide = L.m.leave ? 1 : wide; else if (v.scene !== "level") wide = 0; else { if (D < 480) near = true; else if (D > 600) near = false; wide = clamp(wide + (near ? dt / 1.3 : -dt / 1.6)); } }
-      for (const l of loose) l.m.visible = !away && l.at.distanceTo(eye) < l.far * (mobile ? 0.6 : 1); base!.update((L.m.t - 1 + L.a) / 120); gate!.update((L.m.t - 1 + L.a) / 120, wide); if (!down) runs!.update(L.m, (L.m.t - 1 + L.a) / 120, eye);
+      for (const l of loose) l.m.visible = !away && l.at.distanceTo(eye) < l.far; base!.update((L.m.t - 1 + L.a) / 120); gate!.update((L.m.t - 1 + L.a) / 120, wide); if (!down) runs!.update(L.m, (L.m.t - 1 + L.a) / 120, eye);
       { const m = L.m; track!.update((m.t - 1 + L.a) / 120, { door: m.door, doorB: m.doorB, mode: m.gl, s: m.hs, lapGlow: m.lapF, light: 1, ship: { m, x: L.x, z: L.d - TRAIN.d } }); }
       BALLOONS.forEach((_, i) => { const p = balloonAt(i), t = v.t * 1.1 + i * 1.7, k = (L.m.gold >> i) & 1 ? 0 : 5.4; M4.compose(V3.set(p[0], p[1] + Math.sin(t) * 1.6, -p[2]), q.setFromAxisAngle(ZED, Math.sin(t * 0.7) * 0.09), S3.setScalar(k)); for (const m of gold) m.setMatrixAt(i, M4); }); for (const m of gold) m.instanceMatrix.needsUpdate = true;
       // its own light

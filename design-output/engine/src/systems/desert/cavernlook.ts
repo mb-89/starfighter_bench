@@ -2,7 +2,6 @@
 // map of light (cavern.ts, chart()) at six places along the way from the eye, wider and blurrier the farther out. Colours come
 // out as they are on the screen, like the desert's own water and sky; brighter than 1 glows (render/post.ts).
 import * as THREE from "three";
-import { mobile } from "../../core/touch.ts";
 import { BOX } from "./cavernspace.ts";
 
 export const U = { uT: { value: 0 }, uEye: { value: new THREE.Vector3() }, uGrain: { value: null as THREE.Texture | null }, uMap: { value: null as THREE.Texture | null }, uRect: { value: new THREE.Vector4(BOX.x0 - 20, -BOX.z1 - 20, BOX.x1 - BOX.x0 + 40, BOX.z1 - BOX.z0 + 40) } };
@@ -11,7 +10,7 @@ export const AIR = /* glsl */ `
   vec4 lightAt(vec3 p, float lod){ vec4 m = textureLod(uMap, (p.xz - uRect.xy)/uRect.zw, lod); return m*m*vec4(4., 4., 4., 1.); }
   vec3 air(vec3 col, vec3 p){
     vec3 d = p - uEye; float L = length(d), t0 = 0.; d /= L; vec3 g = vec3(0.);
-    for (int i = 0; i < ${mobile ? 4 : 6}; i++) { float t1 = ${mobile ? "i == 0 ? 50. : i == 1 ? 160. : i == 2 ? 420. : 1000." : "i == 0 ? 24. : i == 1 ? 70. : i == 2 ? 150. : i == 3 ? 300. : i == 4 ? 560. : 1000."}; if (L <= t0) break; float s = min(L, t1) - t0, m = t0 + s*.5; vec3 q = uEye + d*m; vec4 e = lightAt(q, log2(1. + s*.05)); float low = exp(-max(0., q.y + 325.)*.0135); g += (min(e.rgb, vec3(1.6))*low*.62 + e.a*vec3(.80, .93, 1.)*.34)*s*exp(-m*.0017); t0 = t1; }
+    for (int i = 0; i < 6; i++) { float t1 = i == 0 ? 24. : i == 1 ? 70. : i == 2 ? 150. : i == 3 ? 300. : i == 4 ? 560. : 1000.; if (L <= t0) break; float s = min(L, t1) - t0, m = t0 + s*.5; vec3 q = uEye + d*m; vec4 e = lightAt(q, log2(1. + s*.05)); float low = exp(-max(0., q.y + 325.)*.0135); g += (min(e.rgb, vec3(1.6))*low*.62 + e.a*vec3(.80, .93, 1.)*.34)*s*exp(-m*.0017); t0 = t1; }
     float f = 1. - exp(-L*.00105); vec3 deep = mix(vec3(.040, .105, .135), vec3(.060, .180, .205), smoothstep(-170., -360., mix(uEye.y, p.y, .7)));
     return col*(1. - f) + deep*f + (1. - exp(-g*.0034))*vec3(.92, 1., 1.)*.62;
   }`;

@@ -2,7 +2,6 @@
 // scene (same sun, same shadows). Everything's place follows from the distance flown (d) and from where the way runs
 // in the world (render/bend.ts): the carrier stands still in the world, and so do its rooms; what is built round your
 // way (corridors, doors, rocks, enemies) stands on it.
-import { mobile } from "../../core/touch.ts";
 import * as THREE from "three";
 import { mark, markAll, markU } from "./mark.ts";
 import type { View } from "../../render/view.ts";
@@ -86,7 +85,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
   const root = new THREE.Group(); root.visible = false; scene.add(root);
   const fx = createFx(); scene.add(fx.group);
   // the sun's shadows, sharp, round where you are
-  sun.castShadow = true; { const n = mobile ? 1024 : 2048; sun.shadow.mapSize.set(n, n); }; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.12; sun.shadow.radius = 1;
+  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.12; sun.shadow.radius = 1;
   Object.assign(sun.shadow.camera, { left: -130, right: 130, top: 130, bottom: -130, near: 1, far: 900 }); sun.shadow.camera.updateProjectionMatrix();
   const sunDir = sun.position.clone().normalize();
   // three lamps that go where they are needed: blasts, the tunnel's lights, the core

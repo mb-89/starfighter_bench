@@ -239,10 +239,9 @@ the planet system that `main` had meanwhile, plus what the owner asked for after
 - **Warp:** variant "eaten" (default): the void bites into real space and drags it in, and real space
   bites back coming out. Real space is drawn into a picture of its own for that (`render/renderer.ts`). The
   void has **no colour**: no tint in its shader nor in its light on the ship.
-- **Touch** (`src/core/touch.ts`): stick under the left thumb, buttons under the right, the triangle is a
-  control itself (tap a corner, tap the middle, drag). It produces the same packed input as the keys. Held
-  upright, the page lies on its side. Test: `node tools/phone.mjs` (`--size=390x844` for upright).
-- **Not checked by an agent:** on a real phone, a real graphics card, by ear.
+- **PC only** (owner, 2026-12-23: "phone screens are too small … We target PC"): keyboard and controller. The touch
+  controls, the lighter phone settings and `tools/phone.mjs` were taken out; they are in git before that date.
+- **Not checked by an agent:** on a real graphics card, by ear.
 
 **Next, in the owner's order (2026-12-22; their words are at the end of `design-input/NOTES.md`):**
 

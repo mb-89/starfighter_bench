@@ -11,7 +11,6 @@
 //
 // The others get the air from haze.ts (airAt, fade); fog and lights of the ships' scene are set here, after everyone else.
 import * as THREE from "three";
-import { mobile } from "../../core/touch.ts";
 import type { View } from "../../render/view.ts";
 import { SUN_DIR } from "../sky/index.ts";
 import { clamp, rng, type V3 } from "../../core/math.ts";
@@ -40,7 +39,7 @@ export interface AirSystem {
   covers(v: View): boolean;
 }
 
-const UP = new THREE.Vector3(0, 1, 0), lowbake = new URLSearchParams(typeof location === "undefined" ? "" : location.search).has("lowbake") || mobile;
+const UP = new THREE.Vector3(0, 1, 0), lowbake = new URLSearchParams(typeof location === "undefined" ? "" : location.search).has("lowbake");
 const mod = (a: number, b: number) => ((a % b) + b) % b;
 
 /** From this k on the ground lies whole over the planet. */
@@ -206,7 +205,7 @@ export function createAir(gl: THREE.WebGLRenderer, ships: THREE.Scene, sun: THRE
       for (const [x, y, z0, b] of specks) { const z = mod(z0 + s, DEEP) - 60, L = 5 + 7 * b, f = clamp((z + 60) / 40) * clamp((DEEP - 60 - z) / 400) * b * (0.22 + 0.42 * sharp); lines.add(x, y + z * slope, z, x, y + (z + L) * slope, z + L, 0.02, 0.02, [0.86, 0.93, 1], f, f * 0.1); }
       lines.end();
       // the march
-      const [W, H] = [gl.domElement.width, gl.domElement.height], k = Math.min(P.get("air.sharp"), Math.sqrt((mobile ? 1.6e5 : 6.5e5) / (W * H))), w = Math.max(8, Math.round(W * k)), h = Math.max(8, Math.round(H * k));
+      const [W, H] = [gl.domElement.width, gl.domElement.height], k = Math.min(P.get("air.sharp"), Math.sqrt(6.5e5 / (W * H))), w = Math.max(8, Math.round(W * k)), h = Math.max(8, Math.round(H * k));
       if (rt.width !== w || rt.height !== h) rt.setSize(w, h); size.value.set(w, h); texel.value.set(1 / w, 1 / h); u.uPix.value = pix / k;
       const old = gl.getRenderTarget(); gl.setRenderTarget(rt); gl.render(march, cam0); gl.setRenderTarget(old); u.uPix.value = pix;
     },

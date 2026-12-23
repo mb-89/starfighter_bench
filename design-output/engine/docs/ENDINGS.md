@@ -17,8 +17,7 @@ Nothing marks them: no sign, no text, no aim assist while something lies over th
 Five small lamps show for three seconds when one goes; that is all you are told.
 
 1. **The service way.** In the hangar, fly low and press the button that takes you onto the road on the training ground (d-pad down):
-   the ship holds on to the deck; d-pad up lets go. The stick does neither, and nothing in the hangar says so. On a touch screen the
-   button is there only while you fly low over the deck. Slide along the right launch slot to the low door in the wall.
+   the ship holds on to the deck; d-pad up lets go. The stick does neither, and nothing in the hangar says so. Slide along the right launch slot to the low door in the wall.
    Behind it: a narrow way with bends and posts, a machine hall, the relay on its left. It ends in the cargo hall, past the
    armoured gate. Who is not lined up with the door is lifted off before the wall. (`deck.ts`, `duct.ts`)
 2. **The odd crate.** One container in the cargo hall is darker than the others. Shot open it is hollow: the relay hangs inside,

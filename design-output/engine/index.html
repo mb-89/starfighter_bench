@@ -2,9 +2,9 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Starfighter</title>
-    <meta name="claude:search" content="Starfighter: a 3D rail shooter. Drop out of warp into an asteroid field, find the carrier behind it, fly in through its hangar, destroy its reactor and race out on the other side. Split your power between drives, shields and weapons. Keyboard, gamepad or touch." />
+    <meta name="claude:search" content="Starfighter: a 3D rail shooter. Drop out of warp into an asteroid field, find the carrier behind it, fly in through its hangar, destroy its reactor and race out on the other side. Split your power between drives, shields and weapons. Keyboard or gamepad." />
     <style>
       :root { color-scheme: dark; --ink: #e8edf2; --dim: #8d97a3; --line: #262c33; --panel: rgba(11, 13, 16, 0.9); --accent: #7fd4ff;
         --sat: env(safe-area-inset-top, 0px); --sar: env(safe-area-inset-right, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); }
@@ -122,33 +122,6 @@
       body.flying #dev-open { display: none; }
       body.flying { cursor: none; }
       body.flying.menu { cursor: auto; }
-      /* thumbs (core/touch.ts) */
-      body.touch { touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
-      body.touch #dev-open, body.touch #frame { display: none; }
-      body.touch #title { left: 48px; bottom: 44px; }
-      #touch { position: fixed; inset: 0; pointer-events: none; }
-      #touch[hidden], #touch [hidden] { display: none; }
-      #touch svg, #menu .pic svg { width: 54%; height: 54%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-      #touch .pad { position: absolute; display: grid; place-items: center; border-radius: 50%; color: rgba(232, 238, 242, 0.82); border: 1.5px solid rgba(223, 230, 234, 0.34); background: rgba(8, 11, 15, 0.26); }
-      #touch .fire { border-color: rgba(255, 150, 130, 0.6); }
-      #touch .pad.down { background: rgba(223, 230, 234, 0.3); border-color: #fff; color: #fff; }
-      #touch .lock.up svg { transform: rotate(180deg); }
-      #touch .pad.empty { opacity: 0.4; }
-      #touch .pad.hot { color: #ff5a42; border-color: #ff5a42; }
-      #touch .pad.locked { color: #ff6a55; border-color: #ff6a55; }
-      #touch .shield { color: #7fb8ff; } #touch .shield.violet { color: #c08bff; }
-      #touch .shield .d, #touch .shield.violet .c { display: none; } #touch .shield.violet .d { display: inline; }
-      #menu .shield .d { display: none; }
-      #touch .pad.call { animation: call 0.7s ease-in-out infinite alternate; }
-      @keyframes call { to { box-shadow: 0 0 0 9px rgba(255, 255, 255, 0.3); border-color: #fff; color: #fff; } }
-      #touch .stick { position: absolute; left: -62px; top: -62px; width: 124px; height: 124px; border-radius: 50%; border: 1.5px solid rgba(223, 230, 234, 0.3); background: rgba(8, 11, 15, 0.16); }
-      #touch .stick i { position: absolute; left: 35px; top: 35px; width: 54px; height: 54px; border-radius: 50%; background: rgba(223, 230, 234, 0.36); }
-      #touch .pause { position: absolute; width: 46px; height: 46px; padding: 0; display: grid; place-items: center; pointer-events: auto; color: rgba(232, 238, 242, 0.8); background: none; border: 0; }
-      #menu .pic { display: inline-grid; place-items: center; width: 34px; height: 34px; border: 1.5px solid rgba(223, 230, 234, 0.5); border-radius: 50%; }
-      body.touch #menu { background: rgba(5, 7, 10, 0.88); touch-action: pan-x pan-y; padding: 10px max(16px, 7%); font-size: 13px; place-items: safe center; }
-      body.touch #menu .box { width: min(760px, 100%); }
-      body.touch #menu th { padding: 3px 10px 3px 0; width: 34%; } body.touch #menu td { padding: 3px 14px 3px 0; }
-      body.touch #menu button { min-height: 40px; } body.touch #menu .pick { margin-top: 8px; } body.touch #menu .go { margin-top: 12px; }
       body.noui #frame, body.noui #dev, body.noui #dev-open { display: none; }
 
     </style>
