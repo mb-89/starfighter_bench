@@ -6,8 +6,8 @@
 // Nothing is kept from frame to frame: the same list and ages give the same picture. Whatever the player has to see through
 // all this (shots, marks, warnings) is drawn after it.
 import * as THREE from "three";
-import { NR, NZ, NT, CASES, PIPE, GROUND, BOX, type Table } from "./fluid.ts";
-import { NOISE, HOTS } from "./stuff.ts";
+import { NR, NZ, NT, CASES, PIPE, GROUND, BOX, build, type Table } from "./fluid.ts";
+import { NOISE, HOTS, billows, heatRamp } from "./stuff.ts";
 import { airy, caseOf, gasAt, gasSpeed, lasts, middle, momentAt, pace, pieces, shockAt, PHASE, type Blast, type Piece, type V3 } from "./types.ts";
 import { createVolume, MAX, VECS } from "./volume.ts";
 import { createSparks, createTrails, ROWS, COLS } from "./bits.ts";
@@ -23,7 +23,9 @@ export interface Light { x: number; y: number; z: number; /** how far it reaches
 export interface Sky { sun: V3; sunC: V3; sky: V3; ground: V3 }
 
 export async function compute(on?: (k: number) => void): Promise<Table & { noise: Uint8Array; ramp: Float32Array }> {
-  return new Promise((ok, no) => { const w = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }); w.onmessage = (e) => { if (e.data.done) { ok(e.data.done); w.terminate(); } else on?.(e.data.at); }; w.onerror = no; });
+  // no worker to be had: a case at a time here, with a breath between them
+  const here = async () => { const g = build(); let r = g.next(); while (!r.done) { on?.(r.value); await new Promise((go) => setTimeout(go, 30)); r = g.next(); } return { ...r.value, noise: billows(), ramp: heatRamp() }; };
+  return new Promise((ok, no) => { try { const w = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }); w.onmessage = (e) => { if (e.data.done) { ok(e.data.done); w.terminate(); } else on?.(e.data.at); }; w.onerror = () => { w.terminate(); here().then(ok, no); }; } catch { here().then(ok, no); } });
 }
 
 export function createBlasts(gl: THREE.WebGLRenderer, T: Awaited<ReturnType<typeof compute>>) {
