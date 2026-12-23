@@ -156,7 +156,7 @@ function build(): Solid[] {
     [OUT + 230, "b", -12], [OUT + 445, "y", 9], [OUT + 660, "b", 12], [OUT + 680, "b", -24], [OUT + 880, "x", -18], [OUT + 1030, "y", -11],
     [BEND2 + 150, "b", 14], [BEND2 + 390, "b", -10], [BAY2 + 190, "b", 16], [BAY2 + 210, "b", -14], [BAY2 + 440, "b", 2],
   ];
-  for (const [d, k, g] of way) if (k === "b") o.push({ t: "beam", d, hd: 5, x: 0, y: g, hw: 62, hh: 5 }); else o.push(...doors(d, g, k === "x" ? 19 : 15, k as "x" | "y"));
+  for (const [d, k, g] of way) if (k === "b") o.push({ t: "beam", d, hd: 5, x: 0, y: g, hw: 62, hh: 5 }); else o.push(...doors(d, g, k === "x" ? 19 : 15, k as "x" | "y").map((q) => (d === OUT + 1030 ? { ...q, gives: 40 * Math.sign(q.y - g) } : q)));
   return o.sort((a, b) => a.d - b.d);
 }
 export const SOLIDS: Solid[] = build();

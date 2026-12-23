@@ -376,9 +376,10 @@ export function createHud(parent: HTMLElement): Hud {
       // ── the triangle: large in the middle while the power is
       // being set, and a moment longer to show where it went ──
       const cx = W / 2, cy = H * 0.5; let ss = 280 * u;
+      const since = m.mode === 3 && m.sp?.gate ? (m.t - m.sp.gate) / 120 : -1, dim = since < 0 ? 1 : 1 - 0.85 * clamp(since * 3) * clamp((3.4 - since) * 2); // (the gate opens right behind it: saucer.ts)
       if (m.pw.some((q, i) => Math.abs(q - was[i]) > 1e-4)) stay = 0.6; else stay -= dt; was = [...m.pw];
       up = clamp(up + (this.choice || stay > 0 || m.hold > 0 ? dt / 0.07 : -dt / 0.18)); ss *= 0.9 + 0.1 * up;
-      if (round && !(m.gl && m.pw[0] >= 0.99)) reticle(m, free ? free[0] : cx, free ? free[1] : cy, u, t, (1 - 0.8 * up) * (m.gl ? 0.5 : 1)); // (on the track nothing shoots: there you want to see the road, the screens over it, and your boost: see dash)
+      if (round && !(m.gl && m.pw[0] >= 0.99)) reticle(m, free ? free[0] : cx, free ? free[1] : cy, u, t, (1 - 0.8 * up) * (m.gl ? 0.5 : 1) * dim); // (on the track nothing shoots: there you want to see the road, the screens over it, and your boost: see dash)
       if (up > 0) chooser(m, cx, cy, ss, t, this.choice && settle(m, this.choice), up);
 
       void S; void F;

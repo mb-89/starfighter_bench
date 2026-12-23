@@ -224,7 +224,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
         rockPose(s.seed!, s.r!, sec, Q, S1); (Math.hypot(q[0], q[2]) > 450 ? b.farRocks : b.rocks)[s.seed! % 5].add(M.compose(P.fromArray(q), Q, S1)); S1.set(1, 1, 1); continue;
       }
       if (!near(s.d, 120, 1700)) continue;
-      const p = solidAt(s, { t: m.t - 1 + a });
+      const p = solidAt(s, { t: m.t - 1 + a, rl: m.rl });
       if (s.odd) continue; if (s.t === "box") b.c.container.add(railMatrix(M, s.d, p.x, p.y));
       else if (s.t === "beam") b.c.beam.add(railMatrix(M, s.d, 0, p.y));
       else if (s.t === "door") { const rot = [0, 1, 2, 3][s.rot!] * (Math.PI / 2), ex = p.x - (s.rot === 1 ? s.hw : s.rot === 3 ? -s.hw : 0), ey = p.y - (s.rot === 2 ? s.hh : s.rot === 0 ? -s.hh : 0); b.c.door.add(railMatrix(M, s.d, ex, ey).multiply(L1.makeRotationZ(rot))); }

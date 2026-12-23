@@ -40,9 +40,9 @@ export const inside: [number, number][] = [[A - 3000, A + DOCK.to]];
 export const RELAYS = 5;
 /** The gate at the end of the way out stands open: you go straight on there, not round the bend. */
 export const gateOpen = (m: Mission) => m.rl === (1 << RELAYS) - 1;
-/** It begins to open so far before the bend (m), and takes this long: first the bolts, then the leaves (s). Not sooner: before that the
- *  ship's last sliding door hides it, and nobody would see it move. */
-export const OPENS = { at: 150, bolts: 0.35, leaves: 1.45 };
+/** It begins to open so far before the bend (m), and takes this long: first the bolts, then the leaves (s). The ship's last sliding
+ *  door, which would hide it, stands far open then (level1.ts, solids.ts: gives). */
+export const OPENS = { at: 270, bolts: 0.6, leaves: 1.9 };
 /** In the hangar it burns as in the ship before it, though it is no longer a flight from the fire alone. */
 export const ablaze = (m: Mission) => m.route === 2 && m.mode !== 4 && m.d < A + DOCK.to + 60;
 /** The tear in space stands open before you: your ship folds up for it (sim/warp.ts). */

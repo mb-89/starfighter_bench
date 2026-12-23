@@ -475,8 +475,8 @@ export function drones(w: World) {
 }
 
 /** Where a solid is now (some slide). */
-export function solidAt(q: Solid, m: { t: number }): { x: number; y: number } {
-  if (!q.mv) return q;
+export function solidAt(q: Solid, m: { t: number; rl?: number }): { x: number; y: number } {
+  if (!q.mv) return q.gives && m.rl === 31 ? { x: q.x, y: q.y + q.gives } : q;
   const o = q.mv.amp * Math.sin((q.mv.w * m.t) / 120 + q.mv.ph);
   return q.mv.ax === "x" ? { x: q.x + o, y: q.y } : { x: q.x, y: q.y + o };
 }

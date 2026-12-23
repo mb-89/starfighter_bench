@@ -34,7 +34,7 @@ Test: `npm run test:relays` reaches and shoots each, and checks that nothing poi
 
 - **The gate.** Straight on where the burning way bends off. Five bolts hold its two leaves, one lamp in each: rose red while its
   relay lives, dark once it is shot. With one left the gate is a wall and the way turns. With all gone it opens
-  as you come round the last bulkhead, and is wide open more than half a second before you are there.
+  before your eyes, three seconds before you are there: the last sliding door stands far open then, and the ring round the aim fades.
 - **The hangar.** 630 m long, 400 wide, 310 high. The saucer is let go as you come in; three crane bridges are thrown across the
   room and jam more than a second before you are there. The fire follows as far as the stern doors.
 - **The fight.** Ten guns, five on top and five below. The disc rolls and tips to show one side after the other. Between that it lies

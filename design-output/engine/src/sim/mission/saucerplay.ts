@@ -84,7 +84,7 @@ function gun(w: World, e: Enemy, live: boolean) {
   if (m.e.filter((q) => q.k === TURRET && (q.s > 0 || q.n > 0)).length >= 3) { e.cd = 20 + Math.floor(rnd(m) * 40); return; }
   e.s = 62; emit(m, F.telegraph, e.x, e.y, e.d, { a: e.pol, s: e.pol >= 0 ? 1.4 : 1 });
 }
-KINDS[TURRET] = { hp: 8, size: 6, points: 5, bang: 1.5, move: gun, hidden: (w, e) => !faces(w, e), died(w, e) {
+KINDS[TURRET] = { hp: 5, size: 6, points: 5, bang: 1.5, move: gun, hidden: (w, e) => !faces(w, e), died(w, e) {
   // its salvage, as any large one's
   const m = w.m!; if (m.dr.length < 6) m.dr.push({ x: w.ship.x, y: w.ship.y + 0.6, d: m.d, vx: 0, vy: 24, vd: w.speed, t: 0, tx: e.x, ty: e.y, td: e.d, back: 0, pay: [...m.pw], big: 1 });
 } };
@@ -107,7 +107,7 @@ function keep(sp: Record<string, number>) { for (const k of KEEP) sp[`_${k}`] = 
 /** Every tick on the main way: the gate, when all the relays are gone. It opens while you come, and as nothing is in the way any more
  *  you go on looking straight ahead there, not into the bend. */
 export function relayStep(w: World): void {
-  const m = w.m!; if (m.mode !== 3 || !gateOpen(m) || m.d < BEND2 - 400) return;
+  const m = w.m!; if (m.mode !== 3 || !gateOpen(m) || m.d < BEND2 - OPENS.at - 20) return;
   m.sp ??= {}; if (!m.sp.gate && m.d > BEND2 - OPENS.at) { m.sp.gate = m.t; m.shake = Math.max(m.shake, 0.4); emit(m, F.crash, 0, 0, BEND2 + DOCK.gate); }
   if (m.d < BEND2) { m.veer = -lookAt(m.d); m.look = 0; }
 }
