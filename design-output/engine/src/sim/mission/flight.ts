@@ -24,6 +24,7 @@ import * as P from "../../core/params.ts";
 import { DT, clamp } from "./util.ts";
 import { MAIN, wayAt, intoMouth } from "./room.ts";
 import { CORE } from "./rail.ts";
+import { CAVE } from "./mine.ts";
 import { TRAIN } from "./ground.ts";
 import { EDGE, FLOOR } from "./terrain.ts";
 import { cushion } from "./training.ts";
@@ -128,7 +129,7 @@ export function fly(w: World, boosting = false, full = false) {
   // ── ground and ceiling: it levels out ──
   if (m.train) { s.vy += (cushion(w, s.vy, v) - s.vy) * (1 - Math.exp(-DT * 10)) * (way?.limy && way.limy < 99 ? 1 - c : 1); const up = FLOOR + TRAIN.top - s.y; if (s.vy > 0 && up < 60) s.vy *= clamp(up / 60, 0, 1); }
   s.x += (m.gv[0] + Math.cos(m.look) * m.push[0]) * DT; m.d += (m.gv[1] + Math.sin(m.look) * m.push[0]) * DT; s.y += (s.vy + m.push[1]) * DT;
-  if (!m.train && m.arm < 0) { const Y = MAIN.y, left = s.vy > 0 ? Y - s.y : s.y + Y; if (left < 40) s.vy *= clamp(left / 40, 0, 1); s.y = clamp(s.y, -Y, Y); }
+  if (!m.train && m.arm < 0) { const cave = m.route === 1, Y = cave ? CAVE.hi : MAIN.y, low = cave ? CAVE.lo : -Y, left = s.vy > 0 ? Y - s.y : s.y - low; if (left < 40) s.vy *= clamp(left / 40, 0, 1); s.y = clamp(s.y, low, Y); }
   const now = Math.hypot(m.gv[0], s.vy, m.gv[1]); m.psurge = m.surge; m.surge += (clamp((now - w.speed) / DT, -90, 130) - m.surge) * (1 - Math.exp(-DT * 5)); w.speed = now; if (m.stun > 0) m.stun--;
   m.psway = m.sway; m.sway += ((m.arm < 0 ? -m.wy / 1.4 : a.sx * 0.5) * P.get("fly.sway") - m.sway) * (1 - Math.exp(-DT * 3.5));
 }
@@ -152,8 +153,8 @@ export const leaning = (w: World) => clamp(clamp(w.m!.nose.yaw / 0.55, -1, 1) * 
 /** At the edge of the world it turns back by itself, unless you are on your way into an arm. */
 function back(w: World) {
   const m = w.m!, s = w.ship; if (m.arm >= 0) { m.wall = 0; return; }
-  const T = m.train === 1, z = m.d - (T ? TRAIN.d : CORE), lim = T ? EDGE : MAIN.fly, R = Math.hypot(s.x, z) || 1, ox = s.x / R, oz = z / R, out = -Math.sin(m.look) * ox + Math.cos(m.look) * oz;
+  const T = m.train === 1, cave = m.route === 1, z = m.d - (T ? TRAIN.d : cave ? CAVE.d : CORE), lim = T ? EDGE : cave ? CAVE.fly : MAIN.fly, R = Math.hypot(s.x, z) || 1, ox = s.x / R, oz = z / R, out = -Math.sin(m.look) * ox + Math.cos(m.look) * oz;
   if (m.wall) { if (out < -0.35 || R < lim - 170) m.wall = 0; return; }
-  const v = m.gv[0] * ox + m.gv[1] * oz; if (v <= 0 || out < 0.05 || R + v * 0.75 + 8 < lim || (!T && intoMouth(w) >= 0)) return;
+  const v = m.gv[0] * ox + m.gv[1] * oz; if (v <= 0 || out < 0.05 || R + v * 0.75 + 8 < lim || (!T && !cave && intoMouth(w) >= 0)) return;
   m.wall = -Math.cos(m.look) * ox - Math.sin(m.look) * oz < 0 ? 1 : -1;
 }

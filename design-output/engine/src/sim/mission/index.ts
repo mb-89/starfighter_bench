@@ -74,10 +74,10 @@ function crash(w: World) {
   const m = w.m!, s = w.ship;
   if (m.mode === 1 || m.mode === 4) return;
   if (m.train) { touchGround(w, (v) => { if (m.t % 5 === 0) emit(m, F.crash, s.x, s.y, m.d + 1.5); m.shake = Math.max(m.shake, 0.2 + v * 0.02); }); return; }
-  for (let i = 0; i < SOLIDS.length; i++) {
+  for (let i = 0; i < SOLIDS.length && !(m.route && m.arena); i++) {
     const q = SOLIDS[i], r = q.d - m.d;
     if (r > q.hd + 2.5) { if (r > 200) break; continue; }
-    if (r < -q.hd - 1.5) continue;
+    if (r < -q.hd - 1.5 || q.mine === "slit") continue; // (a slit: mineplay.ts)
     let nx = 0, ny = 0, hit = false;
     if (q.t === "rock") {
       if (rockHits(m, i) >= 3) continue;
@@ -109,6 +109,7 @@ function zones(w: World) {
   if (m.mode === 0 && !m.broke && m.d > BREACH_ZONE[0] && m.d < BREACH_ZONE[1]) z = 1;
   else if (m.mode === 0 && m.broke && m.zone === 1 && m.d < BREACH_ZONE[1]) z = 1;
   else if (m.mode === 2 && m.boss.phase < 4 && m.arm < 0) z = 3; // the reactor: both, and you change between them; in its arms you fly
+  else if (m.route === 1 && m.arena && m.sp?.ph === 3 && m.mode === 0) z = 3; // and the last part of the mine's boss
   else if (m.mode === 3 || (m.train && fullHere(m))) z = 0;
   else if (m.mode === 5) z = 2;
   if (z !== m.zone) {
@@ -205,7 +206,7 @@ export function missionStep(w: World, p: Packed, live = true) {
   }
   if (live) zones(w);
   foes(w, live && m.mode !== 4);
-  if (m.mode === 2 || (m.mode === 1 && m.arena && !m.train)) bossStep(w);
+  if (m.mode === 2 || (m.mode === 1 && m.arena && !m.train && !m.route)) bossStep(w);
   if (m.mode === 5) descentStep(w);
   if (m.mode === 6) trainingStep(w);
   if (live && !m.train) {

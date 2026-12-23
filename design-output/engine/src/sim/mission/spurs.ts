@@ -11,7 +11,8 @@ export interface Spur { at: number; from: number; len: number; turns: Turn[] }
 const Q = Math.PI / 2;
 
 /** Into the rocks, away from the carrier, to the mine (mine.ts). It leaves the field in its quiet part. */
-export const MINE: Spur = { at: -60000, from: 1850, len: 9000, turns: [[60, 900, -Q - 1.0, false], [1500, 2300, -Q - 0.5, false]] };
+// (right, into the rocks; left again, before the great asteroid; in it round five bends, straight through the cavern; and out towards the planet)
+export const MINE: Spur = { at: -60000, from: 1850, len: 10060, turns: [[60, 760, -2.45, false], [1000, 1640, -2.05, false], [2190, 2500, -1.6, false], [2990, 3330, -2.15, false], [4590, 4920, -1.55, false], [6590, 6900, -2.05, false], [7080, 7400, -1.42, false], [7560, 7820, -1.2, false]] };
 /** Straight on where the way out of the carrier turns off: into the hangar at its stern, and out after the saucer (saucer.ts); from: BEND2 of rail.ts. */
 export const SAUCER: Spur = { at: 100000, from: 14271.23889803847, len: 14000, turns: [] };
 /** 0 the main way, 1 the mine's, 2 the saucer's. */

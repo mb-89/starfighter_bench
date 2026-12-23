@@ -54,7 +54,7 @@ export const rayNear = (w: World) => rayIn(w) < B.early;
 export const coreOpen = (w: World) => { const m = w.m!; if (m.mode !== 2 || !m.arena || m.arm >= 0 || m.boss.phase < 2 || m.boss.phase > 3) return false; const P = seen(w, 0, 0, CORE); return P[2] > 40 && P[2] < 600 && Math.abs(P[0]) < P[2] * 0.7; };
 
 /** Into free flight, or back onto the rail. The picture stays where it is: only what is counted changes. */
-function loose(w: World, on: boolean) {
+export function loose(w: World, on: boolean) {
   const m = w.m!, s = w.ship, c = w.cam; if (!!m.arena === on) return;
   m.arena = on ? 1 : 0; const k = on ? -1 : 1; c.x += k * s.x; c.px += k * s.px;
   m.gv = [0, w.speed]; m.wy = 0; m.wall = 0; m.arm = -1; m.push = [0, 0]; if (!on) { m.look = m.plook = 0; m.auto = 0; }

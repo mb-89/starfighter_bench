@@ -4,7 +4,7 @@
 
 /** Enemy kinds. */
 export const K = { interceptor: 0, swarmer: 1, turret: 2, platform: 3, frigate: 4, emitter: 5, core: 6, rock: 7, gunship: 8, rocket: 9, hunter: 10, plate: 11, node: 12, spine: 13, pod: 14, debris: 15, cell: 16, battery: 17, flakgun: 18, /** an armoured panel on a ship's hull, and what it covers: weak.ts */ hatch: 20, vital: 21, /** a cruiser: only as a wreck; what clasps its reactor, and the reactor itself (standing.ts) */ cruiser: 19, clamp: 22, reactor: 23,
-  /** from here on: what each is and does is entered in kinds.ts. The quick one of the quiet field (wasp.ts); the carrier's relays (saucerplay.ts); 30 … 39 the mine's, 40 … 49 the saucer's */ wasp: 24, relay: 25, you: 99 } as const;
+  /** from here on: what each is and does is entered in kinds.ts. The quick one of the quiet field (wasp.ts); the carrier's relays (saucerplay.ts); 30 … 39 the mine's, 40 … 49 the saucer's */ wasp: 24, relay: 25, /** queen.ts, mineplay.ts */ arm: 31, brood: 32, heart: 33, mite: 34, head: 35, you: 99 } as const;
 /** Shot kinds: small arms, heavy gun, and the two charged ones (polarity 0 blue, 1 violet). */
 export const S = { small: 0, heavy: 1, blue: 2, violet: 3 } as const;
 /** Effects. The renderer draws them as functions of their age, the sound plays once per id. */
