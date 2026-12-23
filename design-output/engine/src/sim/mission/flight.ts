@@ -75,6 +75,7 @@ P.group("fly", "Free flight", [
   { id: "way.follow", label: "In a corridor: its way goes after the nose this quickly (0: as outside)", min: 0, max: 12, step: 0.5, def: 7.5, unit: "1/s" },
   { id: "way.own", label: "In a corridor: how much of looking into a bend the nose leaves to you", min: 0, max: 1, step: 0.05, def: 1, unit: "×" },
   { id: "way.view", label: "In a corridor: how soon you look into a bend", min: 1, max: 12, step: 0.5, def: 3.5, unit: "1/s" },
+  { id: "way.near", label: "… in a narrow one sooner by", min: 1, max: 3, step: 0.1, def: 2, unit: "×" },
   { id: "way.free", label: "In a corridor: how far the view goes along with you", min: 0, max: 0.8, step: 0.05, def: 0.1, unit: "×" },
 ]);
 
@@ -123,7 +124,8 @@ export function fly(w: World, boosting = false, full = false) {
   let v = Math.max(8, Math.hypot(m.gv[0], s.vy, m.gv[1])), chi = Math.atan2(-m.gv[0], m.gv[1]), gam = Math.asin(clamp(s.vy / v, -0.98, 0.98));
   // ── lift: from the way it flies towards the nose ──
   // (in a corridor the view runs ahead of the way: the nose counts mostly from the way itself; less so in a narrow one, where you have no room to be late)
-  const see = way ? way.see ?? way.to + clamp(way.bend * v * LEAD.t, -LEAD.most, LEAD.most) : 0, askew = way ? wrap(chi - way.to) : 0, early = way ? c * wrap(see - way.to) * P.get("way.own") * (0.7 + 0.3 * clamp((way.lim - 8) / 16, 0, 1)) : 0, rise = way?.rise ?? 0, climb = way?.climb ?? rise, sooner = c * (climb - rise);
+  const wide = way ? clamp((way.lim - 8) / 16, 0, 1) : 1, eyes = P.get("way.view") * (1 + (P.get("way.near") - 1) * (1 - wide));
+  const see = way ? way.see ?? way.to + clamp(way.bend * v * LEAD.t, -LEAD.most, LEAD.most) : 0, askew = way ? wrap(chi - way.to) : 0, early = way ? c * wrap(see - way.to) * P.get("way.own") * (0.7 + 0.3 * wide) : 0, rise = way?.rise ?? 0, climb = way?.climb ?? rise, sooner = c * (climb - rise);
   // (fly.let: it goes after the nose, but no further than the hands still ask for: a pilot who lets go takes the lift away at once, the nose swings back by itself)
   const let_ = P.get("fly.let"), least = (q: number, to: number) => q + let_ * (clamp(q, Math.min(0, to), Math.max(0, to)) - q), yaw = least(N.yaw, -Math.atan(a.gx)), pitch = m.tilt + least(N.pitch - m.tilt, Math.atan2(a.gy, Math.hypot(1, a.gx)) - m.tilt);
   const bh = (m.wall ? m.wall * 0.9 : wrap(m.look - early + yaw - chi)) * Math.cos(gam), bv = pitch - sooner - gam, b = Math.hypot(bh, bv) || 1e-6;
@@ -141,11 +143,11 @@ export function fly(w: World, boosting = false, full = false) {
   m.gv[0] = -Math.sin(chi) * Math.cos(gam) * v; m.gv[1] = Math.cos(chi) * Math.cos(gam) * v; s.vy = Math.sin(gam) * v; s.vx = 0;
   // ── where you look: where it flies, a little late; let go, it comes level ──
   const soon = P.get("fly.view"), own = P.get("way.free"); let turn = clamp(soon * wrap(chi - m.look), -3.5, 3.5);
-  if (way) turn += c * (clamp(P.get("way.view") * wrap(see + own * askew - m.look), -3, 3) - turn);
+  if (way) turn += c * (clamp(eyes * wrap(see + own * askew - m.look), -3, 3) - turn);
   const round = (turn - m.wy) * (1 - Math.exp(-DT * 12)), hard = P.get("fly.soft") * DT; m.wy += hard > 0 ? clamp(round, -hard, hard) : round; m.look += m.wy * DT;
   const nods = (m.tilt - m.ptilt) / DT; m.ptilt = m.tilt; const far = P.get("fly.tilt") * G; const wait = P.get("fly.wait"); m.calm = Math.max(Math.abs(a.sx), Math.abs(a.sy)) > 0.02 ? 0 : (m.calm ?? 0) + DT; // (a hand on the stick, however light, or steering to the side only: it stays as steep as you have it)
   let nod = 0.8 * soon * (gam - m.tilt) - P.get("fly.level") * m.tilt * (1 - Math.min(1, Math.abs(a.sy) * 1.5)) * (wait > 0 ? clamp((m.calm - wait) / 0.8, 0, 1) : 1);
-  if (way) nod += c * (P.get("way.view") * (climb + own * (gam - rise) - m.tilt) - nod);
+  if (way) nod += c * (eyes * (climb + own * (gam - rise) - m.tilt) - nod);
   if (hard > 0) nod = nods + clamp(nod - nods, -hard, hard); // (up and down it is swung no harder than sideways)
   m.tilt = m.train || way?.rise !== undefined ? clamp(m.tilt + nod * DT, -far, far) : 0;
   bent = way ? c * clamp((way.bend * v * v) / 95, -0.75, 0.75) : 0; if (way) corridor(w, way);
