@@ -16,68 +16,67 @@ Status: the workshop is built (2026-12-23): draw, rate, drive, with width, ice, 
 - **Human error in other action games**: a machine that plans well, whose timing is then disturbed at random; more spread is a weaker player (Isaksen et al., 2015). That is the method used below.
 - **2D in 3D**: NiGHTS into Dreams is played on a flat course that winds through a 3D world. In aviation it is everyday: a tunnel drawn in the sky with a predictor of where you will be; for a helicopter 4 to 7 s ahead worked best (NASA TP-1736). Ours looks 1.7 s ahead.
 
-## How a track is rated
+## The metric
 
-Everything is driven with the game's own physics (`glide.ts`) by `src/sim/mission/driver.ts`; no agent, no guess about the ship. The driver knows the road and plans two moves ("right now, and left in a moment"). What makes it a person: it sees its own mistakes only after 200 to 300 ms, needs 120 to 250 ms to bring the stick across, and is off by some per cent.
+Asked for by the owner (2026-12-23): difficulty as reaction time and inputs per second; then fix what the player is to do and how hard it is, and let the shape of the track follow. Three measures, `src/sim/mission/metric.ts`, all with the game's own physics (`glide.ts`):
 
-1. **Colour**: the least that gets a good, not a perfect, driver round the bend by itself, coming in the middle, in three of four tries. Blue: the stick. Red: A too. Black: the brake, or brake and A. This fits the bends of the game as the owner knows them (70 m 67° red, 230 to 260 m blue, 47 m 88° and 30 m 100° black), and the rule that a perfect line saves one tool: the driver without human limits needs one less.
-2. **Time to act**: ms from when the hands are free after the bend before to the last moment to act.
-3. **How often it is hit**: by a good and an ordinary driver, on the road, and by itself.
+1. **Time** (first time on a track). A bend is two inputs, turning in and letting go. Each has a window: so long may it come too early or too late before a rail is hit whatever one does. A person needs `LIMIT` = 0.24 s. (In three recorded drives the owner lets go 0 to 0.2 s after a bend is over.)
+2. **Inputs a second** (always; knowing the track does not help): the stick to the other side is 2, each button that changes is 1, divided by the time from the bend before to the last moment to turn in. `BUSY` = 3 a second. The two places on loop 2 the owner found "basically impossible" ask 2 in 0.6 s and 3 in 0.9 s, 3.3 a second both.
+3. **Stick on the best line** (known by heart): how far it is over from the outer edge over the inner one to the outer one. Low is calm hands, which is the fun of it.
 
-For a road 32 m wide, colour by radius and angle:
+**Colour**: the least tool with which both windows are long enough. Blue the stick, red A too, black the brake, or brake and A. **How hard** a bend is: `LIMIT` / window or inputs / `BUSY`, whichever is more; 100 % is the most a person can do.
 
-| Radius | 30–45° | 60° | 75° | 90° | 120° | 150° |
-|---|---|---|---|---|---|---|
-| 20–50 m | stick | stick | A | both | both | both |
-| 60 m | stick | A | A | brake | both | both |
-| 70 m | stick | A | A | A | brake | both |
-| 80 m | stick | A | A | A | brake | brake |
-| 90 m | stick | stick | A | brake | brake | brake |
-| 100 m | stick | stick | A | A | A | brake |
-| 110–160 m | stick | stick | A | A | A | A |
+**Over the length of a track** two sums rise and fall (the owner's idea; `moods`). *Strain* rises while it is more than 50 % hard and cools down while it is easy; over 1 it was too much for too long. *Boredom* rises while nothing happens and no strain is left to cool down; over 1 it is boring. So a straight after a hard part is a rest, and the same straight after nothing is punished. A ring counts as on the second lap.
 
-(8 tries each: a step up or down at the edges is chance.) From about 200 m the stick is enough. A short sharp bend is cut straight through.
+**Difficulty of a track**, 0 to 100 (`overall`): 45 parts its hardest bends, 30 the most strain, 25 the strain over all of it. The harder a track is to be, the more strain it may let add up before a rest (`allowed`). Nine tracks made to try it: ordered easy 22 to 29, medium 47 to 54, hard 75 to 94.
 
-What is wrong with a bend, in words on the map:
+Colour by width (road in metres; s stick, A, b brake, B both, - too little time whatever one uses):
 
-- **Impossible**: not even the driver without human limits gets round, by itself or on this road.
-- **Its colour lies**: here it needs more than its colour says.
-- **Too close**: a red or black bend to the other side with less than 1 s to act (`HURRY`). On loop 2 the workshop finds two, with 0.6 and 0.9 s: the ones the owner had found "basically impossible".
+| | 18 | 22 | 26 | 30 | 36 | 42 | 50 | 58 | 66 | 80 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 300 m 40° | b | b | b | s | s | s | s | s | s | s |
+| 200 m 60° | - | b | b | b | b | s | s | s | s | s |
+| 100 m 80° | - | - | b | b | b | b | b | s | s | s |
+| 70 m 90° | - | - | - | B | B | b | b | b | A | s |
+
+So a road may be narrow, or its bend hard, but not both. And: **A buys hardly any time.** It turns tighter, but the ship swings on just as long; what buys time is being slower. A blue bend that gets narrower therefore goes black, not red; red is a sharp bend (85° and more at 70 m) on a wide road. How quickly the ship stops turning does not change that (tried 1.5 and 2.5 times as quick).
+
+**Assumed**: `LIMIT`, `BUSY`, and how fast strain and boredom rise and fall come from one player and few drives.
+
+## Made to order
+
+`src/sim/mission/maker.ts`. `order`: the tool and how hard are fixed, and one of radius, angle and width is searched for. `course`: a whole track from seconds, how hard at first and at the end, width, tools, narrow places; rests come where strain has added up, and of several tries the least boring one is taken; it is always a ring (the owner: all tracks loop unless there is a good reason not to) and does not run over itself. It wanders along a big circle, so that the way home is short. The bends come from a catalogue (`bends.ts`, `npm run bends`, after every change to the handling; `test:workshop` says when it is old; until then they are worked out on the spot, which takes half a minute).
+
+## Test drivers
+
+`src/sim/mission/driver.ts` checks what comes out. The driver knows the road and plans two moves. What makes it a person: it sees its own mistakes only after 200 to 300 ms, needs 120 to 250 ms to bring the stick across, and is off by some per cent (assumed). In words on the map:
+
+- **Too little time**: no tool leaves enough time.
+- **Too close / needs A here**: coming out of the bend before, its colour is not enough.
+- **Too much at once**: more than 3 inputs a second.
 - **Unfair / tight**: hit much more often here than by itself.
 
-**Corrected**: the first version said that two opposite red bends under 0.6 s apart are physically impossible. That was a weakness of the first simulated driver, which could think of only one move. With two moves even 40 m between them can be driven. So the limit is a human one, and 1 s is taken from one player's experience.
-
-**Assumed, not measured**: how imprecise people are, and the 1 s. Each lap in the workshop is kept (place, stick, tools and speed, 20 times a second; which bends were hit), to set both.
+(Corrected earlier: two opposite reds under 0.6 s apart are not physically impossible; the limit is a human one.)
 
 ## How wide a road is
 
-The question came from the owner (2026-12-23): are our roads too narrow, compared with F-Zero?
+The owner: the ship looks a third as wide as the road, and 7 ships would be right. True: it floats over the road near the camera. On the screen 32 m look 3.4 ships wide, 52 m 5.5, **66 m 7** (hull 4.8 m, but 9.4 m of road are hidden by it). So the usual road is to be 66 m; the first answer, 52 m, was reckoned with the hull. Narrow places are a hazard and need an easy bend. From one width to the next always in a soft curve (`widths` in `draft.ts`), on the straight, longer the more it changes.
 
-| | Width | In vehicles | Time to cross it at speed |
-|---|---|---|---|
-| our loops 1–3 | 32 m | 7 | 0.18 s |
-| our main track | 46–60 m | 10–13 | 0.26–0.33 s |
-| F-Zero X, what its course editor starts with | 520 units, about 52 m | 11 | 0.19 s at 1000 km/h |
-| F-Zero X, least and most its editor allows | 100 to 2000 units | 2 to 43 | |
-| Formula 1 | 12 to 15 m | 6 to 7.5 | 0.13 s at 336 km/h |
+For comparison, F-Zero X (decompiled, github.com/inspectredc/fzerox): its course editor starts with 520 units, about 52 m, 11 vehicles; it allows 2 to 43. Formula 1: 12 to 15 m. Nothing was found for F-Zero GX, WipEout, Mario Kart or Redout.
 
-F-Zero X from its decompiled code (github.com/inspectredc/fzerox); vehicle there: 46 units, the distance at which two collide; metres are worked out from the speed it shows. No numbers were found for F-Zero GX, WipEout, Mario Kart or Redout, nor what F-Zero X's real courses use, and no rule for width by speed. Computer drivers in F-Zero X treat a road under 4 vehicles as a special case: that is where narrow begins to be a hazard.
+The game's loops are still 32 m: they are to be made anew with this metric, and the cave then fitted to them.
 
-Calculated for our loops (hits per bend of 100, ordinary driver, 10 tries each):
+## Rogue Squadron's flight, for a model to try
 
-| | 32 m | 52 m |
-|---|---|---|
-| loop 2, all nine bends | 26 on average | 18 |
-| loop 3, all eight | 28 | 6 |
-
-and at 52 m nearly every bend is one colour easier: all of loop 2 becomes blue. So a wider road needs sharper or longer bends to stay red. For the feel: normal road about 50 m, narrow (18 to 25 m) only as a hazard, short and seen early.
+Researched 2026-12-23. N64 (from a recompilation project's port of the code, not checked against the original): velocity follows the nose exactly, no slip; the stick turns and banks at once, 83°/s at first, and the bank keeps growing while it is held, which pulls the turn ever tighter; let go, and turning stops at once; pitch stays where it points; speeds brake 0.86, cruise 1, boost 1.43, wings closed 2.14. Rogue Leader (measured by a modder): a fixed 72°/s sideways, 58°/s up and down, bank only about 15°. Sources: github.com/MikeSemicolonD/RogueSquadron64Recomp, github.com/lokus77/RedTwoVR, github.com/Ma77i7yahu/rogue-squadron-pc-fixes. Nothing found: speeds and roll of Rogue Leader, anything on Rebel Strike, camera, what happens at walls.
 
 ## The workshop
 
 `npm run workshop` builds it into `.cache/workshop`; `npm run test:workshop` uses it as a person would. Code: `workshop.html`, `tools/workshop/` (map, rating in background threads, drive, storage), `src/sim/mission/draft.ts` (a drawn track laid in place of a practice road), `driver.ts` (who drives it).
 
 - **Draw**: bends and straights as a list and as a map; pull the green dot at the end of a stretch; undo; close to a ring. The text below the list is what `split()` in `track.ts` takes (width and ground are not yet known there).
-- **Rate**: colours first, then the drivers, in the background.
+- **Rate**: colours and how hard first, then the drivers, in the background; the lines of strain and boredom.
+- **To order**: a bend ("Make it to order") or a whole track ("Make a track to order").
 - **Drive**: the same ship, physics, camera and controls, the curve ahead.
 - **Ground**: ice (half the grip), gravel (slow), boost: numbers in `SOILS`, `track.ts`, first guesses.
 

@@ -29,7 +29,7 @@ aside { overflow: auto; background: var(--panel); border-left: 1px solid var(--l
 #edit h2 { font-size: 17px; margin: 0; display: flex; gap: 8px; align-items: center; }
 #edit label { display: grid; grid-template-columns: 76px minmax(0, 1fr) 84px; gap: 10px; align-items: center; color: var(--dim); font-size: 15px; } #edit label.two { grid-template-columns: 76px minmax(0, 1fr); }
 #edit input[type=range] { padding: 0; accent-color: var(--go); min-height: 32px; } #edit input[type=number] { width: 100%; }
-#edit p { margin: 0; font-size: 15px; } #edit dl { display: grid; grid-template-columns: 1fr auto; gap: 3px 12px; margin: 0; font-size: 15px; } dt { color: var(--dim); } dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+#edit p { margin: 0; font-size: 15px; } #edit dl, #three { display: grid; grid-template-columns: 1fr auto; gap: 3px 12px; margin: 0; font-size: 15px; } dt { color: var(--dim); } dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .tools { display: flex; flex-wrap: wrap; gap: 8px; } .tools button { font-size: 15px; }
 #chart { height: 150px; position: relative; } #chart canvas { width: 100%; height: 100%; display: block; }
 #list { list-style: none; margin: 0; padding: 0; } #list button { width: 100%; display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 10px; align-items: center; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; min-height: 40px; font-size: 15px; }
@@ -38,3 +38,9 @@ aside { overflow: auto; background: var(--panel); border-left: 1px solid var(--l
 textarea { width: 100%; padding: 8px; font: 14px/1.4 ui-monospace, Consolas, monospace; margin-top: 8px; } details p { margin: 6px 0 0; font-size: 15px; color: var(--dim); } summary { cursor: pointer; min-height: 32px; } #log { font-size: 15px; } #log table { width: 100%; border-collapse: collapse; } #log td, #log th { text-align: right; padding: 3px 4px; border-bottom: 1px solid var(--line); font-weight: 400; } #log th { color: var(--dim); } #log td:first-child, #log th:first-child { text-align: left; }
 body.drives aside, body.drives header { display: none; } body.drives main { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 860px) { body { overflow: auto; } main { display: block; flex: none; } #view { height: 56vh; min-height: 300px; } aside { border-left: 0; border-top: 1px solid var(--line); overflow: visible; } body.drives { overflow: hidden; } body.drives main { flex: 1; display: block; } body.drives #view { height: 100%; } }
+
+#three { margin: 10px 0 0; }
+#chartsay { margin: -8px 0 0; font-size: 15px; color: var(--dim); }
+fieldset { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px 12px; margin: 0; display: grid; gap: 8px; } legend { padding: 0 4px; font-weight: 600; font-size: 15px; } #wSay:empty, #mSay:empty { display: none; }
+.wish { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 8px 0; font-size: 15px; } #edit .wish { margin: 0; } #edit .wish label, .wish label { display: grid; grid-template-columns: 1fr; gap: 3px; color: var(--dim); } .wish select, .wish input[type=number] { width: 100%; } .wish .tick { display: flex; align-items: center; gap: 8px; } .wish .tick input { min-height: 0; width: 20px; height: 20px; }
+#overall { float: right; margin-left: 12px; font-weight: 600; color: var(--ink); }
