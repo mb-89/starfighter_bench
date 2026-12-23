@@ -72,5 +72,21 @@ export function keep(make: () => Craft, L: Course, from: number, to: number, o: 
     const r = { off: s >= to ? Math.sqrt(sum / Math.max(1, n)) : 99, work: k.n / (t * DT), hits, sec: t * DT, far }; if (!B || r.off + r.hits < B.off + B.hits) B = r;
   } return B!;
 }
+/** How roughly it takes your eyes and the ship along: the most its view's turning changes (rad/s²), the hardest knock (m/s²), while somebody flies along a line or just holds the stick for a while, lets go, and pushes the other way. */
+export function rough(c: Craft, sec: number, h: (s: See, t: number) => { x: number; y: number; lean?: boolean; boost?: boolean; brake?: boolean }, skip = 0.2) {
+  let v = c.see(), wx = 0, wy = 0, view = 0, knock = 0, dead = 0; const m = c.w?.m, was = m?.deaths ?? 0; let gv = m ? [m.gv[0], c.w.ship.vy, m.gv[1]] : [0, 0, 0];
+  for (let i = 0; i < sec / DT; i++) { c.act(h(v, i * DT)); if (m && m.deaths > was) { dead = 1; break; } const q = c.see(), nx = (q.view - v.view) / DT, ny = (q.viewY - v.viewY) / DT; v = q; if (i * DT > skip) view = Math.max(view, Math.hypot(nx - wx, ny - wy) / DT); wx = nx; wy = ny; if (m) { const n = [m.gv[0], c.w.ship.vy, m.gv[1]]; if (i * DT > skip) knock = Math.max(knock, Math.hypot(n[0] - gv[0], n[1] - gv[1], n[2] - gv[2]) / DT); gv = n; } }
+  return { view, knock, dead };
+}
+/** Hands that fly along a line, as in keep, for rough. */
+export function along(L: Course, from: number, dir: number, push = 2.5, ahead = 0.8) { const wrap = (q: number) => Math.atan2(Math.sin(q), Math.cos(q)), h = hands({ push }), g = hands({ push, seed: 5 }); let s = from; return (q: See) => { s = L.near(q.x, q.z, s); const A = L.at(s + ahead * q.v), dx = A.x - q.x, dz = A.z - q.z; return { x: h(wrap(Math.atan2(dx, dz) - dir - q.path)), y: g(Math.atan2(A.y - q.y, Math.hypot(dx, dz)) - q.pathY) }; }; }
+/** How much tighter it turns on the brake: the radius it comes to, against the one without; and how soon boost has brought most of its speed (s). */
+export function tools(make: () => Craft): { tighter: number; soon: number; slow: number } {
+  const R = (brake: boolean) => { const c = make(); let a = c.see(); for (let i = 0; i < 190; i++) { c.act({ x: 1, y: 0, brake }); if (i === 159) a = c.see(); } const b = c.see(); return b.v / Math.abs((b.path - a.path) / (30 * DT)); }, c = make(), v0 = c.see().v, V: number[] = []; for (let i = 0; i < 480; i++) { c.act({ x: 0, y: 0, boost: true }); V.push(c.see().v); }
+  const top = V[479], d = make(), W: number[] = []; for (let i = 0; i < 360; i++) { d.act({ x: 0, y: 0, brake: true }); W.push(d.see().v); } const low = W[359], when = (Q: number[], to: number, up: boolean) => { const i = Q.findIndex((q) => (up ? q >= to : q <= to)); return i < 0 ? 9 : i * DT; };
+  return { tighter: R(true) / R(false), soon: when(V, v0 + 0.63 * (top - v0), true), slow: when(W, v0 + 0.63 * (low - v0), false) };
+}
+/** The hands that make a view jump: hard over, let go, hard over the other way. */
+export const wild = (y = 0) => (_: See, t: number) => { const k = Math.floor(t / 0.7) % 4, x = [1, 0, -1, 0][k]; return { x, y: y * [0, 1, 0, -1][k] }; };
 /** The same with the ideal machine: what a person makes of it. */
 export const perfect = (R: number, Ry: number, v: number, lean = 1, at?: Parameters<typeof ideal>[4]) => () => ideal(R, Ry, v, lean, at);
