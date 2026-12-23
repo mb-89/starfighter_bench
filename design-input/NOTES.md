@@ -981,3 +981,5 @@ Researched and first numbers: docs/TRACKS.md.
 "Okay, I guess you're right. Airspace probably already has that. But then think about, like, we're not a commercial airliner, right? We're more like a fighter jet. But yeah, you do that. You iterate over that."
 
 "I feel like there's also this one game like Ace Pilot. How do they do it? What can we learn from them?" (taken to mean Ace Combat)
+
+"Okay, so I've played the mine. I guess, considering that I didn't give you any hints, that was not bad. Some things we need to change, but in principle, we can use this, I think. Not sure if there was any handling changes in. I feel like in the F0 track, the most change was the fact that the track was wider. So I think it's okay. It's good. I guess I'm going to try when the handling is optimized. I think the handling in the training session in the normal air is still not intuitive. That's not what you would expect, how handling works. So let's see what the handling optimization brings up." (no handling changes were in that copy yet)
