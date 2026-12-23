@@ -17,11 +17,11 @@ import { DEEP, NEST, VEILS } from "../../sim/mission/deep.ts";
 const A = MINE.at, TAU = Math.PI * 2, LONG = 240;
 type P2 = [number, number];
 const add = (a: V, b: V, k = 1): V => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], cross = (a: V, b: V): V => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a: V): V => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
-const ringOf = (n: number, r: number, turn = 0.5): P2[] => Array.from({ length: n }, (_, i) => { const a = ((i + turn) / n) * TAU; return [Math.cos(a) * r, Math.sin(a) * r]; });
-const rect = (w: number, h: number, x = 0, y = 0): P2[] => [[x - w, y - h], [x + w, y - h], [x + w, y + h], [x - w, y + h]];
+export const ringOf = (n: number, r: number, turn = 0.5): P2[] => Array.from({ length: n }, (_, i) => { const a = ((i + turn) / n) * TAU; return [Math.cos(a) * r, Math.sin(a) * r]; });
+export const rect = (w: number, h: number, x = 0, y = 0): P2[] => [[x - w, y - h], [x + w, y - h], [x + w, y + h], [x - w, y + h]];
 
 /** A frame of axes to build in: right, up, on; and how to put something there. Shapes made in the world, or round a thing's own middle. */
-class Build {
+export class Build {
   s!: Shape; constructor(private place: (s: number, x: number, y: number) => V, private pick: (s: number) => Shape) {}
   p(s: number, x: number, y: number): V { return this.place(s, x, y); }
   axes(s: number): [V, V, V] { const o = this.p(s, 0, 0); return [add(this.p(s, 1, 0), o, -1), [0, 1, 0], add(this.p(s - 0.5, 0, 0), this.p(s + 0.5, 0, 0), -1)]; }
@@ -144,7 +144,7 @@ export function createGear(mat: THREE.Material, cave: THREE.Material): { shafts:
 }
 
 // ── what moves: each round its own middle, x to the right, y up, −z on along the way ──
-const own = () => { const S = new Shape(); return { S, B: new Build((s, x, y) => [x, y, -s], () => S) }; };
+export const own = () => { const S = new Shape(); return { S, B: new Build((s, x, y) => [x, y, -s], () => S) }; };
 /** A crusher's jaw, its teeth down. w: half as wide, h: half as high. */
 export function jaw(w: number, h: number): THREE.BufferGeometry {
   const { S, B } = own(), T = JAW.thick / 2; B.box(0, 0, 2, w, h - 2, T - 0.5, "paint"); B.box(0, 0, -h + 5.2, w, 1.3, T + 0.3, "stripe"); B.box(0, 0, -h + 2.6, w, 1.7, T, "metal");

@@ -33,9 +33,10 @@ export const soft = (t: number) => { const u = clamp(t, 0, 1); return u * u * (3
 /** limbs: how many she can lose; limb, dark, last: what a limb takes, she in the dark, she at the end; most, once: what she takes at one place in the dark, and in
  *  one opening at the end, before she is gone from there; gap: how far before you she stays; fold: how far
  *  before you the two tears are, wide: beside the middle, hole: how large; show: how long a ping shows her; here: how long she is all here */
-export const Q = { limbs: 12, limb: 8, dark: 160, last: 270, most: 20, once: 30, gap: 235, fold: 118, wide: 27, hole: 8.4, show: 4.2 * 120, here: 5.5 * 120, reach: 470 };
+export const Q = { limbs: 12, limb: 8, dark: 160, last: 270, most: 20, once: 30, gap: 205, fold: 118, wide: 27, hole: 8.4, show: 4.2 * 120, here: 5.5 * 120, reach: 470 };
 /** Her places, from her middle: right, up, towards you. The light in her; her eyes. */
-export const AT = { heart: [0, -3, 10], eyes: [0, 17, 20], nest: [0, -24, 14] } as const;
+export const AT = { heart: [0, -4, 14], eyes: [0, 24, 25], nest: [0, -48, 20] } as const;
+/** So much larger she is than her shapes are drawn. */ export const BIG = 1.3;
 /** The way her great tear shuts, in ticks: she is drawn in; you are; it is black; and you are out. */
 export const END = { drawn: 250, you: 420, out: 540 } as const;
 
@@ -53,7 +54,7 @@ const sp = (w: World) => w.m!.sp!, own = (m: Mission) => m.e.find((e) => e.k ===
 KINDS[K.limb] = { hp: Q.limb, size: 7.5, points: 4, bang: 1.3, hidden: (_w, e) => e.t < 120, move: (w, e) => { if (e.d < w.m!.d - 40) return false; const L = limbOf(e), l = LIMB.soft * L.out; e.x = L.x + Math.cos(L.a) * l; e.y = L.y + Math.sin(L.a) * l; }, died: (w, e) => {
   const q = sp(w); if (q.ph === 1) q.left--; emit(w.m!, F.breach, e.x, e.y, e.d, { s: 0.5 });
 } };
-KINDS[K.queen] = { hp: Q.dark, size: 15, points: 12, bang: 3.2, move: () => {}, hidden: (w) => { const q = sp(w); return q.ph === 2 ? q.seen <= 0 && eyes(q) < 0.5 : q.ph === 3 ? q.in < 0.5 : true; }, takes: (w, _e, amt, by) => {
+KINDS[K.queen] = { hp: Q.dark, size: 19, points: 12, bang: 3.2, move: () => {}, hidden: (w) => { const q = sp(w); return q.ph === 2 ? q.seen <= 0 && eyes(q) < 0.5 : q.ph === 3 ? q.in < 0.5 : true; }, takes: (w, _e, amt, by) => {
   const q = sp(w), a = by === "rail" ? Math.min(34, amt * 0.6) : by === "missile" ? amt * 0.8 : q.ph === 2 && eyes(q) < 0.5 ? amt * 0.5 : amt; const left = Math.max(0, (q.ph === 2 ? Q.most : Q.once) - q.felt), b = Math.min(a, left); q.felt += b; if (q.ph === 3 && left <= b && q.hot > 40) q.hot = 40; return b;
 } };
 /** The tear that comes out in her. What goes in there, she takes; it takes nothing itself. The other one is not here at all, to aim at (strayed). */

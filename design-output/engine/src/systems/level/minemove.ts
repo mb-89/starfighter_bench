@@ -18,6 +18,7 @@ import { cutterBox, gateLeaf, jaw, nozzle, skipCar } from "./minegear.ts";
 import { outline, skin } from "./minerock.ts";
 import { world } from "./mineplace.ts";
 import { mark } from "./mark.ts";
+import { createDigger } from "./diggershape.ts";
 
 type Hull = ReturnType<typeof hullMaterial>;
 const A = MINE.at, UP = new THREE.Vector3(0, 1, 0);
@@ -50,12 +51,13 @@ export function createMoves(_k: Kit, root: THREE.Object3D, m0: { sm: Hull; cm: H
           float line = 1. - smoothstep(.05, .05 + w*1.4, f), far = smoothstep(.35, .9, w); line = mix(line, .12, far);
           float run = pow(vn(vec2(p.x*.3, p.y*.42 - uT*5.)), 3.); vec3 c = uC*(line*k*1.5 + .16 + run*.5) + vec3(1.)*line*pow(k, 6.)*.9; gl_FragColor = vec4(c*uK, .30*uK); }` }))); return { q, mesh, u }; });
   // the plugs of the cavern: two leaves on each hole
-  const [pw, ph] = skin(5300), leaf = gateLeaf(pw + 6, ph + 6), plugs = [5309, 6411].map((s) => [0, 1].map((k) => { const g = leaf.clone(); bakeAt(g, stands(s, 0, 0, k * Math.PI + (s > 6000 ? 0 : 0))); return { s, k, mesh: hide(new THREE.Mesh(g, m0.cm)) }; })).flat(); let shut = 0, plug = 1;
-  const lines = new Lines(700), glow = new Sprites(160); lines.bend = glow.bend = mapped; root.add(lines.mesh, glow.mesh);
-  const M = new THREE.Matrix4(), near = { on: 0, x: 0, y: 0, z: 0, c: CUT };
+  const [pw, ph] = skin(5300), leaf = gateLeaf(pw + 6, ph + 6), plugs = [5309, 6411].map((s) => [0, 1].map((k) => { const g = leaf.clone(); bakeAt(g, stands(s, 0, 0, k * Math.PI + (s > 6000 ? 0 : 0))); return { s, k, mesh: hide(new THREE.Mesh(g, m0.cm)) }; })).flat(); let shut = 0, plug = 1, far = false;
+  const lines = new Lines(1500), glow = new Sprites(160); lines.bend = glow.bend = mapped; root.add(lines.mesh, glow.mesh);
+  const digger = createDigger(root), M = new THREE.Matrix4(), near = { on: 0, x: 0, y: 0, z: 0, c: CUT };
   return {
     lines, glow, near,
-    update({ m, a, d, sec, pix }: Now, s: number) {
+    update(n: Now, s: number, more: (n: Now, s: number, l: Lines, g: Sprites) => void) {
+      const { m, a, d, sec, pix } = n;
       const T = m.t - 1 + a, z = (S: number) => d - A - S; lines.begin(pix); glow.begin(); near.on = 0;
       for (const j of jaws) { j.mesh.visible = j.s > s - 40 && j.s < s + 900; if (!j.mesh.visible) continue; const p = solidAt(j.q, { t: T }); onRail(j.mesh, A + j.s, p.x, p.y); if (!j.up) j.mesh.rotateZ(Math.PI); }
       for (const q of cars) { const S = q.d - A; if (S < s - 30 || S > s + 1000) continue; const p = solidAt(q, { t: T }), sway = 0.05 * Math.cos((q.mv!.w * T) / 120 + q.mv!.ph); skips.add(railMatrix(M, q.d, p.x, p.y).multiply(new THREE.Matrix4().makeRotationZ(sway)), S, clamp(p.x, -skin(S)[0], skin(S)[0]), p.y); } skips.done();
@@ -75,9 +77,10 @@ export function createMoves(_k: Kit, root: THREE.Object3D, m0: { sm: Hull; cm: H
       // the way in shuts behind you; the plug is blown in when the engine is gone
       const q = m.sp ?? {}, dig = q.who !== 2 && q.ph !== undefined, dt = 1 / 60; shut = clamp(shut + (dig && m.arena && s > 5330 ? dt : -dt) / 1.2); const goes = m.cp >= 15 ? 1 : dig && q.ph === 3 ? clamp((lerp(q.T - 1, q.T, a) - 210) / 80) : 0; plug = 1 - goes;
       for (const p of plugs) { const first = p.s < 6000, w = first ? shut * shut * (3 - 2 * shut) : 1; p.mesh.visible = s > 5000 && s < 6500 && (first ? w > 0.001 : plug > 0); if (!p.mesh.visible) continue; const up = p.k ? -1 : 1; onRail(p.mesh, A + p.s, 0, up * ((1 - w) * (ph + 6) + (first ? 0 : goes * goes * 9))); if (p.k) p.mesh.rotateZ(Math.PI); if (!first && goes) { p.mesh.position.z -= goes * goes * 190; p.mesh.rotateX(goes * 1.9 * up); p.mesh.rotateZ(goes * 0.7); } }
+      lines.bend = glow.bend = null; digger.update(n, lines, glow, m0.cavern.uLamps.value); if (digger.light.k) { const l = digger.light; near.on = l.k; near.x = l.x; near.y = l.y; near.z = l.z; near.c = l.c; } far = !!digger.light.k; lines.bend = glow.bend = mapped; more(n, s, lines, glow);
       lines.end(); glow.end();
     },
-    light(l: THREE.PointLight) { if (!near.on) return; const p = mapped(near.x, near.y, near.z); l.position.set(p[0], p[1], p[2]); l.color.setRGB(...near.c); l.intensity = near.on; l.distance = 130; },
+    light(l: THREE.PointLight) { if (!near.on) return; const p = far ? [near.x, near.y, near.z] : mapped(near.x, near.y, near.z); l.position.set(p[0], p[1], p[2]); l.color.setRGB(...near.c); l.intensity = near.on; l.distance = far ? 420 : 130; },
   };
 }
 const cutter = cutterBox(), pipe = nozzle(); void JAW; void PLACE; void SKIPS; void tubeAt;

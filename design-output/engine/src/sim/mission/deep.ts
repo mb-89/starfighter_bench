@@ -10,6 +10,8 @@
 //  13550   it beats: folds of the room run up the shaft at you, one after the other, each with a way through
 //  15600   the hall at the bottom, and what they dug out (queen.ts)
 export const DEEP = { at: 6450, left: 6450, slabs: 7900, dark: 9200, folds: 10450, grown: 11900, beat: 13550, nest: 15600 } as const;
+/** How much of the warp shows in the mine: 0 nothing of it on the way down, 1 as it is now. For the picture only; one number, so that it can be turned up some day. */
+export const SHOWS = 1;
 /** The hall. see: where what lies there wakes, if you are that near; from here to there it repeats itself, loop metres at a time (nobody gets to its end) */
 export const NEST = { at: 15600, lies: 16520, near: 270, to: 19700, loop: 3000, end: 21200, period: 500 } as const;
 

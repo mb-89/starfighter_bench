@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { frameAt } from "../../sim/mission/rail.ts";
 import { MINE } from "../../sim/mission/spurs.ts";
 import { CAVE, PLACE, SKIPS, tubeAt } from "../../sim/mission/mine.ts";
-import { FOLDS, HOLES, NEST, SLAB, SLABS } from "../../sim/mission/deep.ts";
+import { FOLDS, HOLES, NEST, SHOWS, SLAB, SLABS } from "../../sim/mission/deep.ts";
 import { bake, type Lamp } from "./minelight.ts";
 import { f, grownAt, noise, ringNoise, smooth, world, type V } from "./mineplace.ts";
 
@@ -74,7 +74,7 @@ function shaft(s0: number, s1: number, mat: THREE.Material, out: Piece[], step =
 export function hallPiece(mat: THREE.Material, own: Lamp[]): Piece {
   const L = NEST.period, n = 56, round = 46, [w, lo, hi] = tubeAt(NEST.at + 800), W = w + 12, H = (hi - lo) / 2 + 12, cy = (hi + lo) / 2;
   const at = (j: number, k: number): V => { const J = ((j % n) + n) % n, q = ((k + (j % 2 ? 0.5 : 0)) / round) * TAU, z = (J / n) * L, [x, y] = outline(q, W, H), big = ringNoise(x / 38, y / 38, (z / L) * 13, 13), fine = ringNoise(x / 13 + 7, y / 13, (z / L) * 38, 38), rib = Math.max(0, Math.cos((z / L) * TAU * 5)) ** 6, out = (big ** 1.4 * 30 + fine * 8 - rib * 7), r = Math.hypot(x, y), m = (r + out) / r; return [x * m, cy + y * m, (-j / n) * L]; };
-  return piece(mat, 0, 0, () => { const S = new Skin(); for (let j = 1; j <= n; j++) { S.s = (j / n) * 340; S.grown = 0.72; for (let k = 0; k < round; k++) { const a = at(j - 1, k), b = at(j - 1, k + 1), c = at(j, k), d = at(j, k + 1); if (j % 2) { S.tri(a, b, c); S.tri(b, d, c); } else { S.tri(a, b, d); S.tri(a, d, c); } } } return S.done(own); });
+  return piece(mat, 0, 0, () => { const S = new Skin(); for (let j = 1; j <= n; j++) { S.s = (j / n) * 340; S.grown = 0.3 * SHOWS; for (let k = 0; k < round; k++) { const a = at(j - 1, k), b = at(j - 1, k + 1), c = at(j, k), d = at(j, k + 1); if (j % 2) { S.tri(a, b, c); S.tri(b, d, c); } else { S.tri(a, b, d); S.tri(a, d, c); } } } return S.done(own); });
 }
 /** The slab that turns, round its own middle: two pieces of rock with the slot between them, `off` over the middle. Along the cut something has grown. */
 export function slabShape(half: number, off: number, seed: number): THREE.BufferGeometry {

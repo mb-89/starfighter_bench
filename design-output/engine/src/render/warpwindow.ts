@@ -17,6 +17,7 @@ import * as THREE from "three";
 /** For the shader of an opening. */
 export const WARP = /* glsl */ `
 uniform sampler2D tWarp;
+vec3 warpSoft(vec2 p, float lod){ return textureLod(tWarp, p/${SPAN.toFixed(1)} + .5, lod).rgb; } // the same out of focus, for what is far behind
 vec3 warpAt(vec2 p){ return texture2D(tWarp, p/${SPAN.toFixed(1)} + .5).rgb; }
 vec3 warpSee(vec3 at, vec3 mid, float size){ float D = -mid.z + size*1.2; return warpAt((at.xy/max(.01, -at.z)*D - mid.xy*(D/max(.01, -mid.z)))/size); } // on a plane behind the creature's middle, turned to you
 `;
