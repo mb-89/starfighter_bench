@@ -132,7 +132,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
     // the fleet that flies with the carrier, the batteries on its flank, and the patrols between them. They keep station with
     // it, so they stand still in its frame
     const fleet = new THREE.Group(); root.add(fleet);
-    const cruisers = createCruisers(f.cruiser, geo(f.turret, "base"), fleet);
+    const cruisers = createCruisers(f.cruiser, geo(f.turret, "base"), f.vital, fleet);
     const batteries = BATTERIES.map((q) => { const mat = hullMaterial(f.turret.wear), rims: THREE.Object3D[] = [], g = new THREE.Group(), h = new THREE.Group(), [base, head, guns] = ["base", "head", "guns"].map((id) => { const o = new THREE.Mesh(geo(f.turret, id), mat); o.receiveShadow = true; mark(o); rims.push(o.children[0]); return o; }); g.position.set(...q); g.rotation.x = Math.PI / 2; g.scale.setScalar(BATTERY); h.add(head, guns); g.add(base, h); fleet.add(g); return { h, guns, mat, rims }; });
     const patrol = f.swarmer.parts.map((p) => new Copies(p.geo, hullMaterial(f.swarmer.wear), 24, fleet, false)), patrolRims = patrol.map((c) => markAll(c.mesh, fleet));
     // who leaves the carrier when it goes
@@ -170,7 +170,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
     // the fleet
     b.fleet.visible = m.mode < 4 && d < THROAT && d > CLEAR - 1400; // (the rocks hide it until then)
     if (b.fleet.visible) {
-      inWorld(b.fleet); b.cruisers.update(sec, shot);
+      inWorld(b.fleet); b.cruisers.update(m, m.t - 1 + a, shot);
       const sx = v.level!.x, sy = v.level!.y;
       b.batteries.forEach((q, i) => {
         const dead = shot.has(i), at = rail.world(...BATTERIES[i], O); q.h.visible = !dead; for (const r of q.rims) r.visible = !dead && m.mode < 2 && Math.hypot(at[0], at[1], at[2]) < 900;

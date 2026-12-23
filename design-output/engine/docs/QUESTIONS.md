@@ -7,7 +7,7 @@ Collected while you were away (2026-12-23). For each: what I assumed, so the gam
 1. **Speed.** Does the level run smoothly on your computer and your phone with all the pieces flying? I cannot measure that here. *Assumed: yes. If not: fewer pieces when far away, wrecks burn up sooner. Easy.*
 2. **Panels.** With the power even, a panel takes 2 to 5 seconds of steady fire, then the heart 1 to 4 more; with all power in the guns about half that or less. Right, or quicker? *Two numbers per ship in `weak.ts`.*
 3. **Should the big ships fall at all to plain fire on the hull?** *Assumed: yes, as before, but slowly; railgun and missiles work as before.*
-4. **Cruisers.** Their guns can be shot off, the ships themselves cannot be destroyed. Should they be, by shooting all guns and then a heart? *A larger job: a cruiser would need its own break-up.*
+4. **Cruisers** (you said yes): two clamps with a beating orange light on each flank, one ahead of the reactor, one behind it. Shoot off both on the side you see, then the bare reactor: the ship breaks in two and takes its guns along. With all power in the guns that is 5 to 7 seconds of good aim. Too hard, too easy? And should a cruiser count more than one point? *Numbers in `standing.ts`. Of the seven you pass, two stay too far off for the guns in one pass, and the six in the distance cannot be reached at all.*
 5. **The hunters asleep in the hangar** cannot be hurt, because one of them is the later boss. All right?
 6. **The fighters and capsules that flee the dying carrier** cannot be shot. Should they be? (Shooting escape capsules may feel wrong.)
 7. **Points.** Everything that dies counts as one: wall turrets, cruiser guns, parked fighters. A panel counts nothing. All right?

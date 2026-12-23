@@ -16,7 +16,7 @@ import { E, cadence, over, pay, powerButton, recharge, tipped } from "./energy.t
 import { drift, evenHere, glide, open, picX, seen } from "./see.ts";
 import { lookAt } from "./rail.ts";
 import { upOf } from "./foes.ts";
-import { Nr, ST, standing, target, wear, standsOn } from "./standing.ts";
+import { Nr, ST, standing, target, wear, standsOn, bare, cruiserOf } from "./standing.ts";
 import { inSight, MAIN, solid } from "./room.ts";
 import { broken, flysOn, shown, weak } from "./weak.ts";
 import { dive } from "./descent.ts";
@@ -45,7 +45,7 @@ export const G = {
   radius: 1.5,
 };
 /** How big each kind is to a bolt. */
-export const SIZE: Record<number, number> = { 0: 4.4, 1: 3.2, 2: 4.6, 3: 9, 4: 11, 5: 8, 6: 34, 8: 10, 16: 7, 17: 13, 18: 7.5, 9: 2.6, 10: 9, 11: 7, 12: 5, 13: 6, 14: 5.6, 20: 3.6, 21: 3.2 };
+export const SIZE: Record<number, number> = { 0: 4.4, 1: 3.2, 2: 4.6, 3: 9, 4: 11, 5: 8, 6: 34, 8: 10, 16: 7, 17: 13, 18: 7.5, 9: 2.6, 10: 9, 11: 7, 12: 5, 13: 6, 14: 5.6, 20: 3.6, 21: 3.2, 22: 14, 23: 17 };
 /** Half the size of the long ones: they are hit wherever the hull is met. */
 export const HULL: Record<number, { hx: number; hy: number; hz: number }> = { 4: { hx: 10, hy: 11, hz: 80 }, 8: { hx: 12, hy: 8, hz: 33 } };
 /** Both carry guns of their own, which go first, and go down with them. */
@@ -116,8 +116,8 @@ function pick(w: World, wide: number): Enemy | null {
     const L = lead(w, e), r = L.r;
     if (!aimable(w, e, r) || r > 620 || !inSight(w, e)) continue;
     if (carries(e.k) && m.e.some((q) => q.par === e.id && (!weak(q) || shown(w, q)))) continue; // its turrets first, and its weak points
-    const a = Math.hypot(L.x - m.aim.x, L.y - m.aim.y), lim = wide + (SIZE[e.k] * 0.8) / r;
-    const c = a / lim * (e.id === m.aim.on ? 0.75 : 1) * (e.k === K.core ? 1.3 : e.id >= ST ? 1.5 : 1); // (what stands there waits: whoever flies comes first)
+    const big = e.k === K.clamp || e.k === K.reactor, a = Math.hypot(L.x - m.aim.x, L.y - m.aim.y), lim = (big ? wide * 0.4 : wide) + (SIZE[e.k] * 0.8) / r; // (a cruiser's clamps only if you point at them: they must not draw the guns off a fighter)
+    const c = a / lim * (e.id === m.aim.on ? 0.75 : 1) * (e.k === K.core ? 1.3 : big ? 2.2 : e.id >= ST ? 1.5 : 1); // (what stands there waits: whoever flies comes first)
     if (c < bd) { bd = c; best = e; }
   }
   return best;
@@ -394,11 +394,21 @@ export function damage(w: World, e: Enemy, amt: number, x: number, y: number, d:
 function struck(w: World, e: Enemy, amt: number, rail: boolean) {
   const m = w.m!;
   if (e.hp <= 0) return; e.hp -= amt; if (!wear(m, e.id - ST, amt)) return;
-  e.hp = 0; m.kills++; m.kcp++; const gun = e.k === K.battery || e.k === K.flakgun;
+  e.hp = 0;
+  if (e.k === K.clamp) { emit(m, F.boom, e.x, e.y, e.d, { s: 1.5, a: K.plate }); if (bare(m, cruiserOf(e.id - ST))) emit(m, F.armour, e.x, e.y, e.d); return; }
+  if (e.k === K.reactor) { sink(m, e, rail ? 1 : (e.id + m.t) % 3); return; }
+  m.kills++; m.kcp++; const gun = e.k === K.battery || e.k === K.flakgun;
   emit(m, e.k === K.battery || e.k === K.gunship ? F.bigBoom : F.boom, e.x, e.y, e.d, { vx: e.vx * 0.5, vy: e.vy * 0.5, vd: e.vd, s: e.k === K.battery ? 2.4 : e.k === K.flakgun ? 1.7 : e.k === K.gunship ? 2 : 1, a: gun ? K.turret : e.k });
   // a great gun: its head flies off, larger than a turret's; the burnt base is drawn where it stood (systems/level)
   if (gun) { leave(w, e, rail ? 1 : amt >= 5 ? 2 : e.id % 3); const q = m.wr![m.wr!.length - 1]; q.k = K.battery; q.sc = e.k === K.battery ? 9.4 : 5; q.ey = e.k === K.battery ? 0 : e.y > standsOn(e.id - ST) ? 1 : -1; }
   else { leave(w, e, rail ? 1 : amt >= 5 ? 2 : e.id % 3); const n = e.id - ST; m.wr![m.wr!.length - 1].sc = n === Nr.gunship ? 0.8 : e.k === K.interceptor ? 1.55 : 1; } // (they are drawn larger there, or smaller)
+}
+/** A cruiser goes: with everything that stands on it. Its pieces stay in the carrier's frame (systems/wreck), so only which one it was counts. */
+function sink(m: Mission, e: Enemy, way: number) {
+  const c = cruiserOf(e.id - ST); m.kills++; m.kcp++; m.shake = Math.max(m.shake, 0.8);
+  emit(m, F.bigBoom, e.x, e.y, e.d, { s: 7, a: K.cruiser });
+  (m.wr ??= []).push({ id: 3e6 + c, k: K.cruiser, x: e.x, y: e.y, d: e.d, vx: 0, vy: 0, vd: 0, t: m.t, way, ex: 0, ey: 0, yaw: 0, ox: c, free: 0 });
+  for (const q of m.e) if (q.on === c && q.hp > 0) { q.hp = 0; m.kills++; emit(m, F.boom, q.x, q.y, q.d, { a: K.turret, s: 0.9, t: m.t + Math.floor(rnd(m) * 90) }); }
 }
 /** Its wreck: a railgun breaks it in the middle, a missile blows it apart, rounds do any of the three. */
 function leave(w: World, e: Enemy, way: number) {

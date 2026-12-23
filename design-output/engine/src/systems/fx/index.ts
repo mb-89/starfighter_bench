@@ -12,7 +12,7 @@ import { F, S, K, type Fx, type Mission } from "../../sim/mission/types.ts";
 import { lerp, clamp, rng } from "../../core/math.ts";
 import { atCarrier, rail, mapped, wreck } from "../../render/bend.ts";
 import { TUNNEL_END, CLEAR, CORE, EXIT, MOUTH } from "../../sim/mission/level1.ts";
-import { allDead } from "../../sim/mission/standing.ts";
+import { allDead, Nr, ST, bare, onCruiserSide, standing } from "../../sim/mission/standing.ts";
 import { cadence } from "../../sim/mission/energy.ts";
 import { createSheets } from "./sheets.ts";
 import { fade } from "../air/haze.ts";
@@ -269,7 +269,9 @@ export function createFx(): FxSystem {
       // the fleet's engines
       if (L.d > CLEAR - 1400 && L.d < MOUTH + 500) {
         const bend = lines.bend; lines.bend = sprites.bend = null;
-        for (let i = 0; i < CRUISERS.length; i++) for (const q of CRUISER_DRIVES) { const c = onCruiser(i, q), p = rail.world(c[0], c[1], c[2], u3); if (p[2] > 60) continue; const x = p[0], y = p[1], z = p[2], w = rail.world(c[0] - q[3] * 9, c[1], c[2], u3), f = 0.9 + 0.1 * Math.sin(sec * 31 + i + q[0]); sprites.add(SP.glow, x, y, z, q[3] * 2.6, 0, 0, 0, [0.7, 0.85, 1.2], 0.9 * f); lines.add(x, y, z, w[0], w[1], w[2], q[3] * 0.85, q[3] * 0.2, [0.45, 0.65, 1.1], 1.1 * f, 0, 0.3); }
+        const sunk = allDead(m); for (let i = 0; i < CRUISERS.length; i++) if (!sunk.has(Nr.reactor(i)) && bare(m, i)) { const c = CRUISERS[i], p = rail.world(c[0] - 7, c[1], c[2], u3), q = 0.7 + 0.3 * Math.sin(sec * 9); if (p[2] < 60) sprites.add(SP.glow, p[0], p[1], p[2], 34 + 7 * q, 0, 0, 0, [1.2, 0.46, 0.12], 1.2 * q); } // a bare reactor
+        for (const e of standing(m)) if (e.k === K.clamp) { const n = onCruiserSide(e.id - ST), p = rail.world(n[0], n[1], n[2], u3), q = 0.5 + 0.5 * Math.sin(sec * 5); sprites.add(SP.glow, p[0], p[1], p[2], 9 + 4 * q, 0, 0, 0, [1.4, 0.5, 0.1], 0.5 + 0.9 * q); } // the clamps: a light that beats, so that you see where to shoot
+        for (let i = 0; i < CRUISERS.length; i++) if (!sunk.has(Nr.reactor(i))) for (const q of CRUISER_DRIVES) { const c = onCruiser(i, q), p = rail.world(c[0], c[1], c[2], u3); if (p[2] > 60) continue; const x = p[0], y = p[1], z = p[2], w = rail.world(c[0] - q[3] * 9, c[1], c[2], u3), f = 0.9 + 0.1 * Math.sin(sec * 31 + i + q[0]); sprites.add(SP.glow, x, y, z, q[3] * 2.6, 0, 0, 0, [0.7, 0.85, 1.2], 0.9 * f); lines.add(x, y, z, w[0], w[1], w[2], q[3] * 0.85, q[3] * 0.2, [0.45, 0.65, 1.1], 1.1 * f, 0, 0.3); }
         lines.bend = sprites.bend = bend;
       }
       for (const e of m.e) if (e.k === K.gunship && e.hp > 0) { const c = Math.cos(e.yaw), s = Math.sin(e.yaw), x = lerp(e.px, e.x, a), y = lerp(e.py, e.y, a), z = Zi(e.pd, e.d); for (const X of [-8.9, 8.9]) { const p = (l: number) => [x + X * c + l * s, y, z - X * s + l * c], q = p(32), w = p(50 + 3 * Math.sin(sec * 40)); lines.add(q[0], q[1], q[2], w[0], w[1], w[2], 2.6, 0.5, [1, 0.62, 0.3], 1.6, 0, 0.3); sprites.add(SP.glow, q[0], q[1], q[2], 9, 0, 0, 0, [1, 0.62, 0.3], 1); } }

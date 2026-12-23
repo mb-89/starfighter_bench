@@ -4,8 +4,8 @@ import { step, worldAt } from "../src/sim/step.ts";
 import { jumpTo, respawn } from "../src/sim/mission/index.ts";
 import { K, S, type Enemy } from "../src/sim/mission/types.ts";
 import { lead, stickFor } from "../src/sim/mission/player.ts";
-import { BTN } from "../src/core/input.ts";
-import { allDead, dead, kindOf, Nr, ST, standing } from "../src/sim/mission/standing.ts";
+import { BTN, splitBits } from "../src/core/input.ts";
+import { allDead, bare, dead, kindOf, Nr, ST, standing } from "../src/sim/mission/standing.ts";
 import { BATTERIES, gunFor } from "../src/sim/mission/fleet.ts";
 import { batteries, upOf } from "../src/sim/mission/foes.ts";
 import type { World } from "../src/sim/world.ts";
@@ -53,5 +53,17 @@ for (const [name, k, d, X, Y] of [["frigate", K.frigate, 4450, 20, 34], ["gunshi
   let a = start(7200), b: World | null = null, same = true; const input = (w: World, i: number) => { const e = near(i % 600 < 300 ? "battery" : "gun")(w), L = e && lead(w, e), q = L ? stickFor(w, L.x, L.y) : [0, 0]; return [Math.round(q[0] * 127), Math.round(-q[1] * 127), 0, 0, BTN.fire] as never; };
   for (let i = 0; i < 3600; i++) { if (i % 450 === 200) b = JSON.parse(JSON.stringify(a)); const p = input(a, i); step(a, p); if (b) { step(b, p); if (i % 50 === 0) same &&= JSON.stringify(a) === JSON.stringify(b); } }
   say(same && (a.m!.st?.length ?? 0) > 5, `replays stay exact, with ${(a.m!.st?.length ?? 0) / 3} of them hit`);
+}
+{ // a cruiser: both clamps of the side you see, then the bare reactor; a hand 0.25 s late and up to 2 % off, on one pass
+  const names: string[] = []; let even = 0;
+  for (const [how, split] of [["power even", 0], ["power in the guns", splitBits([0, 0, 1])]] as const) for (const [c, d] of [[1, 3700], [0, 3950], [2, 5000], [3, 6000], [5, 7100], [6, 7700], [7, 8150]]) {
+    const w = start(d), m = w.m!, late: number[][] = []; let first = -1, open = -1, end = -1, sx = 0, sy = 0, ex = 0, ey = 0, r = c * 77 + 1; const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647) * 2 - 1;
+    for (let i = 0; i < 25 * 120 && m.mode === 0; i++) { safe(w); m.b = []; if (i % 60 === 0) { ex = rnd() * 0.02; ey = rnd() * 0.02; } if (dead(m, Nr.reactor(c))) { end = i; break; }
+      const e = standing(m).filter((q) => q.id >= ST + Nr.clamp(c, 0, 0) && q.id <= ST + Nr.reactor(c) && lead(w, q).r > 40).sort((a, b) => (b.k === K.reactor ? 1 : 0) - (a.k === K.reactor ? 1 : 0) || a.hp - b.hp || a.id - b.id)[0]; if (open < 0 && bare(m, c)) open = i;
+      let x = 0, y = 0, b = i < 40 ? split : 0; if (e) { const L = lead(w, e); [x, y] = stickFor(w, L.x + ex, L.y + ey); if (Math.hypot(L.x - m.aim.x, L.y - m.aim.y) < 0.1) { b |= BTN.fire; if (first < 0) first = i; } }
+      sx += Math.max(-0.06, Math.min(0.06, x - sx)); sy += Math.max(-0.06, Math.min(0.06, y - sy)); late.push([sx, sy, b]); const q = late.length > 30 ? late.shift()! : [0, 0, i < 40 ? split : 0]; go(w, q[0], q[1], q[2]); }
+    const s = end >= 0 ? `${((open - first) / 120).toFixed(1)} + ${((end - open) / 120).toFixed(1)} s` : open >= 0 ? "bare, not down" : first >= 0 ? "clamps only" : "never in reach"; names.push(`${c}: ${s}`); if (end >= 0) { even++; const g = allDead(m); say([0, 3, 7].every((k) => g.has(Nr.gun(c, k))) && m.wr!.some((q) => q.k === K.cruiser && q.ox === c) && m.e.every((q) => q.on !== c || q.hp <= 0), `cruiser ${c}, ${how}: down, its guns and turrets with it (${s})`); const kills = m.kills; respawn(w); say(dead(m, Nr.reactor(c)) && m.kills <= kills, `  and still gone after you start again`); } else console.log(`     cruiser ${c}, ${how}: ${s}`);
+  }
+  say(even >= 6, `cruisers brought down in ${even} of 14 passes`);
 }
 process.exit(bad ? 1 : 0);

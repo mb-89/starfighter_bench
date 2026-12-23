@@ -38,7 +38,7 @@ export type Ev =
   | { at: number; gunship: true; path: number; x?: number; y?: number; pol?: number }
   | { at: number; platform: true; x: number; y: number; d: number; yaw?: number }
   | { at: number; frigate: true; x: number; y: number; d: number; vd: number; yaw?: number }
-  | { at: number; turret: true; x: number; y: number; d: number; up: number; pol?: number }
+  | { at: number; turret: true; x: number; y: number; d: number; up: number; pol?: number; /** which cruiser it stands on */ on?: number }
   | { at: number; flakAt: number; to: number; k: number }
   | { at: number; cp: number };
 
@@ -70,7 +70,7 @@ export const SCRIPT: Ev[] = [
   { at: 3480, gunship: true, path: 3, x: -8, y: 4 },
   { at: 3560, wave: "swarmer", n: 16, path: 7, gap: 0.12, dx: 4.3, x: -32, y: 12, from: out(0, [0, -62, -40]) },
   { at: 3860, wave: "interceptor", n: 7, path: 1, gap: 0.29, dy: 4.3, from: out(1, [0, -60, 60]) },
-  ...DECK_GUNS.map((q) => ({ at: q.d - 520, turret: true as const, x: q.x, y: q.y + q.up, d: q.d, up: q.up })),
+  ...DECK_GUNS.map((q) => ({ at: q.d - 520, turret: true as const, x: q.x, y: q.y + q.up, d: q.d, up: q.up, on: q.on })),
   // the frigates that turned round for you, and the second row
   { at: 4600, cp: 3 },
   { at: 4500, frigate: true, x: -56, y: 14, d: 5100, vd: 8, yaw: 0 },
