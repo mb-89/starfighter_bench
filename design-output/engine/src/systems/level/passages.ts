@@ -8,12 +8,12 @@ import { rng } from "../../core/math.ts";
 import { ARMS, MAIN, at, crown, place, roof, type Gate, type Spot } from "../../sim/mission/room.ts";
 
 type V = [number, number, number]; type P2 = [number, number];
-export type Fin = "paint" | "plate" | "stripe" | "metal" | "dark" | "lamp" | "warn" | "hot";
+export type Fin = "paint" | "plate" | "stripe" | "metal" | "dark" | "lamp" | "warn" | "hot" | /** the digging engine: the yellow of such things, and its deeper parts */ "coat" | "coat2";
 /** The light of each way. */
 export const LIGHT: V[] = [[0.5, 0.88, 1], [1, 0.3, 0.02], [0.62, 0.2, 1], [0.16, 1, 0.36], [0.75, 0.62, 0.45]];
 const hsl = (h: number, s: number, l: number): V => { const c = new THREE.Color().setHSL(h, s, l); return [c.r, c.g, c.b]; };
-const COL: Record<string, V> = { paint: hsl(0.47, 0.09, 0.2), plate: hsl(0.115, 0.17, 0.6), stripe: hsl(0.115, 0.85, 0.42), metal: hsl(0.58, 0.05, 0.3), dark: hsl(0.55, 0.1, 0.045), warn: [0.62, 0.035, 0.015], hot: hsl(0.045, 1, 0.56) };
-const SURF: Record<string, V> = { paint: [0.25, 0.6, 0], plate: [0.12, 0.58, 0], stripe: [0.1, 0.55, 0], metal: [0.85, 0.4, 0], dark: [0.6, 0.85, 0], lamp: [0, 1, 1.25], warn: [0, 1, 1.25], hot: [0, 1, 1] };
+const COL: Record<string, V> = { paint: hsl(0.47, 0.09, 0.2), plate: hsl(0.115, 0.17, 0.6), stripe: hsl(0.115, 0.85, 0.42), metal: hsl(0.58, 0.05, 0.3), dark: hsl(0.55, 0.1, 0.045), warn: [0.62, 0.035, 0.015], coat: hsl(0.105, 0.92, 0.36), coat2: hsl(0.075, 0.9, 0.24), hot: hsl(0.045, 1, 0.56) };
+const SURF: Record<string, V> = { paint: [0.25, 0.6, 0], plate: [0.12, 0.58, 0], stripe: [0.1, 0.55, 0], metal: [0.85, 0.4, 0], dark: [0.6, 0.85, 0], lamp: [0, 1, 1.25], warn: [0, 1, 1.25], coat: [0.1, 0.55, 0], coat2: [0.12, 0.6, 0], hot: [0, 1, 1] };
 
 /** Geometry the hull material can draw (fleet/hull.ts), made face by face. */
 export class Shape {
