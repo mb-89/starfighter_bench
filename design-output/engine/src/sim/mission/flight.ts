@@ -36,46 +36,46 @@ P.group("fly", "Free flight", [
   { id: "fly.brake", label: "Speed, braking", min: 5, max: 80, step: 1, def: 32, unit: "m/s" },
   { id: "fly.thrust", label: "Thrust: how soon it has its speed back", min: 10, max: 80, step: 1, def: 30, unit: "m/s²" },
   { id: "fly.air", label: "Airbrake", min: 0, max: 120, step: 5, def: 42, unit: "m/s²" },
-  { id: "fly.jets", label: "Turning: what the jets do", min: 10, max: 150, step: 5, def: 55, unit: "m/s²" },
-  { id: "fly.wing", label: "Turning: what the wings do, at cruising speed", min: 0, max: 250, step: 5, def: 60, unit: "m/s²" },
-  { id: "fly.most", label: "Turning: the most it stands", min: 50, max: 400, step: 10, def: 200, unit: "m/s²" },
+  { id: "fly.jets", label: "Turning: what the jets do", min: 10, max: 150, step: 5, def: 70, unit: "m/s²" },
+  { id: "fly.wing", label: "Turning: what the wings do, at cruising speed", min: 0, max: 250, step: 5, def: 40, unit: "m/s²" },
+  { id: "fly.most", label: "Turning: the most it stands", min: 50, max: 400, step: 10, def: 170, unit: "m/s²" },
   { id: "fly.slip", label: "How far it slides (nose off its way, for full lift)", min: 5, max: 60, step: 1, def: 20, unit: "°" },
-  { id: "fly.follow", label: "Its way goes after the nose this quickly, at any speed (0: only as the wings lie)", min: 0, max: 12, step: 0.5, def: 3.5, unit: "1/s" },
-  { id: "fly.own", label: "It turns as far as the stick is over (1), or towards where you look and aim (0)", min: 0, max: 1, step: 0.05, def: 0.35, unit: "×" },
-  { id: "fly.let", label: "Let go, it stops turning at once, and the nose comes after (0: it turns until the nose is back)", min: 0, max: 1, step: 0.05, def: 0.85, unit: "×" },
-  { id: "fly.in", label: "The stick: taken over within", min: 0.01, max: 0.3, step: 0.01, def: 0.03, unit: "s" },
-  { id: "fly.out", label: "The stick, let go: gone within", min: 0.01, max: 0.4, step: 0.01, def: 0.14, unit: "s" },
-  { id: "fly.fine", label: "The stick: how much of it is fine (1: even all the way)", min: 1, max: 6, step: 0.1, def: 2.7 },
-  { id: "fly.steep", label: "The steepest it climbs and dives", min: 30, max: 78, step: 1, def: 56, unit: "°" },
-  { id: "fly.cost", label: "What turning costs in speed", min: 0, max: 0.4, step: 0.01, def: 0.04, unit: "×" },
+  { id: "fly.follow", label: "Its way goes after the nose this quickly, at any speed (0: only as the wings lie)", min: 0, max: 12, step: 0.5, def: 4.5, unit: "1/s" },
+  { id: "fly.own", label: "It turns as far as the stick is over (1), or towards where you look and aim (0)", min: 0, max: 1, step: 0.05, def: 0.2, unit: "×" },
+  { id: "fly.let", label: "Let go, it stops turning at once, and the nose comes after (0: it turns until the nose is back)", min: 0, max: 1, step: 0.05, def: 1, unit: "×" },
+  { id: "fly.in", label: "The stick: taken over within", min: 0.01, max: 0.3, step: 0.01, def: 0.04, unit: "s" },
+  { id: "fly.out", label: "The stick, let go: gone within", min: 0.01, max: 0.4, step: 0.01, def: 0.22, unit: "s" },
+  { id: "fly.fine", label: "The stick: how much of it is fine (1: even all the way)", min: 1, max: 6, step: 0.1, def: 3.9 },
+  { id: "fly.steep", label: "The steepest it climbs and dives", min: 30, max: 78, step: 1, def: 51, unit: "°" },
+  { id: "fly.cost", label: "What turning costs in speed", min: 0, max: 0.4, step: 0.01, def: 0.02, unit: "×" },
   { id: "fly.hard", label: "… a soft turn less, a hard one more (0: as much as it turns, 1: by its square)", min: 0, max: 1, step: 0.05, def: 0.8, unit: "×" },
   { id: "fly.weight", label: "Weight: climbing slows, diving speeds up", min: 0, max: 40, step: 1, def: 18, unit: "m/s²" },
   { id: "fly.sink", label: "Slow, it sinks: share of its weight", min: 0, max: 1, step: 0.05, def: 0.3, unit: "×" },
-  { id: "fly.torque", label: "Nose: how hard it is turned", min: 3, max: 60, step: 1, def: 34, unit: "rad/s²" },
-  { id: "fly.spin", label: "Nose: how fast at most", min: 0.5, max: 8, step: 0.1, def: 3.3, unit: "rad/s" },
+  { id: "fly.torque", label: "Nose: how hard it is turned", min: 3, max: 60, step: 1, def: 23, unit: "rad/s²" },
+  { id: "fly.spin", label: "Nose: how fast at most", min: 0.5, max: 8, step: 0.1, def: 3.4, unit: "rad/s" },
   { id: "fly.off", label: "Nose: no further off the way it flies than this (the guns' joints reach a little further)", min: 15, max: 90, step: 1, def: 33, unit: "°" },
-  { id: "fly.lean", label: "Rolls into a turn", min: 0, max: 80, step: 1, def: 46, unit: "°" },
+  { id: "fly.lean", label: "Rolls into a turn", min: 0, max: 80, step: 1, def: 39, unit: "°" },
   { id: "fly.rolls", label: "How quickly it rolls into it", min: 2, max: 20, step: 0.5, def: 9, unit: "1/s" },
-  { id: "fly.view", label: "How soon you look where it flies", min: 1, max: 10, step: 0.1, def: 4.4, unit: "1/s" },
+  { id: "fly.view", label: "How soon you look where it flies", min: 1, max: 10, step: 0.1, def: 4.1, unit: "1/s" },
   { id: "fly.soft", label: "… and how hard at most your view is swung round (0: no limit)", min: 0, max: 30, step: 0.5, def: 5.5, unit: "rad/s²" },
-  { id: "fly.level", label: "Let go, it levels out", min: 0, max: 4, step: 0.1, def: 0.5, unit: "1/s" },
-  { id: "fly.wait", label: "… but only after so long; until then it flies on as you left it", min: 0, max: 3, step: 0.1, def: 1.5, unit: "s" },
-  { id: "fly.tilt", label: "How steeply you look up and down with it", min: 0, max: 60, step: 1, def: 60, unit: "°" },
+  { id: "fly.level", label: "Let go, it levels out", min: 0, max: 4, step: 0.1, def: 0.8, unit: "1/s" },
+  { id: "fly.wait", label: "… but only after so long; until then it flies on as you left it", min: 0, max: 3, step: 0.1, def: 1.4, unit: "s" },
+  { id: "fly.tilt", label: "How steeply you look up and down with it", min: 0, max: 60, step: 1, def: 47, unit: "°" },
   { id: "fly.sway", label: "The ship moves aside in the picture", min: 0, max: 5, step: 0.1, def: 1.6, unit: "m" },
   { id: "fly.horizon", label: "The horizon leans with the ship", min: 0, max: 0.6, step: 0.01, def: 0.16, unit: "×" },
   { id: "fly.far", label: "Fast you are further behind it, braking closer", min: 0, max: 3, step: 0.1, def: 1, unit: "×" },
   { id: "fly.surge", label: "Speeding up, it draws away from you", min: 0, max: 0.06, step: 0.002, def: 0.02, unit: "s²" },
   { id: "way.speed", label: "In a corridor: speed", min: 20, max: 100, step: 1, def: 48, unit: "m/s" },
-  { id: "way.pull", label: "In a corridor: drawn to the middle", min: 0, max: 5, step: 0.1, def: 2.1, unit: "1/s" },
+  { id: "way.pull", label: "In a corridor: drawn to the middle", min: 0, max: 5, step: 0.1, def: 2, unit: "1/s" },
   { id: "way.firm", label: "In a corridor: a light hand on the stick leaves you that pull (1), or loses it at once (0); and a narrow one draws harder", min: 0, max: 1, step: 0.1, def: 1 },
-  { id: "way.hold", label: "In a corridor: how hard, at most", min: 0, max: 60, step: 1, def: 16, unit: "m/s²" },
+  { id: "way.hold", label: "In a corridor: how hard, at most", min: 0, max: 60, step: 1, def: 15, unit: "m/s²" },
   { id: "way.cushion", label: "In a corridor: the cushion at its sides", min: 1, max: 10, step: 0.1, def: 3, unit: "1/s" },
-  { id: "way.rub", label: "In a corridor: what leaning on the cushion costs", min: 0, max: 1, step: 0.05, def: 1, unit: "×" },
-  { id: "way.carry", label: "In a corridor: how much of a bend it flies for you", min: 0, max: 1, step: 0.05, def: 0.25, unit: "×" },
-  { id: "way.follow", label: "In a corridor: its way goes after the nose this quickly (0: as outside)", min: 0, max: 12, step: 0.5, def: 10, unit: "1/s" },
+  { id: "way.rub", label: "In a corridor: what leaning on the cushion costs", min: 0, max: 1, step: 0.05, def: 0.85, unit: "×" },
+  { id: "way.carry", label: "In a corridor: how much of a bend it flies for you", min: 0, max: 1, step: 0.05, def: 0.15, unit: "×" },
+  { id: "way.follow", label: "In a corridor: its way goes after the nose this quickly (0: as outside)", min: 0, max: 12, step: 0.5, def: 9.5, unit: "1/s" },
   { id: "way.own", label: "In a corridor: how much of looking into a bend the nose leaves to you", min: 0, max: 1, step: 0.05, def: 1, unit: "×" },
   { id: "way.view", label: "In a corridor: how soon you look into a bend", min: 1, max: 12, step: 0.5, def: 5, unit: "1/s" },
-  { id: "way.free", label: "In a corridor: how far the view goes along with you", min: 0, max: 0.8, step: 0.05, def: 0.3, unit: "×" },
+  { id: "way.free", label: "In a corridor: how far the view goes along with you", min: 0, max: 0.8, step: 0.05, def: 0.15, unit: "×" },
 ]);
 
 /** What a corridor does at a place: c how strongly (0…1), to: where it leads (m.look), bend: how much it turns per metre (to the left);
@@ -145,9 +145,10 @@ export function fly(w: World, boosting = false, full = false) {
   const soon = P.get("fly.view"), own = P.get("way.free"); let turn = clamp(soon * wrap(chi - m.look), -3.5, 3.5);
   if (way) turn += c * (clamp(P.get("way.view") * wrap(see + own * askew - m.look), -3, 3) - turn);
   const round = (turn - m.wy) * (1 - Math.exp(-DT * 12)), hard = P.get("fly.soft") * DT; m.wy += hard > 0 ? clamp(round, -hard, hard) : round; m.look += m.wy * DT;
-  m.ptilt = m.tilt; const far = P.get("fly.tilt") * G; const wait = P.get("fly.wait"); m.calm = Math.abs(a.sy) > 0.06 ? 0 : (m.calm ?? 0) + DT;
+  const nods = (m.tilt - m.ptilt) / DT; m.ptilt = m.tilt; const far = P.get("fly.tilt") * G; const wait = P.get("fly.wait"); m.calm = Math.max(Math.abs(a.sx), Math.abs(a.sy)) > 0.02 ? 0 : (m.calm ?? 0) + DT; // (a hand on the stick, however light, or steering to the side only: it stays as steep as you have it)
   let nod = 0.8 * soon * (gam - m.tilt) - P.get("fly.level") * m.tilt * (1 - Math.min(1, Math.abs(a.sy) * 1.5)) * (wait > 0 ? clamp((m.calm - wait) / 0.8, 0, 1) : 1);
   if (way) nod += c * (P.get("way.view") * (climb + own * (gam - rise) - m.tilt) - nod);
+  if (hard > 0) nod = nods + clamp(nod - nods, -hard, hard); // (up and down it is swung no harder than sideways)
   m.tilt = m.train || way?.rise !== undefined ? clamp(m.tilt + nod * DT, -far, far) : 0;
   bent = way ? c * clamp((way.bend * v * v) / 95, -0.75, 0.75) : 0; if (way) corridor(w, way);
   // ── ground and ceiling: it levels out ──
