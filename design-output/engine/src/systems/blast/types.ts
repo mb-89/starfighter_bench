@@ -47,8 +47,8 @@ export function make(kind: Kind, id: number, at: V3, inside: Surround, scale = 1
 
 /** A large thing does not go all at once: smaller explosions run along its hull, then it goes. Seconds until each. len: how long the hull is, along `dir`. */
 export function chain(kind: Kind, id: number, at: V3, inside: Surround, scale = 1, dir: V3 = [0, 0, 1], v: V3 = [0, 0, 0]): { b: Blast; wait: number }[] {
-  const main = make(kind, id, at, inside, scale, v), n = main.R < 14 ? 0 : main.R < 30 ? 2 : main.R < 70 ? 5 : 9, r = rng(id * 131 + 3), out: { b: Blast; wait: number }[] = [], T = 0.22 * Math.sqrt(main.R);
-  for (let i = 0; i < n; i++) { const u = (r() * 2 - 1) * 1.1 * main.R, w = () => (r() - 0.5) * main.R * 0.35, b = make(kind, id * 17 + i + 1, [at[0] + dir[0] * u + w(), at[1] + dir[1] * u + w(), at[2] + dir[2] * u + w()], inside, scale * (0.22 + 0.2 * r()), v); b.trails = 2; b.bits *= 0.5; if (inside.wall) { const h = inside.wall.h + (b.x - at[0]) * inside.wall.n[0] + (b.y - at[1]) * inside.wall.n[1] + (b.z - at[2]) * inside.wall.n[2]; b.in = { ...inside, wall: { n: inside.wall.n, h: Math.max(0.1 * b.R, h) } }; } out.push({ b, wait: T * (i / n) * (0.8 + 0.3 * r()) }); }
+  const main = make(kind, id, at, inside, scale, v), n = main.R < 14 || inside.pipe ? 0 : main.R < 30 ? 2 : main.R < 70 ? 5 : 9, r = rng(id * 131 + 3), out: { b: Blast; wait: number }[] = [], T = 0.22 * Math.sqrt(main.R);
+  for (let i = 0; i < n; i++) { const u = (r() * 2 - 1) * 1.1 * main.R, w = () => (r() - 0.5) * main.R * 0.35, b = make(kind, id * 17 + i + 1, [at[0] + dir[0] * u + w(), at[1] + dir[1] * u + w(), at[2] + dir[2] * u + w()], inside, scale * (0.22 + 0.2 * r()), v); b.trails = 2; b.bits *= 0.5; if (inside.wall) { const h = inside.wall.h + (b.x - at[0]) * inside.wall.n[0] + (b.y - at[1]) * inside.wall.n[1] + (b.z - at[2]) * inside.wall.n[2]; b.in = { ...inside, wall: { n: inside.wall.n, h: Math.max(0.1 * b.R, h) } }; } const wait = T * (i / n) * (0.8 + 0.3 * r()); b.soot *= 0.6; b.last = T - wait + 0.12 * Math.sqrt(main.R); out.push({ b, wait }); } // what they leave is blown away by the last one
   out.push({ b: main, wait: n ? T : 0 }); return out;
 }
 
@@ -57,7 +57,7 @@ export const airy = (b: Blast) => b.in.air > 0.12;
 /** How fast things go by for a fire of this size: √(R/g). Large ones are slow, which is how the eye tells their size. */
 export const pace = (b: Blast) => Math.sqrt(b.R / G) * 0.8;
 /** Which of the fluid's cases it is. */
-export const caseOf = (b: Blast) => (b.in.pipe && b.R > b.in.pipe.r * 0.75 ? PIPE : b.in.wall && b.in.wall.n[1] > 0.7 && b.in.wall.h < b.R * 0.9 ? GROUND : OPEN);
+export const caseOf = (b: Blast) => (b.in.pipe && b.R > b.in.pipe.r * 0.55 ? PIPE : b.in.wall && b.in.wall.n[1] > 0.7 && b.in.wall.h < b.R * 0.9 ? GROUND : OPEN);
 /** How long there is anything to see (s). */
 export function lasts(b: Blast): number {
   if (!airy(b)) return Math.min(9, 1.1 + Math.sqrt(b.R) * 0.55);

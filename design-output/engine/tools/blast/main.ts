@@ -48,8 +48,9 @@ function go(id: PlaceId) {
   shots = []; last = { at: null, n: 1 }; frameUp(); again();
 }
 function sizeOf() { return KINDS[state.kind].R * state.k.size; }
+const tubeEye = () => Math.max(34, Math.min(170, 28 + (sizeOf() / TUBE) ** 3 * 10)); // far enough back to see the fire come
 function frameUp() {
-  const R = sizeOf(), t = state.place === "tunnel"; eye.at.set(...place.home(R)); eye.dist = t ? 62 : R * wide(state.kind) * (cam.aspect < 1 ? 1.35 : 1); eye.yaw = t ? 0.1 : 0.55; eye.pitch = t ? 0.03 : state.place === "ground" ? 0.13 : state.place === "planet" ? 0.02 : 0.15; if (state.place === "ground") eye.at.y = R * 0.9;
+  const R = sizeOf(), t = state.place === "tunnel"; eye.at.set(...place.home(R)); eye.dist = t ? tubeEye() : R * wide(state.kind) * (cam.aspect < 1 ? 1.35 : 1); eye.yaw = t ? 0.1 : 0.55; eye.pitch = t ? 0.03 : state.place === "ground" ? 0.13 : state.place === "planet" ? 0.02 : 0.15; if (state.place === "ground") eye.at.y = R * 0.9;
 }
 /** Set some off. at: where, or null for the usual place. */
 function fire(at: V3 | null, n = 1) {
@@ -140,7 +141,7 @@ function pad(dt: number) {
 async function measure(sizes = [0, 1, 10, 30], frames = 40) {
   measuring = true; const keep = { ...state, k: { ...state.k } }, was = { now, playing }, px = new Uint8Array(4), ctx = gl.getContext(), out: Record<string, unknown>[] = [], dist = eye.dist; say.textContent = "Measuring. The picture will jump about for a while.";
   const ext = ctx.getExtension("WEBGL_debug_renderer_info"), on = (g: string, which: string, n: number) => {
-    state.quality = g; state.which = which; state.repeat = false; state.hull = false; shots = []; ids = 1000; now = 0; eye.dist = sizeOf() * wide(state.kind) * (n > 1 ? 2.1 : 1); if (state.place === "tunnel") eye.dist = n > 1 ? 100 : 62; if (n) fire(null, n);
+    state.quality = g; state.which = which; state.repeat = false; state.hull = false; shots = []; ids = 1000; now = 0; eye.dist = sizeOf() * wide(state.kind) * (n > 1 ? 2.1 : 1); if (state.place === "tunnel") eye.dist = n > 1 ? 100 : tubeEye(); if (n) fire(null, n);
     const ms: number[] = []; let cpu = 0; for (let i = -4; i < frames; i++) { now = first + ((i + 4) / (frames + 4)) * Math.min(end, 2.5); const t0 = performance.now(); draw(); const t1 = performance.now(); gl.setRenderTarget(null); ctx.readPixels(0, 0, 1, 1, ctx.RGBA, ctx.UNSIGNED_BYTE, px); const t2 = performance.now(); if (i >= 0) { ms.push(t2 - t0); cpu += t1 - t0; } }
     ms.sort((a, b) => a - b); return { quality: g, look: which, n, mean: ms.reduce((a, b) => a + b) / ms.length, worst: ms[Math.floor(ms.length * 0.95)], cpu: cpu / frames };
   };

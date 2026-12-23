@@ -51,7 +51,7 @@ function ground(): Place {
   const pick = (ray: THREE.Ray, f: THREE.Vector3): V3 => { const p = new THREE.Vector3(); if (ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), p) && p.distanceTo(ray.origin) < 3000) return [p.x, 0, p.z]; return planeAt(ray, f); };
   return { name: "On the ground", scene, back: d.s, sun, sky: { sun: dir, sunC: [1.05, 0.94, 0.76], sky: [0.38, 0.42, 0.5], ground: [0.26, 0.19, 0.13] }, at: (q) => ({ air: 1, g: 9.81, damp: 0.12, dust: [0.42, 0.31, 0.21], wall: { n: [0, 1, 0], h: Math.max(0.05, q[1]) } }), home: (R) => [0, R * 0.35, 0], pick, low: 1, update(c) { const k = Math.max(60, c.position.length() * 1.1); sun.position.set(...dir).multiplyScalar(k * 2); Object.assign(sun.shadow.camera, { left: -k, right: k, top: k, bottom: -k, near: 1, far: k * 5 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = k * 0.0015; } };
 }
-export const TUBE = 11;
+export const TUBE = 8;
 function tunnel(): Place {
   const scene = new THREE.Scene(), L = 900, mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, metalness: 0.25, side: THREE.BackSide });
   mat.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvWp = position;");

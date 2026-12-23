@@ -60,7 +60,7 @@ export function createVolume(shared: Record<string, THREE.IUniform>) {
             vec3 p = ro + rd*t; float r = length(p); vec3 d = p/max(r, 1e-4);
             float lobe = texture(tN, d*.21 + seed).a, front = .34 + .66*smoothstep(.15, .85, lobe), q = r/front; if (q > 1.) continue;
             // threads that run outwards, and clumps in them
-            vec4 n = texture(tN, d*(.62 + .05*r) + seed.yzx); float th = texture(tN, d*1.9 + r*.05 + seed.zxy).a, cl = texture(tN, p*.8 + seed).a, m = n.a*.45 + th*.40 + cl*.30;
+            vec4 n = texture(tN, d*(.62 + .05*r)*a7.z + seed.yzx); float th = texture(tN, d*1.9*a7.z + r*.05 + seed.zxy).a, cl = texture(tN, p*.8 + seed).a, m = n.a*.45 + th*.40 + cl*.30;
             float shell = smoothstep(.1, .75, q)*(1. - smoothstep(.86, 1., q)), core = exp(-q*q*7.), den = pow(smoothstep(erode, erode + .42, m), 2.)*(shell*1.5 + core*1.3 + .25*(1. - q));
             if (den < .003) continue;
             float s = den*a3.y; vec3 e = hot(a3.z*(1.12 - .55*q)*(.72 + .5*th))*a3.x;
@@ -73,16 +73,16 @@ export function createVolume(shared: Record<string, THREE.IUniform>) {
           for (float i = 0.; i < N*2.; i++, t += go) {
             if (t > t1) break; go = keep > 0. ? close : dt; keep--;
             vec3 p = ro + rd*t; float side = 1.;
-            if (pipe) { side = p.z < 0. ? -1. : 1.; p.z = abs(p.z)/st; }
+            if (pipe) { side = p.z < 0. ? -1. : 1.; p.z = abs(p.z)/st; vec4 w1 = texture(tN, vec3(p.xy*.23, .5 + side*.21 + a2.y*.02) + seed); p.z += (w1.a - .45)*3.2*smoothstep(0., .5, a2.y)*min(1., p.z) + .5*length(p.xy)*length(p.xy)*min(1., a2.y*2.); }
             else { // no two alike: it is bent and pulled a little, more so the longer it lasts
               float k = .10 + .05*min(a2.y, 4.); p.xy += k*vec2(sin(p.z*1.7 + a2.w*40.) + .6*sin(p.y*2.9 + a2.w*23.), cos(p.z*1.4 + a2.w*31.) + .6*sin(p.x*3.1 + a2.w*57.)); p.xy -= a6.w*vec2(cos(a2.w*50.), sin(a2.w*50.))*max(p.z, 0.); p.xy *= 1. + .16*sin(2.*atan(p.y, p.x) + a2.w*70.); p *= .93; }
             float r = length(p.xy); if (pipe) r = min(r, .985); vec4 a = table(tA, B, r, p.z); if (a.x + a.z < .012) continue;
             vec4 b = table(tB, B, r, p.z); vec2 o = p.xy/max(r, 1e-3);
-            vec3 q1 = vec3(o*max(r + b.x, 0.), (p.z + b.y)*side), q2 = vec3(o*max(r + b.z, 0.), (p.z + b.w)*side); float f = pipe ? .62 : .50;
+            vec3 q1 = vec3(o*max(r + b.x, 0.), (p.z + b.y)*side), q2 = vec3(o*max(r + b.z, 0.), (p.z + b.w)*side); float f = (pipe ? .62 : .50)*a7.z;
             vec4 n1 = texture(tN, q1*f + seed), n2 = texture(tN, q2*f + seed.zxy), n = mix(n1, n2, a5.z); n.rgb -= .5;
             vec3 q3 = a5.z < .5 ? q1 : q2; vec4 m = texture(tN, q3*f*fz + seed.yzx); float h = (n.a - .5)/sqrt(a5.z*a5.z + (1. - a5.z)*(1. - a5.z)) + (m.a - .5)*.55, lump = clamp(.5 + h, 0., 1.), dusty = a.z/(a.x + a.z);
             // the billows stand out of it and leave creases between them: what is here comes from farther out
-            vec2 out2 = pipe ? vec2(0., 1.) : normalize(vec2(r, p.z - a5.x) + 1e-4); float dig = (1. - lump)*(pipe ? .55 : .46)*(1. - .8*dusty); a = table(tA, B, r + out2.x*dig, p.z + out2.y*dig); float base = a.x + a.z;
+            vec2 out2 = pipe ? vec2(0., 1.) : normalize(vec2(r, p.z - a5.x) + 1e-4); float dig = (1. - lump)*(pipe ? .85 : .46)*(1. - .8*dusty); a = table(tA, B, r + out2.x*dig, p.z + out2.y*dig); float base = a.x + a.z;
             float cover = clamp(base*1.5, 0., 1.), den = smoothstep(.02, .20, cover - (1. - lump)*(.12 + .42*dusty + erode) - erode*.45);
             if (den < .004) continue;
             if (keep <= 0. && i > 0.) { keep = 6.; t -= dt; go = close; continue; } keep = 3.;
