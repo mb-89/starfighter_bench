@@ -7,13 +7,15 @@
 export const BEGIN = -2600;
 /** [from, to, heading there, how], metres from the spur's own beginning; headings as in rail.ts (0 along −z, to the left). */
 export type Turn = [number, number, number, boolean];
-export interface Spur { at: number; from: number; len: number; turns: Turn[] }
+/** x0: so far beside the main one it begins. */
+export interface Spur { at: number; from: number; len: number; turns: Turn[]; x0?: number }
+import { DUCT } from "./duct.ts";
 const Q = Math.PI / 2;
 
 /** Into the rocks, away from the carrier, to the mine (mine.ts). It leaves the field in its quiet part. */
 export const MINE: Spur = { at: -60000, from: 1850, len: 9000, turns: [[60, 900, -Q - 1.0, false], [1500, 2300, -Q - 0.5, false]] };
 /** Straight on where the way out of the carrier turns off: into the hangar at its stern, and out after the saucer (saucer.ts); from: BEND2 of rail.ts. */
 export const SAUCER: Spur = { at: 100000, from: 14271.23889803847, len: 14000, turns: [] };
-/** 0 the main way, 1 the mine's, 2 the saucer's. */
-export const routeOf = (d: number) => (d < MINE.at + MINE.len + 3000 && d > MINE.at - 3000 ? 1 : d > SAUCER.at - 3000 ? 2 : 0);
-export const SPUR = [null, MINE, SAUCER] as const;
+/** 0 the main way, 1 the mine's, 2 the saucer's, 3 the service way inside the carrier, which comes back to the main one (duct.ts). */
+export const routeOf = (d: number) => (d < MINE.at + MINE.len + 3000 && d > MINE.at - 3000 ? 1 : d > DUCT.at - 3000 ? 3 : d > SAUCER.at - 3000 ? 2 : 0);
+export const SPUR = [null, MINE, SAUCER, DUCT] as const;

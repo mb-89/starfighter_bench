@@ -16,6 +16,10 @@ import { mineBegin, mineStep } from "./mineplay.ts";
 import { relayStep, saucerBegin, saucerStep } from "./saucerplay.ts";
 import { RELAYS, gateOpen } from "./saucer.ts";
 import { BEGIN, MINE, SAUCER, SPUR, routeOf } from "./spurs.ts";
+import { relays } from "./relays.ts";
+import { HANG, atDoor, floor, letGo } from "./deck.ts";
+import { DUCT } from "./duct.ts";
+import { frameAt, headingAt, rail3 } from "./rail.ts";
 import { trailStep } from "./ping.ts";
 import { newHunter } from "./hunter.ts";
 import { lookAt } from "./rail.ts";
@@ -23,7 +27,7 @@ import { CENTRE, E, closeTip, over, tipped, tipOpen } from "./energy.ts";
 
 export function newMission(seed = 1): Mission {
   return {
-    route: 0, veer: 0, tl: [0, 0], ktl: [0, 0], trail: 0, scent: 0, kscent: [0, 0], pg: [], rl: 0,
+    rt: 0, cov: [0, 0], on: 0, deck: 0, pdeck: 0, press: 0, route: 0, veer: 0, tl: [0, 0], ktl: [0, 0], trail: 0, scent: 0, kscent: [0, 0], pg: [], rl: 0,
     t: 0, d: BEGIN - 70, pd: BEGIN - 70, seed: (seed * 7919 + 17) >>> 0, ids: 0, next: SCRIPT.findIndex((ev) => ev.at >= BEGIN), cp: 0, mode: 0, mt: 0, pb: 0,
     aim: { x: 0, y: 0, px: 0, py: 0, sx: 0, sy: 0, cx: 0, cy: 0, pcx: 0, pcy: 0, on: -1, gx: 0, gy: 0, pgx: 0, pgy: 0 },
     pw: [...CENTRE], last: [0.1, 0.1, 0.8], hold: 0, chord: 0, free: 0, shape: [0, 0, 0, 0], wings: 0, arms: 1,
@@ -31,7 +35,7 @@ export function newMission(seed = 1): Mission {
     gun: 0, gi: 0, shots: 0, rail: 0, pol: 0, polT: 999,
     mis: G.missiles, ping: 0, locks: [], lockT: 0, launchT: 0, dwell: 0, dwellId: -1,
     e: [], b: [], p: [], r: [], dr: [], fx: [], wr: [], kills: 0, deaths: 0, kcp: 0, rk: [],
-    boss: { phase: 0, t: 0, a: 0, pa: 0, open: 0, popen: 0, beam: 0, ray: 0, pray: 0, hp: 1, cells: 15, doors: [0, 0, 0, 0] },
+    boss: { phase: 0, t: 0, a: 0, pa: 0, open: 0, popen: 0, beam: 0, ray: 0, pray: 0, hp: 1, cells: 15, doors: [0, 0, 0, 0, 0] },
     look: 0, plook: 0, wy: 0, arm: -1, was: [], arena: 0, gv: [0, 60], push: [0, 0], side: 0, tilt: 0, ptilt: 0, thr: 30, surge: 0, psurge: 0, stun: 0, gl: 0, slip: 0, hand: [0, 0, 0, 0], toss: 0, knock: 0, hs: 0, head: 0, om: 0, air: 0, cant: 0, pcant: 0, lean: 0, door: 0, doorB: 0, run: 0, lapT: 0, last1: 0, best: 0, bestB: 0, way: 1, beside: 0, hug: 0, phug: 0, dirn: 1, lapF: 0, auth: 1, sway: 0, psway: 0, train: 0, leave: 0, gold: 0, back: [], ring: 0, ringT: 0, br: 0, auto: 0, wall: 0, fired: -99, out: 0, dv: { k: 0, pk: 0, wave: 0, t: 0, sw: 0, phase: 0, tr: [], ev: null, dg: 0 }, hn: newHunter(),
     fire: -1e6, zone: -1, broke: 0, used: 0, risk: 0, riskT: 0, safeT: 0, rid: -1, hint: 0, hintT: 0, flak: 0,
   };
@@ -76,13 +80,15 @@ function crash(w: World) {
   if (m.train) { touchGround(w, (v) => { if (m.t % 5 === 0) emit(m, F.crash, s.x, s.y, m.d + 1.5); m.shake = Math.max(m.shake, 0.2 + v * 0.02); }); return; }
   for (let i = 0; i < SOLIDS.length; i++) {
     const q = SOLIDS[i], r = q.d - m.d;
-    if (r > q.hd + 2.5) { if (r > 200) break; continue; }
+    if (r > q.hd + 2.5 + (q.odd ? 28 : 0)) { if (r > 200) break; continue; }
     if (r < -q.hd - 1.5) continue;
     let nx = 0, ny = 0, hit = false;
     if (q.t === "rock") {
       if (rockHits(m, i) >= 3) continue;
       const D = Math.hypot(s.x - q.x, s.y - q.y, r); hit = D < q.r! * 0.9 + G.radius; nx = s.x - q.x; ny = s.y - q.y;
     } else {
+      if (q.odd && r > q.hd + 2.5 && !m.cov[0]) continue;
+      if (q.odd && m.cov[0]) { if (r < q.hd + 30 && Math.hypot(s.x - q.x, s.y - q.y) < 13) { s.x += (q.x - s.x) * DT * 2; s.y += (q.y - s.y) * DT * 2; } if (Math.abs(s.x - q.x) < q.hw - 2.4 && Math.abs(s.y - q.y) < q.hh - 1.6 || r > q.hd + 2.5) continue; } // (through the odd one: relays.ts)
       const c = solidAt(q, m), px = Math.abs(s.x - c.x) - q.hw, py = Math.abs(s.y - c.y) - q.hh;
       hit = px < G.radius * 0.8 && py < G.radius * 0.6;
       if (px > py) nx = Math.sign(s.x - c.x); else ny = Math.sign(s.y - c.y);
@@ -171,17 +177,33 @@ function hints(w: World) {
 export function mark(m: Mission, cp: number) { m.cp = cp; m.kcp = m.kills; m.ktl = [...m.tl]; m.kscent = [m.trail, m.scent]; }
 /** The level is over, on whichever way. */
 function win(w: World) { const m = w.m!; if (m.mode === 4 || m.mode === 1) return; m.mode = 4; m.mt = 0; emit(m, F.win, 0, 0, m.d); }
+/** Something counted along one way, counted along another from now on: it stays where it is in the world, and flies on as it does. near: about where. */
+const F1 = { x: 0, z: 0, h: 0 };
+function carry(q: { x: number; d: number; px?: number; pd?: number; vx?: number; vd?: number }, by: number) {
+  const at = (x: number, d: number) => { frameAt(d, F1); return rail3(F1.x + x * Math.cos(F1.h), F1.z - x * Math.sin(F1.h), d + by); }, h = headingAt(q.d), [x, d] = at(q.x, q.d);
+  if (q.pd !== undefined) { if (q.px !== undefined) [q.px, q.pd] = at(q.px, q.pd); else q.pd += by; }
+  if (q.vx !== undefined && q.vd !== undefined) { const t = h - headingAt(d), c = Math.cos(t), n = Math.sin(t), vx = q.vx, vd = q.vd; q.vx = vx * c - vd * n; q.vd = vx * n + vd * c; }
+  q.x = x; q.d = d;
+}
+/** Everything that is about, and you: to where the ways meet. x: how far the new one lies to the right of the old one there. */
+function cross(w: World, route: number, by: number, x: number) {
+  const m = w.m!, s = w.ship, c = w.cam, old = lookAt(m.d); m.route = route;
+  const pts = (l: number[], n: number, i0: number) => { for (let i = i0; i + n <= l.length + 1 && i + 2 < l.length; i += n) { const q = { x: l[i], d: l[i + 2] }; carry(q, by); l[i] = q.x; l[i + 2] = q.d; } };
+  for (const e of m.e) { if (e.fr) e.fr[2] += by; pts(e.tr, 3, 0); } for (const r of m.r) pts(r.tr, 3, 0); pts(m.pg, 4, 1);
+  for (const q of [...m.e, ...m.b, ...m.p, ...m.r, ...m.dr, ...m.fx, ...(m.wr ?? [])]) carry(q, by);
+  for (const q of m.dr) { const t = { x: q.tx, d: q.td }; carry(t, by); q.tx = t.x; q.td = t.d; }
+  m.d += by; m.pd += by; m.fire += by; s.x -= x; s.px -= x; c.x -= x; c.px -= x; m.veer += old - lookAt(m.d);
+}
 /** Onto another way: it leaves this one here, and heads as this one does, so only what is counted changes. */
-export function take(w: World, route: 1 | 2) {
-  const m = w.m!, s = SPUR[route]!, by = s.at - (route === 2 ? BEND2 : s.from), old = lookAt(m.d);
-  m.route = route; m.d += by; m.pd += by; m.fire += by;
-  for (const q of [...m.e, ...m.b, ...m.p, ...m.r, ...m.dr, ...m.fx, ...(m.wr ?? [])]) q.d += by;
-  for (const e of m.e) { e.pd += by; if (e.fr) e.fr[2] += by; }
-  for (const e of [...m.e, ...m.r]) for (let i = 2; i < e.tr.length; i += 3) e.tr[i] += by;
-  for (const q of m.dr) q.td += by;
-  for (let i = 3; i < m.pg.length; i += 4) m.pg[i] += by;
-  m.veer += old - lookAt(m.d); m.next = SCRIPT.findIndex((ev) => ev.at >= m.d - 5);
-  if (route === 1) mineBegin(w, 11); else saucerBegin(w, 20);
+export function take(w: World, route: 1 | 2 | 3) {
+  const m = w.m!, s = SPUR[route]!; cross(w, route, s.at - (route === 2 ? BEND2 : s.from), s.x0 ?? 0);
+  m.next = SCRIPT.findIndex((ev) => ev.at >= m.d - 5); if (m.next < 0) m.next = SCRIPT.length;
+  if (route === 1) mineBegin(w, 11); else if (route === 2) saucerBegin(w, 20);
+}
+/** Out of the service way: onto the cargo hall's deck, beside the main way. You have been round the gate. */
+function back(w: World) {
+  const m = w.m!; m.e = []; m.b = []; cross(w, 0, DUCT.to - DUCT.at - DUCT.len, -DUCT.x1); letGo(m); m.broke ||= m.t; mark(m, 6);
+  const late = DUCT.to - 460; m.next = SCRIPT.findIndex((ev) => ev.at >= late); while ("cp" in SCRIPT[m.next]) m.next++;
 }
 
 /** One tick. `live` is false while you drop out of the warp: they fly, nobody shoots. */
@@ -209,7 +231,7 @@ export function missionStep(w: World, p: Packed, live = true) {
   if (m.mode === 5) descentStep(w);
   if (m.mode === 6) trainingStep(w);
   if (live && !m.train) {
-    if (m.route === 1) mineStep(w, () => win(w)); else if (m.route === 2) saucerStep(w, () => win(w)); else { trailStep(w); relayStep(w); }
+    if (m.route === 1) mineStep(w, () => win(w)); else if (m.route === 2) saucerStep(w, () => win(w)); else { if (!m.route) { trailStep(w); relayStep(w); } relays(w); }
   }
   bolts(w);
   shots(w);
@@ -219,6 +241,8 @@ export function missionStep(w: World, p: Packed, live = true) {
   // where the ways part
   if (m.route === 0 && m.mode === 0 && m.scent >= 1 && m.pd < MINE.from && m.d >= MINE.from) take(w, 1);
   if (m.route === 0 && m.mode === 3 && gateOpen(m) && m.pd < BEND2 && m.d >= BEND2) take(w, 2);
+  if (m.route === 0 && atDoor(m, w.ship.x) && m.pd < DUCT.from && m.d >= DUCT.from) take(w, 3);
+  if (m.route === 3 && m.d >= DUCT.at + DUCT.len) back(w);
   if (!m.route && m.mode === 0 && m.d > TUNNEL_END - 30) { mark(m, 7); startBoss(w, 1); }
   if (m.mode === 3) {
     // the fire keeps close, and it is a little faster than anything but the tip
@@ -237,7 +261,7 @@ export function missionStep(w: World, p: Packed, live = true) {
 }
 /** The last ship is gone, and the picture is dark. */
 export const lost = (m: Mission) => m.mode === 1 && !m.train && m.deaths >= SHIPS && m.mt > DEAD_FOR * 120;
-export const progress = (m: Mission) => clamp(m.mode === 4 || m.route === 2 ? 1 : m.route ? 0.5 + (m.d - MINE.at) / MINE.len / 2 : (m.d - BEGIN) / (EXIT - BEGIN), 0, 1);
+export const progress = (m: Mission) => clamp(m.mode === 4 || m.route === 2 ? 1 : m.route === 3 ? 0.8 : m.route ? 0.5 + (m.d - MINE.at) / MINE.len / 2 : (m.d - BEGIN) / (EXIT - BEGIN), 0, 1);
 void K; void rs;
 
 /** Places worth warping to (the workbench's buttons). */
@@ -265,6 +289,7 @@ export function jumpTo(w: World, d: number, phase = 1) {
   respawn(w); w.m.fx = []; w.m.wr = []; w.m.inv = 0;
   if (cp === 9 || cp === 10 || route === 2) w.m.out = w.m.t - 40 * 120;
   if (cp < 7 || route) { w.m.d = w.m.pd = d; const n = SCRIPT.findIndex((ev) => ev.at >= (route ? Math.max(d - 500, CHECKPOINTS[cp]) : d - 500)); w.m.next = n < 0 ? SCRIPT.length : n; }
+  if (route === 3) { w.m.route = 3; w.m.cp = 5; w.m.on = 1; w.m.deck = w.m.pdeck = 1; w.ship.y = w.ship.py = floor(w.m) + HANG; }
   if (d === QUIET.at + 1) { w.m.tl = [100, 100]; w.m.ktl = [100, 100]; }
   if (cp === 8 && d === CHECKPOINTS[8] + 1) w.m.rl = (1 << RELAYS) - 1;
   if (cp === 8) { w.m.d = w.m.pd = d; w.m.fire = d - 300; w.m.zone = 0; w.m.pw = [1, 0, 0]; w.speed = 172; }

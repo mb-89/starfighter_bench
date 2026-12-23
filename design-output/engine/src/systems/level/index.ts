@@ -15,6 +15,8 @@ import { sheets } from "../../sim/mission/boss.ts";
 import { CUT, half, HALVES, leaver, LEAVING } from "./fall.ts";
 import { createField } from "./field.ts";
 import { createMineWay } from "./mineway.ts";
+import { createRelays } from "./relays.ts";
+import { beside } from "../../sim/mission/duct.ts";
 import { createSaucerWay } from "./saucerway.ts";
 import { routeOf } from "../../sim/mission/spurs.ts";
 import { frameAt } from "../../sim/mission/rail.ts";
@@ -108,7 +110,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
     const halves = HALVES.map((side) => { const mat = hullMaterial({ ...wear, ...area.hull, windows: 0, open: true }), g = new THREE.Group(), q = new THREE.Mesh(geo(D, "hull"), mat); mat.u.uCut.value.set(CUT, side); mat.u.uBurn.value = 0.95; q.frustumCulled = false; q.position.set(side > 0 ? 0 : 3300, 0, 1000); g.add(q); if (side < 0) { const dr = new THREE.Mesh(geo(D, "drives"), mats.drives); dr.position.copy(q.position); dr.frustumCulled = false; g.add(dr); } root.add(g); return { g, mat, side }; });
     const hangar = one("hangar", mats.bay), gateWall = one("gate", mats.bay), plug = one("plug", mats.door), exitbay = one("exitbay", mats.bay), bend1 = one("bend", mats.rib), bend2 = one("bend", mats.rib); bend2.scale.x = -1;
     const mk = (id: string, mat: THREE.Material, n: number) => new Copies(geo(D, id), mat, n, root);
-    const c = { ribA: mk("ribA", mats.rib, 30), ribB: mk("ribB", mats.rib, 30), door: mk("door", mats.door, 14), beam: mk("beam", mats.door, 14), cargoA: mk("cargoA", mats.hall, 8), cargoB: mk("cargoB", mats.hall, 8), cargoEnd: mk("cargoEnd", mats.hall, 2), engineA: mk("engineA", mats.rib, 30), engineB: mk("engineB", mats.rib, 30), container: mk("container", mats.door, 12) };
+    const c = { ribA: mk("ribA", mats.rib, 30), ribB: mk("ribB", mats.rib, 30), door: mk("door", mats.door, 14), beam: mk("beam", mats.door, 14), cargoA: mk("cargoA", mats.hall, 8), cargoB: mk("cargoB", mats.hall, 8), cargoEnd: mk("cargoEnd", mats.hall, 1), cargoOut: mk("cargoOut", mats.hall, 1), engineA: mk("engineA", mats.rib, 30), engineB: mk("engineB", mats.rib, 30), container: mk("container", mats.door, 12) };
     // the chamber with its arms (arms.ts); the core in it
     const arms = createArms(R, mats.cham, root), cham = arms.cham;
     const core = new THREE.Group(); core.scale.setScalar(1.5); root.add(core);
@@ -145,7 +147,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
     // who leaves the carrier when it goes
     const away = [new Copies(f.pod.parts[0].geo, hullMaterial(f.pod.wear), LEAVING, root, false), ...f.interceptor.parts.map((p) => new Copies(p.geo, hullMaterial(f.interceptor.wear), LEAVING, root, false))];
     // what the two other ways out have of their own
-    const kit = { fleet: f, root, mats, rock: rm, geo }, ways = [createMineWay(kit), createSaucerWay(kit)];
+    const kit = { fleet: f, root, mats, rock: rm, geo }, ways = [createMineWay(kit), createSaucerWay(kit), createRelays(kit)];
     // compile now, on the title, not when the first one flies in
     for (const p of Object.values(pools)) { p.next(); p.done(); }
     return { ways, rock: rm, mats, halves, hull, drives, hangar, gateWall, plug, exitbay, bend1, bend2, c, field, cham, arms, core, petals, ring1, ring2, ball, sunU, wrecks, rocks, farRocks, pools, away, junk, hunter, parked, fleet, cruisers, batteries, patrol, patrolRims };
@@ -172,7 +174,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
     for (const q of Object.values(b.mats)) q.u.uTime.value = sec;
     b.field.update(d); inWorld(b.field.group);
     // ── the carrier ──
-    const out = m.route !== 1 && (d < THROAT || d > BAY2 - 50); // its outside is seen
+    const out = m.route !== 1 && m.route !== 3 && (d < THROAT || d > BAY2 - 50); // its outside is seen
     b.hull.visible = b.drives.visible = !dead && out; for (const q of [b.hull, b.drives]) inWorld(q, wreck.x, wreck.y, wreck.z);
     for (const q of b.halves) { q.g.visible = dead; if (!dead) continue; const h = half(q.side, gone0); inWorld(q.g, (q.side > 0 ? 0 : -3300) + h.x + wreck.x, h.y + wreck.y, -1000 + h.z + wreck.z, h.yaw); q.g.rotateZ(h.roll); q.g.rotateX(h.pitch); q.mat.u.uTime.value = sec; q.mat.u.uGlow.value = 0.2; }
     // the second boss: asleep where you come in; and after you on the way down
@@ -198,7 +200,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
     b.mats.rib.u.uBurn.value = b.mats.door.u.uBurn.value = alarm * 0.45;
     b.mats.rib.u.uGlow.value = b.mats.bay.u.uGlow.value = alarm ? 0.9 + 0.8 * (Math.sin(sec * 7) > 0 ? 1 : 0) : 1;
     b.mats.cham.u.uBurn.value = m.boss.phase === 4 ? 0.7 : 0; b.mats.cham.u.uGlow.value = 0.32; // (its own lamps are dim: what is lit there are the signs of the four ways)
-    const near = (D: number, back = 90, ahead = 1900) => D > d - back && D < d + ahead;
+    const D0 = routeOf(d) === 3 ? beside(d) ?? -1e6 : d, near = (D: number, back = 90, ahead = 1900) => D > D0 - back && D < D0 + ahead; // (in the service way: what lies beside its two ends)
     b.hangar.visible = !dead && near(MOUTH, 760, 4200); inWorld(b.hangar);
     b.gateWall.visible = b.hangar.visible; inWorld(b.gateWall); b.plug.visible = b.hangar.visible && !m.broke && m.cp < 6; inWorld(b.plug);
     b.bend1.visible = near(BEND1, 520, 700); onRail(b.bend1, BEND1);
@@ -208,7 +210,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
     tube(HALL0, 2, b.c.ribA, b.c.ribB);
     const end = CARGO.at + CARGO.n * 120; tube(end, 2, b.c.ribB, b.c.ribA);
     for (let i = 0; i < CARGO.n; i++) if (near(CARGO.at + i * 120, 220, far)) (i % 3 === 1 ? b.c.cargoB : b.c.cargoA).add(railMatrix(M, CARGO.at + i * 120));
-    for (const D of [CARGO.at, end - 10]) if (near(D, 100, far)) b.c.cargoEnd.add(railMatrix(M, D));
+    if (near(CARGO.at, 100, far)) b.c.cargoEnd.add(railMatrix(M, CARGO.at)); if (near(end - 10, 100, far)) b.c.cargoOut.add(railMatrix(M, end - 10));
     // past the engines: stretched by a hundredth to fit
     for (let i = 0, len = (BEND2 - OUT) / 18; i < 18; i++) { const D = OUT + i * len; if (near(D, 160, far)) (i % 2 ? b.c.engineA : b.c.engineB).add(railMatrix(M, D + len / 2).multiply(L1.makeScale(1, 1, len / 60 + 0.001))); }
     // the reactor's two gates: shut behind you once you are in, and the far one opens when the core goes
@@ -222,7 +224,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
       }
       if (!near(s.d, 120, 1700)) continue;
       const p = solidAt(s, { t: m.t - 1 + a });
-      if (s.t === "box") b.c.container.add(railMatrix(M, s.d, p.x, p.y));
+      if (s.odd) continue; if (s.t === "box") b.c.container.add(railMatrix(M, s.d, p.x, p.y));
       else if (s.t === "beam") b.c.beam.add(railMatrix(M, s.d, 0, p.y));
       else if (s.t === "door") { const rot = [0, 1, 2, 3][s.rot!] * (Math.PI / 2), ex = p.x - (s.rot === 1 ? s.hw : s.rot === 3 ? -s.hw : 0), ey = p.y - (s.rot === 2 ? s.hh : s.rot === 0 ? -s.hh : 0); b.c.door.add(railMatrix(M, s.d, ex, ey).multiply(L1.makeRotationZ(rot))); }
     }
@@ -321,7 +323,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
         else {
           const i = m.arm, A = ARMS[i], S = find(i, v.level!.x, v.level!.y, d - CORE, m.was[1] ?? 0)[0], where = part(i, S), dir = m.was[3] ?? 1, on = alive(m, i), put = (l: THREE.PointLight, s: number, off: number, up: number, c: readonly number[], k: number, far = 120) => { const [x, y, z] = inArm(i, s, off, up), q = mapped(x, y, d - CORE - z); l.position.set(q[0], q[1], q[2]); l.color.setRGB(c[0], c[1], c[2]); l.intensity = k; l.distance = far; }, c = LIGHT[i].map((q) => (on ? 0.62 + 0.38 * q : 0.25 + 0.2 * q));
           head.intensity = 130;
-          if (where === 1) { const p = A.cells.find((q, j) => (q[0] - S) * dir > -10 && m.e.some((e) => e.k === K.cell && e.path === 10 + i && e.mi === j)) ?? A.cells[0]; put(lamps[0], p[0] - 9 * dir, p[1], p[2] + 3, on ? [0.3, 0.58, 1] : [1, 0.36, 0.13], on ? 950 + 180 * Math.sin(sec * 9) : 500, 260); put(lamps[1], S + 22 * dir, 0, wayAt(i, S).t * 0.6, c, 520, 170); }
+          if (where === 1 && A.cells.length) { const p = A.cells.find((q, j) => (q[0] - S) * dir > -10 && m.e.some((e) => e.k === K.cell && e.path === 10 + i && e.mi === j)) ?? A.cells[0]; put(lamps[0], p[0] - 9 * dir, p[1], p[2] + 3, on ? [0.3, 0.58, 1] : [1, 0.36, 0.13], on ? 950 + 180 * Math.sin(sec * 9) : 500, 260); put(lamps[1], S + 22 * dir, 0, wayAt(i, S).t * 0.6, c, 520, 170); }
           else { const n = Math.round(S / 28) * 28, w = 1 - Math.abs(S - n) / 14, big = wayAt(i, S).t > 10 ? 1.8 : 1; put(lamps[0], n + 6 * dir, 0, 3, c, (62 + 45 * w) * big, 90); put(lamps[1], n + ((S - n) * dir > 0 ? 34 : -22) * dir, 0, 3, c, (62 + 45 * (1 - w)) * big, 90); }
         }
       } else {
@@ -368,7 +370,7 @@ export function createLevel(gl: THREE.WebGLRenderer, scene: THREE.Scene, sun: TH
       gl.getDrawingBufferSize(markU.uView.value); markU.uWide.value = Math.max(1.1, markU.uView.value.y / 700);
       if (!L) { enclosed = false; for (const l of lamps) l.intensity = 0; head.intensity = 0; const f = scene.fog as THREE.Fog; f.near = 1e5; f.far = 1e6; sun.castShadow = true; sun.target.position.set(0, 0, 0); sun.position.copy(sunDir).multiplyScalar(50); return; }
       const d = L.d;
-      enclosed = d > THROAT + 60 && d < BEND2 + 120 && !!build && v.cap.theta >= Math.PI;
+      enclosed = (routeOf(d) === 3 || (d > THROAT + 60 && d < BEND2 + 120)) && !!build && v.cap.theta >= Math.PI;
       if (build) place(v, L.m, L.a, d, cam, pix);
       light(v, L.m, d); for (const w of build!.ways) w.light?.({ v, m: L.m, a: L.a, d, sec: (L.m.t - 1 + L.a) / 120, cam, pix }, { lamps, head, fog: scene.fog as THREE.Fog });
       // shadows follow you, in steps of a texel so their edges do not crawl

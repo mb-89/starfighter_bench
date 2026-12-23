@@ -3,6 +3,7 @@
 //
 // World: the middle of the carrier's entry bay is the origin, −z goes into the carrier, +x is its bow and the planet.
 // A heading turns to the left: 0 looks along −z, +90° along −x (the carrier's stern), −90° along +x (the planet).
+import { DUCT } from "./duct.ts";
 import { MINE, SAUCER, routeOf, type Spur } from "./spurs.ts";
 const Q = Math.PI / 2;
 
@@ -31,7 +32,7 @@ const FROM = TURNS.length, LAST = -1.45;
 for (let i = 0; i < 16; i++) { const a = HOME + 2300 + i * 2300; TURNS.push([a, a + 950, LAST + [0.3, -0.27, 0.12, -0.3, 0.28, -0.1][i % 6], false]); }
 export const START = -Q;
 
-const side: (Side | null)[] = [null, null, null];
+const side: (Side | null)[] = [null, null, null, null];
 export function headingAt(d: number): number {
   const spur = side[routeOf(d)]; if (spur) return spur.heading(d);
   const far = d > HOME; let h = far ? LAST : START;
@@ -52,14 +53,14 @@ const STEP = 10, LO = -6000, N = Math.ceil((HOME + 42000 - LO) / STEP) + 1, X = 
 export interface Frame { x: number; z: number; h: number }
 /** A way of its own (spurs.ts), laid from where it leaves the main one. */
 class Side {
-  private X: Float64Array; private Z: Float64Array; private n: number; private h0: number;
+  private step: number; private X: Float64Array; private Z: Float64Array; private n: number; private h0: number;
   constructor(readonly s: Spur) {
-    const f = frameAt(s.from); this.h0 = f.h; this.n = Math.ceil(s.len / STEP) + 1; const X = this.X = new Float64Array(this.n), Z = this.Z = new Float64Array(this.n); X[0] = f.x; Z[0] = f.z;
+    const f = frameAt(s.from); this.h0 = f.h; const STEP = (this.step = s.len < 3000 ? 2 : 10); this.n = Math.ceil(s.len / STEP) + 1; const X = this.X = new Float64Array(this.n), Z = this.Z = new Float64Array(this.n); X[0] = f.x + (s.x0 ?? 0) * Math.cos(f.h); Z[0] = f.z - (s.x0 ?? 0) * Math.sin(f.h);
     for (let i = 1; i < this.n; i++) { const [a, m, b] = [i - 1, i - 0.5, i].map((q) => this.heading(s.at + q * STEP)); X[i] = X[i - 1] - (STEP / 6) * (Math.sin(a) + 4 * Math.sin(m) + Math.sin(b)); Z[i] = Z[i - 1] - (STEP / 6) * (Math.cos(a) + 4 * Math.cos(m) + Math.cos(b)); }
   }
   heading(D: number): number { const d = D - this.s.at; let h = this.h0; for (const [a, b, to, arc] of this.s.turns) { if (d >= b) h = to; else { if (d > a) { const t = (d - a) / (b - a); h += (to - h) * (arc ? t : t * t * (3 - 2 * t)); } break; } } return h; }
   frame(D: number, o: Frame): Frame {
-    const d = D - this.s.at, q = Math.min(this.n - 1.001, Math.max(0, d / STEP)), i = Math.floor(q), t = q - i; o.h = this.heading(D); o.x = this.X[i] + (this.X[i + 1] - this.X[i]) * t; o.z = this.Z[i] + (this.Z[i + 1] - this.Z[i]) * t;
+    const STEP = this.step, d = D - this.s.at, q = Math.min(this.n - 1.001, Math.max(0, d / STEP)), i = Math.floor(q), t = q - i; o.h = this.heading(D); o.x = this.X[i] + (this.X[i + 1] - this.X[i]) * t; o.z = this.Z[i] + (this.Z[i + 1] - this.Z[i]) * t;
     const past = d - q * STEP; if (Math.abs(past) > 0.5) { o.x -= Math.sin(o.h) * past; o.z -= Math.cos(o.h) * past; } return o;
   }
 }
@@ -72,7 +73,7 @@ export function frameAt(d: number, o: Frame = { x: 0, z: 0, h: 0 }): Frame {
   return o;
 }
 
-side[1] = new Side(MINE); side[2] = new Side({ ...SAUCER, from: BEND2 });
+side[1] = new Side(MINE); side[2] = new Side({ ...SAUCER, from: BEND2 }); side[3] = new Side(DUCT);
 
 /** The planet the carrier flies to, in the world: its centre, and its radius. Straight ahead of you at the end. */
 export const PLANET = { x: 47000, y: -4200, z: -9000, r: 20000 };

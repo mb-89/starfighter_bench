@@ -107,6 +107,8 @@ export function createAudio(o: { mute: boolean }): Audio {
       case F.polarity: play("polarity", 1, 0, 0, 1, 0.1, f.a); break;
       case F.noShield: if (!low.shield) play("noShield", 0.8, 0, 0, 1, 0.2); break; // the moment it goes, not every hit after
       case F.salvage: play("salvage", 1, 0, 0, 1 + f.a * 0.12, 0.15); break;
+      case F.relay: play("tipOpen", 0.9, 0, 0, 0.75, 0.4); play("cooled", 0.9, 0, 0, 0.6, 0.3); break;
+      case F.attach: play("lock", 1, 0, 0, 0.6, 0.2); break;
       case F.tipOpen: play("tipOpen", 0.8, 0, 0, 1, 0.4); break;
       case F.dead: play("dead", 1.2, 0, 0, 1, 0.5); dip(1, 3); break;
       case F.respawn: play("respawn", 1, 0, 0, 1, 0.3); break;

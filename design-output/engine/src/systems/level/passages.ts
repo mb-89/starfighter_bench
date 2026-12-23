@@ -10,7 +10,7 @@ import { ARMS, MAIN, at, crown, place, roof, type Gate, type Spot } from "../../
 type V = [number, number, number]; type P2 = [number, number];
 export type Fin = "paint" | "plate" | "stripe" | "metal" | "dark" | "lamp" | "warn" | "hot";
 /** The light of each way. */
-export const LIGHT: V[] = [[0.5, 0.88, 1], [1, 0.3, 0.02], [0.62, 0.2, 1], [0.16, 1, 0.36]];
+export const LIGHT: V[] = [[0.5, 0.88, 1], [1, 0.3, 0.02], [0.62, 0.2, 1], [0.16, 1, 0.36], [0.75, 0.62, 0.45]];
 const hsl = (h: number, s: number, l: number): V => { const c = new THREE.Color().setHSL(h, s, l); return [c.r, c.g, c.b]; };
 const COL: Record<string, V> = { paint: hsl(0.47, 0.09, 0.2), plate: hsl(0.115, 0.17, 0.6), stripe: hsl(0.115, 0.85, 0.42), metal: hsl(0.58, 0.05, 0.3), dark: hsl(0.55, 0.1, 0.045), warn: [0.62, 0.035, 0.015], hot: hsl(0.045, 1, 0.56) };
 const SURF: Record<string, V> = { paint: [0.25, 0.6, 0], plate: [0.12, 0.58, 0], stripe: [0.1, 0.55, 0], metal: [0.85, 0.4, 0], dark: [0.6, 0.85, 0], lamp: [0, 1, 1.25], warn: [0, 1, 1.25], hot: [0, 1, 1] };
@@ -39,7 +39,7 @@ export class Shape {
 }
 
 /** Things along way i. off, up: beside its middle and over it. */
-class Along {
+export class Along {
   q: Spot = { x: 0, z: 0, y: 0, h: 0, k: 0, w: 0, t: 0 };
   constructor(public s: Shape, public i: number) {}
   /** A place there, in the picture. */
@@ -65,11 +65,11 @@ class Along {
   /** A box on the way: from s − l to s + l. */
   box(s: number, off: number, up: number, w: number, h: number, l: number, f: Fin) { const q = this.spot(s), c = Math.cos(q.h), n = Math.sin(q.h); this.s.box(this.p(s, off, up), [c * w, 0, -n * w], [0, h, 0], [n * l, 0, c * l], f); }
 }
-const rect = (x0: number, x1: number, y0: number, y1: number): P2[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-const eight = (w: number, t: number, c: number): P2[] => [[-w + c, -t], [w - c, -t], [w, -t + c], [w, t - c], [w - c, t], [-w + c, t], [-w, t - c], [-w, -t + c]];
-const round = (r: number, n = 16): P2[] => Array.from({ length: n }, (_, i) => { const a = ((i + 0.5) / n) * Math.PI * 2, R = r / Math.cos(Math.PI / n); return [Math.cos(a) * R, Math.sin(a) * R]; });
+export const rect = (x0: number, x1: number, y0: number, y1: number): P2[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+export const eight = (w: number, t: number, c: number): P2[] => [[-w + c, -t], [w - c, -t], [w, -t + c], [w, t - c], [w - c, t], [-w + c, t], [-w, t - c], [-w, -t + c]];
+export const round = (r: number, n = 16): P2[] => Array.from({ length: n }, (_, i) => { const a = ((i + 0.5) / n) * Math.PI * 2, R = r / Math.cos(Math.PI / n); return [Math.cos(a) * R, Math.sin(a) * R]; });
 /** The cross-section of each way, over the room there is to fly in. */
-const RING: ((w: number, t: number) => P2[])[] = [(w, t) => eight(w + 0.35, t + 0.5, 0.9), (w, t) => eight(w + 0.4, t + 0.4, 1.7), (w) => round(w + 0.35), (w, t) => eight(w + 0.4, t + 0.4, 2.3)];
+const RING: ((w: number, t: number) => P2[])[] = [(w, t) => eight(w + 0.35, t + 0.5, 0.9), (w, t) => eight(w + 0.4, t + 0.4, 1.7), (w) => round(w + 0.35), (w, t) => eight(w + 0.4, t + 0.4, 2.3), (w, t) => eight(w + 0.35, t + 0.35, 2.6)];
 
 /** One way, from the wall and back to it: skin, ribs, light, gates, hall. */
 export function inner(i: number): Shape {
@@ -171,4 +171,38 @@ export function conduit(i: number): THREE.BufferGeometry {
   for (let s = end - 10; s > 0; s -= 5) { at(i, s, q); const k = i === 2 ? 0.7 : 1, off = -0.72 * q.w * (i === 2 ? 0.97 : 1), up = sg * (i === 2 ? k * (q.w - 0.3) : q.t - 0.35); put(s, off, up); }
   at(i, 0, q); const u = sg * (q.t + 30); put(-4, -q.w - 1.5, sg * (q.t + 2)); put(-16.6, -q.w - 2, sg * (q.t + 5)); put(-17, -5, sg * (q.t + 14)); put(-18, -2, u);
   return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, "centripetal"), pts.length * 2, 0.34, 6);
+}
+
+/** The fifth way: a drain. Rusty rings, slabs one ducks under, one weak lamp here and there; its two mouths in the chamber's wall, and
+ *  beside them others just like it with their bars still in (degrees from ahead, to the right). */
+export const GRATES = [-70, -30, 20, 90, 150, -160];
+export function drain(i = 4): Shape {
+  const S = new Shape(LIGHT[i], 0.3), W = new Along(S, i), A = ARMS[i], ring = RING[i], r = rng(77 + i * 13);
+  W.skin(-2, A.len + 2, ring, (k) => (k === 0 ? "dark" : k % 2 ? "metal" : "dark"), 6); let n = 0;
+  for (let s = 8; s < A.len - 4; s += 13, n++) {
+    if (A.gates.some((g) => Math.abs(s - g.s) < g.len / 2 + 2)) continue; const q = { ...W.spot(s) }, H = s > A.hall[0] && s < A.hall[1];
+    W.rib(s - 0.7, s + 0.7, ring, H ? 1.2 : 0.55, n % 3 ? "metal" : "paint"); if (n % 4 === 1) W.box(s + 4, 0, q.t + 0.1, 0.9, 0.22, 2.2, "lamp"); if (n % 4 === 3) W.box(s + 4, (r() < 0.5 ? -1 : 1) * (q.w + 0.05), -q.t * 0.3, 0.2, 0.5, 0.5, "warn");
+    if (r() < 0.6) W.box(s + 6, (r() - 0.5) * q.w * 1.2, -q.t - 0.1, 0.8 + r() * 1.6, 0.35 + r() * 0.5, 0.8 + r() * 2, "metal");
+  }
+  for (const k of [-1, 1]) W.bar(2, A.len - 2, (q) => { const x = k * (q.w - 0.55), y = q.t * 0.55; return round(0.42, 6).map(([u, v]) => [x + u, y + v] as P2); }, "metal", false, 8);
+  for (const g of A.gates) slab(W, g);
+  return S;
+}
+/** The wall round a mouth of it (and round its other end), and the frame. */
+export function drainMouths(i = 4): Shape {
+  const S = new Shape(LIGHT[i], 0.3), A = ARMS[i], half = MAIN.r * Math.tan(Math.PI / 36) + 0.5;
+  for (const out of [false, true]) {
+    const s0 = out ? A.len : 0, q = at(i, s0), dir = out ? -1 : 1, W = new Along(S, i), w = q.w + 0.35, t = q.t + 0.35, y0 = q.y, far = (z: number) => s0 - dir * z, B = (z0: number, z1: number, o: P2[], f: Fin) => W.bar(Math.min(far(z0), far(z1)), Math.max(far(z0), far(z1)), o, f, true, 99);
+    for (const o of [rect(-half, -w, -MAIN.tall - y0, MAIN.tall - y0), rect(w, half, -MAIN.tall - y0, MAIN.tall - y0), rect(-w, w, -MAIN.tall - y0, -t), rect(-w, w, t, MAIN.tall - y0)]) B(-11, 0, o, "paint");
+    for (const k of [-1, 1]) { B(0, 9, rect(k * half - 7, k * half + 7, -MAIN.tall - y0, MAIN.tall - y0), "paint"); B(9, 10, rect(k * half - 1, k * half + 1, -MAIN.tall * 0.95 - y0, MAIN.tall * 0.95 - y0), "lamp"); for (const y of [-160, -70, 0, 70, 160]) B(8, 12, rect(k * half - 8.4, k * half + 8.4, y - y0 - 17, y - y0 + 17), "plate"); }
+    const r = rng(9 + i * 2 + (out ? 1 : 0)); for (let n = 0; n < 60; n++) { const x = (r() - 0.5) * 84, y = (r() - 0.5) * 380 - y0, a = 3 + r() * 9, b = 3 + r() * 9; if (Math.abs(y) < 20 + b && Math.abs(x) < 20 + a) continue; B(0, 1.5 + r() * 6, rect(x - a, x + a, y - b, y + b), r() < 0.35 ? "plate" : r() < 0.4 ? "metal" : "paint"); if (r() < 0.3) B(0, 8, rect(x - a * 0.7, x + a * 0.7, y - 0.5, y + 0.5), "hot"); }
+    frame(B, w, t); for (const x of [-4.4, 4.1]) { B(9, 10.4, rect(x - 0.45, x + 0.45, t - 2.2 - (x > 0 ? 1.4 : 0), t), "metal"); B(9, 10.4, rect(x - 0.45, x + 0.45, -t, -t + 1.5), "metal"); } // what is left of its bars
+  }
+  return S;
+}
+const frame = (B: (z0: number, z1: number, o: P2[], f: Fin) => void, w: number, t: number) => { for (const o of [rect(-w - 4, -w, -t - 4, t + 4), rect(w, w + 4, -t - 4, t + 4), rect(-w, w, -t - 4, -t), rect(-w, w, t, t + 4)]) B(0, 11, o, "metal"); for (const k of [-1, 1]) B(11, 11.8, rect(k * (w + 2) - 1.1, k * (w + 2) + 1.1, -t - 2.4, t + 2.4), "plate"); };
+/** Others like it, shut: x to the right, y up, z out of the wall. */
+export function grate(): Shape {
+  const S = new Shape([0.75, 0.62, 0.45], 0.3), w = 7.85, t = 6.35, B = (z0: number, z1: number, o: P2[], f: Fin) => S.box([(o[0][0] + o[1][0]) / 2, (o[1][1] + o[2][1]) / 2, (z0 + z1) / 2], [(o[1][0] - o[0][0]) / 2, 0, 0], [0, (o[2][1] - o[1][1]) / 2, 0], [0, 0, (z1 - z0) / 2], f);
+  frame(B, w, t); B(0, 8.4, rect(-w, w, -t, t), "dark"); for (let x = -5.8; x < 7; x += 2.9) B(9, 10.4, rect(x - 0.45, x + 0.45, -t, t), "metal"); return S;
 }
