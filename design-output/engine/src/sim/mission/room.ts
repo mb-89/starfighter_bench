@@ -20,6 +20,7 @@ import { type Mission, type Enemy, F, USED } from "./types.ts";
 import { DT, clamp, emit } from "./util.ts";
 import { CORE, WIDE } from "./rail.ts";
 import { bump } from "./player.ts";
+import { past, rockAt } from "./mine.ts";
 
 /** r: the great chamber's wall; fly: how close to it you get; y: how far up and down; tall: half the wall's height, over it the roof rises. */
 export const MAIN = { r: WIDE, fly: WIDE - 26, y: 188, tall: 200, slope: 0.655, rise: 130 };
@@ -126,6 +127,7 @@ export const opened = (m: Mission, i: number) => i > 3 || alive(m, i);
 
 /** Is there a wall here? For shots. In the chamber, in one of the arms, and not in a gate or a closed door. */
 export function solid(m: Mission, x: number, y: number, z: number): boolean {
+  if (m.route === 1) return rockAt(x, y, z + CORE);
   const R = Math.hypot(x, z); if (R < MAIN.r - 3) return Math.abs(y) > roof(R) || (R < 54 && Math.abs(y) > 132);
   const q = near(x, z); if (!q) return true; const i = q[0], A = ARMS[i], [s, off, up] = find(i, x, y, z, q[1]), c = at(i, s);
   if (s < -FAR + 1 || s > A.len + FAR - 1 || (A.bore ? Math.hypot(off / c.w, up / c.t) > 1 : Math.abs(off) > c.w || Math.abs(up) > c.t)) return true;
@@ -138,7 +140,7 @@ const DOOR = 3;
 export const armOf = (e: Enemy) => (e.path >= 10 ? e.path - 10 : -1);
 /** Nothing stands between you and it: both in the chamber, or both in the same hall. */
 export function inSight(w: World, e: Enemy): boolean {
-  const m = w.m!; if (!m.arena) return true; if (m.train) return !hidden(w.ship.x, w.ship.y, m.d - TRAIN.d, e.x, e.y, e.d - TRAIN.d); const a = armOf(e); if (a !== m.arm) return false; if (a < 0) return true;
+  const m = w.m!; if (!m.arena) return true; if (m.route === 1) return past([w.ship.x, w.ship.y, m.d], [e.x, e.y, e.d]) >= 1; if (m.train) return !hidden(w.ship.x, w.ship.y, m.d - TRAIN.d, e.x, e.y, e.d - TRAIN.d); const a = armOf(e); if (a !== m.arm) return false; if (a < 0) return true;
   const h = ARMS[a].hall, s = m.was[1] ?? 0; return s > h[0] - 30 && s < h[1] + 90;
 }
 /** Where the way into an arm is, in the chamber (out: the way out). */

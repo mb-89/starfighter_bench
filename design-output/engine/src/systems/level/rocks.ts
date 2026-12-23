@@ -38,7 +38,7 @@ export function rockMaterial(): THREE.Material {
         vec3 ga=rh(i),gb=rh(i+vec3(1,0,0)),gc=rh(i+vec3(0,1,0)),gd=rh(i+vec3(1,1,0)),ge=rh(i+vec3(0,0,1)),gf=rh(i+vec3(1,0,1)),gg=rh(i+vec3(0,1,1)),gh=rh(i+vec3(1,1,1));
         float a=dot(ga,f),b=dot(gb,f-vec3(1,0,0)),c=dot(gc,f-vec3(0,1,0)),d=dot(gd,f-vec3(1,1,0)),e=dot(ge,f-vec3(0,0,1)),g=dot(gf,f-vec3(1,0,1)),h=dot(gg,f-vec3(0,1,1)),k=dot(gh,f-vec3(1,1,1));
         float k1=b-a,k2=c-a,k3=e-a,k4=a-b-c+d,k5=a-c-e+h,k6=a-b-e+g,k7=-a+b+c-d+e-g-h+k;
-        return vec4(a+u.x*k1+u.y*k2+u.z*k3+u.x*u.y*k4+u.y*u.z*k5+u.z*u.x*k6+u.x*u.y*u.z*k7, ga+u.x*(gb-ga)+u.y*(gc-ga)+u.z*(ge-ga)+du*(vec3(k1,k2,k3)+u.yzx*vec3(k4,k5,k6)+u.zxy*vec3(k6,k4,k5)+u.yzx*u.zxy*k7)); }
+        return vec4(a+u.x*k1+u.y*k2+u.z*k3+u.x*u.y*k4+u.y*u.z*k5+u.z*u.x*k6+u.x*u.y*u.z*k7, ga+u.x*(gb-ga)+u.y*(gc-ga)+u.z*(ge-ga)+u.x*u.y*(ga-gb-gc+gd)+u.y*u.z*(ga-gc-ge+gg)+u.z*u.x*(ga-gb-ge+gf)+u.x*u.y*u.z*(-ga+gb+gc-gd+ge-gf-gg+gh)+du*(vec3(k1,k2,k3)+u.yzx*vec3(k4,k5,k6)+u.zxy*vec3(k6,k4,k5)+u.yzx*u.zxy*k7)); }
       vec3 rGrad; float rTone;`)
       .replace("#include <color_fragment>", /* glsl */ `#include <color_fragment>
         vec3 q = vO*vS*.34; float fw = length(fwidth(q)); vec4 s = vec4(0.); float f = 1., a = 1.;

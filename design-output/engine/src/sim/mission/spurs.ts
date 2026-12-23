@@ -13,7 +13,9 @@ import { DUCT } from "./duct.ts";
 const Q = Math.PI / 2;
 
 /** Into the rocks, away from the carrier, to the mine (mine.ts). It leaves the field in its quiet part. */
-export const MINE: Spur = { at: -60000, from: 1850, len: 9000, turns: [[60, 900, -Q - 1.0, false], [1500, 2300, -Q - 0.5, false]] };
+// (right, into the rocks; left again, before the great asteroid; in it round five bends, straight through the cavern; then round and round, to the right,
+//  down to the hall, which is straight; and out towards the planet)
+export const MINE: Spur = { at: -60000, from: 1850, len: 25000, turns: [[60, 760, -2.45, false], [1000, 1640, -2.05, false], [2190, 2500, -1.6, false], [2990, 3330, -2.15, false], [4590, 4920, -1.55, false], [6600, 7100, -2.05, false], [7300, 7800, -2.5, false], [9250, 10250, -3.3, false], [11950, 12650, -3.9, false], [13600, 15200, -4.65, false], [21100, 21380, -7.9, false], [21540, 21850, -8.33, false], [22030, 22350, -7.7, false], [22510, 22770, -7.483, false]] };
 /** Straight on where the way out of the carrier turns off: into the hangar at its stern, and out after the saucer (saucer.ts); from: BEND2 of rail.ts. */
 export const SAUCER: Spur = { at: 100000, from: 14271.23889803847, len: 14000, turns: [[1250, 3900, -1.6, false], [4700, 6000, -0.35, false]] };
 /** The test level (range.ts): nobody comes here by flying. */

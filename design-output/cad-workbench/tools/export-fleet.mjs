@@ -2,6 +2,7 @@
 // one compact file the game loads: ../engine/public/fleet/fleet.json.
 //
 //   node tools/export-fleet.mjs [name …]      only these (the others keep what the file has)
+//   Name the ones you changed: some older models (turret, frigate, wreck …) come out coarser today than they lie in the file.
 //
 // Compact: positions are 16-bit (scaled to each part's box), no normals (the shader's flat
 // shading computes them), no edge lines. What the game needs for worn edges is one byte per

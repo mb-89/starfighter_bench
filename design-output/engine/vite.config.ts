@@ -23,7 +23,7 @@ export default defineConfig({
         manualChunks(id) {
           const sys = /src\/systems\/([^/]+)\//.exec(id);
           if (id.includes("node_modules/three")) return "three";
-          if (/src\/(render\/(bend|guns|skin)|systems\/level\/(fall|lie)|systems\/fx\/batch)\.ts/.test(id)) return "frame"; // what both the picture and its systems stand on
+          if (/src\/(render\/(bend|guns|skin|warpwindow)|systems\/level\/(fall|lie|warpburst)|systems\/fx\/batch)\.ts/.test(id)) return "frame"; // what both the picture and its systems stand on
           if (sys) return `sys-${sys[1]}`;
           if (id.includes("/src/forge/")) return "forge";
           if (id.includes("/src/sim/")) return "sim";
