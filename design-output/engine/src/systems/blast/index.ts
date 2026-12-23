@@ -77,21 +77,21 @@ export function createBlasts(gl: THREE.WebGLRenderer, T: Awaited<ReturnType<type
         if (n < MAX) {
           const o = n * VECS * 4, D = vol.data, seed = ((b.id * 0.618034) % 1 + 1) % 1, flash = Math.exp(-t / (0.02 + 0.006 * Math.sqrt(b.R)));
           if (!air) {
-            const R = gasAt(b, t), thin = (b.R / R) ** 2 * 1.0, keep = 1 - clamp((u - 0.55) / 0.45), K = b.heat * Math.pow(b.R * 0.5 / (R * 0.55 + b.R * 0.3), 0.55) * (1 + 0.9 * flash);
+            const R = gasAt(b, t), thin = (b.R / R) ** 2 * 1.0, keep = 1 - clamp((u - 0.55) / 0.45), K = b.heat * Math.pow(b.R * 0.5 / (R * 0.34 + b.R * 0.3), 0.5) * (1 + 0.9 * flash);
             const sig = (0.25 + 0.75 * b.soot + b.fire * 0.4) * 34 * thin * keep / (1 + thin * 1.2), gas = b.tint ?? [0.55, 0.57, 0.62];
-            if (sig > 0.02) { D.set([mid[0], mid[1], mid[2], R, up[0], up[1], up[2], 3, 0, t, 0.22 + 0.34 * clamp(u * 1.2), seed, (0.35 + 0.65 * b.fire) * (1 + 5 * flash), sig, K, 1, 1, -1, 1, 0, 0, 0, 0, 0, gas[0], gas[1], gas[2], 0, wall ? wall.h / R : 99, 1, 0, 0], o); n++; }
+            if (sig > 0.02) { D.set([mid[0], mid[1], mid[2], R, up[0], up[1], up[2], 3, 0, t, 0.30 + 0.30 * clamp(u * 1.3), seed, (0.5 + 0.8 * b.fire) * (1 + 5 * flash), sig, K, 1, 1, -1, 1, 0, 0, 0, 0, 0, gas[0], gas[1], gas[2], 0, wall ? wall.h / R : 99, clamp((R / b.R - 1.6) / 2.6), 0, 0], o); n++; }
           } else {
             const c = caseOf(b), pipe = c === PIPE, k = momentAt(b, t), i = Math.min(NT - 2, Math.floor(k)), f = k - i, r0 = (c * NT + i) * 8, L = (e: number) => T.reach[r0 + e] * (1 - f) + T.reach[r0 + 8 + e] * f, ts = Math.min(t / pace(b), BOX[c].t);
             const R = pipe ? b.in.pipe!.r : b.R, stretch = pipe ? clamp((b.R / R) ** 3 * 0.35, 0.6, 8) : 1, y = c === GROUND ? mid[1] - wall!.h : mid[1], ph = (ts / PHASE) % 1, w2 = 1 - Math.abs(2 * (((ts + PHASE / 2) / PHASE) % 1) - 1), end = clamp((u - 0.35) / 0.65), black = 0.09 + 0.16 * (1 - b.soot), s = b.tint ?? [black, black * 0.95, black * 0.9];
             const K = b.heat * (1 + 1.1 * flash), fire = (0.25 + 0.75 * b.fire) * (1 + 4 * flash), cool = Math.exp(-(1 - b.fire) * ts * 5), r = Math.max(L(0), 0.2) * 1.28;
-            D.set([mid[0], y, mid[2], R, up[0], up[1], up[2], c, (c * NT + 0.5 + k) / (NT * CASES), ts, end * end * 0.75, seed, fire * cool, (5 + 13 * b.soot) * (1 - 0.6 * end), K, stretch, pipe ? 1 : r, pipe ? -L(2) * stretch : L(1), pipe ? L(2) * stretch : L(2), 0, L(4), 0, w2, Math.min(3, L(3) * 1.6) * cool * b.fire, s[0], s[1], s[2], 0.05 + 0.05 * seed, 99, 2.3 + 0.9 * clamp(Math.log2(seen / 60)), 0, 0], o); n++; void ph;
+            D.set([mid[0], y, mid[2], R, up[0], up[1], up[2], c, (c * NT + 0.5 + k) / (NT * CASES), ts, end * end * 0.75, seed, fire * cool, (5 + 13 * b.soot) * (1 - 0.6 * end), K, stretch, pipe ? 1 : r, pipe ? -L(2) * stretch : L(1), pipe ? L(2) * stretch : L(2), 0, L(4), 0, w2, Math.min(3, L(3) * 1.6) * cool * b.fire, s[0], s[1], s[2], 0.05 + 0.05 * seed, 99, 2.1 + 0.9 * clamp(Math.log2(seen / 60)), 0, 0], o); n++; void ph;
           }
         }
         if (air && show.shock) { const s = shockAt(b, t), P = b.in.pipe && caseOf(b) === PIPE ? b.in.pipe : null, du = b.in.dust ?? [0.5, 0.4, 0.3]; if (s.k > 0.01) shocks.add([mid[0], mid[1], mid[2], s.r, P ? P.dir[0] : 0, P ? P.dir[1] : 0, P ? P.dir[2] : 0, P ? P.r : 0, s.k, 0.035 + 0.05 * b.R / s.r, (b.in.damp ?? 0) * clamp(s.k * 1.5 - 0.15) * 0.55 * clamp(s.r / b.R - 1.2), 0, du[0], du[1], du[2], wall ? 1.1 : 0]); }
         if (show.bits && row < ROWS) {
           const near = Math.min(1, seen / 26), sp = 24 * Math.sqrt(b.R) * (0.6 + 0.4 * b.shock), life2 = air ? 0.35 + 0.28 * Math.sqrt(b.R) : 0.9 + 0.35 * Math.sqrt(b.R); rows.set([b.x, b.y, b.z, b.R, b.vx, b.vy, b.vz, t, b.in.air, life2, 2050, sp, b.id % 60000, b.in.g, wall ? wall.h : 0, 0.012 * b.R + 0.02, ...(wall ? wall.n : [0, 0, 0]), wall ? 1 : 0, ...(b.in.pipe ? b.in.pipe.dir : [0, 0, 0]), b.in.pipe ? 1 : 0], row * COLS * 4);
           sparks.add(row++, Math.round(Math.min(900, 130 * b.bits * Math.pow(b.R / 6, 0.35)) * q.bits * near));
-          if (seen > 7) { const col = b.tint ?? [0.11, 0.105, 0.1]; partsOf(g).slice(0, Math.ceil(b.trails * q.bits)).forEach((p) => trails.add(p, b.in, t, col, d, wall ? b.y - wall.h : -1e9)); }
+          if (seen > 7) { const col = b.tint ?? [0.11, 0.105, 0.1]; partsOf(g).slice(0, Math.ceil(b.trails * q.bits)).forEach((p) => trails.add(p, b.in, t, col, d, wall ? b.y - wall.h : -1e9, b.R)); }
         }
       }
       tRow.needsUpdate = true; vol.set(show.volume ? n : 0); count.volumes = n; count.sparks = sparks.end(); count.trails = trails.end(); count.shocks = shocks.end();

@@ -31,7 +31,7 @@ export const G = 9.81;
 /** What blew up → how it goes. s: the game's own size (1 = a fighter). */
 export const KINDS = {
   drone: { name: "Drone", R: 3.6, fire: 0.45, soot: 0.5, heat: 2500, shock: 0.8, bits: 0.6, trails: 2 },
-  fighter: { name: "Fighter", R: 6, fire: 0.65, soot: 0.8, heat: 2500, shock: 1, bits: 1, trails: 5 },
+  fighter: { name: "Fighter", R: 6, fire: 0.65, soot: 0.8, heat: 2500, shock: 1, bits: 1, trails: 7 },
   missile: { name: "Missile", R: 4.6, fire: 0.15, soot: 0.45, heat: 2900, shock: 1.3, bits: 1, trails: 0 },
   flak: { name: "Flak burst", R: 3.2, fire: 0.08, soot: 0.7, heat: 2800, shock: 1, bits: 0.7, trails: 0 },
   rock: { name: "Asteroid", R: 7, fire: 0, soot: 0.9, heat: 1200, shock: 0.4, bits: 0.25, trails: 5 },

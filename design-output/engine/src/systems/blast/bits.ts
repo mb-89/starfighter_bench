@@ -60,20 +60,20 @@ export function createTrails(shared: Record<string, THREE.IUniform>, max: number
   const geo = new THREE.InstancedBufferGeometry(), v: number[] = [], ix: number[] = [];
   for (let i = 0; i <= SEG; i++) { v.push(i / SEG, -1, 0, i / SEG, 1, 0); if (i < SEG) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
   geo.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); geo.setIndex(ix);
-  const V = 5, buf = new THREE.InstancedInterleavedBuffer(new Float32Array(max * V * 4), V * 4, 1); buf.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < V; i++) geo.setAttribute(`i${i}`, new THREE.InterleavedBufferAttribute(buf, 4, i * 4));
+  const V = 6, buf = new THREE.InstancedInterleavedBuffer(new Float32Array(max * V * 4), V * 4, 1); buf.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < V; i++) geo.setAttribute(`i${i}`, new THREE.InterleavedBufferAttribute(buf, 4, i * 4));
   const mat = new THREE.ShaderMaterial({ ...BLEND, uniforms: { ...shared, uSide: { value: 0 } },
     vertexShader: /* glsl */ `
-      attribute vec4 i0, i1, i2, i3, i4; uniform vec3 uFwd, uSun; uniform float uSide; varying vec2 vUv; varying float vAge, vW, vKeep; varying vec3 vLit, vCol; flat varying vec4 vI; flat varying float vAir;
+      attribute vec4 i0, i1, i2, i3, i4, i5; uniform vec3 uFwd, uSun; uniform float uSide; varying vec2 vUv; varying float vAge, vW, vKeep; varying vec3 vLit, vCol; flat varying vec4 vI; flat varying float vAir;
       vec3 at(float x){ float k = max(i1.w, 1e-3), f = (1. - exp(-k*x))/k; vec3 p = i0.xyz + i1.xyz*f; p.y -= i3.y*(x - f)/k*step(.002, i1.w) + (i1.w < .002 ? .5*i3.y*x*x : 0.); return p; }
       void main(){
         // x: 0 at its end, 1 at the piece. The smoke of moment e stays where it was made, spreads and rises a little
         float t = i2.x, burn = i2.y, air = i3.x, len = air > .1 ? burn*1.6 : burn*.5, e1 = min(t, burn), e0 = max(0., t - len), e = mix(min(e0, e1), e1, position.x), age = t - e;
         vI = i2; vAir = air; vUv = vec2(e, position.y); vAge = age; vCol = i4.rgb; gl_Position = vec4(2., 2., 2., 1.); vW = 0.; vLit = vec3(0.); vKeep = 0.;
         if (e0 >= e1) return;
-        float w = i0.w*(air > .1 ? .55 + 2.5*pow(age/burn, .6) : .3 + 2.6*age/burn); vec3 p = at(e), q = at(e + .01), d = q - p; float sp = length(d)/.01; d = d/max(length(d), 1e-6);
+        float w = i0.w*(air > .1 ? .30 + 1.7*pow(age/burn, .55) : .16 + 1.1*age/burn); vec3 p = at(e), q = at(e + .01), d = q - p; float sp = length(d)/.01; d = d/max(length(d), 1e-6);
         p += vec3(0., 1., 0.)*air*i0.w*1.6*age/burn*min(1., age); if (i3.w > .5) p.y = max(p.y, i3.z + w*.4);
         vec3 to = p - cameraPosition; if ((dot(at(e1) - cameraPosition, uFwd) < i4.w ? 1. : 0.) != uSide) return;
-        vec3 side = normalize(cross(d, normalize(to)) + 1e-6); w *= mix(1., .55, position.x*position.x); vW = w; vLit = vec3(dot(uSun, side), dot(uSun, -normalize(to)), dot(vec3(0.,1.,0.), side)); vKeep = 1. - smoothstep(.55, 1., age/len); vKeep *= smoothstep(0., .06, position.x);
+        vec3 side = normalize(cross(d, normalize(to)) + 1e-6); w *= mix(1., .55, position.x*position.x); vW = w; vLit = vec3(dot(uSun, side), dot(uSun, -normalize(to)), dot(vec3(0.,1.,0.), side)); vKeep = 1. - smoothstep(.55, 1., age/len); vKeep *= smoothstep(0., .06, position.x)*smoothstep(.25, 1.1, length(q - i0.xyz)/i5.x);
         vUv.x = e*sp; gl_Position = projectionMatrix*viewMatrix*vec4(p + side*position.y*w, 1.);
       }`,
     fragmentShader: /* glsl */ `
@@ -83,9 +83,9 @@ export function createTrails(shared: Record<string, THREE.IUniform>, max: number
         if (vW <= 0.) discard; float x = vUv.y, c = sqrt(max(0., 1. - x*x)), f = .13/max(vI.w, .02); vec4 n = texture(tN, vec3(vUv.x*f, x*vW*f*1.3, c*vW*f) + fract(vI.z*.37)*vec3(1., 3., 7.)), m = texture(tN, vec3(vUv.x*f*2.7, x*vW*f*3., c*vW*f*2.) + fract(vI.z*.71));
         float lump = n.a*.65 + m.a*.35, u = vAge/vI.y; 
         if (vAir > .1) {
-          float den = smoothstep(0., .30, c*1.05 - (1. - lump)*(.75 + u*.5) )*vKeep, al = 1. - exp(-den*c*(3.4 - 2.2*min(u, 1.)));
+          float den = smoothstep(0., .30, c*1.05 - (1. - lump)*(1. + u*.9) )*vKeep, al = 1. - exp(-den*c*(2.8 - 2.2*min(u, 1.)));
           vec3 g = n.rgb + m.rgb*.5 - .75; float lit = clamp(.45 + .55*(x*vLit.x + c*vLit.y) - g.x*.6*vLit.x - g.y*vLit.x, 0., 1.4);
-          vec3 fire = hot((2150. - 900.*u*3.2)*(.62 + .5*lump))*exp(-u*7.); vec3 col = vCol*(uSunC*lit + uSky*(.6 + .4*x*vLit.z)) + fire;
+          vec3 fire = hot((2100. - 5200.*u)*(.5 + .7*lump))*exp(-u*9.); vec3 col = vCol*(uSunC*lit + uSky*(.6 + .4*x*vLit.z)) + fire;
           if (al < .004) discard; gl_FragColor = vec4(pow(col, vec3(1./2.2))*al, al);
         } else { // in space: a thread of gas, thin at once, hot only close to the piece
           float al = c*c*(.3 + .9*lump*lump)*.5*exp(-u*4.)*vKeep; vec3 col = hot(1900.*(1. - u*2.4))*.8 + vec3(.5,.53,.58)*uSunC*.5; if (al < .003) discard; gl_FragColor = vec4(pow(col, vec3(1./2.2))*al, al*.6); }
@@ -93,9 +93,9 @@ export function createTrails(shared: Record<string, THREE.IUniform>, max: number
   const meshes = twice(geo, mat); let n = 0; const a = buf.array as Float32Array;
   return { meshes, begin() { n = 0; },
     /** t: seconds since the piece left; near: how far ahead of the camera its explosion is (what flies nearer is drawn over the fire) */
-    add(p: Piece, s: Surround, t: number, col: number[], near: number, floor: number) {
+    add(p: Piece, s: Surround, t: number, col: number[], near: number, floor: number, R: number) {
       if (n >= max || t <= 0 || t > p.burn * 2.6) return; const o = n++ * V * 4, w = !!(s.wall && s.wall.n[1] > 0.7);
-      a.set([p.o[0], p.o[1], p.o[2], p.size * 2.2, p.v[0], p.v[1], p.v[2], p.drag, t, p.burn, p.seed % 97, p.size * 2.2, s.air, s.g, floor, w ? 1 : 0, col[0], col[1], col[2], near], o);
+      a.set([p.o[0], p.o[1], p.o[2], p.size * 2.2, p.v[0], p.v[1], p.v[2], p.drag, t, p.burn, p.seed % 97, p.size * 2.2, s.air, s.g, floor, w ? 1 : 0, col[0], col[1], col[2], near, R, 0, 0, 0], o);
     },
     end() { geo.instanceCount = n; for (const m of meshes) m.visible = n > 0; buf.clearUpdateRanges(); buf.addUpdateRange(0, n * V * 4); buf.needsUpdate = true; return n; } };
 }
